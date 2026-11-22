@@ -1,6 +1,6 @@
 # 拾光日子 iOS 上架 Windows 階段執行計畫
 
-建立日期為 2026-11-19，時區為 Asia/Taipei。
+建立日期為 2026-11-19，時區為 Asia/Taipei。2026-11-23 更新 B06 Windows 交付；固定程式候選 e525fd7，尚未推送或原生編譯。
 
 目標是先完成 Windows 可驗收的工程與上架資料，接著交付可在 Mac 編譯、安裝到 iPhone 並送入 TestFlight 的候選版本，最後完成 Apple 訂閱與 App Store 正式發布。
 
@@ -158,7 +158,9 @@ B01 已完成版本／證據對帳及本批修正，集中結果見 [B01 基線�
 | W05-01 | B05 Windows 來源／注入整合完成；原生編譯留 H01 | 5eeda86 ＋ B05 本機提交 | [B05](IOS_WINDOWS_B05_PURCHASE_EXPERIENCE_2026_11_20.md)：StoreKit 2 私有來源、recover／finish port、購買／恢復／管理與 B04 交易回報，6 組真本機 Auth／DB／簽章／HTTP 接線 | Swift config／runtime 皆預設關閉；E02／H01 才接真商品、正式入口與真機。 |
 | W05-02 | B05 手機畫面／錯誤恢復完成 | 5eeda86 ＋ B05 本機提交 | 商店價格、確認面板、原來源管理、pending／取消／斷線／換帳號、回應遺失重開與不重購；18 組流程測試、320／400 CSS px 寬瀏覽器驗收 | 真 StoreKit sheet、Ask to Buy、終止／重裝、背景與跨 Web 留 H01；沒有扣款。 |
 | W06-01 | B05 來源資料流／保留差異盤點完成 | 5eeda86 ＋ B05 本機提交 | [交接包](subscription/IOS_B05_STORE_HANDOFF_2026_11_20.md)對照 Auth、Local-First、Supabase、R2、Apple／Vercel、JWS／binding／Keychain／稽核 | provider 保留、billing 刪帳 fence／RESTRICT FK、法務與 final binary 未批准。 |
-| W06-02 | B05 文案／審核稿／截圖分鏡完成；人工／實機素材待補 | 5eeda86 ＋ B05 本機提交 | 現行 Apple 四商品文案／驗證器、繁中／英文三方案說明、客服／公開路徑候選、review 操作稿及集中人工清單 | 真截圖、Apple 控制台／法律主體／商品／條款批准留 E02／H01。下一批 B06／W07。 |
+| W06-02 | B05 文案／審核稿／截圖分鏡完成；人工／實機素材待補 | 5eeda86 ＋ B05 本機提交 | 現行 Apple 四商品文案／驗證器、繁中／英文三方案說明、客服／公開路徑候選、review 操作稿及集中人工清單 | 真截圖、Apple 控制台／法律主體／商品／條款批准留 E02／H01；B06 已接續整理。 |
+| W07-01 | B06 Windows 本機完成；未發布 | e525fd7 | [候選紀錄](IOS_WINDOWS_B06_CANDIDATE_2026_11_23.md)：484 檔測試、乾淨安裝、型別、Web／mobile API build、commit-bound 本機 smoke 與最小登入→Auth／PostgREST→市集鏈路通過；audit 0 findings、lint 0 errors／4 warnings | 先依發布授權提交推送候選，再補最小線上確認；E01／E02／H01 仍獨立未完成。 |
+| W07-02 | B06 Windows 交接完成；Mac／實機待執行 | e525fd7 ＋ B06 文件提交 | [Mac 命令](IOS_MAC_HANDOFF_2026_10_20.md)：Node 24、Xcode 26+、iOS 16.4+、公開設定防線、私有 SPM 來源、命令／回報格式；[iPhone 八步清單](IOS_WINDOWS_B06_CANDIDATE_2026_11_23.md#maciphone-驗收表) | 確認 Bundle ID／同環境公開值及設備後進入 H01；沒有生成 ios/、沒有 Swift／簽署／TestFlight 證據。 |
 
 ## W01 發布基線與證據
 
@@ -247,9 +249,9 @@ Apple 沙盒完成前，分別記錄來源實作、隔離測試、真實供應�
 - [x] W03 本機必要鏈路通過，照片供應商、PDF 裝置預覽及 iPhone 補驗已集中列於 B03；不等同原生驗收通過。
 - [x] B04／B05 後端與購買來源本機整合完成；Apple 真實服務、正式入口／讀取與 Swift 編譯留 E02／H01。
 - [x] 對外文案及資料揭露來源草稿已對照 B05；法務、provider 保留、最終 binary／控制台批准仍待集中人工。
-- [ ] 固定 revision 的 Web、mobile API build、靜態輸出與資產／路由 smoke 通過。
-- [ ] [Mac 交接命令](IOS_MAC_HANDOFF_2026_10_20.md)已依最新版更新，環境變數名稱、原生資源與最低工具需求完成核對。
-- [ ] Mac／iPhone 的下一步為編譯、安裝與核心驗收；訂閱真實交易接續其必要商店設定執行。
+- [x] 固定程式 e525fd7 的 Web、mobile API build、靜態輸出與資產／路由本機 smoke 通過；未推送／部署。
+- [x] [Mac 交接命令](IOS_MAC_HANDOFF_2026_10_20.md)已依最新版更新，環境變數名稱、原生資源與最低工具需求完成核對。
+- [x] Mac／iPhone 的下一步與必要前置已交付：編譯、安裝與核心驗收；訂閱真實交易接續其必要商店設定執行。此勾選只代表交接完成，裝置工作仍未執行。
 
 若 Apple 商品設定尚未完成，可以先到 Mac 執行核心 App 的 unsigned build 和裝置準備。內部 TestFlight 與正式付費發布按各自完成條件判定。
 
@@ -271,6 +273,6 @@ Apple 沙盒完成前，分別記錄來源實作、隔離測試、真實供應�
 | W03 | B03 本機整合完成；原生／供應商待補驗 | [B03 紀錄與 H01 清單](IOS_WINDOWS_B03_MOBILE_CORE_2026_11_20.md)；8 檔定向檢查、實際本機資料讀回及靜態手機包流程通過，接 B04。 |
 | W04 | B04 本機 writer／驗證／通知整合完成；正式環境留 E02 | [B04 27 組證據與界線](IOS_WINDOWS_B04_APPLE_BACKEND_2026_11_20.md)；App／商品／憑證、正式 SQL／讀取／刪帳及部署審查未完成，接 B05。 |
 | W05 | B05 Windows 來源／畫面整合完成；Swift／真商店留 H01 | [B05](IOS_WINDOWS_B05_PURCHASE_EXPERIENCE_2026_11_20.md)，18 組流程、6 組新跨層、手機瀏覽器驗收；正式付款仍關閉。 |
-| W06 | B05 來源／文案／資料流交接完成；人工批准及真截圖待補 | [交接包](subscription/IOS_B05_STORE_HANDOFF_2026_11_20.md)；下一批 B06 固定候選與 Mac 命令。 |
-| W07 | 待前序本機工作收斂 | 更新 Mac 交接並固定發布候選。 |
+| W06 | B05 來源／文案／資料流交接完成；人工批准及真截圖待補 | [交接包](subscription/IOS_B05_STORE_HANDOFF_2026_11_20.md)；B06 已核對候選與 Mac 命令。 |
+| W07 | B06 Windows 本機候選與交接完成；未發布 | [候選 e525fd7 與集中證據](IOS_WINDOWS_B06_CANDIDATE_2026_11_23.md)。下一個工程階段 H01；E01 依原定 12/1 後，E02 待 Apple 設定。 |
 | H01 | 等待設備與 Apple 設定 | Mac 編譯、簽署、iPhone、TestFlight、沙盒與送審。 |

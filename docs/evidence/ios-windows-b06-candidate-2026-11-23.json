@@ -1,0 +1,251 @@
+{
+  "schemaVersion": 1,
+  "batch": "B06",
+  "recordedAt": "2026-11-22T17:34:10.304Z",
+  "timeZone": "Asia/Taipei",
+  "scope": "Windows local candidate and Mac handoff only",
+  "sourceCommit": "e525fd78e3fda0d4e389715e245ff1fc4a4f9aea",
+  "baseCommit": "417036ea545d13b0c433cf5cac745b7b9e07ec65",
+  "localBranch": "codex/b06-windows-handoff-20261122",
+  "remoteWrites": false,
+  "deployed": false,
+  "environment": {
+    "node": "v24.22.3",
+    "platform": "win32",
+    "cleanInstall": true,
+    "environmentFilesPresent": false,
+    "nativeProjectGenerated": false,
+    "capacitor": "8.5.3",
+    "react": "18.3.1",
+    "supabaseAuth": "2.106.1",
+    "next": "16.4.6",
+    "sharp": "0.35.5"
+  },
+  "sourceFiles": {
+    "docs/subscription/candidate/registration-compatibility-manifest.json": "40416e0f1de9579e9099ede4ad1ab5327b7c5afec808dab7544ccfb2a28a3ba0",
+    "package-lock.json": "f99ac6b3b6b1037e9432fa8c878a1bebccabced93a2811392baf2b0819bfd480",
+    "package.json": "9dabf9c74095d867c0befa01f16b3f35dd5dc9bf31a344239d30369edb25b7b3",
+    "scripts/build-ios-unsigned.mjs": "d421c51f14d9074ee83d1d429675b275f451242a577cb465d39ef0a2d8c168ab",
+    "scripts/configure-ios-media.mjs": "445a9d3811d8988ec1336cb87b37639d1e740c314b8d6494b843afde3bde0429",
+    "scripts/lib/ios-bootstrap-config.cjs": "05ccd1f07d656abdf1673014f9c1ef7fb787aa7a9ba29627c49e41970784eac9",
+    "scripts/lib/ios-bootstrap-config.d.cts": "7079e0149c23f9589101c7a8d26249087da924d3ada8765897e7e7ca96ae3459",
+    "scripts/prepare-ios-project.mjs": "a5623debcc476c373bc1ab00d2995bd63308fa74fb7ccf35ebaa7eb669ef8271",
+    "scripts/test-files.txt": "4dfa3095d2951919540328a7fcfe09bb8f117e724f42c78fd9b55de66a706754",
+    "tests/ios-bootstrap-config.test.ts": "76555e9880cdf16b01dc5a5474048a3e53db9d7c5a43a83ae00a5fc08b0de692",
+    "tests/ios-minimum-packaging.test.ts": "7b612c613613f2be9740e3e453a2fbc0d3b1fde2c42ea43c3646c1a409d9c8ec",
+    "tests/product-card-sold-visibility.test.tsx": "2179139974b42eed147ad92467fb97331efdf1515ec2dd0fd587dc1662c4a7ad"
+  },
+  "checks": {
+    "install": {
+      "status": "passed",
+      "command": "npm ci --no-audit --no-fund",
+      "postinstallAuthPatch": "passed"
+    },
+    "audit": {
+      "status": "passed",
+      "production": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0,
+        "total": 0
+      },
+      "allDependencies": {
+        "info": 0,
+        "low": 0,
+        "moderate": 0,
+        "high": 0,
+        "critical": 0,
+        "total": 0
+      }
+    },
+    "tests": {
+      "status": "passed",
+      "files": 484,
+      "passed": 484,
+      "failed": 0,
+      "note": "One full manifest run; after two build-only typing corrections reran ios-bootstrap-config and product-card-sold-visibility, then passing full build typecheck. No duplicate B01-B05 integration matrices."
+    },
+    "eslint": {
+      "status": "passed_with_warnings",
+      "files": 1284,
+      "errors": 0,
+      "warnings": 4,
+      "details": [
+        {
+          "file": "app/settings/team/page.tsx",
+          "rules": [
+            {
+              "rule": "@next/next/no-location-assign-relative-destination",
+              "line": 102,
+              "severity": 1
+            }
+          ]
+        },
+        {
+          "file": "hooks/useMarketFinancialReadings.ts",
+          "rules": [
+            {
+              "rule": "react-hooks/exhaustive-deps",
+              "line": 36,
+              "severity": 1
+            }
+          ]
+        },
+        {
+          "file": "hooks/useStaffStatusMonitor.ts",
+          "rules": [
+            {
+              "rule": "@next/next/no-location-assign-relative-destination",
+              "line": 445,
+              "severity": 1
+            },
+            {
+              "rule": "@next/next/no-location-assign-relative-destination",
+              "line": 477,
+              "severity": 1
+            }
+          ]
+        }
+      ]
+    },
+    "types": {
+      "webAndTests": "passed in next build",
+      "mobile": "passed",
+      "staffTypedClient": "passed"
+    },
+    "web": {
+      "build": "passed",
+      "releaseCommit": "e525fd78e3fda0d4e389715e245ff1fc4a4f9aea",
+      "productionBoundary": "passed",
+      "pwaResources": "passed",
+      "publicLegalSupportDraftMode": "passed",
+      "base": "http://127.0.0.1:41436",
+      "serverStopped": true
+    },
+    "mobile": {
+      "apiBuild": "passed --require-api-base",
+      "staticBoundary": "passed",
+      "files": 325,
+      "mebibytes": 19.63,
+      "staticServerSmokeArtifacts": 11,
+      "fixtureBuildNotDistributable": true
+    },
+    "authenticatedRegression": {
+      "status": "passed_with_test_harness_limitation",
+      "stack": "actual bundled App -> disposable GoTrue / PostgREST / existing API handler -> App UI",
+      "data": "synthetic owner and separate other-owner market, no hosted data",
+      "observed": [
+        "UI login accepted by local GoTrue",
+        "Own ended two-day market visible in list; other-owner market absent",
+        "Detail and explicit return-to-markets navigation passed",
+        "Account capabilities OPTIONS 204 and GET 200; paid workspace rendered after retry",
+        "read_market_financial_reviews via PostgREST 200",
+        "No observed Hydration or Minified React error console messages",
+        "320 CSS px list and 400 CSS px detail did not overflow horizontally"
+      ],
+      "testHarnessLimitations": [
+        "Exact loopback API Fetch/XHR requests developer-forwarded from HTTPS to same loopback HTTP; not TLS/ATS/native CORS evidence",
+        "Initial delayed interception caused request timeout and unknown-plan fallback; explicit recheck recovered. Not a production first-login timing benchmark",
+        "Disposable origin had an obsolete refresh token from prior fixture; app returned to login before this sign-in. No clean-profile timing claim"
+      ],
+      "proxyRemoved": true,
+      "viewportReset": true,
+      "tabClosed": true,
+      "disposableServicesRemoved": true
+    },
+    "iosPackaging": {
+      "status": "source_and_template_verified_only",
+      "minimumIos": "16.4",
+      "actualCliTemplate": true,
+      "preservesHigherMinimum": true,
+      "spmWrapperAligned": true,
+      "privateStoreKitPluginDiscovered": true,
+      "publicConfigGuardShared": true,
+      "macPreflight": {
+        "bootstrap": {
+          "ok": true,
+          "sourceReady": true,
+          "readyForGeneration": false,
+          "nativeProjectPresent": false,
+          "blockers": [
+            "ios_app_id_missing",
+            "explicit_public_supabase_configuration_required",
+            "macos_required"
+          ]
+        },
+        "unsigned": {
+          "ok": false,
+          "readyForUnsignedBuild": false,
+          "nativeProjectPresent": false,
+          "signed": false,
+          "deviceVerified": false,
+          "blockers": [
+            "macos_required",
+            "ios_app_id_missing",
+            "explicit_public_supabase_configuration_required",
+            "ios_project_missing"
+          ]
+        }
+      },
+      "swiftCompiled": false,
+      "simulatorRun": false,
+      "deviceVerified": false,
+      "testFlight": false
+    },
+    "sourceFingerprintPackages": {
+      "candidate": "passed",
+      "migration": "passed",
+      "registrationCompatibility": "passed"
+    },
+    "launchAndManualMatrix": "passed; canonical external gate statuses unchanged",
+    "documentation": {
+      "status": "passed",
+      "newBrokenLinks": 0,
+      "linksChecked": 1332,
+      "preexistingMissingArtifactLinks": 1,
+      "scopeNote": "One old untracked cloud screenshot link in subscription index; unchanged by B06",
+      "canonicalStatusesUnchanged": true,
+      "launchPlanAndManualChecklistRegressionFiles": 4,
+      "generatedManualChecklist": "passed after canonical date update",
+      "gitDiffCheck": "passed"
+    },
+    "finalTypingLint": "passed"
+  },
+  "priorProductionReadback": {
+    "method": "GET",
+    "url": "https://markit-app-mocha.vercel.app/api/health",
+    "status": 200,
+    "commitSha": "417036e",
+    "note": "Read-only baseline check; not B06 deployment evidence"
+  },
+  "externalRemaining": [
+    "E01 after 2026-12-01 hosted test_prg / dedicated R2 / protected Preview deletion integration",
+    "E02 Apple identity, products, credentials, real provider lifecycle, public server routes and billing/deletion retention integration",
+    "H01 macOS/Xcode build, supported device family, signing, reachable iPhone, native capabilities and TestFlight",
+    "Final legal/provider retention, privacy declarations, public URLs, reviewer access and native screenshots approval"
+  ],
+  "logHashes": {
+    "b06-final-ci.log": "02960e6828960cfc3ce0120a6076bf506bed8639ce95af6e040a3b68cca9ddd1",
+    "b06-suite-results.json": "f32cdb73f15ff52f1f53bf340d204792e7d12f402decf487b4e2477e7ee80721",
+    "b06-eslint.json": "a5414c1236fe753a7a34479c073a82ded147e50bb4016b7c87f894886646d445",
+    "b06-web-build.log": "2b6d5586570749b8d47a3d8c8b4b4b7f4bfd4df4038d2ea44b1c9a32a4d0fee3",
+    "b06-web-boundary.log": "01d31bf5bcd4ee70d11a9524b8d263c823bd94a4e8377d98cb08f2e8e6479fa2",
+    "b06-web-pwa.log": "87bdd33ad67ec1de46e55f4a69b0d9f0cb30397ec84d6caf87f59ea6f8c9b761",
+    "b06-web-legal.log": "adfd534a3baaf427d43add1dcc2e1ce760492cb2cd382f3428cb10cc55ec57a0",
+    "b06-mobile-build.log": "c3e86986bd36c687f177c7428b19bb2992bab3250b0e4f9ada9b916eab66c19f",
+    "b06-mobile-verify.log": "dbc85239f5056f2d7857ed96fa126b239d54b2572a385ac08c4f28e9786ae55e",
+    "b06-mobile-smoke.log": "9a4f465a3ec725f72351f50a3d5e6d00c73750c4146a5af40b7a21c93cb216d4",
+    "b06-mobile-types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "b06-staff-types.log": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "b06-audit-prod.json": "d32d913509d1b60e4bbd1f68b0fb498ae84fa91d803285f8224d600390684d98",
+    "b06-audit-all.json": "d32d913509d1b60e4bbd1f68b0fb498ae84fa91d803285f8224d600390684d98",
+    "b06-auth-patch.log": "9a09edfa6e618e84be1692a38012e0a5e8c47d3194e9f846e047c068de75f72e",
+    "b06-bootstrap-check.log": "888a2217fb7c8af9d6df372245cc5b9971c1af80ac6b6b732a8d0f77470279d6",
+    "b06-unsigned-check.log": "4ba15a0fd771e53bb3098e48d3e490f8b9a2ccc63a5d14d14df4ac7d0a5d84e4",
+    "b06-launch-check.log": "71152a041d0bddfb702d695fa0878e9678061509125f5cff7ab00d8f4f174fe6",
+    "b06-manual-check.log": "35776da29174c04bb427419379d2738cf720d75c1577857f64f528e76c1ccbb6",
+    "b06-typing-lint.log": "1edf6e3cd1ba5c20f9e2ddc57f6b6edeb1e3d6ff3092b2967976453a96ca8eb3"
+  }
+}
