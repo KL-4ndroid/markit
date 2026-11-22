@@ -10,7 +10,7 @@ const product = {
   stock: 2, unlimitedStock: false, isActive: true, totalSold: 5,
   createdAt: 1, updatedAt: 1,
 } as Product;
-const router = { push() {}, replace() {}, prefetch() {}, back() {}, forward() {}, refresh() {} };
+const router = { bfcacheId: 'test-navigation', push() {}, replace() {}, prefetch() {}, back() {}, forward() {}, refresh() {} };
 function render(showSoldCount: boolean, showOperationalData = true) {
   return renderToStaticMarkup(<AppRouterContext.Provider value={router}>
     <ProductCard product={product} showSoldCount={showSoldCount} showOperationalData={showOperationalData} />
