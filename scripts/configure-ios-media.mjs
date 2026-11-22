@@ -104,6 +104,30 @@ export function planIosMediaConfiguration(input) {
 
     const project = xcode.project('source-fixture.pbxproj');
     project.hash = parser.parse(input.project);
+    // The shared Next bundle requires Safari 16.4; StoreKit source requires iOS 16.
+    // Align both native build settings and the SPM wrapper after every cap sync.
+    const configurations = Object.values(project.hash.project.objects.XCBuildConfiguration)
+      .filter(value => value && typeof value === 'object' && value.buildSettings);
+    const encodeVersion = value => {
+      const match = /^(\d{1,2})(?:\.(\d{1,3}))?$/.exec(value);
+      if (!match || Number(match[1]) < 1) throw new Error();
+      return Number(match[1]) * 1000 + Number(match[2] ?? 0);
+    };
+    const versions = configurations.filter(value => value.buildSettings.IPHONEOS_DEPLOYMENT_TARGET !== undefined)
+      .map(value => encodeVersion(String(value.buildSettings.IPHONEOS_DEPLOYMENT_TARGET).replaceAll('"', '')));
+    if (!versions.length) throw new Error();
+    let packageSwift;
+    const platformPattern = /platforms:\s*\[\s*\.iOS\((?:\.v(\d+(?:_\d+)?)|"(\d+(?:\.\d+)?)")\)\s*\]/g;
+    if (input.packageSwift !== undefined) {
+      if (typeof input.packageSwift !== 'string' || !input.packageSwift.includes('name: "CapApp-SPM"')) throw new Error();
+      const platforms = [...input.packageSwift.matchAll(platformPattern)];
+      if (platforms.length !== 1) throw new Error();
+      versions.push(encodeVersion((platforms[0][1] ?? platforms[0][2]).replace('_', '.')));
+    }
+    const encodedMinimum = Math.max(encodeVersion('16.4'), ...versions);
+    const minimum = `${Math.floor(encodedMinimum / 1000)}.${encodedMinimum % 1000}`;
+    for (const configuration of configurations) configuration.buildSettings.IPHONEOS_DEPLOYMENT_TARGET = minimum;
+    if (input.packageSwift !== undefined) packageSwift = input.packageSwift.replace(platformPattern, `platforms: [.iOS("${minimum}")]`);
     const target = project.getFirstTarget();
     const group = project.findPBXGroupKey({ path: 'App' });
     if (!target || target.firstTarget.name.replace(/"/g, '') !== 'App' || !group) throw new Error();
@@ -133,6 +157,7 @@ export function planIosMediaConfiguration(input) {
       info: plist.build(info) + '\n', privacy: plist.build(privacy) + '\n', project: projectText,
       englishBrand: localizedPlist(brand.englishName, englishPurposeStrings),
       chineseBrand: localizedPlist(brand.name, Object.fromEntries(Object.keys(purposeStrings).map(key => [key, info[key]]))),
+      ...(packageSwift !== undefined ? { packageSwift } : {}),
     };
   } catch { throw new Error('ios_media_configuration_review_required'); }
 }
@@ -158,9 +183,10 @@ async function main() {
   const folder = fileURLToPath(new URL('../ios/App', import.meta.url));
   const paths = { info: join(folder, 'App/Info.plist'), privacy: join(folder, 'App/PrivacyInfo.xcprivacy'),
     project: join(folder, 'App.xcodeproj/project.pbxproj'),
+    packageSwift: join(folder, 'CapApp-SPM/Package.swift'),
     englishBrand: join(folder, 'App/en.lproj', localizationFile),
     chineseBrand: join(folder, 'App/zh-Hant.lproj', localizationFile) };
-  if (!existsSync(paths.info) || !existsSync(paths.project)) throw new Error('ios_project_missing');
+  if (!existsSync(paths.info) || !existsSync(paths.project) || !existsSync(paths.packageSwift)) throw new Error('ios_project_missing');
   const before = Object.fromEntries(Object.entries(paths).map(([key, path]) => [key, existsSync(path) ? readFileSync(path, 'utf8') : null]));
   const linkScheme = process.env.IOS_APP_ID?.trim().toLowerCase();
   if (!linkScheme) throw new Error('ios_link_scheme_missing');

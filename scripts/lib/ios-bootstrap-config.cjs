@@ -38,3 +38,20 @@ function createIosBootstrapConfig(env) {
 
 exports.IOS_CAPACITOR_VERSION = IOS_CAPACITOR_VERSION;
 exports.createIosBootstrapConfig = createIosBootstrapConfig;
+
+// Shared by generation and unsigned-build preflight, before a public bundle is written.
+function validateIosPublicSupabaseConfiguration(env) {
+  try {
+    const url = new URL(env.NEXT_PUBLIC_SUPABASE_URL ?? '');
+    const key = env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '';
+    const jwt = key.split('.');
+    const publicKey = /^sb_publishable_[A-Za-z0-9_-]{16,}$/.test(key)
+      || jwt.length === 3 && jwt.every(part => /^[A-Za-z0-9_-]+$/.test(part))
+        && JSON.parse(Buffer.from(jwt[1], 'base64url').toString()).role === 'anon';
+    if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' || url.search || url.hash
+      || !url.hostname.includes('.') || /\.(invalid|test|example|local)$/.test(url.hostname)
+      || /^(?:.*\.)?example\.(com|net|org)$/.test(url.hostname) || /^(localhost|127\.|\[)/i.test(url.hostname)
+      || key.length > 8192 || !publicKey) throw new Error();
+  } catch { throw new Error('explicit_public_supabase_configuration_required'); }
+}
+exports.validateIosPublicSupabaseConfiguration = validateIosPublicSupabaseConfiguration;

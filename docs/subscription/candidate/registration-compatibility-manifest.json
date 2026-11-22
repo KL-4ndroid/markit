@@ -47,7 +47,7 @@
     },
     {
       "path": "scripts/test-files.txt",
-      "sha256": "677a6372bfc59bba50edc9da59666832231a79cfe41425e51838c7f25b3e99af"
+      "sha256": "3a64e6dcc7b9159867d33bfaea72941dd55bf33e3f29056d822accc6ad0b4da4"
     },
     {
       "path": "tsconfig.account-deletion-workflow.json",

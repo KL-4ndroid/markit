@@ -1,10 +1,18 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
-import { createIosBootstrapConfig } from '../scripts/lib/ios-bootstrap-config.cjs';
+import { createIosBootstrapConfig, validateIosPublicSupabaseConfiguration } from '../scripts/lib/ios-bootstrap-config.cjs';
 
 const fixture = { IOS_APP_ID: 'dev.fixture.feria', NEXT_PUBLIC_API_BASE_URL: 'https://mobile-api.invalid' };
 const config = createIosBootstrapConfig(fixture);
+const publicConfig = { NEXT_PUBLIC_SUPABASE_URL: 'https://project.supabase.co', NEXT_PUBLIC_SUPABASE_ANON_KEY: 'header.' + Buffer.from('{"role":"anon"}').toString('base64url') + '.signature' };
+assert.doesNotThrow(() => validateIosPublicSupabaseConfiguration(publicConfig));
+for (const key of ['sb_secret_private', 'header.' + Buffer.from('{"role":"service_role"}').toString('base64url') + '.signature', '', 'sb_publishable_bad!']) {
+  assert.throws(() => validateIosPublicSupabaseConfiguration({...publicConfig,NEXT_PUBLIC_SUPABASE_ANON_KEY:key}),/explicit_public_supabase_configuration_required/);
+}
+for (const url of ['http://project.supabase.co','https://fixture.invalid','https://user:password@project.supabase.co','https://project.supabase.co/path']) {
+  assert.throws(() => validateIosPublicSupabaseConfiguration({...publicConfig,NEXT_PUBLIC_SUPABASE_URL:url}),/explicit_public_supabase_configuration_required/);
+}
 for (const value of ['', 'http://web.invalid', 'https://a:b@web.invalid', 'https://web.invalid/path', 'https://web.invalid?x=1']) {
   assert.throws(() => createIosBootstrapConfig({ ...fixture, NEXT_PUBLIC_APP_WEB_ORIGIN: value }), /ios_web_origin_invalid/);
 }

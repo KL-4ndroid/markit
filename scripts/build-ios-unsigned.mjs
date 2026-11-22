@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import { join, resolve } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { createIosBootstrapConfig, IOS_CAPACITOR_VERSION } from './lib/ios-bootstrap-config.cjs';
+import { createIosBootstrapConfig, IOS_CAPACITOR_VERSION, validateIosPublicSupabaseConfiguration } from './lib/ios-bootstrap-config.cjs';
 
 const root = fileURLToPath(new URL('..', import.meta.url));
 const configErrors = new Set(['ios_app_id_missing', 'ios_app_id_invalid', 'ios_api_base_invalid',
@@ -20,15 +20,8 @@ export function checkIosUnsignedEnvironment({ env, platform, nodeVersion, hasFil
       .filter(Boolean).some(value => fixtureHost(new URL(value).hostname))) blockers.push('fixture_configuration_forbidden');
   } catch (error) { blockers.push(configErrors.has(error.message) ? error.message : 'configuration_invalid'); }
   // Explicit public values prevent accidental reuse of another machine's .env.local.
-  try {
-    const url = new URL(env.NEXT_PUBLIC_SUPABASE_URL ?? '');
-    const key = env.NEXT_PUBLIC_SUPABASE_ANON_KEY ?? '';
-    const jwt = key.split('.');
-    const publicKey = key.startsWith('sb_publishable_') && key.length > 30 || jwt.length === 3
-      && JSON.parse(Buffer.from(jwt[1], 'base64url').toString()).role === 'anon';
-    if (url.protocol !== 'https:' || url.username || url.password || url.pathname !== '/' || url.search || url.hash
-      || !url.hostname.includes('.') || fixtureHost(url.hostname) || !publicKey) throw new Error();
-  } catch { blockers.push('explicit_public_supabase_configuration_required'); }
+  try { validateIosPublicSupabaseConfiguration(env); }
+  catch { blockers.push('explicit_public_supabase_configuration_required'); }
   try {
     const declared = readJson('package.json');
     for (const name of ['@capacitor/core', '@capacitor/cli', '@capacitor/ios']) {

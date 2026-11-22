@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { spawnSync } from 'node:child_process';
-import { createIosBootstrapConfig, IOS_CAPACITOR_VERSION } from './lib/ios-bootstrap-config.cjs';
+import { createIosBootstrapConfig, IOS_CAPACITOR_VERSION, validateIosPublicSupabaseConfiguration } from './lib/ios-bootstrap-config.cjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const allowedErrors = new Set([
@@ -36,6 +36,8 @@ if (!sourceReady) blockers.push('reviewed_dependencies_missing');
 try { createIosBootstrapConfig(process.env); } catch (error) {
   blockers.push(allowedErrors.has(error.message) ? error.message : 'configuration_invalid');
 }
+try { validateIosPublicSupabaseConfiguration(process.env); }
+catch { blockers.push('explicit_public_supabase_configuration_required'); }
 if (process.platform !== 'darwin') blockers.push('macos_required');
 if (process.platform === 'darwin') {
   const xcode = spawnSync('xcodebuild', ['-version'], { encoding: 'utf8', windowsHide: true });

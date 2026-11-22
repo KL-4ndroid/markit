@@ -488,3 +488,4 @@ tests/account-deletion-registration-compat.test.ts
 tests/apple-b04.test.ts
 
 tsx tests/apple-purchase-session.test.ts
+tsx tests/ios-minimum-packaging.test.ts
