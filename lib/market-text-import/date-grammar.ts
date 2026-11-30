@@ -71,3 +71,15 @@ export const readDotDayPair = (referenceDate: string, raw: string): string[] => 
   const dates=readRecentNoticeRange(referenceDate,m[1]+'/'+m[2]+'('+m[4]+')-'+m[1]+'/'+m[3]+'('+m[5]+')');
   return dates.length===2?dates:[];
 };
+
+// A decorative date row must explicitly supply a weekday for every day.
+// The glyph used as the range separator is normalized only in this grammar.
+export const readDecoratedDaySequence = (referenceDate: string, raw: string): string[] => {
+  const value=normalizeForMatch(raw);
+  const m=value.match(/^(\d{1,2})\.\s*(\d{1,2})\s*(𓂃|\+)\s*(?:(\d{1,2})\.\s*)?(\d{1,2})\s+([日一二三四五六]{2,7})$/u);
+  if(!m) return [];
+  const dates=readRecentNoticeRange(referenceDate,m[1]+'/'+m[2]+'-'+(m[4]??m[1])+'/'+m[5]);
+  if(!dates.length||dates.length!==m[6].length||(m[3]==='+'&&dates.length!==2)) return [];
+  const weekdays=dates.map(date=>'日一二三四五六'[new Date(date).getUTCDay()]).join('');
+  return weekdays===m[6]?dates:[];
+};

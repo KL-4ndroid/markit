@@ -57,5 +57,8 @@ console.log('market text import V2 phase 4 expansion B totals: '+JSON.stringify(
   variantCases:corpus.cases.filter(f=>f.derivedFrom).length
 }));
 
-// New exact and forbidden-apply labels remain diagnostic until reviewed.
+// Repaired development labels: mandatory regression gate, not independent accuracy.
 assert.deepEqual(report.filter(item=>item.failures.some(f=>f.startsWith('parser:'))),[],'phase 4B parser errors');
+
+assert.deepEqual(report.filter(item=>item.unsafe.length>0),[],'phase 4B forbidden apply regressions');
+assert.deepEqual(report.filter(item=>item.failures.length>0),[],'phase 4B complete development regressions');

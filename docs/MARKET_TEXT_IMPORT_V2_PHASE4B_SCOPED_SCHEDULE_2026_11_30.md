@@ -1,0 +1,3 @@
+# Phase 4B — selected weeks, revised schedule and scoped event sections
+
+Baseline CI 46407624308: 150 prior cases pass, new 11/50 complete and 10/50 annotated unsafe. After ancillary notice safety, add checked attendance week recognition, corroborated hour revision, explicit 24-hour period prose, subject date schedule, bounded core section before check-in, decorative date sequence with all weekday checks; ambiguous meridiem never applied. Independent predicate/adapter diagnostic 42/42 using stub event constructors, not full parser/merge. All new 50 annotated regressions mandatory. No main, production, DB, permissions, sync or account-deletion changes. Full CI pending.
