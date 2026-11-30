@@ -1563,11 +1563,11 @@
       "family": "P5-C05",
       "kind": "decimal_dollar_amount_contrast",
       "referenceDate": "2026-11-30",
-      "inputText": "冬日手作市集\n活動日期：2026/12/05-2026/12/06\n活動地點：示範公園\n攤位費：NT$ 800",
+      "inputText": "冬日手作市集\n活動日期：2026/12/05-2026/12/06\n活動地點：示範公園\n攤位費：NT$ 850",
       "expected": {
         "eventCount": 1,
         "patch": {
-          "boothCost": 800
+          "boothCost": 850
         },
         "never": []
       },
