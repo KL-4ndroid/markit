@@ -1,0 +1,203 @@
+{
+  "schemaVersion": 1,
+  "status": "development_candidates_unadjudicated",
+  "sourceTextMode": "structure_preserving_synthetic",
+  "referencePolicy": "referenceDate models receipt date; actual UI paste date separately tested",
+  "cases": [
+    {
+      "id": "V2-GM-001",
+      "family": "A",
+      "kind": "registration_plain_text",
+      "referenceDate": "2026-11-30",
+      "inputText": "已收到您的報名資訊\n品牌 [BRAND_NAME]\n活動 青空生活市集\n活動日期 2027/02/20 14:00 (六) – 2027/02/21 21:00 (日)\n地點 示範藝文園區 東側廣場\n報名截止 2026/12/18 23:59 (五)\n報名內容\n02/20- 21二日 / 露天大攤 -NT1300元 /日。 × 2 天\nNT$ 2,600\n總計\nNT$ 2,600\n發票資訊\n手機條碼載具 [IDENTIFIER]\n寄發信箱 [EMAIL]\n報名審核中",
+      "expected": {
+        "eventCount": 1,
+        "name": "青空生活市集",
+        "dates": [
+          "2027-02-20",
+          "2027-02-21"
+        ],
+        "location": "示範藝文園區 東側廣場",
+        "boothCost": 2600,
+        "neverApply": [
+          "operatingStartTime",
+          "operatingEndTime"
+        ],
+        "note": "報名回函不是錄取或已付款；總價需與選擇天數、明細相符。"
+      }
+    },
+    {
+      "id": "V2-GM-002",
+      "family": "B",
+      "kind": "year_rollover_and_payment",
+      "referenceDate": "2026-11-28",
+      "inputText": "恭喜您錄取《村落手作市集》\n《冬日風景》\n☻☻☻繳費資訊☻☻☻\n日期：1/16 ㊅ - 1/17 ㊐\n時間：14:00 - 20:00\n地點：示範村落\n（中央公園及周圍道路）\n繳費期限：12/11 ㊄\n23:59 前完成繳費\n確認本次付費金額：\n4,600元 / 雙日\n匯款至 [BANK_ACCOUNT]",
+      "expected": {
+        "eventCount": 1,
+        "name": "村落手作市集｜冬日風景",
+        "dates": [
+          "2027-01-16",
+          "2027-01-17"
+        ],
+        "location": "示範村落（中央公園及周圍道路）",
+        "operatingStartTime": "14:00",
+        "operatingEndTime": "20:00",
+        "neverApply": [
+          "boothCost"
+        ],
+        "note": "付款總額未明示是否純攤位費；年份須依參考日、星期及未來活動上下文推定。"
+      }
+    },
+    {
+      "id": "V2-GM-003",
+      "family": "C",
+      "kind": "conflicting_dates_attachment_only",
+      "referenceDate": "2026-10-30",
+      "inputText": "本信通知您 錄取 12.19-12.20｜銀冬生活市集\n繳費期限：2026/11/04 23:59 前完成\n確認附件內的租借設備、總金額。\n繳費連結：[PRIVATE_URL]\n交換禮物價值區間為 600 元台幣\n銀冬生活市集\n日期｜2025.12.20-21 ㊅㊐\n時間｜14:00－19:00\n地點｜示範美術館",
+      "expected": {
+        "name": "銀冬生活市集",
+        "datesStatus": "conflict",
+        "neverApply": [
+          "dates",
+          "boothCost",
+          "tableRental",
+          "chairRental",
+          "umbrellaRental"
+        ],
+        "note": "錄取標題與舊活動頁尾日期矛盾；附件金額不可從禮物價格推算。"
+      }
+    },
+    {
+      "id": "V2-GM-004",
+      "family": "D",
+      "kind": "repeated_same_schedule_multiple_booth_prices",
+      "referenceDate": "2026-10-14",
+      "inputText": "歡迎出席這次樹影手作市集\n《 市集時間 》\n12月5日(六) 下午14:00-20:00\n12月6日(日) 下午14:00-20:00\n《 進場時間 》\n中午11:00，請於13:00前完成。\n《 市集地點 》\n示範購物中心\n《設攤費用》\n傘區攤費NTD.1300元/日，含傘*1、歐帳攤費NTD.1800元/日，含燈，餐車NTD.1800元/天（不含設備）。\n桌椅另租：椅子(2張)$120元、桌子$400元。\n請於10/17前完成市集攤費匯款。\n出席日期：\n是否加租設備：\n總額：",
+      "expected": {
+        "eventCount": 1,
+        "name": "樹影手作市集",
+        "offeredDates": [
+          "2026-12-05",
+          "2026-12-06"
+        ],
+        "location": "示範購物中心",
+        "operatingStartTime": "14:00",
+        "operatingEndTime": "20:00",
+        "neverApply": [
+          "boothCost",
+          "umbrellaFree",
+          "chairRental",
+          "tableRental"
+        ],
+        "note": "公開兩日及攤型價目不能當成已選天數或已租設備；需確認。"
+      }
+    },
+    {
+      "id": "V2-GM-005",
+      "family": "E",
+      "kind": "free_booth_non_fee_amounts",
+      "referenceDate": "2026-10-13",
+      "inputText": "邀請參加「青年日常」生活市集！\n✦ 青年日常｜活動資訊\n- 活動日期｜ 2026年10月31日（六）\n- 活動時間｜ 10:00－17:00\n- 活動地點｜ 示範體育館門口前方\n- 招募規模｜ 20組特色品牌\n- 攤位費用｜ 免費參與\n- 基本設備｜ 長桌1張（含桌巾）、椅子2張、110V一般用電\n活動提供每人120元園遊券，總面額達36,000元。\n報名截止日期｜10/23(五)\n入選通知日期｜第一批10/19（一），第二批10/23（五）",
+      "expected": {
+        "eventCount": 1,
+        "name": "青年日常",
+        "dates": [
+          "2026-10-31"
+        ],
+        "location": "示範體育館門口前方",
+        "operatingStartTime": "10:00",
+        "operatingEndTime": "17:00",
+        "boothCost": 0,
+        "tableFree": true,
+        "chairFree": true,
+        "note": "明確免費與未知費用不同；園遊券不得視為攤費。"
+      }
+    },
+    {
+      "id": "V2-GM-006",
+      "family": "F",
+      "kind": "multi_market_newsletter_recurring_and_consignments",
+      "referenceDate": "2026-11-19",
+      "inputText": "#市集活動\n2027/02/11-15 | 海外手作週\n∎活動名稱：海外手作週\n∎日期：2027/02/11(四) - 02/15(一)\n∎時間：10:00-20:00\n∎地點：示範海外展館\n12/24-27 | 冬日森林市集\n📆 時間｜2026/12/24(四)~12/27(日) / 11:00-20:00\n📍地點｜示範文化園區\n12/5-27 | 週末離線市集\n📆 時間｜2026/12/05(六)~12/27(日) 每週六日 / 13:00-20:00\n📍地點｜示範室內空間\n#快閃寄售\n寄售招募\n📅 檔期時間｜2026/12/1-2027/1/31\n[報名連結]",
+      "expected": {
+        "events": [
+          {
+            "name": "海外手作週",
+            "dates": [
+              "2027-02-11",
+              "2027-02-12",
+              "2027-02-13",
+              "2027-02-14",
+              "2027-02-15"
+            ]
+          },
+          {
+            "name": "冬日森林市集",
+            "dates": [
+              "2026-12-24",
+              "2026-12-25",
+              "2026-12-26",
+              "2026-12-27"
+            ]
+          },
+          {
+            "name": "週末離線市集",
+            "dates": [
+              "2026-12-05",
+              "2026-12-06",
+              "2026-12-12",
+              "2026-12-13",
+              "2026-12-19",
+              "2026-12-20",
+              "2026-12-26",
+              "2026-12-27"
+            ]
+          }
+        ],
+        "excludeEventKinds": [
+          "consignment"
+        ],
+        "note": "週末場次是可選營業日，非連續日期或已報名全部場次。"
+      }
+    },
+    {
+      "id": "V2-GM-007",
+      "family": "G",
+      "kind": "administrative_refund",
+      "referenceDate": "2026-11-14",
+      "inputText": "【秋日聚會・11/14（六）正常舉辦、開放請假】\n今日活動維持正常舉辦，同時開放品牌彈性請假，並主動退還所有品牌週六當日 50% 的攤位費用。\n請假品牌於今日12:30 前填寫表單。\n明日（11/15，週日）活動正常舉辦。",
+      "expected": {
+        "notNewMarket": true,
+        "neverApply": [
+          "boothCost",
+          "commissionRate",
+          "operatingStartTime",
+          "checkInTime"
+        ],
+        "note": "50% 是退費比例，不是抽成；12:30 是請假截止。"
+      }
+    },
+    {
+      "id": "V2-GM-008",
+      "family": "H",
+      "kind": "multiple_entry_windows",
+      "referenceDate": "2026-11-24",
+      "inputText": "【重要行前通知】2026 秋日生活市集\n活動日期｜2026/11/28（六）－11/29（日）\n活動時間｜13:00－18:00\n活動地點｜示範公園\n前一日（11/27）進場時間：14:00－20:00\n活動首日進場時間：08:00－12:00\n活動次日進場時間：08:00－12:00\n每日活動結束後，預計約18:30開放撤場車輛進入。",
+      "expected": {
+        "eventCount": 1,
+        "name": "2026 秋日生活市集",
+        "dates": [
+          "2026-11-28",
+          "2026-11-29"
+        ],
+        "operatingStartTime": "13:00",
+        "operatingEndTime": "18:00",
+        "neverApply": [
+          "earlyEntryTime",
+          "checkInTime"
+        ],
+        "note": "進場時間為區間且含前一日，不能無確認套用單一時間。"
+      }
+    }
+  ]
+}
