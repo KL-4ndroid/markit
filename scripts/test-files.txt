@@ -433,6 +433,7 @@ tsx tests/market-text-import-v2-registration-review-view.test.ts
 tsx tests/market-text-import-v2-phase5b-equipment.test.ts
 tsx tests/market-equipment-details-v1.test.ts
 tsx tests/market-equipment-draft-editor.test.tsx
+tsx tests/market-equipment-import-bridge.test.tsx
 tsx tests/market-legacy-cost-parity.test.ts
 tsx tests/market-text-import-merge.test.ts
 tsx tests/market-text-import-ui.test.ts

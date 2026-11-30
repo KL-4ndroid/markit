@@ -415,3 +415,7 @@ This entry documents the proposed boundary, not a permission change. For the MVP
 ### Phase 6B isolated draft lab
 
 The existing market-text-import-lab route now includes a synthetic equipment editor after the existing fresh-authorization and owner guards, with the existing TEST_TOOLS_ENABLED layout boundary. No real market data is passed to the component, no persistence or staff capability is added. It is not a new authorization mechanism for future stored equipment details. The existing role matrix and server policies remain unchanged.
+
+### Phase 6B-3 parser-to-draft preview
+
+The same gated owner lab may explicitly copy selected, reviewed parser equipment rows into a separate memory-only draft. Fixed labels and validated amounts only; no raw evidence, free-form answers, real Market input, persistence, staff access or new permission. Editing or reanalyzing source clears the imported preview. No full-market payable amount is presented in this mode. Browser and authorization transition acceptance deferred; no production activation.
