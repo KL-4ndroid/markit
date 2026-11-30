@@ -27,3 +27,9 @@ console.log('market text import V2 document classification and segmentation pass
 assert.equal(classify('手作主辦自動回覆信件 Re: 報名 4/6.7 春日市集\n這是主辦的自動回覆信件，我們已收到您的來信。'),'unconfirmed_acknowledgement');
 assert.equal(classify('春日市集 - 場次取消聲明\n確定取消。\n日後可享攤位費9折優惠。'),'closed_or_unselected');
 assert.equal(classify('【3/4-3/7 // 活動取消公告】\n本次活動取消。\n另有4/6-4/7招募資訊。'),'closed_or_unselected');
+
+assert.equal(classify('秋日市集｜行前說明會及食品安全課程通知信\n市集營業日期另依錄取信。\n日期：2025/09/24'),'administrative_only');
+assert.equal(classify('秋日市集行前通知\n活動日期：2025/10/03\n活動地點：示範公園\n現場有食品安全課程。'),'candidate_document');
+assert.equal(classify('[重要信件][詐騙手法提醒] 示範市集\n假招募宣稱11/15活動，請勿付款。'),'administrative_only');
+assert.equal(classify('秋日市集行前通知\n活動日期：2025/10/03\n請留意詐騙手法提醒。'),'candidate_document');
+assert.equal(classify('星球市集 匯款確認表單\n本表單僅供核對款項。'),'administrative_only');

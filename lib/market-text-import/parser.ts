@@ -1645,6 +1645,8 @@ const applyDocumentSafety = (context: ParserContext, drafts: EventDraft[]): void
   // Vendor-specific fees cannot be chosen when the document explicitly
   // delegates the actual stall type to an individual notice.
   const unconfirmedStall = rows.filter(r=>/實際(?:錄取)?攤型.{0,20}(?:個別通知|另行確認|確認單)/.test(r.value));
+  const missingFeeMapping = rows.filter(r=>/欄位對應.{0,20}遺失|金額欄位.{0,20}遺失/.test(r.value));
+  const attendanceExternal = rows.filter(r=>/實際參加週次依個別錄取通知|請依個別錄取場次參加/.test(r.value));
   const oneEvent = drafts.length === 1;
   for (const draft of drafts) {
     const event = draft.event;
@@ -1658,6 +1660,8 @@ const applyDocumentSafety = (context: ParserContext, drafts: EventDraft[]): void
         c.evidenceIds = [...new Set([...c.evidenceIds, ...ids])];
       }
     };
+    if (missingFeeMapping.length) block(['boothCost','deposit','tableRental','chairRental','umbrellaRental'],missingFeeMapping.map(r=>r.line),'payment_table_mapping_missing');
+    if (attendanceExternal.length) block(['dates','operatingStartTime','operatingEndTime','earlyEntryTime','checkInTime','boothCost'],attendanceExternal.map(r=>r.line),'attendance_dates_external');
     if (missingSelection.length) block(['dates','boothCost','deposit'], missingSelection.map(r=>r.line), 'attendance_selection_marks_missing');
     if (unconfirmedStall.length) block(['boothCost','tableRental','chairRental','umbrellaRental','tableFree','chairFree','umbrellaFree'], unconfirmedStall.map(r=>r.line), 'vendor_stall_type_unconfirmed');
     if (!hasSelected && oneEvent && (invitation.length || (visitorFree.length && menu.length >= 2) || headerOnlyAttendance)) {

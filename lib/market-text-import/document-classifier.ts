@@ -62,10 +62,33 @@ const isClosedOrUnselectedNotice = (context: SourceDocument): boolean => {
     /請自行確認名單內是否有自己的品牌/.test(joined)&&
     !/您已錄取|您已入選|您的品牌已錄取/.test(joined);
 };
+// Distinguish the purpose of a document from the words inside it.
+// A title AND matching body evidence are required, so a normal event
+// mentioning a training session or a fraud policy does not get rejected.
+const isAncillaryNotice = (context: SourceDocument): boolean => {
+  const rows=phase3Rows(context), title=rows[0]?.value??'';
+  const body=rows.slice(1).map(r=>r.value), joined=body.join('\n');
+  const explicitEvent=body.some(r=>/^(?:活動|市集)(?:日期|時間|地點)\s*[:|]/.test(r));
+  if (/行前說明會|食品安全課程/.test(title) &&
+      /(?:不是市集出攤日|市集營業日期另依錄取信|是否出席課程)/.test(joined) && !explicitEvent) return true;
+  if (/適用範圍調整通知/.test(title) && /藝文點數|文化幣/.test(title) &&
+      /適用範圍/.test(joined) && /不得用於|消費點/.test(joined)) return true;
+  if (/詐騙(?:手法)?提醒/.test(title) && /假招募|並未透過非官方/.test(joined) &&
+      /請勿付款|提高警覺/.test(joined)) return true;
+  if (/匯款確認表單/.test(title) && /僅供核對款項/.test(joined) && !explicitEvent) return true;
+  if (/進撤場.{0,12}提醒/.test(title) && /活動日期與營業時間請依原錄取通知/.test(joined) && !explicitEvent) return true;
+  if (/垃圾清理公告/.test(title) && /分類垃圾|收垃圾/.test(joined) && !explicitEvent) return true;
+  if (/進出車輛與證件提醒/.test(title) && /攤商證|車輛/.test(joined) && !explicitEvent) return true;
+  if (/配置圖.*出攤須知/.test(title) && /實際錄取週次與營業時間見附件/.test(joined) && !explicitEvent) return true;
+  if (/過夜寄物/.test(title) && /僅為倉儲服務補充/.test(joined) && /參展場次不變/.test(joined)) return true;
+  return false;
+};
+
 export type DocumentDisposition = 'reject' | 'administrative_only' | 'unconfirmed_acknowledgement' | 'closed_or_unselected' | 'candidate_document';
 
 export const classifyDocument = (inputText: string, context: SourceDocument): DocumentDisposition => {
   if (isRejectInput(inputText)) return 'reject';
+  if (isAncillaryNotice(context)) return 'administrative_only';
   if (isAdministrativeOnlyNotice(context)) return 'administrative_only';
   if (isUnconfirmedAcknowledgement(context)) return 'unconfirmed_acknowledgement';
   if (isClosedOrUnselectedNotice(context)) return 'closed_or_unselected';
