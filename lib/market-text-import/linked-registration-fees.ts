@@ -71,6 +71,8 @@ export const linkRegistrationFees=(inputText:string,selectedDays?:number):Linked
     if(fee) feeRows.push(fee); else unknownRows=true;
   }
   const fees:LinkedRegistrationFee[]=[];
+  const stallConflict=selection.conflicts.includes('stall_type');
+  const stallEvidence=selection.selections.filter(s=>s.item==='stall_type').flatMap(s=>s.evidence);
   for(const item of new Set(feeRows.map(r=>r.item))){
     const matches=feeRows.filter(r=>r.item===item);
     const chosen=selection.selections.filter(r=>r.item===item);
@@ -78,6 +80,9 @@ export const linkRegistrationFees=(inputText:string,selectedDays?:number):Linked
     const field=fields[item];
     const review=(reason:string):LinkedRegistrationFee=>({item,field,state:'review',reason,evidence});
     if(selection.status!=='confirmed'||selection.missingMarks){fees.push(review('attendance_or_marks_unconfirmed'));continue;}
+    if(stallConflict&&(item==='booth'||item==='deposit')){
+      fees.push({...review('stall_type_conflict'),evidence:[...new Map([...evidence,...stallEvidence].map(l=>[l.index,l])).values()]});continue;
+    }
     if(matches.length!==1||selection.conflicts.includes(item as RegistrationItem)){fees.push(review('duplicate_or_conflicting_item'));continue;}
     if(item!=='booth'&&item!=='deposit'&&(!chosen.length||chosen.some(r=>r.state!=='selected'))){fees.push(review('equipment_not_selected'));continue;}
     const result=readSelectedFee(matches[0].raw,selectedDays);

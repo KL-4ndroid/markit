@@ -29,3 +29,11 @@ assert.equal(inspect(head+ledger.replace('桌子租借費：NT$ 200/張/場 × 1
 assert.equal(inspect(head+ledger.replace('桌子租借費：','桌子：').replace('椅子租借費：','椅子：')).totalStatus,'matched');
 assert.equal(inspect(head.replace('☑ 租借桌子1張\n','')+ledger.replace('桌子租借費：','桌子：')).fees.find(f=>f.item==='table')?.reason,'equipment_not_selected');
 console.log('market text import V2 linked registration fees passed');
+
+const conflictingStall=inspect(head.replace('攤型：一般傘攤','攤型：小攤\n攤型：大攤')+ledger);
+assert.equal(conflictingStall.totalStatus,'review');
+assert.equal(conflictingStall.fees.find(f=>f.item==='booth')?.reason,'stall_type_conflict');
+assert.equal(conflictingStall.fees.find(f=>f.item==='deposit')?.reason,'stall_type_conflict');
+assert.ok(conflictingStall.fees.every(f=>f.state==='review'));
+assert.ok(conflictingStall.fees.find(f=>f.item==='booth')?.evidence.some(l=>l.text==='攤型：大攤'));
+assert.equal(inspect(head.replace('攤型：一般傘攤','攤型：小攤\n攤型：小攤')+ledger).totalStatus,'matched');

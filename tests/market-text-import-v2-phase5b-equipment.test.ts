@@ -66,6 +66,9 @@ const report=cases.map(f=>{
 });
 console.log('market text import V2 phase 5B equipment development baseline: '+JSON.stringify(report));
 console.log('market text import V2 phase 5B equipment totals: '+JSON.stringify({total:report.length,fullPass:report.filter(r=>!r.failures.length).length,unsafeCases:report.filter(r=>r.unsafe.length).length,roots:cases.filter(f=>!f.derivedFrom).length,variants:cases.filter(f=>f.derivedFrom).length}));
-// Mandatory structural, evidence and draft state invariants above. New labels
-// are diagnostic until reviewed; all existing 300-case gates remain unchanged.
+// All 40 development expectations are mandatory after the stall conflict fix.
+// The earlier 300-case gates remain unchanged.
 assert.deepEqual(report.filter(r=>r.failures.some(f=>f.startsWith('parser:'))),[],'phase 5B parser errors');
+
+assert.deepEqual(report.filter(r=>r.unsafe.length),[],'phase 5B forbidden apply regressions');
+assert.deepEqual(report.filter(r=>r.failures.length),[],'phase 5B complete development regressions');

@@ -52,3 +52,11 @@ const blocked=buildMarketTextImportPatch(conflict,conflict.candidates.map(c=>({c
 assert.equal(blocked.formData.tableRental,undefined);
 assert.equal(blocked.equipmentFree.tableFree,undefined);
 console.log('market text import V2 selected equipment form integration passed');
+
+const stallConflict=inspect(head.replace('訂單明細','攤型：小攤\n攤型：大攤\n訂單明細')+ledger);
+assert.equal(stallConflict.patch.formData.boothCost,undefined);
+assert.equal(stallConflict.patch.formData.deposit,undefined);
+assert.ok(stallConflict.event.candidates.every(c=>c.field!=='boothCost'||c.applyPolicy==='never'));
+const noLedger=inspect(head.split('報名內容')[0]+'已確認攤位費：NT$ 1600\n報名內容\n攤型：小攤\n攤型：大攤');
+assert.equal(noLedger.patch.formData.boothCost,undefined);
+assert.ok(noLedger.event.candidates.every(c=>c.field!=='boothCost'||c.applyPolicy==='never'));

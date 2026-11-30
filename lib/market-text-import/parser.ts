@@ -2382,7 +2382,8 @@ const applySelectedRegistration = (context: ParserContext, drafts: EventDraft[])
   const dateValue=dateCandidates.length===1?dateCandidates[0].value:null;
   const dates=dateValue&&typeof dateValue==='object'&&'kind' in dateValue&&dateValue.kind==='selected_dates'&&'dates' in dateValue&&Array.isArray(dateValue.dates)&&dateValue.dates.every((date):date is string=>typeof date==='string'&&isValidDateKey(date))?dateValue.dates:undefined;
   const ledger=linkRegistrationFees(context.inputText,dates?.length);
-  if(!ledger.hasLedger&&!hasSupportedSelection) return;
+  const stallConflict=review.conflicts.includes('stall_type');
+  if(!ledger.hasLedger&&!hasSupportedSelection&&!stallConflict) return;
   const supported=[['table','tableRental','tableFree'],['chair','chairRental','chairFree'],['umbrella','umbrellaRental','umbrellaFree']] as const;
   const moneyFields:MarketFormField[]=['boothCost','deposit','tableRental','chairRental','umbrellaRental'];
   const block=(event:ParsedMarketEvent,fields:readonly MarketFormField[],ids:string[],reason:string)=>{
@@ -2398,6 +2399,10 @@ const applySelectedRegistration = (context: ParserContext, drafts: EventDraft[])
     && !/確定取消|已取消活動|取消錄取|尚待審核|確定延期/.test(normalizeForMatch(context.inputText));
   for(const {event} of drafts){
     if(ledger.hasLedger)block(event,moneyFields,ids,'selected_ledger_supersedes_generic_fee');
+    if(stallConflict){
+      const stallIds=review.selections.filter(s=>s.item==='stall_type').flatMap(s=>s.evidence.map(l=>addEvidence(context,l)));
+      block(event,['boothCost','deposit'],stallIds,'stall_type_conflict');
+    }
     for(const [item,rental,free] of supported){
       const choices=review.selections.filter(s=>s.item===item);
       if(choices.length||ledger.fees.some(f=>f.item===item))block(event,[rental,free],ids,'selected_equipment_supersedes_generic');
