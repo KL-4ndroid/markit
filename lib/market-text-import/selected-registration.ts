@@ -20,6 +20,7 @@ export interface RegistrationSelectionReview {
 
 const ITEM = '(?:桌布|會議長桌|長桌|桌子|桌|折疊椅|塑膠椅|椅子|椅|遮陽傘|陽傘|傘|帳篷|歐帳|電力|用電|插座|照明|燈具|攤位類型|攤型|便當)';
 const itemFor = (label: string): RegistrationItem => {
+  if (/^(?:攤位類型|攤型)/.test(label)) return 'stall_type';
   if (/桌布/.test(label)) return 'tablecloth';
   if (/桌/.test(label)) return 'table';
   if (/椅/.test(label)) return 'chair';
@@ -27,15 +28,14 @@ const itemFor = (label: string): RegistrationItem => {
   if (/帳篷|歐帳/.test(label)) return 'tent';
   if (/電力|用電|插座/.test(label)) return 'power';
   if (/照明|燈具/.test(label)) return 'lighting';
-  if (/攤位類型|攤型/.test(label)) return 'stall_type';
   return 'other';
 };
-const startsSection = (value: string): boolean =>
+export const startsSection = (value: string): boolean =>
   /^(?:#{1,6}\s*)?(?:報名內容|報名選項|已選報名項目|設備租借選項|設備租借明細|加購明細|已選設備|訂單明細)\s*[:|]?$/.test(value);
-const endsSection = (value: string): boolean =>
+export const endsSection = (value: string): boolean =>
   /^(?:#{1,6}\s*)?(?:發票資訊|付款資訊|匯款資訊|聯絡資訊|個人資料|品牌資料|活動資訊|市集資訊|注意事項|隱私聲明|招募資訊|公開價目表|總計|應繳總額)(?:\s*[:|].*)?$/.test(value)
   || /^#{1,6}\s/.test(value);
-const quoteBoundary = (value: string): boolean =>
+export const quoteBoundary = (value: string): boolean =>
   /^(?:[-=]+\s*(?:以下為原信|原始通知|原信)\s*[-=]+|[-=]+\s*Forwarded message\s*[-=]+)$/i.test(value);
 
 const readState = (value: string): SelectionState => {
