@@ -1,0 +1,3 @@
+# V2 Phase 2 P0 — document safety
+
+Baseline CI 46364571141: 4/39 complete, 12/39 unsafe under annotated development expectations. This slice adds administrative-only classification, ROC explicit date validation with per-date hours, and a document-level safety pass for offered attendance, category-dependent deposits, published price menus and conflicting operating hours. Original evidence unchanged. All specified forbidden apply policies in the 39-case development corpus are now a hard gate. Isolated type-stripped JS diagnostics are not CI or holdout results. Full CI and existing historical Gold/holdout regression required; account-deletion baseline failure remains untouched. No production, main, schema or private mail changes.

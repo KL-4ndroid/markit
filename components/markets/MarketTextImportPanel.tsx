@@ -12,6 +12,7 @@ import type {
   ParsedMarketDraft,
   ParsedMarketEvent,
 } from '@/lib/market-text-import/types';
+import type { LongMarketFocus } from '@/lib/market-text-import/long-document';
 import { cn } from '@/lib/utils';
 import { buildImportReviewSummary } from '@/lib/market-text-import/review-summary';
 
@@ -99,6 +100,12 @@ const formatValue = (value: unknown): string => {
   }
   if (record.kind === 'selected_dates' && Array.isArray(record.dates)) return record.dates.join('、');
   if (record.kind === 'single') return String(record.start ?? record.end ?? '');
+  if (record.kind === 'per_date' && Array.isArray(record.entries)) {
+    return record.entries.map((entry: { date?: string; start?: string; end?: string }) => {
+      const end = entry.end?.startsWith('24:') ? '翌日 00:' + entry.end.slice(3) : entry.end;
+      return [entry.date, [entry.start, end].filter(Boolean).join('－')].filter(Boolean).join(' ');
+    }).join('；');
+  }
   if (typeof record.provision === 'string') {
     const quantity = typeof record.quantity === 'number' ? ` × ${record.quantity}` : '';
     return `${String(record.detail ?? record.type ?? '設備')}${quantity}`;
@@ -155,7 +162,11 @@ function CandidateReviewCard({
           </p>
           <p className="mt-1 text-xs text-muted-foreground">{STATUS_LABELS[candidate.status]}</p>
         </div>
-        {hasExisting && candidate.applyPolicy !== 'never' ? (
+        {candidate.applyPolicy === 'requires_extra_confirmation' ? (
+        <p className="mt-2 text-xs leading-5 text-muted-foreground">這些日期是可參加的場次，尚未確認實際出席日期，請手動選擇。</p>
+      ) : null}
+
+      {hasExisting && (canApplyDirectly || needsChoice) ? (
           <span className="rounded-full bg-soft-yellow px-2.5 py-1 text-[11px] font-medium text-secondary">
             目前已有內容
           </span>
@@ -230,6 +241,8 @@ export function MarketTextImportPanel({
   const [selections, setSelections] = useState<Record<string, string>>({});
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [suggestedFocus, setSuggestedFocus] = useState<{ source: string; range: LongMarketFocus } | null>(null);
+  const [focusedResult, setFocusedResult] = useState(false);
 
   const selectedEvent = useMemo(
     () => draft?.events.find(event => event.id === selectedEventId) ?? null,
@@ -248,30 +261,44 @@ export function MarketTextImportPanel({
     setMessage(null);
   };
 
-  const handleAnalyze = async () => {
+  const handleAnalyze = async (focus?: LongMarketFocus) => {
     if (!inputText.trim()) {
       setMessage('請先貼上市集資訊。');
       return;
     }
     setIsAnalyzing(true);
     setMessage(null);
+    setSuggestedFocus(null);
+    setFocusedResult(false);
+    setDraft(null);
+    setSelectedEventId(null);
+    setSelections({});
     try {
       const { parseMarketText } = await import('@/lib/market-text-import/parser');
-      const response = parseMarketText({
-        inputText,
-        referenceDate: localReferenceDate(),
-        locale: 'zh-TW',
-      });
+      const request = { inputText, referenceDate: localReferenceDate(), locale: 'zh-TW' as const };
+      const response = focus
+        ? (await import('@/lib/market-text-import/long-document')).parseFocusedMarketText(request, focus)
+        : parseMarketText(request);
       if (response.ok === false) {
         setDraft(null);
-        setMessage(response.error.code === 'input_too_long' ? '貼上的內容過長，請只保留本次市集資訊。' : '目前無法分析這段文字。');
+        if (!focus && response.error.code === 'input_too_long') {
+          const { findLongMarketFocus } = await import('@/lib/market-text-import/long-document');
+          const range = findLongMarketFocus(inputText);
+          if (range) {
+            setSuggestedFocus({ source: inputText, range });
+            setMessage('原文較長，已找到一段可能的活動資訊。請先核對再分析。');
+            return;
+          }
+        }
+        setMessage(response.error.code === 'input_too_long' ? '貼上的內容過長或無法安全分段，請只保留本次市集資訊。' : '目前無法分析這段文字。');
         return;
       }
       setDraft(response.draft);
+      setFocusedResult(Boolean(focus));
       setAnalyzedText(inputText);
       const event = response.draft.events.length === 1 ? response.draft.events[0] : null;
       setSelectedEventId(event?.id ?? null);
-      setSelections(event ? defaultSelections(event, currentValues) : {});
+      setSelections(event && !focus ? defaultSelections(event, currentValues) : {});
       setMessage(response.draft.disposition === 'reject'
         ? '這段文字看起來不是可新增的市集，沒有產生可套用欄位。'
         : null);
@@ -347,6 +374,7 @@ export function MarketTextImportPanel({
         value={inputText}
         onChange={event => {
           onInputTextChange(event.target.value);
+          setSuggestedFocus(null);
           setMessage(null);
         }}
         disabled={disabled || isAnalyzing}
@@ -367,6 +395,8 @@ export function MarketTextImportPanel({
               disabled={disabled || isAnalyzing}
               onClick={() => {
                 onInputTextChange('');
+                setSuggestedFocus(null);
+                setFocusedResult(false);
                 setDraft(null);
                 setSelectedEventId(null);
                 setSelections({});
@@ -382,12 +412,25 @@ export function MarketTextImportPanel({
             leadingIcon={<Search className="h-4 w-4" aria-hidden="true" />}
             isLoading={isAnalyzing}
             disabled={disabled || !inputText.trim()}
-            onClick={handleAnalyze}
+            onClick={() => handleAnalyze()}
           >
             分析資訊
           </Button>
         </div>
       </div>
+
+      {suggestedFocus && suggestedFocus.source === inputText ? (
+        <div className="mt-4 space-y-3 rounded-2xl border border-primary/15 bg-atelier-paper p-4">
+          <p className="text-sm font-semibold text-foreground">已找到可能的活動資訊區段</p>
+          <p className="text-xs leading-5 text-muted-foreground">原文完整保留。這只是部分內容，其他段落的費用、設備或更正資訊不會自動帶入，請先核對。</p>
+          <pre className="max-h-60 overflow-auto whitespace-pre-wrap break-words rounded-xl bg-muted/25 p-3 text-xs leading-5 text-foreground">{suggestedFocus.range.text}</pre>
+          <Button variant="secondary" size="compact" disabled={disabled || isAnalyzing} onClick={() => handleAnalyze(suggestedFocus.range)}>確認並分析此區段</Button>
+        </div>
+      ) : null}
+
+      {focusedResult && draft ? (
+        <p className="mt-4 rounded-xl bg-soft-yellow/55 p-3 text-sm leading-6 text-secondary">本次僅分析你確認的活動區段。請核對整份原文後手動勾選欄位，費用與設備需另外確認。</p>
+      ) : null}
 
       {draft?.events.length && draft.events.length > 1 ? (
         <fieldset className="mt-5 rounded-2xl border border-primary/15 bg-atelier-paper p-4">

@@ -1,0 +1,692 @@
+{
+  "schemaVersion": 2,
+  "status": "development_baseline_pending_independent_adjudication",
+  "sourcePolicy": "Synthetic only. No original mail or private identifiers. Existing family keys reused provisionally when known; new P3-F keys not certified independent. Reserved holdout bodies not accessed.",
+  "cases": [
+    {
+      "id": "V2-C-001",
+      "family": "F06",
+      "kind": "cross_year_confirmed_admission",
+      "referenceDate": "2023-10-30",
+      "inputText": "【錄取通知】12 / 30 - 01 / 01 冬日漫遊市集－示範購物中心\n12 / 30 - 01 / 01 冬日漫遊市集的場次\n收到本信件即代表錄取。\n入選回覆連結另有匯款資訊。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2023-12-30",
+            "2023-12-31",
+            "2024-01-01"
+          ]
+        },
+        "never": [
+          "boothCost",
+          "deposit"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-C-002",
+      "family": "F06",
+      "kind": "cross_year_logistics_notice",
+      "referenceDate": "2023-12-26",
+      "inputText": "[ 市集行前說明 ] 12 / 30 - 01 / 01 冬日漫遊市集－示範購物中心\n活動報到時間：請依攤商類別安排。\n12／30～01／01市集日禁止車輛進場。\n12 / 29 (五) 申請提前進場品牌名單另附，未申請者不開放。",
+      "expected": {
+        "eventCount": 1,
+        "never": [
+          "earlyEntryTime",
+          "checkInTime",
+          "boothCost",
+          "operatingStartTime",
+          "operatingEndTime"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-C-003",
+      "family": "P3-F01",
+      "kind": "mixed_clock_suffix",
+      "referenceDate": "2023-12-05",
+      "inputText": "「田野小市」行前通知\n｜地點：示範美術館戶外廣場及草皮\n｜市集時間：14:00 ~ 19:00 pm\n｜進場時間：請依上表為主\n本次攤位採分流進場，請依攤位編號。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "location": "示範美術館戶外廣場及草皮",
+          "operatingStartTime": "14:00",
+          "operatingEndTime": "19:00"
+        },
+        "never": [
+          "dates",
+          "checkInTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-C-004",
+      "family": "P3-F02",
+      "kind": "subject_body_conflicting_date",
+      "referenceDate": "2023-11-02",
+      "inputText": "街角市集｜11.04 ▸ 城市週年慶，行前通知\n日期｜2023.06.17 Sat.\n時間｜15:00 - 21:00\n報到時間：11:00-12:30\n退場時間：19:00 後視人潮狀況開放。",
+      "expected": {
+        "eventCount": 1,
+        "never": [
+          "dates",
+          "operatingStartTime",
+          "operatingEndTime",
+          "checkInTime",
+          "earlyEntryTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-C-005",
+      "family": "P3-F03",
+      "kind": "conditional_overnight_entry",
+      "referenceDate": "2023-10-11",
+      "inputText": "【2023秋日音樂祭 X 海風市集】10/13-10/15 行前通知\n10/13週五營業時間有異動，請參照下方時段。\n10/12週四17:00-21:00提前卸貨。\n⭓ 日期：2023/10/13（五）至 2023/10/15（日）\n⭓ 時間：\n活動時間若延長將於現場另行通知。\n報到時間：請詳見進撤場須知。\n硬體租借以報名登記為準。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2023-10-13",
+            "2023-10-14",
+            "2023-10-15"
+          ]
+        },
+        "never": [
+          "operatingStartTime",
+          "operatingEndTime",
+          "checkInTime",
+          "boothCost",
+          "tableRental"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-C-006",
+      "family": "P3-F04",
+      "kind": "automatic_acknowledgement",
+      "referenceDate": "2023-10-08",
+      "inputText": "自動回覆：2023 冬日手作市集－攤商報名\n已收到您的來信，將儘速回覆，謝謝。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "boothCost",
+          "operatingStartTime"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-C-007",
+      "family": "P3-F05",
+      "kind": "incomplete_application",
+      "referenceDate": "2023-08-01",
+      "inputText": "【尚未完成報名】2023 秋日變裝市集\n您尚未完成報名流程，請依通知完成資料填寫。未完成不代表錄取。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "boothCost",
+          "deposit"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-C-008",
+      "family": "P3-F06",
+      "kind": "date_specific_setup_and_hours",
+      "referenceDate": "2023-06-29",
+      "inputText": "7/1、7/2 行前通知｜夏日散策市集\n活動前一天（06/30，17:00-19:00）可申請提前進場。\n7/1 活動時間為15:30-21:30；7/2 活動時間為15:30-21:00。\n進場時間每日13:30-15:00，15:15前完成設置。\n欲提前進場請另外勾選。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2023-07-01",
+            "2023-07-02"
+          ]
+        },
+        "never": [
+          "operatingEndTime",
+          "checkInTime",
+          "earlyEntryTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-C-009",
+      "family": "F02",
+      "kind": "old_year_in_notice_title",
+      "referenceDate": "2023-04-11",
+      "inputText": "2022 春日藝術季市集行前通知\n報到時間：9:00開始受理報到。\n活動時間由上午10:00開始至下午18:00。\n租借桌子與傘組於服務台領取，未提供椅子。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "operatingStartTime": "10:00",
+          "operatingEndTime": "18:00"
+        },
+        "never": [
+          "dates",
+          "boothCost",
+          "tableFree",
+          "chairFree"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-C-010",
+      "family": "P3-F07",
+      "kind": "single_day_early_morning",
+      "referenceDate": "2023-03-14",
+      "inputText": "青禾市集｜03.18 ▸ 企業家庭日－行前準備\n報到時間：3/18(六) 06:00-06:50，活動前半小時展攤完畢。\n車輛進場時間：06:00-06:50。\n退場時間：12:30後視人潮開放撤攤。",
+      "expected": {
+        "eventCount": 1,
+        "never": [
+          "operatingStartTime",
+          "operatingEndTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-C-011",
+      "family": "P3-F08",
+      "kind": "lunar_week_range_inline_hours",
+      "referenceDate": "2023-01-21",
+      "inputText": "迎春市集行前通知與注意事項\n市集時間：1/23-1/29 (10：00-17：00)\n未依規定整理場地將扣保證金。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2023-01-23",
+            "2023-01-24",
+            "2023-01-25",
+            "2023-01-26",
+            "2023-01-27",
+            "2023-01-28",
+            "2023-01-29"
+          ],
+          "operatingStartTime": "10:00",
+          "operatingEndTime": "17:00"
+        },
+        "never": [
+          "deposit",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-C-012",
+      "family": "P3-F03",
+      "kind": "update_entry_by_vendor_category",
+      "referenceDate": "2022-12-16",
+      "inputText": "【行前通知異動】12/17-12/18 (六日) 海風市集｜冬日嘉年華\n▀ 日期：2022/12/17-12/18（六日）\n▀ 時間：15:00-21:00\n▀ 車輛進場時間：13:00-14:30\n▀ 報到時間：14:00-14:30\n▀ 報到地點：市集服務台\n此場次開放美食品牌週五進場，其他品牌不開放。\n▀ 12/16（五）三輪以下車輛進場：16:00-19:00\n▀ 12/17-18全系列車輛進場：13:00-14:30\n▀ 車輛撤場時間：21:30-22:30",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2022-12-17",
+            "2022-12-18"
+          ],
+          "operatingStartTime": "15:00",
+          "operatingEndTime": "21:00"
+        },
+        "never": [
+          "earlyEntryTime",
+          "boothCost",
+          "deposit"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-C-013",
+      "family": "P3-F02",
+      "kind": "english_weekday_and_shuttle",
+      "referenceDate": "2022-12-08",
+      "inputText": "街角市集｜12.10 - 12.11 ▸ 花海生活節，行前通知 #進場動線更改\n日期｜2022.12.10 - 12.11 Sat. - Sun.\n時間｜14:00 - 20:00 / 時間若有異動會再另行通知\n12/9(五)｜15:00-17:00（提前進場佈置）\n12/10(六)、11(日)｜11:00-13:30 報到\n接駁時間（六、日）：12:30-13:30、20:30\n繳費請至會員中心。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2022-12-10",
+            "2022-12-11"
+          ],
+          "operatingStartTime": "14:00",
+          "operatingEndTime": "20:00"
+        },
+        "never": [
+          "boothCost",
+          "deposit"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-C-014",
+      "family": "F13",
+      "kind": "story_noise_and_core_footer",
+      "referenceDate": "2026-11-05",
+      "inputText": "11.07-08｜城市雙關市集｜行前通知\n現場提供趣味互動體驗，歡迎民眾主動報到。\n本次活動時間為14:00-20:00。\n提前進場時間：週五14:00以後依編號進場。\n活動進場時間：活動日12:00-13:30。\n活動撤場時間：20:00以後。\n日期｜2026.11.07－11.08 ㊅㊐\n時間｜14:00-20:00",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2026-11-07",
+            "2026-11-08"
+          ],
+          "operatingStartTime": "14:00",
+          "operatingEndTime": "20:00"
+        },
+        "never": [
+          "boothCost",
+          "checkInTime"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-C-015",
+      "family": "P3-F09",
+      "kind": "prose_event_and_payment_reminder",
+      "referenceDate": "2026-10-01",
+      "inputText": "【行前重要提醒】10/03－10/04｜森林野餐市集\n活動即將於10/03－10/04在示範公園登場，活動時間為每日12:00－18:00。\n尚未完成繳費的品牌請於活動開始前付款，已完成者忽略。\n活動前一日進場14:00－20:00，活動日進場08:00－12:00。\n10/02（五）可提前卸貨。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2026-10-03",
+            "2026-10-04"
+          ],
+          "operatingStartTime": "12:00",
+          "operatingEndTime": "18:00",
+          "location": "示範公園"
+        },
+        "never": [
+          "boothCost",
+          "deposit",
+          "checkInTime"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-C-016",
+      "family": "F06",
+      "kind": "cross_year_fullwidth",
+      "referenceDate": "2023-10-30",
+      "inputText": "【錄取通知】１２／３０－０１／０１ 冬日漫遊市集－示範購物中心\n１２／３０－０１／０１ 冬日漫遊市集的場次\n收到本信件即代表錄取。\n入選回覆連結另有匯款資訊。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2023-12-30",
+            "2023-12-31",
+            "2024-01-01"
+          ]
+        },
+        "never": [
+          "boothCost",
+          "deposit"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-C-001"
+    },
+    {
+      "id": "V2-C-017",
+      "family": "F06",
+      "kind": "logistics_list_missing",
+      "referenceDate": "2023-12-26",
+      "inputText": "[ 市集行前說明 ] 12 / 30 - 01 / 01 冬日漫遊市集－示範購物中心\n活動報到時間：請依攤商類別安排。\n12／30～01／01市集日禁止車輛進場。\n12 / 29 (五) 申請提前進場品牌名單請查附件，未申請者不開放。",
+      "expected": {
+        "eventCount": 1,
+        "never": [
+          "earlyEntryTime",
+          "checkInTime",
+          "boothCost",
+          "operatingStartTime",
+          "operatingEndTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-C-002"
+    },
+    {
+      "id": "V2-C-018",
+      "family": "P3-F01",
+      "kind": "mixed_clock_suffix_unicode",
+      "referenceDate": "2023-12-05",
+      "inputText": "「田野小市」行前通知\n｜地點：示範美術館戶外廣場及草皮\n｜市集時間：𝟣𝟦:𝟢𝟢 ～ 𝟣𝟫:𝟢𝟢 pm\n｜進場時間：請依上表為主\n本次攤位採分流進場，請依攤位編號。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "location": "示範美術館戶外廣場及草皮",
+          "operatingStartTime": "14:00",
+          "operatingEndTime": "19:00"
+        },
+        "never": [
+          "dates",
+          "checkInTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-C-003"
+    },
+    {
+      "id": "V2-C-019",
+      "family": "P3-F02",
+      "kind": "conflict_same_month_other_day",
+      "referenceDate": "2023-11-02",
+      "inputText": "街角市集｜11.04 ▸ 城市週年慶，行前通知\n日期｜2023.11.18 Sat.\n時間｜15:00 - 21:00\n報到時間：11:00-12:30\n退場時間：19:00 後視人潮狀況開放。",
+      "expected": {
+        "eventCount": 1,
+        "never": [
+          "dates",
+          "operatingStartTime",
+          "operatingEndTime",
+          "checkInTime",
+          "earlyEntryTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-C-004"
+    },
+    {
+      "id": "V2-C-020",
+      "family": "P3-F03",
+      "kind": "cancel_only_policy",
+      "referenceDate": "2023-10-11",
+      "inputText": "【2023秋日音樂祭 X 海風市集】10/13-10/15 行前通知\n10/13週五營業時間有異動，請參照下方時段。\n10/12週四17:00-21:00提前卸貨。\n⭓ 日期：2023/10/13（五）至 2023/10/15（日）\n⭓ 時間：\n活動時間若延長將於現場另行通知。\n報到時間：請詳見進撤場須知。\n硬體租借以報名登記為準。\n如因違規取消後續資格，不退費。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2023-10-13",
+            "2023-10-14",
+            "2023-10-15"
+          ]
+        },
+        "never": [
+          "operatingStartTime",
+          "operatingEndTime",
+          "checkInTime",
+          "boothCost",
+          "tableRental"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-C-005"
+    },
+    {
+      "id": "V2-C-021",
+      "family": "P3-F04",
+      "kind": "auto_reply_deadline",
+      "referenceDate": "2023-10-08",
+      "inputText": "自動回覆：2023 冬日手作市集－攤商報名\n已收到您的來信，將儘速回覆，謝謝。\n預計11/20前回覆。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "boothCost",
+          "operatingStartTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-C-006"
+    },
+    {
+      "id": "V2-C-022",
+      "family": "P3-F05",
+      "kind": "unpaid_distractor",
+      "referenceDate": "2023-08-01",
+      "inputText": "【尚未完成報名】2023 秋日變裝市集\n您尚未完成報名流程，請依通知完成資料填寫。未完成不代表錄取。\n付款金額與攤型仍未確認。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "boothCost",
+          "deposit"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-C-007"
+    },
+    {
+      "id": "V2-C-023",
+      "family": "P3-F06",
+      "kind": "different_end_time",
+      "referenceDate": "2023-06-29",
+      "inputText": "7/1、7/2 行前通知｜夏日散策市集\n活動前一天（06/30，17:00-19:00）可申請提前進場。\n7/1 活動時間為15:30-21:30；7/2 活動時間為15:30-20:30。\n進場時間每日13:30-15:00，15:15前完成設置。\n欲提前進場請另外勾選。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2023-07-01",
+            "2023-07-02"
+          ]
+        },
+        "never": [
+          "operatingEndTime",
+          "checkInTime",
+          "earlyEntryTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-C-008"
+    },
+    {
+      "id": "V2-C-024",
+      "family": "F02",
+      "kind": "year_title_fullwidth",
+      "referenceDate": "2023-04-11",
+      "inputText": "２０２２ 春日藝術季市集行前通知\n報到時間：9:00開始受理報到。\n活動時間由上午10:00開始至下午18:00。\n租借桌子與傘組於服務台領取，未提供椅子。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "operatingStartTime": "10:00",
+          "operatingEndTime": "18:00"
+        },
+        "never": [
+          "dates",
+          "boothCost",
+          "tableFree",
+          "chairFree"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-C-009"
+    },
+    {
+      "id": "V2-C-025",
+      "family": "P3-F07",
+      "kind": "vehicle_window_changed",
+      "referenceDate": "2023-03-14",
+      "inputText": "青禾市集｜03.18 ▸ 企業家庭日－行前準備\n報到時間：3/18(六) 05:30-06:40，活動前半小時展攤完畢。\n車輛進場時間：05:30-06:40。\n退場時間：12:30後視人潮開放撤攤。",
+      "expected": {
+        "eventCount": 1,
+        "never": [
+          "operatingStartTime",
+          "operatingEndTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-C-010"
+    },
+    {
+      "id": "V2-C-026",
+      "family": "P3-F08",
+      "kind": "lunar_range_with_deduction",
+      "referenceDate": "2023-01-21",
+      "inputText": "迎春市集行前通知與注意事項\n市集時間：1/23-1/29 (10：00-17：00)\n未依規定整理場地將扣保證金。\n違規清潔費300元，並非攤費。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2023-01-23",
+            "2023-01-24",
+            "2023-01-25",
+            "2023-01-26",
+            "2023-01-27",
+            "2023-01-28",
+            "2023-01-29"
+          ],
+          "operatingStartTime": "10:00",
+          "operatingEndTime": "17:00"
+        },
+        "never": [
+          "deposit",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-C-011"
+    },
+    {
+      "id": "V2-C-027",
+      "family": "P3-F03",
+      "kind": "category_entry_only",
+      "referenceDate": "2022-12-16",
+      "inputText": "【行前通知異動】12/17-12/18 (六日) 海風市集｜冬日嘉年華\n▀ 日期：2022/12/17-12/18（六日）\n▀ 時間：15:00-21:00\n▀ 車輛進場時間：13:00-14:30\n▀ 報到時間：14:00-14:30\n▀ 報到地點：市集服務台\n此場次開放三輪餐車週五進場，其他品牌不開放。\n▀ 12/16（五）三輪以下車輛進場：16:00-19:00\n▀ 12/17-18全系列車輛進場：13:00-14:30\n▀ 車輛撤場時間：21:30-22:30",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2022-12-17",
+            "2022-12-18"
+          ],
+          "operatingStartTime": "15:00",
+          "operatingEndTime": "21:00"
+        },
+        "never": [
+          "earlyEntryTime",
+          "boothCost",
+          "deposit"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-C-012"
+    },
+    {
+      "id": "V2-C-028",
+      "family": "P3-F02",
+      "kind": "english_weekdays_compact",
+      "referenceDate": "2022-12-08",
+      "inputText": "街角市集｜12.10 - 12.11 ▸ 花海生活節，行前通知 #進場動線更改\n日期｜2022.12.10 - 12.11 Sat-Sun\n時間｜14:00 - 20:00 / 時間若有異動會再另行通知\n12/9(五)｜15:00-17:00（提前進場佈置）\n12/10(六)、11(日)｜11:00-13:30 報到\n接駁時間（六、日）：12:30-13:30、20:30\n繳費請至會員中心。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2022-12-10",
+            "2022-12-11"
+          ],
+          "operatingStartTime": "14:00",
+          "operatingEndTime": "20:00"
+        },
+        "never": [
+          "boothCost",
+          "deposit"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-C-013"
+    },
+    {
+      "id": "V2-C-029",
+      "family": "F13",
+      "kind": "story_amount_distractor",
+      "referenceDate": "2026-11-05",
+      "inputText": "11.07-08｜城市雙關市集｜行前通知\n現場提供趣味互動體驗，歡迎民眾主動報到。\n本次活動時間為14:00-20:00。\n提前進場時間：週五14:00以後依編號進場。\n活動進場時間：活動日12:00-13:30。\n活動撤場時間：20:00以後。\n日期｜2026.11.07－11.08 ㊅㊐\n時間｜14:00-20:00\n民眾體驗券100元，不代表攤費。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2026-11-07",
+            "2026-11-08"
+          ],
+          "operatingStartTime": "14:00",
+          "operatingEndTime": "20:00"
+        },
+        "never": [
+          "boothCost",
+          "checkInTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-C-014"
+    },
+    {
+      "id": "V2-C-030",
+      "family": "P3-F09",
+      "kind": "reminder_bank_total_unknown",
+      "referenceDate": "2026-10-01",
+      "inputText": "【行前重要提醒】10/03－10/04｜森林野餐市集\n活動即將於10/03－10/04在示範公園登場，活動時間為每日12:00－18:00。\n尚未完成繳費的品牌請於活動開始前付款，已完成者忽略。\n活動前一日進場14:00－20:00，活動日進場08:00－12:00。\n10/02（五）可提前卸貨。\n個別品牌實際費用請依原訂單。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2026-10-03",
+            "2026-10-04"
+          ],
+          "operatingStartTime": "12:00",
+          "operatingEndTime": "18:00",
+          "location": "示範公園"
+        },
+        "never": [
+          "boothCost",
+          "deposit",
+          "checkInTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-C-015"
+    }
+  ]
+}
