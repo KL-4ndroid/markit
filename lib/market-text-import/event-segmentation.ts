@@ -11,7 +11,7 @@ export const cleanHeading = (line: string): string => line
   .replace(/\s*(?:攤商與合作夥伴)?報名表(?:回函)?$/i, '')
   .trim();
 
-export const isEventHeading = (lines: SourceLine[], index: number): boolean => {
+export const isEventHeading = (lines: SourceLine[], index: number, previousLine?: SourceLine | null): boolean => {
   const raw = lines[index]?.text.trim() ?? '';
   const line = cleanHeading(raw);
   if (!line || line.length > 80) return false;
@@ -27,16 +27,28 @@ export const isEventHeading = (lines: SourceLine[], index: number): boolean => {
     if (/日期\s*[：:]|\d{1,2}[/.]\d{1,2}/.test(nextTwo) && /地點\s*[：:]/.test(nextTwo)) return true;
     if (!/^(?:台北|新北|桃園|台中|台南|高雄|嘉義|宜蘭)[｜|].+/.test(line)) return false;
   }
-  const previous = [...lines.slice(0, index)].reverse().find((item) => item.text.trim());
+  const previous = previousLine === undefined
+    ? [...lines.slice(0, index)].reverse().find(item => item.text.trim())
+    : previousLine;
   if (previous && /^\d{1,2}[/.]\d{1,2}/.test(previous.text.trim()) && /市集/.test(line)) return true;
   const following = lines.slice(index + 1, index + 5).map((item) => normalizeForMatch(item.text)).join('\n');
   return /(日期|場次|\d{1,4}[/.月]\d{1,2})/.test(following);
 };
 
 export const findEventSegments = (lines: SourceLine[]): SourceLine[][] => {
-  const headingIndexes = lines
-    .map((_, index) => index)
-    .filter((index) => isEventHeading(lines, index));
+  const headingIndexes: number[] = [];
+  const previousByIndex: Array<SourceLine | null> = [];
+  const parentByIndex: Array<SourceLine | null> = [];
+  let previous: SourceLine | null = null;
+  let parent: SourceLine | null = null;
+  for (let index = 0; index < lines.length; index += 1) {
+    const line = lines[index];
+    previousByIndex.push(previous);
+    parentByIndex.push(parent);
+    if (isEventHeading(lines, index, previous)) headingIndexes.push(index);
+    if (line.text.trim()) previous = line;
+    if (/生活節/.test(line.text) && !looksLikeLabel(line.text)) parent = line;
+  }
   if (headingIndexes.length < 2) return [lines];
 
   const commonPrefix = lines.slice(0, headingIndexes[0]);
@@ -45,17 +57,17 @@ export const findEventSegments = (lines: SourceLine[]): SourceLine[][] => {
     const nextHeading = headingIndexes[headingOffset + 1];
     const nextHasDatePrelude = nextHeading !== undefined && /^\d{1,2}[/.]\d{1,2}/.test(lines[nextHeading - 1]?.text.trim() ?? '');
     const normalEnd = nextHeading === undefined ? lines.length : nextHasDatePrelude ? nextHeading - 1 : nextHeading;
-    const trailingNonEvent = lines.findIndex((line, index) => (
-      index > start && index < normalEnd && /^(?:合作店品牌進駐|進駐全臺遊牧商店|中山店寄售)/.test(line.text.trim())
-    ));
+    const offset = lines.slice(start + 1, normalEnd).findIndex(line =>
+      /^(?:合作店品牌進駐|進駐全臺遊牧商店|中山店寄售)/.test(line.text.trim()));
+    const trailingNonEvent = offset < 0 ? -1 : start + 1 + offset;
     const end = trailingNonEvent >= 0 ? trailingNonEvent : normalEnd;
-    const previousNonBlank = [...lines.slice(0, start)].reverse().find((line) => line.text.trim());
+    const previousNonBlank = previousByIndex[start];
     const datePrelude = previousNonBlank && /^\d{1,2}[/.]\d{1,2}\s*(?:[-~～至]\s*\d{1,2}(?:[/.]\d{1,2})?)?$/.test(previousNonBlank.text.trim())
       ? [previousNonBlank]
       : [];
     const cityDateHeading = /^[^：:]{1,10}場[：:].*\d{1,2}[/.]\d{1,2}/.test(lines[start].text.trim());
     const parentHeading = cityDateHeading
-      ? [...lines.slice(0, start)].reverse().find((line) => /生活節/.test(line.text) && !looksLikeLabel(line.text))
+      ? parentByIndex[start]
       : undefined;
     const prefix = useCommonPrefix ? commonPrefix : parentHeading ? [parentHeading] : datePrelude;
     return [...prefix, ...lines.slice(start, end)];

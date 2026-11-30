@@ -1,0 +1,3 @@
+# Phase 4D — segmentation scaling and bounded stress probes
+
+2026-11-30. Replaced repeated prefix copies and full-document searches in fallback segmentation with one-pass previous nonblank/parent-heading indexes and local segment searches, preserving segment order and original SourceLine references. Added CI probes for exact 20k Unicode input and deterministic evidence, 20,001 rejection, 400 event headings, ambiguous long input and 60,001 rejection. Coarse 8s/3s/5s thresholds are CI smoke limits, not mobile latency targets. Common-prefix expansion and overall parser complexity still require profiling; no general production performance claim. No main, release flags or data changes.
