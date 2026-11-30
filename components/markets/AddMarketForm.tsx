@@ -25,7 +25,7 @@ import { createMarket } from '@/lib/db/hooks';
 import { clearFormData, loadFormData, saveFormData } from '@/lib/form-autosave';
 import { scheduleFormDraftSave } from '@/lib/form-draft-scheduler';
 import { getLifecyclePort } from '@/lib/platform/lifecycle-capability';
-import type { MarketTextImportPatch } from '@/lib/market-text-import/merge';
+import { applyMarketTextImportFormData, type MarketTextImportPatch } from '@/lib/market-text-import/merge';
 import { isMarketTextImportEnabled } from '@/lib/market-text-import/release-gate';
 import {
   calculateMarketDurationLabel,
@@ -166,9 +166,9 @@ export function AddMarketForm({ isOpen, onClose, onSuccess }: AddMarketFormProps
   }), [chairFree, formData, marketTextImportInput, noEarlyEntry, tableFree, umbrellaFree]);
   const currentImportValues = useMemo(() => ({
     ...formData,
-    tableFree,
-    chairFree,
-    umbrellaFree,
+    tableFree: tableFree || (formData.registrationConditions?.tableFree === 'self' ? '需自備' : formData.registrationConditions?.tableFree === 'rental' ? '付費租用' : false),
+    chairFree: chairFree || (formData.registrationConditions?.chairFree === 'self' ? '需自備' : formData.registrationConditions?.chairFree === 'rental' ? '付費租用' : false),
+    umbrellaFree: umbrellaFree || (formData.registrationConditions?.umbrellaFree === 'self' ? '需自備' : formData.registrationConditions?.umbrellaFree === 'rental' ? '付費租用' : false),
   }), [chairFree, formData, tableFree, umbrellaFree]);
   const hasDirtyDraft = draftReady && hasMeaningfulMarketDraft(currentDraft);
 
@@ -309,11 +309,8 @@ export function AddMarketForm({ isOpen, onClose, onSuccess }: AddMarketFormProps
 
   const handleImportApply = (patch: MarketTextImportPatch) => {
     setFormData(previous => {
-      const updated = { ...previous, ...patch.formData };
+      const updated = applyMarketTextImportFormData(previous,patch);
       if (patch.formData.dates) Object.assign(updated, deriveMarketDateBounds(patch.formData.dates));
-      if (patch.equipmentFree.tableFree) updated.tableRental = 0;
-      if (patch.equipmentFree.chairFree) updated.chairRental = 0;
-      if (patch.equipmentFree.umbrellaFree) updated.umbrellaRental = 0;
       return updated;
     });
     if (patch.noEarlyEntry !== undefined) setNoEarlyEntry(patch.noEarlyEntry);

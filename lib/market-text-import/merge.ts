@@ -1,4 +1,5 @@
 import type { MarketCreatedPayload } from '@/types/db';
+import type { MarketRegistrationConditions } from '../markets/market-registration-conditions';
 
 import type {
   FieldCandidate,
@@ -21,6 +22,7 @@ export interface MarketTextImportSelection {
 export interface MarketTextImportPatch {
   formData: Partial<MarketCreatedPayload>;
   equipmentFree: Partial<Record<'tableFree' | 'chairFree' | 'umbrellaFree', boolean>>;
+  equipmentConditions?: MarketRegistrationConditions;
   noEarlyEntry?: boolean;
   appliedCandidateIds: string[];
 }
@@ -66,10 +68,21 @@ const isEligibleSelection = (
 export function buildMarketTextImportPatch(
   event: ParsedMarketEvent,
   selections: readonly MarketTextImportSelection[],
+  currentDates?: readonly string[],
 ): MarketTextImportPatch {
   const formData: Partial<MarketCreatedPayload> = {};
   const equipmentFree: MarketTextImportPatch['equipmentFree'] = {};
   const appliedCandidateIds: string[] = [];
+  const equipmentConditions: MarketRegistrationConditions = {};
+  const equipmentPairs = [['tableRental','tableFree'],['chairRental','chairFree'],['umbrellaRental','umbrellaFree']] as const;
+  const selectedDateValues = selections.flatMap(selection => {
+    const c=event.candidates.find(item=>item.id===selection.candidateId);
+    if(!c||c.field!=='dates'||!isEligibleSelection(c,selection))return [];
+    const dates=readDates(selectedValue(c,selection));
+    return dates?[dates]:[];
+  });
+  const effectiveDates=selectedDateValues.length===1?selectedDateValues[0]:selectedDateValues.length===0?currentDates:undefined;
+  const equalDates=(a:readonly unknown[],b:readonly string[])=>a.length===b.length&&JSON.stringify([...a].sort())===JSON.stringify([...b].sort());
   let noEarlyEntry: boolean | undefined;
 
   for (const selection of selections) {
@@ -77,6 +90,11 @@ export function buildMarketTextImportPatch(
     if (!candidate || !isEligibleSelection(candidate, selection)) continue;
     const value = selectedValue(candidate, selection);
     let applied = false;
+    if(candidate.reasonCode==='selected_registration_fee'){
+      const eligibleDates=event.candidates.filter(c=>c.field==='dates'&&c.applyPolicy==='eligible');
+      const sourceDates=eligibleDates.length===1?readDates(eligibleDates[0].value):null;
+      if(!sourceDates||!effectiveDates||!isRecord(value)||value.currency!=='TWD'||value.unit!=='per_event'||!Array.isArray(value.coversDates)||!equalDates(value.coversDates,sourceDates)||!equalDates(value.coversDates,effectiveDates))continue;
+    }
 
     if ((candidate.field === 'name' || candidate.field === 'location') && typeof value === 'string') {
       formData[candidate.field] = value;
@@ -117,9 +135,17 @@ export function buildMarketTextImportPatch(
       || candidate.field === 'chairFree'
       || candidate.field === 'umbrellaFree'
     ) {
-      if (isRecord(value) && (value as unknown as ParsedEquipmentValue).provision === 'included_free') {
-        equipmentFree[candidate.field] = true;
-        applied = true;
+      if (isRecord(value)) {
+        const equipment=value as unknown as ParsedEquipmentValue;
+        if(equipment.provision==='included_free'){
+          equipmentFree[candidate.field]=true;
+          equipmentConditions[candidate.field]='free';
+          applied=true;
+        }else if(equipment.provision==='self_provided'&&candidate.reasonCode==='selected_registration_equipment'){
+          equipmentFree[candidate.field]=false;
+          equipmentConditions[candidate.field]='self';
+          applied=true;
+        }
       }
     } else if (candidate.field === 'notes' && typeof value === 'string') {
       formData.notes = value;
@@ -127,6 +153,22 @@ export function buildMarketTextImportPatch(
     }
 
     if (applied) appliedCandidateIds.push(candidate.id);
+  }
+
+  // Rental and provision are atomic; reject competing choices rather than
+  // zeroing a paid rental or silently choosing a different equipment state.
+  for(const [rental,free] of equipmentPairs){
+    const amount=formData[rental];
+    const applied=appliedCandidateIds.filter(id=>{
+      const c=event.candidates.find(item=>item.id===id);
+      return c?.field===rental||c?.field===free;
+    });
+    if(applied.length>1){
+      delete formData[rental];delete equipmentFree[free];delete equipmentConditions[free];
+      for(let i=appliedCandidateIds.length-1;i>=0;i--)if(applied.includes(appliedCandidateIds[i]))appliedCandidateIds.splice(i,1);
+    }else if(amount!==undefined){
+      equipmentFree[free]=false;equipmentConditions[free]='rental';
+    }
   }
 
   // The form patch is a second boundary: refuse a reversed/equal pair even
@@ -144,7 +186,22 @@ export function buildMarketTextImportPatch(
   return {
     formData,
     equipmentFree,
+    ...(Object.keys(equipmentConditions).length?{equipmentConditions}:{}),
     ...(noEarlyEntry === undefined ? {} : { noEarlyEntry }),
     appliedCandidateIds,
   };
+}
+
+// Pure form-draft update; the caller still performs explicit createMarket.
+export function applyMarketTextImportFormData(previous: MarketCreatedPayload,patch:MarketTextImportPatch):MarketCreatedPayload {
+  const updated={...previous,...patch.formData};
+  const pairs=[['tableRental','tableFree'],['chairRental','chairFree'],['umbrellaRental','umbrellaFree']] as const;
+  for(const [rental,free] of pairs){
+    const status=patch.equipmentConditions?.[free];
+    if(!status)continue;
+    updated.registrationConditions={...updated.registrationConditions,[free]:status};
+    updated[free]=status==='free';
+    if(status==='free'||status==='self')updated[rental]=0;
+  }
+  return updated;
 }

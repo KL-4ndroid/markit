@@ -16,6 +16,8 @@ export interface LinkedRegistrationFee {
 }
 export interface LinkedRegistrationReview {
   fees: LinkedRegistrationFee[];
+  hasLedger: boolean;
+  evidence: SourceLine[];
   totalStatus: 'absent' | 'matched' | 'review';
   declaredTotal?: number;
 }
@@ -50,15 +52,17 @@ export const linkRegistrationFees=(inputText:string,selectedDays?:number):Linked
   let inLedger=false;
   let unknownRows=false;
   let ledgerSections=0;
+  const ledgerEvidence: SourceLine[]=[];
   for(const line of rows){
     const value=rowValue(line);
     if(quoteBoundary(value)) break;
     if(startsSection(value)){
       inLedger=/^(?:#{1,6}\s*)?(?:設備租借明細|加購明細|訂單明細)\s*[:|]?$/.test(value);
-      if(inLedger) ledgerSections++;
+      if(inLedger) { ledgerSections++; ledgerEvidence.push(line); }
       continue;
     }
     if(!inLedger) continue;
+    if(value) ledgerEvidence.push(line);
     const total=value.match(totalPattern);
     if(total){totals.push({line,raw:total[1]});inLedger=false;continue;}
     if(endsSection(value)){inLedger=false;continue;}
@@ -101,5 +105,5 @@ export const linkRegistrationFees=(inputText:string,selectedDays?:number):Linked
   if(totalStatus==='review'||unknownRows||ledgerSections>1){
     for(const f of fees)if(f.state==='verified'){f.state='review';f.reason='ledger_not_reconciled';f.evidence.push(...totals.map(t=>t.line));}
   }
-  return {fees,totalStatus,...(declaredTotal===undefined?{}:{declaredTotal})};
+  return {fees,hasLedger:ledgerSections>0,evidence:ledgerEvidence,totalStatus,...(declaredTotal===undefined?{}:{declaredTotal})};
 };

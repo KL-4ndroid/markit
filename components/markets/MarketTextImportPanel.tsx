@@ -40,9 +40,9 @@ const FIELD_LABELS: Record<MarketFormField | 'warning_only', string> = {
   tableRental: '桌子租金',
   chairRental: '椅子租金',
   umbrellaRental: '傘具租金',
-  tableFree: '免費桌子',
-  chairFree: '免費椅子',
-  umbrellaFree: '免費傘具',
+  tableFree: '桌子取得方式',
+  chairFree: '椅子取得方式',
+  umbrellaFree: '傘具取得方式',
   notes: '備註',
   warning_only: '提醒',
 };
@@ -108,10 +108,21 @@ const formatValue = (value: unknown): string => {
   }
   if (typeof record.provision === 'string') {
     const quantity = typeof record.quantity === 'number' ? ` × ${record.quantity}` : '';
-    return `${String(record.detail ?? record.type ?? '設備')}${quantity}`;
+    const provision=record.provision==='included_free'?'主辦免費提供':record.provision==='self_provided'?'需自備':String(record.detail ?? record.type ?? '設備');
+    return `${provision}${quantity}`;
   }
   if (typeof record.start === 'string' && typeof record.end === 'string') return `${record.start}－${record.end}`;
   return '保留原文供人工確認';
+};
+
+// A rental import changes the paired provision state, and vice versa.
+const pairedCurrentValue=(field:MarketFormField,current:Partial<Record<MarketFormField,unknown>>):unknown=>{
+  const pairs=[['tableRental','tableFree'],['chairRental','chairFree'],['umbrellaRental','umbrellaFree']] as const;
+  for(const [rental,free] of pairs){
+    if(field===rental&&hasCurrentValue(current[free]))return current[free]===true?'主辦免費提供':current[free];
+    if(field===free&&hasCurrentValue(current[rental]))return '目前租金 '+String(current[rental])+' 元';
+  }
+  return current[field];
 };
 
 const defaultSelections = (
@@ -121,7 +132,7 @@ const defaultSelections = (
   const output: Record<string, string> = {};
   for (const candidate of event.candidates) {
     if (candidate.applyPolicy !== 'eligible') continue;
-    if (candidate.field === 'warning_only' || hasCurrentValue(currentValues[candidate.field])) continue;
+    if (candidate.field === 'warning_only' || hasCurrentValue(pairedCurrentValue(candidate.field,currentValues))) continue;
     output[candidate.id] = DIRECT_SELECTION;
   }
   return output;
@@ -336,7 +347,7 @@ export function MarketTextImportPanel({
       candidateId,
       ...(selected === DIRECT_SELECTION ? {} : { optionId: selected }),
     }));
-    const patch = buildMarketTextImportPatch(selectedEvent, selectionList);
+    const patch = buildMarketTextImportPatch(selectedEvent, selectionList, Array.isArray(currentValues.dates)?currentValues.dates.filter((v):v is string=>typeof v==='string'):undefined);
     if (patch.appliedCandidateIds.length === 0) {
       setMessage('請至少勾選一個可套用欄位。');
       return;
@@ -483,7 +494,7 @@ export function MarketTextImportPanel({
               key={candidate.id}
               candidate={candidate}
               evidence={candidate.evidenceIds.map(id => evidenceById.get(id)).filter((item): item is EvidenceSpan => Boolean(item))}
-              currentValue={candidate.field === 'warning_only' ? undefined : currentValues[candidate.field]}
+              currentValue={candidate.field === 'warning_only' ? undefined : pairedCurrentValue(candidate.field,currentValues)}
               selectedValue={selections[candidate.id]}
               disabled={disabled || resultIsStale}
               onToggleDirect={(candidateId, checked) => {

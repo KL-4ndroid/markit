@@ -24,6 +24,8 @@ import { splitSourceLines, structuredText, noticeRows, phase3Rows, type SourceLi
 import { looksLikeLabel, cleanHeading, isEventHeading, findEventSegments } from './event-segmentation';
 import { classifyDocument } from './document-classifier';
 import { findSemanticSafetyIssues } from './semantic-safety';
+import { readRegistrationSelections } from './selected-registration';
+import { linkRegistrationFees } from './linked-registration-fees';
 
 const MAX_INPUT_CODE_POINTS = 20_000;
 
@@ -2371,6 +2373,60 @@ const tryDecorativeDateNotice = (context: ParserContext): EventDraft[] | null =>
   return [draft];
 };
 
+// An explicit selected-order ledger takes precedence over generic price
+// extraction, but only in a single-event document with a verified date set.
+const applySelectedRegistration = (context: ParserContext, drafts: EventDraft[]): void => {
+  const review=readRegistrationSelections(context.inputText);
+  const hasSupportedSelection=review.selections.some(s=>['table','chair','umbrella'].includes(s.item));
+  const dateCandidates=drafts.length===1?drafts[0].event.candidates.filter(c=>c.field==='dates'&&c.applyPolicy==='eligible'):[];
+  const dates=dateCandidates.length===1?selectedDates(drafts[0].event):undefined;
+  const ledger=linkRegistrationFees(context.inputText,dates?.length);
+  if(!ledger.hasLedger&&!hasSupportedSelection) return;
+  const supported=[['table','tableRental','tableFree'],['chair','chairRental','chairFree'],['umbrella','umbrellaRental','umbrellaFree']] as const;
+  const moneyFields:MarketFormField[]=['boothCost','deposit','tableRental','chairRental','umbrellaRental'];
+  const block=(event:ParsedMarketEvent,fields:readonly MarketFormField[],ids:string[],reason:string)=>{
+    for(const c of event.candidates){
+      if(!fields.some(f=>f===c.field)||(c.applyPolicy!=='eligible'&&c.applyPolicy!=='requires_option'))continue;
+      c.status='unsupported';c.applyPolicy='never';c.reasonCode=reason;
+      c.evidenceIds=[...new Set([...c.evidenceIds,...ids])];
+    }
+  };
+  const allSelectionEvidence=review.selections.flatMap(s=>s.evidence);
+  const ids=[...new Set([...ledger.evidence,...allSelectionEvidence].filter(l=>l.text.trim()).map(l=>addEvidence(context,l)))];
+  const safeContext=drafts.length===1&&review.status==='confirmed'&&!review.missingMarks&&Boolean(dates?.length)
+    && !/確定取消|已取消活動|取消錄取|尚待審核|確定延期/.test(normalizeForMatch(context.inputText));
+  for(const {event} of drafts){
+    if(ledger.hasLedger)block(event,moneyFields,ids,'selected_ledger_supersedes_generic_fee');
+    for(const [item,rental,free] of supported){
+      const choices=review.selections.filter(s=>s.item===item);
+      if(choices.length||ledger.fees.some(f=>f.item===item))block(event,[rental,free],ids,'selected_equipment_supersedes_generic');
+    }
+    if(!safeContext||!dates)continue;
+    if(ledger.hasLedger&&ledger.totalStatus==='matched'){
+      for(const fee of ledger.fees){
+        if(fee.state!=='verified'||!fee.field||!fee.calculation)continue;
+        const evidenceIds=[...new Set([...fee.evidence,...ledger.evidence.filter(l=>/^(?:應繳總額|應付總額|總計)/.test(normalizeForMatch(l.text)))].map(l=>addEvidence(context,l)))];
+        addCandidate<ParsedMoneyValue>(event,fee.field,'exact',{
+          amount:fee.calculation.total,currency:'TWD',currencyStatus:'exact',
+          role:fee.item==='booth'?'selected_booth_total':fee.item==='deposit'?'deposit':'equipment_total',
+          unit:'per_event',coversDates:dates,
+          ...(fee.calculation.unit==='per_item'||fee.calculation.unit==='per_item_day'?{quantity:fee.calculation.quantity}:{})
+        },evidenceIds,'selected_registration_fee');
+      }
+    }
+    for(const [item,,free] of supported){
+      const choices=review.selections.filter(s=>s.item===item);
+      if(!choices.length||review.conflicts.includes(item)||ledger.fees.some(f=>f.item===item))continue;
+      const state=choices[0].state;
+      if(state!=='included_free'&&state!=='self_provided')continue;
+      if(ledger.hasLedger&&ledger.totalStatus!=='matched')continue;
+      addCandidate<ParsedEquipmentValue>(event,free,'exact',{type:item,provision:state},
+        choices.flatMap(s=>s.evidence.map(l=>addEvidence(context,l))),'selected_registration_equipment');
+    }
+  }
+  if(ledger.hasLedger&&ledger.totalStatus!=='matched'&&ids.length)addWarning(context,'fee_date_mapping_unknown','warning',ids);
+};
+
 const parseValidated = (request: ParseMarketTextRequest): ParsedMarketDraft => {
   const context: ParserContext = {
     inputText: request.inputText,
@@ -2403,6 +2459,7 @@ const parseValidated = (request: ParseMarketTextRequest): ParsedMarketDraft => {
     findEventSegments(context.lines).map((segment, index) => parseEvent(context, segment, index)),
   );
   cleanPreEventNoticeName(context, parsedEvents);
+  applySelectedRegistration(context, parsedEvents);
   applyDocumentSafety(context, parsedEvents);
   applyTimeCandidateSafety(context, parsedEvents);
   applyMoneyCandidateSafety(context, parsedEvents);
