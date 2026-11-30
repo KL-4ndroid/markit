@@ -16,9 +16,9 @@ import type {
 
 import { DAY_MS, normalizeForMatch, isValidDateKey, dateKey, enumerateDates, shortStructuredRange, readNoticeRange, readRecentNoticeRange, readDotDayPair, readDecoratedDaySequence } from './date-grammar';
 
-import { structuredClock, normalizeClockParts, validNoticeHours, scanClockRanges } from './time-grammar';
+import { structuredClock, normalizeClockParts, validNoticeHours, scanClockRanges, isOperatingTimeLabel, readUniformOperatingRange } from './time-grammar';
 
-import { parseAmount, splitClauses, moneyUnit, equipmentType, equipmentQuantity, currencyFor, isSafeMoneyAmount, hasMalformedYuanAmount } from './money-grammar';
+import { parseAmount, splitClauses, moneyUnit, equipmentType, equipmentQuantity, currencyFor, isSafeMoneyAmount, hasMalformedYuanAmount, hasMalformedPrefixedAmount, readExplicitTwdBoothFee } from './money-grammar';
 
 import { splitSourceLines, structuredText, noticeRows, phase3Rows, type SourceLine } from './document-grammar';
 import { looksLikeLabel, cleanHeading, isEventHeading, findEventSegments } from './event-segmentation';
@@ -263,6 +263,15 @@ const extractLocation = (
       : [];
     return { value: isChoice ? null : cleaned, status: isChoice ? 'choice_required' as const : 'exact' as const, evidence: [evidence], options };
   };
+
+  const venueRows=lines.map(line=>({line,value:normalizeForMatch(line.text)}));
+  const revoked=venueRows.filter(r=>/^原(?:活動|市集)地點\s*[:|].*已作廢/.test(r.value));
+  const replacement=venueRows.filter(r=>/^新(?:活動|市集)地點\s*[:|]\s*\S/.test(r.value));
+  if(revoked.length&&replacement.length===1&&venueRows.some(r=>/地點更正/.test(r.value))&&
+      !venueRows.some(r=>/新場地未定|新地點尚未確認/.test(r.value))){
+    const corrected=replacement[0].line.text.trim().replace(/^新(?:活動|市集)地點\s*[：:｜|]\s*/,'');
+    if(corrected) return toLocationResult(corrected,replacement[0].line);
+  }
 
   for (const line of lines) {
     const inline = line.text.match(/(?:活動|市集)地點\s*[：:｜|]\s*(.+?)(?=\s+(?:(?:活動|市集)?(?:招募|募集|攤位|報名|費用)|錄取|注意)\s*[：:｜|]|\s*$)/);
@@ -545,7 +554,7 @@ const findDateCandidate = (
   ));
   const selected = normalizedLines.filter(({ normalized }) => (
     !isAdministrativeDateLine(normalized)
-    && /(?:錄取日期|入選日期|入選場次|本次錄取參加日|參與日期|欲報名日期|(?:實際)?已選場次|保留|通知您錄取).*(?:\d{1,4}[/.月]\d{1,2})/.test(normalized)
+    && /(?:錄取日期|入選日期|入選場次|本次錄取參加日|已確認出攤日期|參與日期|欲報名日期|(?:實際)?已選場次|保留|通知您錄取).*(?:\d{1,4}[/.月]\d{1,2})/.test(normalized)
   ));
   const preferred = normalizedLines.filter(({ normalized }) => (
     !isAdministrativeDateLine(normalized)
@@ -618,7 +627,7 @@ const findDateCandidate = (
 
 const parseTimes = (context: ParserContext, lines: SourceLine[], event: ParsedMarketEvent): void => {
   const entries = lines.map(line => ({ line, normalized: normalizeForMatch(line.text) }));
-  const labeledOperatingLines = entries.filter(({ normalized }) => /^(?:[▪▩★]\s*)?(?:活動|市集|營業)?時間\s*[:｜|]/.test(normalized));
+  const labeledOperatingLines = entries.filter(({ normalized }) => isOperatingTimeLabel(normalized));
   const inlineOperatingLines = entries.filter(({ normalized }) => (
     labeledOperatingLines.length === 0
     && /\d{1,4}[/.月]\d{1,2}/.test(normalized)
@@ -626,14 +635,21 @@ const parseTimes = (context: ParserContext, lines: SourceLine[], event: ParsedMa
     && !/(報到|進場|撤場|截止|匯款|付款)/.test(normalized)
   ));
   const operatingLines = labeledOperatingLines.length > 0 ? labeledOperatingLines : inlineOperatingLines;
-  if (operatingLines.length === 1) {
+  if (labeledOperatingLines.length > 0) {
+    const values=labeledOperatingLines.map(({normalized})=>readUniformOperatingRange(normalized));
+    const first=values[0];
+    if(first&&values.every(v=>v?.start===first.start&&v.end===first.end)){
+      addFixedHours(context,event,first.start,first.end,labeledOperatingLines.map(r=>r.line));
+    }else if(operatingLines.some(({normalized})=>scanClockRanges(normalized).length)){
+      addWarning(context,'conditional_schedule_unsupported','warning',operatingLines.map(({line})=>addEvidence(context,line)),'operatingStartTime');
+    }
+  }else if (operatingLines.length === 1) {
     const { line, normalized } = operatingLines[0];
-    const ranges = scanClockRanges(normalized);
-    const conditional = /平日|假日|最後一日/.test(normalized) || ranges.length > 1;
-    if (ranges.length === 1 && ranges[0].valid && !conditional) {
-      addFixedHours(context, event, ranges[0].start, ranges[0].end, [line]);
-    } else if (ranges.length) {
-      addWarning(context, 'conditional_schedule_unsupported', 'warning', [addEvidence(context, line)], 'operatingStartTime');
+    const ranges=scanClockRanges(normalized);
+    if(ranges.length===1&&ranges[0].valid&&!/平日|假日|最後一日/.test(normalized)){
+      addFixedHours(context,event,ranges[0].start,ranges[0].end,[line]);
+    }else if(ranges.length){
+      addWarning(context,'conditional_schedule_unsupported','warning',[addEvidence(context,line)],'operatingStartTime');
     }
   }
 
@@ -793,6 +809,19 @@ const parseMoneyAndEquipment = (
         addWarning(context, currency.currency === null ? 'currency_unknown' : 'fee_date_mapping_unknown', 'warning', evidenceIds, 'boothCost');
       }
     }
+  }
+
+  // Only a standalone, explicit TWD total (or explicitly free vendor
+  // stall) can supply a missing candidate. Published menus remain choices.
+  const explicitFeeRows=entries.filter(({normalized})=>readExplicitTwdBoothFee(normalized)!==null);
+  const feeRows=entries.filter(({normalized})=>/攤位費|攤位租金|攤費/.test(normalized));
+  if(explicitFeeRows.length===1&&feeRows.length===1&&
+    !event.candidates.some(c=>c.field==='boothCost'&&(c.applyPolicy==='eligible'||c.applyPolicy==='requires_option'))){
+    const row=explicitFeeRows[0],amount=readExplicitTwdBoothFee(row.normalized);
+    if(amount!==null) addCandidate<ParsedMoneyValue>(event,'boothCost','exact',{
+      amount,currency:'TWD',currencyStatus:'exact',role:'selected_booth_total',unit:'per_event',
+      ...(selectedDates(event)?.length?{coversDates:selectedDates(event)}:{})
+    },[addEvidence(context,row.line)],'explicit_twd_booth_total');
   }
 
   const externalCost = entries.find(({ normalized }) => /攤位費(?:用)?.*(?:請見|表單|連結|公告|另行通知)/.test(normalized));
@@ -2091,7 +2120,7 @@ const applyMoneyCandidateSafety = (context: ParserContext, drafts: EventDraft[])
       const badValue = values.some(value => !value || typeof value !== 'object' || !('amount' in value) || !isSafeMoneyAmount(value.amount));
       const badSource = ids.some(id => {
         const item = evidence.get(id);
-        return item?.source === 'input_text' && hasMalformedYuanAmount(normalizeForMatch(item.text));
+        return item?.source === 'input_text' && (hasMalformedYuanAmount(normalizeForMatch(item.text)) || hasMalformedPrefixedAmount(normalizeForMatch(item.text)));
       });
       if (badValue || badSource) {
         candidate.status = 'unsupported'; candidate.applyPolicy = 'never';

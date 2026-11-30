@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { parseMarketText } from '../lib/market-text-import/parser';
 import { buildMarketTextImportPatch } from '../lib/market-text-import/merge';
 import { validateParsedMarketDraft } from '../lib/market-text-import/validation';
-import { structuredClock, scanClockRanges, validNoticeHours } from '../lib/market-text-import/time-grammar';
+import { structuredClock, scanClockRanges, validNoticeHours, readUniformOperatingRange } from '../lib/market-text-import/time-grammar';
 import type { MarketFormField } from '../lib/market-text-import/types';
 
 assert.equal(structuredClock('23:59'),true);
@@ -44,3 +44,11 @@ inspect('市集時間：14:00-19:00\n報到時間：12:00-13:00',['checkInTime']
 inspect('市集時間：14:00-19:00\n報到時間：12:00',['earlyEntryTime'],{checkInTime:'12:00'});
 inspect('市集時間：14:00-19:00\n營業時間：14:00-20:00',operating);
 console.log('market text import V2 time grammar and unsafe clock guards passed');
+
+assert.deepEqual(readUniformOperatingRange('6. 市集活動時間:14:00-20:00'),{start:'14:00',end:'20:00'});
+assert.deepEqual(readUniformOperatingRange('兩天統一營業時間:14:00-20:00'),{start:'14:00',end:'20:00'});
+assert.deepEqual(readUniformOperatingRange('時間:15:00-21:00(報到時間為14:00-14:30)'),{start:'15:00',end:'21:00'});
+assert.equal(readUniformOperatingRange('時間:2:00-7:00,未註明上午或下午'),null);
+inspect('6. 市集活動時間：14:00-20:00',['checkInTime'],{operatingStartTime:'14:00',operatingEndTime:'20:00'});
+inspect('時間：15:00-21:00（報到時間為14:00-14:30）',['checkInTime'],{operatingStartTime:'15:00',operatingEndTime:'21:00'});
+inspect('市集時間：14:00-19:00\n營業時間：14:00-19:00',[],{operatingStartTime:'14:00',operatingEndTime:'19:00'});

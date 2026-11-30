@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readUnsignedAmount, isSafeMoneyAmount, hasMalformedYuanAmount, moneyUnit, currencyFor } from '../lib/market-text-import/money-grammar';
+import { readUnsignedAmount, isSafeMoneyAmount, hasMalformedYuanAmount, moneyUnit, currencyFor, readExplicitTwdBoothFee, hasMalformedPrefixedAmount } from '../lib/market-text-import/money-grammar';
 import { parseMarketText } from '../lib/market-text-import/parser';
 import { buildMarketTextImportPatch } from '../lib/market-text-import/merge';
 import { validateParsedMarketDraft } from '../lib/market-text-import/validation';
@@ -34,3 +34,21 @@ const patch=buildMarketTextImportPatch(forgedEvent,forgedEvent.candidates.map(c=
 assert.deepEqual(patch.formData,{name:'示範市集'});
 assert.deepEqual(patch.appliedCandidateIds,['c5']);
 console.log('market text import V2 money grammar and patch boundary passed');
+
+assert.equal(currencyFor('台南','USD 100 元').currency,null);
+assert.equal(currencyFor('','NT$ 800').currency,'TWD');
+assert.equal(readExplicitTwdBoothFee('已確認攤位費:NT$ 1,234'),1234);
+assert.equal(readExplicitTwdBoothFee('已確認攤位費 TWD 1000 元。'),1000);
+assert.equal(readExplicitTwdBoothFee('主辦確認本品牌攤位免費,無須繳交攤位費。'),0);
+for(const value of ['攤位費:NT$ -800','攤位費:NT$ 800.50','攤位費:NT$ 12,34']){
+  assert.equal(readExplicitTwdBoothFee(value),null);
+  assert.equal(hasMalformedPrefixedAmount(value),true);
+}
+for(const [text,expected] of [['已確認攤位費:NT$ 1,234',1234],['攤位費:NT$ 800',800],['已確認攤位費 TWD 1000 元。',1000],['主辦確認本品牌攤位免費,無須繳交攤位費。',0]] as const){
+  const inputText=head+text;
+  const result=parseMarketText({inputText,referenceDate:'2026-09-16',locale:'zh-TW'});
+  if(!result.ok) assert.fail(result.error.code);
+  assert.equal(validateParsedMarketDraft(inputText,'2026-09-16',result.draft).valid,true);
+  const event=result.draft.events[0];
+  assert.equal(buildMarketTextImportPatch(event,event.candidates.map(c=>({candidateId:c.id}))).formData.boothCost,expected,text);
+}

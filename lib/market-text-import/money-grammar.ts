@@ -51,7 +51,8 @@ export const equipmentQuantity = (value: string, type: ParsedEquipmentValue['typ
 };
 
 export const currencyFor = (documentText: string, value: string): Pick<ParsedMoneyValue, 'currency' | 'currencyStatus'> => {
-  if (/(?:新台幣|NTD|TWD)/i.test(value)) return { currency: 'TWD', currencyStatus: 'exact' };
+  if (/\b(?:USD|EUR|JPY|HKD|CNY|RMB|GBP|KRW|SGD|AUD|CAD)\b|US\$|HK\$|人民幣|港幣|日圓|美元|歐元/i.test(value)) return { currency: null, currencyStatus: 'unknown' };
+  if (/(?:新[台臺]幣|NTD|TWD|NT\$)/i.test(value)) return { currency: 'TWD', currencyStatus: 'exact' };
   if (/(?:台北|新北|桃園|新竹|台中|彰化|嘉義|台南|高雄|屏東|宜蘭|花蓮|台東|澎湖|金門|連江|大港開唱|駁二|松山文創|衛武營|南紡|愛河|新光三越)/.test(documentText)) {
     return { currency: 'TWD', currencyStatus: 'inferable' };
   }
@@ -74,3 +75,15 @@ export const readUnsignedAmount = (token: string): number | null => {
 export const hasMalformedYuanAmount = (value: string): boolean =>
   Array.from(value.matchAll(/(?:負\s*|-\s*)?\d[\d,]*(?:\.\d+)?\s*元/g))
     .some(match => readUnsignedAmount(match[0].replace(/\s*元$/, '').trim()) === null);
+
+// Explicit currency tokens do not need a city name as corroboration.
+// A malformed prefixed amount must not be recovered as a partial number.
+export const hasMalformedPrefixedAmount = (value: string): boolean =>
+  Array.from(value.matchAll(/(?:NT\$|TWD|NTD|新[台臺]幣)\s*([+-]?\s*\d[\d,]*(?:\.\d+)?)/gi))
+    .some(match=>readUnsignedAmount(match[1].trim())===null);
+
+export const readExplicitTwdBoothFee = (value: string): number | null => {
+  if (/^主辦確認本品牌攤位免費[，,]無須繳交攤位費[。.]?$/.test(value)) return 0;
+  const m=value.match(/^(?:已確認)?攤位費(?:用)?(?:合計|總額)?\s*[:|]?\s*(?:NT\$|TWD|NTD|新[台臺]幣)\s*([\d,]+)\s*元?[。.]?$/i);
+  return m?readUnsignedAmount(m[1]):null;
+};
