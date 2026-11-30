@@ -10,3 +10,7 @@
 
 ## 停止清單
 Phase 6C-3、6C-4、6D、6E、6F 及結構化設備正式寫入、成本統一、同步與備份變更全部暫停。不得把舊 PR 視為可合併版本。回復設備研究須由使用者另外指示。
+
+## 合併前修正
+- CI 46484711834：ESLint、完整執行測試、Windows Mobile、Hex 均通過；Web TypeScript TS2352，測試 fixture 缺少必填 startDate、endDate、registrationFee。補齊真實表單預設值，使用明確 MarketCreatedPayload 型別，不使用雙重斷言或放寬型別檢查。Vercel Preview 回報失敗，但無法直接取得其日誌；新提交待完整 CI 與 Preview。
+- 使用者要求合併 main；僅 PR #10，保留原 feature flags，PR #9 仍暫停。人工表單驗收尚未執行，不把合併視為已完成正式開放驗收。

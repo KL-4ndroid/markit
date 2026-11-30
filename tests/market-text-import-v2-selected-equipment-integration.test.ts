@@ -63,7 +63,7 @@ assert.equal(noLedger.patch.formData.boothCost,undefined);
 assert.ok(noLedger.event.candidates.every(c=>c.field!=='boothCost'||c.applyPolicy==='never'));
 
 // Real parser -> default review -> selected patch -> existing form state.
-const defaults={dates:[],name:'',location:'',boothCost:0,deposit:0,tableRental:0,chairRental:0,umbrellaRental:0,tableFree:false,chairFree:false,umbrellaFree:false,notes:'保留原備註',commissionRate:0} as MarketCreatedPayload;
+const defaults: MarketCreatedPayload={dates:[],name:'',location:'',startDate:'',endDate:'',registrationFee:0,boothCost:0,deposit:0,tableRental:0,chairRental:0,umbrellaRental:0,tableFree:false,chairFree:false,umbrellaFree:false,notes:'保留原備註',commissionRate:0};
 const auto=defaultSelections(event,defaults);
 const preview=previewImportSelection(event,auto,defaults);
 assert.deepEqual(preview.blockedIds,[]);
