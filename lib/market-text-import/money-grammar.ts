@@ -87,3 +87,17 @@ export const readExplicitTwdBoothFee = (value: string): number | null => {
   const m=value.match(/^(?:已確認)?攤位費(?:用)?(?:合計|總額)?\s*[:|]?\s*(?:NT\$|TWD|NTD|新[台臺]幣)\s*([\d,]+)\s*元?[。.]?$/i);
   return m?readUnsignedAmount(m[1]):null;
 };
+
+export type LabelledEventFeeField = 'boothCost'|'deposit'|'tableRental'|'chairRental'|'umbrellaRental';
+
+// A labelled whole-event amount, not an optional menu, per-unit price or payment total.
+// Explicit prefix required: the original source is never rewritten to append 元.
+export const readLabelledEventFee = (value:string):{field:LabelledEventFeeField;amount:number}|null => {
+  const m=value.normalize('NFKC').trim().match(/^(攤位費(?:用)?|攤位租金|保證金|押金|(?:長桌|桌子|桌|折疊椅|椅子|椅|遮陽傘|陽傘|傘)(?:租金|租借費))\s*[:|]\s*(?:NT\$|TWD|NTD|新[台臺]幣)\s*([\d,]+)\s*元?\s*(?:(?:\/\s*)?(全檔期|整個檔期|整場|全場|本場|本次活動))?\s*[。.]?$/i);
+  if(!m)return null;
+  const field:LabelledEventFeeField=/^(?:保證金|押金)$/.test(m[1])?'deposit':/^攤/.test(m[1])?'boothCost':/桌/.test(m[1])?'tableRental':/椅/.test(m[1])?'chairRental':'umbrellaRental';
+  // Unlike a deposit, a rental or booth price without a period may be a menu.
+  if(field!=='deposit'&&!m[3])return null;
+  const amount=readUnsignedAmount(m[2]);
+  return amount===null?null:{field,amount};
+};

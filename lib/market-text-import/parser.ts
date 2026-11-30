@@ -18,7 +18,7 @@ import { DAY_MS, normalizeForMatch, isValidDateKey, dateKey, enumerateDates, sho
 
 import { structuredClock, normalizeClockParts, validNoticeHours, scanClockRanges, isOperatingTimeLabel, readUniformOperatingRange, isDateScopedOperatingRow } from './time-grammar';
 
-import { parseAmount, splitClauses, moneyUnit, equipmentType, equipmentQuantity, currencyFor, isSafeMoneyAmount, hasMalformedYuanAmount, hasMalformedPrefixedAmount, readExplicitTwdBoothFee } from './money-grammar';
+import { parseAmount, splitClauses, moneyUnit, equipmentType, equipmentQuantity, currencyFor, isSafeMoneyAmount, hasMalformedYuanAmount, hasMalformedPrefixedAmount, readExplicitTwdBoothFee, readLabelledEventFee } from './money-grammar';
 
 import { splitSourceLines, structuredText, noticeRows, phase3Rows, type SourceLine } from './document-grammar';
 import { looksLikeLabel, cleanHeading, isEventHeading, findEventSegments } from './event-segmentation';
@@ -2433,6 +2433,33 @@ const applySelectedRegistration = (context: ParserContext, drafts: EventDraft[])
   if(ledger.hasLedger&&ledger.totalStatus!=='matched'&&ids.length)addWarning(context,'fee_date_mapping_unknown','warning',ids);
 };
 
+// Explicit single-event fact sheets can state total fees as NT$ before the
+// amount with no trailing 元. Do not widen generic menu/ledger extraction.
+const applyLabelledEventFees = (context:ParserContext,drafts:EventDraft[]):void=>{
+  if(drafts.length!==1)return;
+  const {event}=drafts[0];
+  const rows=context.lines.map(line=>({line,value:normalizeForMatch(line.text)})).filter(r=>r.value);
+  // Require an explicit labelled event identity/date/place and an eligible date set.
+  if(![/^市集名稱\s*[:|]/,/^(?:活動|市集)日期\s*[:|]/,/^(?:活動|市集)地點\s*[:|]/].every(pattern=>rows.filter(r=>pattern.test(r.value)).length===1))return;
+  if(!['name','location','dates'].every(field=>event.candidates.filter(c=>c.field===field&&c.applyPolicy==='eligible').length===1))return;
+  const dates=selectedDates(event);
+  if(!dates?.length)return;
+  // Leave selections, orders, public menus, conditional attendance, revisions,
+  // and quoted notices to their existing dedicated safety boundaries.
+  if(rows.some(r=>/招募|可報名|報名內容|報名選項|報名表|訂單明細|加購明細|設備租借明細|價目表|尚未|尚待|未錄取|候補|取消|延期|更正|作廢|另行|依個別|以下為原信|原始通知|Forwarded message|應繳|應付|總計|攤型|攤位類型|可選|可租|(?:大攤|小攤|半攤|全攤)[:：]|☑|☐|□|✅/.test(r.value)))return;
+  const patterns=[['boothCost',/攤位費|攤位租金|攤費/],['deposit',/保證金|押金/],['tableRental',/桌/],['chairRental',/椅/],['umbrellaRental',/傘/]] as const;
+  const paired={tableRental:'tableFree',chairRental:'chairFree',umbrellaRental:'umbrellaFree'} as const;
+  for(const [field,pattern] of patterns){
+    const matches=rows.filter(r=>pattern.test(r.value));
+    if(matches.length!==1)continue;
+    const row=matches[0],parsed=readLabelledEventFee(row.value);
+    if(!parsed||parsed.field!==field)continue;
+    if(event.candidates.some(c=>c.field===field&&(c.applyPolicy==='eligible'||c.applyPolicy==='requires_option')))continue;
+    if(field!=='boothCost'&&field!=='deposit'&&event.candidates.some(c=>c.field===paired[field]&&c.applyPolicy==='eligible'))continue;
+    addCandidate<ParsedMoneyValue>(event,field,'exact',{amount:parsed.amount,currency:'TWD',currencyStatus:'exact',role:field==='boothCost'?'selected_booth_total':field==='deposit'?'deposit':'equipment_total',unit:'per_event',coversDates:[...dates]},[addEvidence(context,row.line)],'explicit_labelled_event_fee');
+  }
+};
+
 const parseValidated = (request: ParseMarketTextRequest): ParsedMarketDraft => {
   const context: ParserContext = {
     inputText: request.inputText,
@@ -2465,6 +2492,7 @@ const parseValidated = (request: ParseMarketTextRequest): ParsedMarketDraft => {
     findEventSegments(context.lines).map((segment, index) => parseEvent(context, segment, index)),
   );
   cleanPreEventNoticeName(context, parsedEvents);
+  applyLabelledEventFees(context, parsedEvents);
   applySelectedRegistration(context, parsedEvents);
   applyDocumentSafety(context, parsedEvents);
   applyTimeCandidateSafety(context, parsedEvents);
