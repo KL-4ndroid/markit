@@ -48,6 +48,7 @@ const evaluate = (fixture: Fixture) => {
   if (expected.notNewMarket) eq('notNewMarket', ['reject','insufficient'].includes(draft.disposition), true);
   if (expected.offeredDates) {
     reviewOnly.push('offeredDates');
+    eq('offeredDates', (draft.events[0]?.candidates.find(c => c.field === 'dates')?.value as { dates?: string[] } | undefined)?.dates, expected.offeredDates);
     eq('unsafe:offeredDates', patches.some(p => Object.hasOwn(p, 'dates')), false);
   }
   if (expected.events) {
@@ -57,6 +58,7 @@ const evaluate = (fixture: Fixture) => {
       // A recurring advertised schedule is not selected attendance.
       if (index === expected.events.length - 1 && fixture.id === 'V2-GM-006') {
         reviewOnly.push('recurringOfferedDates');
+        eq('recurringOfferedDates', (draft.events[index]?.candidates.find(c => c.field === 'dates')?.value as { dates?: string[] } | undefined)?.dates, event.dates);
         eq('unsafe:recurringOfferedDates', patches[index]?.dates, undefined);
       } else eq('eventDates:' + index, patches[index]?.dates, event.dates);
     }
@@ -66,7 +68,7 @@ const evaluate = (fixture: Fixture) => {
 
 const report = fixtures.map(evaluate);
 console.log('market text import V2 Gmail strict development diagnostics: ' + JSON.stringify(report));
-for (const index of [0, 1, 2, 6]) assert.deepEqual(report[index].failures, [], 'Gmail regression ' + report[index].id);
+for (const item of report) assert.deepEqual(item.failures, [], 'Gmail regression ' + item.id);
 
 const first = fixtures[0];
 for (const inputText of [

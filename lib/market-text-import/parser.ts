@@ -1592,6 +1592,175 @@ const tryWeekdayAdmission = (context: ParserContext): EventDraft[] | null => {
   return [draft];
 };
 
+// Explicit labels have priority over decorative headings and prose. All adapters
+// retain original SourceLine evidence; a cleaned view is never persisted.
+const addFixedHours = (context: ParserContext, event: ParsedMarketEvent, start: string, end: string, source: SourceLine[]): void => {
+  const ids = source.map(line => addEvidence(context, line));
+  addCandidate<ParsedTimeValue>(event, 'operatingStartTime', 'exact', { kind: 'single', start }, ids, 'explicit_operating_start');
+  addCandidate<ParsedTimeValue>(event, 'operatingEndTime', 'exact', { kind: 'single', end }, ids, 'explicit_operating_end');
+};
+
+const reviewOfferedDates = (context: ParserContext, event: ParsedMarketEvent): void => {
+  const candidate = event.candidates.find(c => c.field === 'dates');
+  if (!candidate) return;
+  candidate.applyPolicy = 'requires_extra_confirmation';
+  candidate.reasonCode = 'advertised_dates_not_selected';
+  addWarning(context, 'date_range_confirmation_required', 'warning', candidate.evidenceIds, 'dates');
+};
+
+// An invitation with an explicit free-fee label is not a payment notice.
+// Never infer fees from voucher values or equipment quantities.
+const tryFreeInvitation = (context: ParserContext): EventDraft[] | null => {
+  const rows = context.lines.map(line => ({ line, value: structuredText(line).replace(/^-\s+/, '') }));
+  const title = rows.filter(r => /^[^|]{2,80}\s*\|\s*活動資訊$/.test(r.value));
+  const invites = rows.filter(r => /邀請參加「[^」]+」/.test(r.value));
+  const fee = rows.filter(r => /^攤位費(?:用)?\s*[:|]/.test(r.value));
+  const dates = rows.filter(r => /^活動日期\s*[:|]/.test(r.value));
+  const times = rows.filter(r => /^活動時間\s*[:|]/.test(r.value));
+  const places = rows.filter(r => /^活動地點\s*[:|]/.test(r.value));
+  if ([title, invites, fee, dates, times, places].some(group => group.length !== 1)) return null;
+  const name = title[0].value.split('|')[0].trim();
+  if (invites[0].value.match(/邀請參加「([^」]+)」/)?.[1] !== name) return null;
+  if (!/^攤位費(?:用)?\s*[:|]\s*(?:免費參與|免費|0元|免攤位費)$/.test(fee[0].value)) return null;
+  const dm = dates[0].value.match(/^活動日期\s*[:|]\s*(20\d{2})年(\d{1,2})月(\d{1,2})日(?:\(([日一二三四五六])\))?$/);
+  const tm = times[0].value.match(/^活動時間\s*[:|]\s*(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})$/);
+  const location = places[0].value.replace(/^活動地點\s*[:|]\s*/, '');
+  if (!dm || !tm || !location || !structuredClock(tm[1]) || !structuredClock(tm[2]) || tm[1] >= tm[2]) return null;
+  const date = dateKey(Number(dm[1]), Number(dm[2]), Number(dm[3]));
+  if (!date || (dm[4] && '日一二三四五六'[new Date(date).getUTCDay()] !== dm[4])) return null;
+  const draft = structuredEvent(context, 0, name, [title[0].line, invites[0].line], [date], [dates[0].line], location, places[0].line);
+  addFixedHours(context, draft.event, tm[1], tm[2], [times[0].line]);
+  const feeIds = [addEvidence(context, fee[0].line)];
+  addCandidate<ParsedMoneyValue>(draft.event, 'boothCost', 'inferable', { amount: 0, currency: 'TWD', currencyStatus: 'inferable', role: 'selected_booth_total', unit: 'per_event', coversDates: [date] }, feeIds, 'explicit_free_booth');
+  const equipment = rows.filter(r => /^基本設備\s*[:|]/.test(r.value));
+  // A basic package in a free invitation can be inferred as included only
+  // if no other rental/charge/optional-equipment clause is present.
+  if (equipment.length === 1 && !rows.some(r => /(?:另租|另收|另計|另付|加租|租借|自備|不含|額外費|設備費|押金|保證金|付費|酌收|有償|費用依|非免費)/.test(r.value))) {
+    const text = equipment[0].value;
+    const table = text.match(/(?:長桌|桌子|桌)\s*(\d+)\s*張/);
+    const chair = text.match(/(?:椅子|椅)\s*(\d+)\s*張/);
+    const ids = [addEvidence(context, equipment[0].line), ...feeIds];
+    if (table && Number(table[1]) > 0) addCandidate<ParsedEquipmentValue>(draft.event, 'tableFree', 'inferable', { type: 'table', provision: 'included_free', quantity: Number(table[1]) }, ids, 'included_basic_equipment');
+    if (chair && Number(chair[1]) > 0) addCandidate<ParsedEquipmentValue>(draft.event, 'chairFree', 'inferable', { type: 'chair', provision: 'included_free', quantity: Number(chair[1]) }, ids, 'included_basic_equipment');
+  }
+  return [draft];
+};
+
+// An unfilled attendance reply is an offered schedule, not a confirmed booking.
+const tryAttendanceReply = (context: ParserContext): EventDraft[] | null => {
+  const rows = context.lines.map(line => ({ line, value: structuredText(line) })).filter(r => r.value);
+  const title = rows.filter(r => /^歡迎出席這次.{2,80}市集$/.test(r.value));
+  const times = rows.filter(r => /^《\s*市集時間\s*》$/.test(r.value));
+  const locations = rows.filter(r => /^《\s*市集地點\s*》$/.test(r.value));
+  const emptyReply = rows.filter(r => /^出席日期\s*:$/.test(r.value));
+  if ([title, times, locations, emptyReply].some(group => group.length !== 1)) return null;
+  const startIndex = rows.indexOf(times[0]) + 1;
+  const endIndex = rows.findIndex((r, i) => i >= startIndex && /^《/.test(r.value));
+  if (endIndex < 0 || !(endIndex <= rows.indexOf(locations[0]))) return null;
+  const scheduleRows = rows.slice(startIndex, endIndex);
+  if (scheduleRows.length < 2 || scheduleRows.length > 14) return null;
+  const parts = scheduleRows.map(r => r.value.match(/^(\d{1,2})月(\d{1,2})日\(([日一二三四五六])\)\s*(?:下午|上午)?\s*(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})$/));
+  if (parts.some(part => !part)) return null;
+  const year = Number(context.referenceDate.slice(0, 4));
+  const dates: string[] = [];
+  for (const part of parts) {
+    if (!part || !structuredClock(part[4]) || !structuredClock(part[5]) || part[4] >= part[5]) return null;
+    const possible = [year - 1, year, year + 1].flatMap(y => {
+      const date = dateKey(y, Number(part[1]), Number(part[2]));
+      if (!date) return [];
+      const delta = (Date.parse(date) - Date.parse(context.referenceDate)) / DAY_MS;
+      return delta >= -30 && delta <= 370 && '日一二三四五六'[new Date(date).getUTCDay()] === part[3] ? [date] : [];
+    });
+    if (possible.length !== 1) return null;
+    dates.push(possible[0]);
+  }
+  if (new Set(dates).size !== dates.length || dates.some((d, i) => i > 0 && d <= dates[i - 1])) return null;
+  const place = rows[rows.indexOf(locations[0]) + 1];
+  if (!place || /^《/.test(place.value)) return null;
+  const name = title[0].value.replace(/^歡迎出席這次/, '');
+  const draft = structuredEvent(context, 0, name, [title[0].line], dates, scheduleRows.map(r => r.line), place.value, place.line, true);
+  reviewOfferedDates(context, draft.event);
+  const first = parts[0];
+  if (first && parts.every(part => part && part[4] === first[4] && part[5] === first[5])) {
+    addFixedHours(context, draft.event, first[4], first[5], scheduleRows.map(r => r.line));
+  } else {
+    addStructuredSchedule(context, draft.event, parts.flatMap((part, i) => part ? [{ date: dates[i], start: part[4], end: part[5] }] : []), scheduleRows.map(r => r.line), 'operatingStartTime');
+  }
+  // The reply has no selected booth or equipment. Preserve prices as review
+  // evidence rather than auto-applying any of the published menu.
+  const prices = rows.filter(r => /攤費|攤位費|桌椅另租|租借費/.test(r.value));
+  if (prices.length) {
+    const ids = prices.map(r => addEvidence(context, r.line));
+    addCandidate(draft.event, 'boothCost', 'unsupported', null, ids, 'unselected_price_menu');
+    addWarning(context, 'fee_date_mapping_unknown', 'warning', ids, 'boothCost');
+  }
+  return [draft];
+};
+
+// A newsletter's date-led headings partition events before extraction.
+// Consignment/retail placement sections are intentionally not stall events.
+const tryMarketNewsletter = (context: ParserContext): EventDraft[] | null => {
+  const rows = context.lines.map(line => ({ line, value: structuredText(line).replace(/^[∎📆📍📅]\s*/u, '') }));
+  const start = rows.findIndex(r => /^#\s*市集活動$/.test(r.value));
+  const stop = rows.findIndex((r, i) => i > start && /^#\s*(?:快閃寄售|寄售|寄賣)/.test(r.value));
+  if (start < 0 || stop < 0) return null;
+  const scope = rows.slice(start + 1, stop);
+  const heads = scope.flatMap((r, i) => {
+    const match = r.value.match(/^(?:(20\d{2})\/)?(\d{1,2})\/(\d{1,2})\s*-\s*(?:(\d{1,2})\/)?(\d{1,2})\s*\|\s*(.{2,80})$/);
+    return match ? [{ r, i, match }] : [];
+  });
+  if (heads.length < 2 || heads.length > 20 || new Set(heads.map(h => h.match[6])).size !== heads.length) return null;
+  const prepared = heads.map((head, i) => {
+    const block = scope.slice(head.i + 1, heads[i + 1]?.i ?? scope.length);
+    const names = block.filter(r => /^活動名稱\s*[:|]/.test(r.value));
+    const dateRows = block.filter(r => /^(?:日期|時間)\s*[:|]\s*20\d{2}\//.test(r.value));
+    const times = block.filter(r => /^時間\s*[:|]/.test(r.value));
+    const places = block.filter(r => /^地點\s*[:|]/.test(r.value));
+    if (dateRows.length !== 1 || times.length !== 1 || places.length !== 1 || names.length > 1) return null;
+    const name = head.match[6].trim();
+    if (names.length && names[0].value.replace(/^活動名稱\s*[:|]\s*/, '') !== name) return null;
+    const range = dateRows[0].value.match(/^(?:日期|時間)\s*[:|]\s*(20\d{2})\/(\d{1,2})\/(\d{1,2})\s*\(([日一二三四五六])\)\s*[-~]\s*(?:(20\d{2})\/)?(\d{1,2})\/(\d{1,2})\s*\(([日一二三四五六])\)(?:\s*(每週六日))?(?:\s*\/\s*\d{2}:\d{2}-\d{2}:\d{2})?$/);
+    const clock = times[0].value.match(/(?:^時間\s*[:|]\s*|\/\s*)(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})$/);
+    if (!range || !clock || !structuredClock(clock[1]) || !structuredClock(clock[2]) || clock[1] >= clock[2]) return null;
+    const begin = dateKey(Number(range[1]), Number(range[2]), Number(range[3]));
+    const end = dateKey(Number(range[5] ?? range[1]), Number(range[6]), Number(range[7]));
+    if (!begin || !end || end < begin || (Date.parse(end) - Date.parse(begin)) / DAY_MS > 62) return null;
+    const weekday = '日一二三四五六';
+    if (weekday[new Date(begin).getUTCDay()] !== range[4] || weekday[new Date(end).getUTCDay()] !== range[8]) return null;
+    if ((head.match[1] && Number(head.match[1]) !== Number(range[1])) || Number(head.match[2]) !== Number(range[2]) || Number(head.match[3]) !== Number(range[3]) || Number(head.match[4] ?? head.match[2]) !== Number(range[6]) || Number(head.match[5]) !== Number(range[7])) return null;
+    const dates = enumerateDates(begin, end).filter(date => !range[9] || [0, 6].includes(new Date(date).getUTCDay()));
+    const location = places[0].value.replace(/^地點\s*[:|]\s*/, '');
+    if (!dates.length || !location) return null;
+    return { name, dates, location, nameLine: head.r.line, dateLine: dateRows[0].line, placeLine: places[0].line, timeLine: times[0].line, start: clock[1], end: clock[2], recurring: Boolean(range[9]) };
+  });
+  if (prepared.some(item => !item)) return null;
+  return prepared.flatMap((item, i) => {
+    if (!item) return [];
+    const draft = structuredEvent(context, i, item.name, [item.nameLine], item.dates, [item.dateLine], item.location, item.placeLine);
+    addFixedHours(context, draft.event, item.start, item.end, [item.timeLine]);
+    if (item.recurring) reviewOfferedDates(context, draft.event);
+    return [draft];
+  });
+};
+
+// Do not turn an administrative prefix into an event name. Only strip a
+// recognized header if the legacy parser already found a complete single event.
+const cleanPreEventNoticeName = (context: ParserContext, events: EventDraft[]): void => {
+  if (events.length !== 1) return;
+  const draft = events[0];
+  const candidate = draft.event.candidates.find(c => c.field === 'name' && typeof c.value === 'string');
+  const value = candidate?.value;
+  if (typeof value !== 'string') return;
+  const match = value.match(/^【(?:重要)?行前通知】\s*(.{2,80})$/);
+  if (!candidate || !match || !draft.event.candidates.some(c => c.field === 'dates' && c.applyPolicy === 'eligible') || !draft.event.candidates.some(c => c.field === 'location' && c.applyPolicy === 'eligible')) return;
+  const line = context.lines.find(row => row.text.trim() === value);
+  if (!line) return;
+  candidate.value = match[1];
+  candidate.evidenceIds = [addEvidence(context, line, match[1])];
+  draft.name = match[1];
+  draft.event.label = match[1];
+};
+
 const parseValidated = (request: ParseMarketTextRequest): ParsedMarketDraft => {
   const context: ParserContext = {
     inputText: request.inputText,
@@ -1619,10 +1788,11 @@ const parseValidated = (request: ParseMarketTextRequest): ParsedMarketDraft => {
   }
 
   const registrationTable = tryParseRegistrationTable(context);
-  const structured = registrationTable ? [registrationTable] : tryConflictingAdmissionDates(context) ?? tryWeekdayAdmission(context) ?? tryDecoratedDateBlocks(context) ?? tryNamedSessions(context);
+  const structured = registrationTable ? [registrationTable] : tryConflictingAdmissionDates(context) ?? tryWeekdayAdmission(context) ?? tryDecoratedDateBlocks(context) ?? tryNamedSessions(context) ?? tryFreeInvitation(context) ?? tryAttendanceReply(context) ?? tryMarketNewsletter(context);
   const parsedEvents = structured ?? mergeRepeatedEvents(
     findEventSegments(context.lines).map((segment, index) => parseEvent(context, segment, index)),
   );
+  cleanPreEventNoticeName(context, parsedEvents);
   const hasCoreCandidate = parsedEvents.some(({ event }) => event.candidates.some((candidate) => (
     candidate.field === 'name' || candidate.field === 'dates' || candidate.field === 'location'
   )));
