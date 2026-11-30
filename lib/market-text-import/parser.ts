@@ -14,8 +14,9 @@ import type {
   ParsedTimeValue,
 } from './types';
 
+import { DAY_MS, normalizeForMatch, isValidDateKey, dateKey, enumerateDates, shortStructuredRange, readNoticeRange, readRecentNoticeRange } from './date-grammar';
+
 const MAX_INPUT_CODE_POINTS = 20_000;
-const DAY_MS = 86_400_000;
 
 interface SourceLine {
   index: number;
@@ -48,39 +49,6 @@ interface EventDraft {
   name: string | null;
   location: string | null;
 }
-
-const normalizeForMatch = (value: string): string => value
-  .normalize('NFKC')
-  .replace(/[：︰]/g, ':')
-  .replace(/[–—－]/g, '-')
-  .replace(/[〜～]/g, '~')
-  .replace(/[ 	]+/g, ' ')
-  .trim();
-
-const isValidDateKey = (value: string): boolean => {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const [year, month, day] = value.split('-').map(Number);
-  const date = new Date(Date.UTC(year, month - 1, day));
-  return date.getUTCFullYear() === year
-    && date.getUTCMonth() === month - 1
-    && date.getUTCDate() === day;
-};
-
-const dateKey = (year: number, month: number, day: number): string | null => {
-  const value = `${String(year).padStart(4, '0')}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`;
-  return isValidDateKey(value) ? value : null;
-};
-
-const enumerateDates = (start: string, end: string): string[] => {
-  const startTime = Date.parse(`${start}T00:00:00Z`);
-  const endTime = Date.parse(`${end}T00:00:00Z`);
-  if (!Number.isFinite(startTime) || !Number.isFinite(endTime) || endTime < startTime) return [];
-  const output: string[] = [];
-  for (let time = startTime; time <= endTime; time += DAY_MS) {
-    output.push(new Date(time).toISOString().slice(0, 10));
-  }
-  return output;
-};
 
 const splitSourceLines = (inputText: string): SourceLine[] => {
   const codePoints = Array.from(inputText);
@@ -1391,11 +1359,6 @@ const structuredText = (line: SourceLine): string => normalizeForMatch(line.text
   .replace(/\*\*/g, '')
   .replace(/^[\s▰▱▩▪★✦]+|[\s▰▱▩▪★\\]+$/g, ''));
 
-const shortStructuredRange = (start: string | null, end: string | null): string[] => {
-  if (!start || !end || end < start || (Date.parse(end) - Date.parse(start)) / DAY_MS > 13) return [];
-  return enumerateDates(start, end);
-};
-
 const structuredEvent = (context: ParserContext, index: number, name: string, nameLines: SourceLine[],
   dates: string[], dateLines: SourceLine[], location: string, locationLine: SourceLine,
   inferred = false): EventDraft => {
@@ -1890,28 +1853,6 @@ const applyDocumentSafety = (context: ParserContext, drafts: EventDraft[]): void
 };
 
 // Shared bounded grammar for explicit notice date ranges, with original evidence preserved.
-const readNoticeRange = (raw: string, year: number): string[] => {
-  const value = normalizeForMatch(raw).replace(/\s*([/.])\s*/g,'$1');
-  const m = value.match(/^(?:(20\d{2})[/.])?(\d{1,2})[/.](\d{1,2})(?:\s*\(([日一二三四五六])\))?\s*[-~至]\s*(?:(20\d{2})[/.])?(?:(\d{1,2})[/.])?(\d{1,2})(?:\s*\(([日一二三四五六])\))?(?:\s*([日一二三四五六])([日一二三四五六])|\s*\(([日一二三四五六])\s*-\s*([日一二三四五六])\))?$/);
-  if(!m) return [];
-  const y=Number(m[1]??year);
-  const start=dateKey(y,Number(m[2]),Number(m[3]));
-  const end=dateKey(Number(m[5]??(Number(m[6]??m[2])<Number(m[2])?y+1:y)),Number(m[6]??m[2]),Number(m[7]));
-  if(!start||!end) return [];
-  const first=m[4]??m[9]??m[11],last=m[8]??m[10]??m[12],days='日一二三四五六';
-  if((first&&days[new Date(start).getUTCDay()]!==first)||(last&&days[new Date(end).getUTCDay()]!==last)) return [];
-  return shortStructuredRange(start,end);
-};
-const readRecentNoticeRange = (context: ParserContext, raw: string): string[] => {
-  const year=Number(context.referenceDate.slice(0,4));
-  if(/^\s*20\d{2}\s*[/.]/.test(raw)) return readNoticeRange(raw,year);
-  const possible=[year-1,year,year+1].map(y=>readNoticeRange(raw,y)).filter(dates=>{
-    if(!dates.length) return false;
-    const delta=(Date.parse(dates[0])-Date.parse(context.referenceDate))/DAY_MS;
-    return delta>=-30&&delta<=180;
-  });
-  return possible.length===1?possible[0]:[];
-};
 const noticeDraft = (context: ParserContext, name: string | null, title: SourceLine, dates: string[], source: SourceLine[], inferred=false): EventDraft => {
   const event: ParsedMarketEvent = {id:'event-1',label:name??'待確認市集',candidateIds:[],candidates:[]};
   if(name) addCandidate(event,'name','exact',name,[addEvidence(context,title)],'explicit_market_name');
@@ -1960,7 +1901,7 @@ const tryCompactNotice = (context: ParserContext): EventDraft[] | null => {
   if(rows.length!==2||!/行前寶典|行前說明/.test(rows[0].value)) return null;
   const m=rows[1].value.match(/^時間\s*[:|]\s*(.+?)\s+(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})$/);
   if(!m||!structuredClock(m[2])||!structuredClock(m[3])||m[2]>=m[3]) return null;
-  const dates=readRecentNoticeRange(context,m[1]);
+  const dates=readRecentNoticeRange(context.referenceDate,m[1]);
   if(!dates.length) return null;
   const name=rows[0].value.replace(/\s*⇢\s*(?:行前寶典|行前說明)$/,'').trim();
   const draft=noticeDraft(context,name,rows[0].line,dates,[rows[1].line],true);
@@ -1996,13 +1937,13 @@ const tryShortAdmission = (context: ParserContext): EventDraft[] | null => {
     const matches=rows.filter(r=>/^已收到你的報名[，,]\s*日期為/.test(r.value));
     if(matches.length!==1) return null;
     const raw=matches[0].value.replace(/^已收到你的報名[，,]\s*日期為/,'').replace(/[。.]$/,'');
-    const dates=readRecentNoticeRange(context,raw);
+    const dates=readRecentNoticeRange(context.referenceDate,raw);
     if(!dates.length) return null;
     return [noticeDraft(context,confirmed[1],title.line,dates,[matches[0].line],true)];
   }
   const offered=title.value.match(/^【(?:入取|錄取|入選)通知】(.{2,80}市集)\s+(\d{1,2}[/.]\d{1,2}\s*-\s*(?:\d{1,2}[/.])?\d{1,2})\s+(.+)$/);
   if(!offered||!rows.some(r=>/回覆時告知.{0,30}參加的場次日期/.test(r.value))) return null;
-  const dates=readRecentNoticeRange(context,offered[2]);
+  const dates=readRecentNoticeRange(context.referenceDate,offered[2]);
   if(!dates.length) return null;
   const draft=structuredEvent(context,0,offered[1],[title.line],dates,[title.line],offered[3],title.line,true);
   reviewOfferedDates(context,draft.event);
