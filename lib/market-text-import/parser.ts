@@ -1290,6 +1290,84 @@ const determineReadiness = (disposition: ParsedMarketDraft['disposition'], event
   return eligibleCore.size === 3 ? 'reviewable_core' : 'partial';
 };
 
+/**
+ * Narrow adapter for a registration-summary Markdown table. Keep raw SourceLine
+ * coordinates intact: no preprocessing may rewrite evidence offsets.
+ * An event-wide timestamp range does not establish each day's opening hours.
+ */
+const tryParseRegistrationTable = (context: ParserContext): EventDraft | null => {
+  const registrationIndex = context.lines.findIndex(line => /^#{1,6}\s*報名內容\s*$/.test(line.text.trim()));
+  if (registrationIndex < 0) return null;
+  const readRow = (line: SourceLine) => {
+    const cells = line.text.trim().match(/^\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*$/);
+    return cells ? { line, key: cells[1].trim(), value: cells[2].trim() } : null;
+  };
+  const headerRows = context.lines.slice(0, registrationIndex).flatMap(line => {
+    const row = readRow(line);
+    return row ? [row] : [];
+  });
+  const activity = headerRows.filter(row => /^(?:活動|活動名稱|市集名稱)$/.test(row.key));
+  const dates = headerRows.filter(row => /^(?:活動日期|市集日期)$/.test(row.key));
+  const locations = headerRows.filter(row => /^(?:地點|活動地點|市集地點)$/.test(row.key));
+  if (activity.length !== 1 || dates.length !== 1 || locations.length !== 1) return null;
+  // Only claim this specific layout, not arbitrary tables or mixed announcements.
+  if (context.lines.slice(0, registrationIndex).some(line => line.text.trim() && !readRow(line))) return null;
+  if (headerRows.some(row => !/^(?:活動|活動名稱|市集名稱|活動日期|市集日期|地點|活動地點|市集地點|報名截止)$/.test(row.key) && !/^:?-+:?$/.test(row.key))) return null;
+  const range = normalizeForMatch(dates[0].value).match(/^(20\d{2})[/.](\d{1,2})[/.](\d{1,2})\s+\d{1,2}:\d{2}\s*(?:\([^)]*\))?\s*[-~至]\s*(20\d{2})[/.](\d{1,2})[/.](\d{1,2})\s+\d{1,2}:\d{2}\s*(?:\([^)]*\))?$/);
+  if (!range) return null;
+  const start = dateKey(Number(range[1]), Number(range[2]), Number(range[3]));
+  const end = dateKey(Number(range[4]), Number(range[5]), Number(range[6]));
+  if (!start || !end || end < start || (Date.parse(end) - Date.parse(start)) / DAY_MS > 13) return null;
+  const eventDates = enumerateDates(start, end);
+  const name = activity[0].value;
+  const location = locations[0].value;
+  if (!name || !location || name.length > 80) return null;
+
+  const event: ParsedMarketEvent = { id: 'event-1', label: name, candidateIds: [], candidates: [] };
+  addCandidate(event, 'name', 'exact', name, [addEvidence(context, activity[0].line)], 'explicit_market_name');
+  const dateEvidence = [addEvidence(context, dates[0].line)];
+  addCandidate<ParsedDateValue>(event, 'dates', 'exact', { kind: 'selected_dates', dates: eventDates }, dateEvidence, 'explicit_event_dates');
+  addCandidate(event, 'location', 'exact', location, [addEvidence(context, locations[0].line)], 'explicit_event_location');
+  addWarning(context, 'conditional_schedule_unsupported', 'warning', dateEvidence, 'operatingStartTime');
+
+  const body = context.lines.slice(registrationIndex + 1).filter(line => line.text.trim());
+  const bodyRows = body.flatMap(line => {
+    const row = readRow(line);
+    return row ? [row] : [];
+  });
+  const items = bodyRows.filter(row => !/^:?-+:?$/.test(row.key) && !/^(?:\*\*)?總計(?:\*\*)?$/.test(row.key));
+  const totals = bodyRows.filter(row => /^(?:\*\*)?總計(?:\*\*)?$/.test(row.key));
+  // Do not confuse grand totals, rental fees, or other line items with booth costs.
+  if (body.length === bodyRows.length && items.length === 1 && totals.length === 1) {
+    const item = normalizeForMatch(items[0].key);
+    const selected = item.match(/^(\d{1,2})\/(\d{1,2})\s*-\s*(?:(\d{1,2})\/)?(\d{1,2})\s*(?:[一二兩三四五六七八九十\d]+日)?\s*\/\s*[^/]{1,40}攤\s*-?\s*NT\$?\s*([\d,]+)\s*元?\s*\/\s*日[。.]?\s*[×xX*]\s*(\d+)\s*天$/i);
+    const readTotal = (value: string) => {
+      const match = normalizeForMatch(value).replace(/\*\*/g, '').match(/^NT\$\s*([\d,]+)$/i);
+      return match ? Number(match[1].replace(/,/g, '')) : null;
+    };
+    const itemTotal = readTotal(items[0].value);
+    const grandTotal = readTotal(totals[0].value);
+    if (selected) {
+      const daily = Number(selected[5].replace(/,/g, ''));
+      const days = Number(selected[6]);
+      const first = dateKey(Number(range[1]), Number(selected[1]), Number(selected[2]));
+      const last = dateKey(Number(range[4]), Number(selected[3] ?? selected[1]), Number(selected[4]));
+      const evidenceIds = [addEvidence(context, items[0].line), addEvidence(context, totals[0].line), ...dateEvidence];
+      if (first === start && last === end && days === eventDates.length && days > 0
+        && Number.isSafeInteger(daily) && daily >= 0 && Number.isSafeInteger(daily * days)
+        && itemTotal === daily * days && grandTotal === itemTotal) {
+        addCandidate<ParsedMoneyValue>(event, 'boothCost', 'exact', {
+          amount: daily * days, currency: 'TWD', currencyStatus: 'exact',
+          role: 'selected_booth_total', unit: 'per_event', coversDates: eventDates,
+        }, evidenceIds, 'explicit_selected_booth_total');
+      } else {
+        addWarning(context, 'fee_date_mapping_unknown', 'warning', evidenceIds, 'boothCost');
+      }
+    }
+  }
+  return { event, name, location };
+};
+
 const parseValidated = (request: ParseMarketTextRequest): ParsedMarketDraft => {
   const context: ParserContext = {
     inputText: request.inputText,
@@ -1316,8 +1394,10 @@ const parseValidated = (request: ParseMarketTextRequest): ParsedMarketDraft => {
     };
   }
 
-  const segments = findEventSegments(context.lines);
-  const parsedEvents = mergeRepeatedEvents(segments.map((segment, index) => parseEvent(context, segment, index)));
+  const registrationTable = tryParseRegistrationTable(context);
+  const parsedEvents = registrationTable ? [registrationTable] : mergeRepeatedEvents(
+    findEventSegments(context.lines).map((segment, index) => parseEvent(context, segment, index)),
+  );
   const hasCoreCandidate = parsedEvents.some(({ event }) => event.candidates.some((candidate) => (
     candidate.field === 'name' || candidate.field === 'dates' || candidate.field === 'location'
   )));
