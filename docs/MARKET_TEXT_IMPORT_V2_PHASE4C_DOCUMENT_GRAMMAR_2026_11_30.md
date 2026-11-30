@@ -1,0 +1,3 @@
+# Phase 4C — document structure and classification
+
+Prior CI 46393005167 exposed a clock label-colon regression; fixed separately in 149a578. This slice moves original source line/evidence coordinate handling, normalized notice row views, heading/segmentation heuristics, and existing rejection predicates to pure modules. Classifier retains original ordered decisions and does not expand acceptance or rejection rules. Existing adapters still orchestrated in parser. New direct tests cover Unicode CRLF coordinates, administrative notices, reversal/rescheduling safeguards and segmentation. Full CI pending; no main, release flag, permission, schema, sync or account-deletion changes.

@@ -20,14 +20,11 @@ import { structuredClock, normalizeClockParts, validNoticeHours, scanClockRanges
 
 import { parseAmount, splitClauses, moneyUnit, equipmentType, equipmentQuantity, currencyFor, isSafeMoneyAmount, hasMalformedYuanAmount } from './money-grammar';
 
-const MAX_INPUT_CODE_POINTS = 20_000;
+import { splitSourceLines, structuredText, noticeRows, phase3Rows, type SourceLine } from './document-grammar';
+import { looksLikeLabel, cleanHeading, isEventHeading, findEventSegments } from './event-segmentation';
+import { classifyDocument } from './document-classifier';
 
-interface SourceLine {
-  index: number;
-  text: string;
-  start: number;
-  end: number;
-}
+const MAX_INPUT_CODE_POINTS = 20_000;
 
 interface ParserContext {
   inputText: string;
@@ -53,22 +50,6 @@ interface EventDraft {
   name: string | null;
   location: string | null;
 }
-
-const splitSourceLines = (inputText: string): SourceLine[] => {
-  const codePoints = Array.from(inputText);
-  const lines: SourceLine[] = [];
-  let start = 0;
-  let index = 0;
-  for (let cursor = 0; cursor <= codePoints.length; cursor += 1) {
-    if (cursor !== codePoints.length && codePoints[cursor] !== '\n') continue;
-    let end = cursor;
-    if (end > start && codePoints[end - 1] === '\r') end -= 1;
-    lines.push({ index, text: codePoints.slice(start, end).join(''), start, end });
-    start = cursor + 1;
-    index += 1;
-  }
-  return lines;
-};
 
 const addEvidence = (
   context: ParserContext,
@@ -163,78 +144,6 @@ const isAdministrativeDateLine = (line: string): boolean => (
   /(招募|徵選|報名截止|報名時間|繳費|匯款|付款|公告|公佈|對帳|審稿|公開|確認.{0,4}截止|回覆.{0,4}前|優惠時間)/.test(line)
   && !/(錄取日期|入選日期|錄取參加日|報名日期[:：].*(?:\d{1,2}[/.月]\d{1,2}))/i.test(line)
 );
-
-const isRejectInput = (text: string): boolean => {
-  const normalized = normalizeForMatch(text);
-  if (/(撤回報名|無法前往.{0,20}(?:取消|放棄)|需向您取消|取消參加)/.test(normalized)) return true;
-  if (/(?:行李)?包車意願登記/.test(normalized) && !/(?:活動|市集)(?:日期|時間|地點)\s*[：:｜|]/.test(normalized)) return true;
-  if (/(IG|限時動態).{0,30}(合作|報價)|單篇圖文合作/.test(normalized)) return true;
-  if (/快閃櫃/.test(normalized) && /[2二]\s*[~～至-]\s*[3三]\s*個月/.test(normalized)) return true;
-  if (/品牌徵選/.test(normalized) && /有機會參與/.test(normalized)) return true;
-  if (/(月結\s*50\s*天|品牌需排班|百貨抽成)/.test(normalized) && /(?:28天|進駐|檔期)/.test(normalized)) return true;
-  return false;
-};
-
-const looksLikeLabel = (line: string): boolean => /^(?:[▪▩★✓>\\\s]*|\d+[.、]\s*)?(?:活動|市集|本次|原錄取|錄取|入選|報名|招募|徵選|繳費|匯款|付款|公告|地點|日期|時間|費用|設備|攤位|保證金|品牌|聯絡|電子|E-?MAIL|Email|姓名|地址|商品|回答|是否|進場|撤場|報到|檔期|租金)[^｜|]{0,14}[：:｜|]/i.test(line);
-
-const cleanHeading = (line: string): string => line
-  .replace(/^[>\s\\]+/, '')
-  .replace(/^[◤◢▚▩▪★✓]+\s*/, '')
-  .replace(/[◤◢]$/g, '')
-  .replace(/\s*(?:攤商與合作夥伴)?報名表(?:回函)?$/i, '')
-  .trim();
-
-const isEventHeading = (lines: SourceLine[], index: number): boolean => {
-  const raw = lines[index]?.text.trim() ?? '';
-  const line = cleanHeading(raw);
-  if (!line || line.length > 80) return false;
-  if (/^活動[一二三四五六七八九十\d]+[｜|]/.test(line)) return true;
-  if (/^[^：:]{1,10}場[：:].*\d{1,2}[/.]\d{1,2}/.test(line)) return true;
-  if (looksLikeLabel(line)) return false;
-  if (/[。！!?]$/.test(line)) return false;
-  if (/(同步招募中|活動資訊|市集資訊|報名資訊|費用說明|注意事項|確認金額|引用錄取資訊|兩場場次時間與地點|活動邀請|最新場次|回函|報名表|已選場次|公開場次|請見.*表單|合作店品牌進駐)/.test(raw)) return false;
-  if (/生活節/.test(line) && lines.slice(index + 1, index + 5).some((item) => /^[^：:]{1,10}場[：:]/.test(item.text.trim()))) return false;
-  if (/(廣場|倉庫|會展中心|公園)/.test(line) && !/(活動|場次|嘉年華|生活節|設計節)/.test(line)) return false;
-  if (!/(市集|嘉年華|生活節|設計節|餐酒節|派對|Party|活動|場次|小市|開嘉|法國生活節)/i.test(line)) {
-    const nextTwo = lines.slice(index + 1, index + 3).map((item) => item.text).join('\n');
-    if (/日期\s*[：:]|\d{1,2}[/.]\d{1,2}/.test(nextTwo) && /地點\s*[：:]/.test(nextTwo)) return true;
-    if (!/^(?:台北|新北|桃園|台中|台南|高雄|嘉義|宜蘭)[｜|].+/.test(line)) return false;
-  }
-  const previous = [...lines.slice(0, index)].reverse().find((item) => item.text.trim());
-  if (previous && /^\d{1,2}[/.]\d{1,2}/.test(previous.text.trim()) && /市集/.test(line)) return true;
-  const following = lines.slice(index + 1, index + 5).map((item) => normalizeForMatch(item.text)).join('\n');
-  return /(日期|場次|\d{1,4}[/.月]\d{1,2})/.test(following);
-};
-
-const findEventSegments = (lines: SourceLine[]): SourceLine[][] => {
-  const headingIndexes = lines
-    .map((_, index) => index)
-    .filter((index) => isEventHeading(lines, index));
-  if (headingIndexes.length < 2) return [lines];
-
-  const commonPrefix = lines.slice(0, headingIndexes[0]);
-  const useCommonPrefix = headingIndexes.some((index) => /^(?:台北|新北|桃園|台中|台南|高雄|嘉義|宜蘭)[｜|]/.test(lines[index].text.trim()));
-  const segments = headingIndexes.map((start, headingOffset) => {
-    const nextHeading = headingIndexes[headingOffset + 1];
-    const nextHasDatePrelude = nextHeading !== undefined && /^\d{1,2}[/.]\d{1,2}/.test(lines[nextHeading - 1]?.text.trim() ?? '');
-    const normalEnd = nextHeading === undefined ? lines.length : nextHasDatePrelude ? nextHeading - 1 : nextHeading;
-    const trailingNonEvent = lines.findIndex((line, index) => (
-      index > start && index < normalEnd && /^(?:合作店品牌進駐|進駐全臺遊牧商店|中山店寄售)/.test(line.text.trim())
-    ));
-    const end = trailingNonEvent >= 0 ? trailingNonEvent : normalEnd;
-    const previousNonBlank = [...lines.slice(0, start)].reverse().find((line) => line.text.trim());
-    const datePrelude = previousNonBlank && /^\d{1,2}[/.]\d{1,2}\s*(?:[-~～至]\s*\d{1,2}(?:[/.]\d{1,2})?)?$/.test(previousNonBlank.text.trim())
-      ? [previousNonBlank]
-      : [];
-    const cityDateHeading = /^[^：:]{1,10}場[：:].*\d{1,2}[/.]\d{1,2}/.test(lines[start].text.trim());
-    const parentHeading = cityDateHeading
-      ? [...lines.slice(0, start)].reverse().find((line) => /生活節/.test(line.text) && !looksLikeLabel(line.text))
-      : undefined;
-    const prefix = useCommonPrefix ? commonPrefix : parentHeading ? [parentHeading] : datePrelude;
-    return [...prefix, ...lines.slice(start, end)];
-  });
-  return segments.length >= 2 ? segments : [lines];
-};
 
 const extractName = (lines: SourceLine[]): { value: string; evidence: SourceLine[] } | null => {
   const labeledNames = lines.flatMap(line => {
@@ -1288,11 +1197,6 @@ const tryParseRegistrationTable = (context: ParserContext): EventDraft | null =>
 };
 
 // Read a cleaned view while keeping original source lines for evidence offsets.
-const structuredText = (line: SourceLine): string => normalizeForMatch(line.text
-  .replace(/&(?:nbsp|#160|#xA0|#32|#x20);/gi, ' ')
-  .replace(/\*\*/g, '')
-  .replace(/^[\s▰▱▩▪★✦]+|[\s▰▱▩▪★\\]+$/g, ''));
-
 const structuredEvent = (context: ParserContext, index: number, name: string, nameLines: SourceLine[],
   dates: string[], dateLines: SourceLine[], location: string, locationLine: SourceLine,
   inferred = false): EventDraft => {
@@ -1657,21 +1561,6 @@ const cleanPreEventNoticeName = (context: ParserContext, events: EventDraft[]): 
 
 // Phase 2: distinguish administrative notices from event descriptions.
 // Only block a notice with a recognized purpose and no independent core section.
-const isAdministrativeOnlyNotice = (context: ParserContext): boolean => {
-  const rows = context.lines.map(line => normalizeForMatch(line.text)).filter(Boolean);
-  const title = rows[0] ?? '';
-  const body = rows.slice(1);
-  const explicitCore = body.some(line => /^(?:[◟✸✱★▪▩]\s*)?(?:活動|市集)(?:日期|時間|地點)\s*[:|]/.test(line));
-  if (explicitCore) return false;
-  if (/^【(?:取消|調整|更改)提前進場】/.test(title) && body.some(line => /提前進場.{0,20}(?:取消|改為|調整)/.test(line))) return true;
-  if (/車輛(?:放行|通行|進出).{0,12}(?:公告|通知)/.test(title) && body.some(line => /進撤場|車輛/.test(line))) return true;
-  if (/^【已收到款項通知】/.test(title) && body.some(line => /(?:已收到|收到您的)款項/.test(line))) return true;
-  if (/錄取通知/.test(title) && body.some(line => /(?:回報|確認|回覆)截止/.test(line)) &&
-    body.some(line => /(?:確認市集日期|確認表|確認場次)/.test(line)) &&
-    !body.some(line => /^(?:日期|入選日期|錄取日期|參加日期)\s*[:|]/.test(line))) return true;
-  return false;
-};
-
 // A ROC year is recognized only in an explicit three-component date label.
 // Keep source text untouched and reject impossible dates rather than dropping
 // invalid atoms and applying the rest of an incomplete schedule.
@@ -1792,7 +1681,6 @@ const noticeDraft = (context: ParserContext, name: string | null, title: SourceL
   addCandidate<ParsedDateValue>(event,'dates',inferred?'inferable':'exact',{kind:'selected_dates',dates},ids,inferred?'year_inferred':'explicit_event_dates');
   return {event,name,location:null};
 };
-const noticeRows = (context: ParserContext) => context.lines.map(line=>({line,value:structuredText(line).replace(/^[✱✸◟◢ᄂ]\s*/u,'')})).filter(r=>r.value);
 const tryReceiptSchedule = (context: ParserContext): EventDraft[] | null => {
   const rows=noticeRows(context),title=rows[0];
   if(!title||!/^【匯款成功通知】/.test(title.value)) return null;
@@ -1952,16 +1840,6 @@ const tryPaidBoothLedger = (context: ParserContext): EventDraft[] | null => {
 
 // A notice's title and independent body schedule are separate evidence.
 // The following narrowly scoped paths never use logistical clocks as business hours.
-const phase3Rows = (context: ParserContext) => noticeRows(context).map(r=>({
-  line:r.line, value:r.value.replace(/^[⭓▀]\s*/u,'').replace(/^\|\s*/,''),
-}));
-const isUnconfirmedAcknowledgement = (context: ParserContext): boolean => {
-  const rows=phase3Rows(context), title=rows[0]?.value??'';
-  const body=rows.slice(1);
-  if(body.some(r=>/^(?:活動|市集)(?:日期|時間|地點)\s*[:|]/.test(r.value))) return false;
-  if(/^自動回覆\s*:/.test(title)&&body.some(r=>/已收到.{0,15}來信.{0,15}回覆/.test(r.value))) return true;
-  return /^【尚未完成報名】/.test(title)&&body.some(r=>/尚未完成報名|未完成不代表錄取/.test(r.value));
-};
 const readNoticeHeadingDates = (context: ParserContext, raw: string): string[] => {
   const value=normalizeForMatch(raw).replace(/\s*([/.])\s*/g,'$1');
   const single=value.match(/^(?:(20\d{2})[/.])?(\d{1,2})[/.](\d{1,2})$/);
@@ -2054,26 +1932,6 @@ const tryProseNotice = (context: ParserContext): EventDraft[] | null => {
 
 // Administrative outcomes are scoped to a document's heading and explicit
 // outcome statements, not generic cancellation/refund policy in a footer.
-const isClosedOrUnselectedNotice = (context: ParserContext): boolean => {
-  const rows=phase3Rows(context),title=rows[0]?.value??'',body=rows.slice(1).map(r=>r.value);
-  const joined=body.join('\n');
-  if(/^(?:【活動取消通知】|取消通知\s*\|)/.test(title)&&
-    /確定取消本次活動|市集.{0,12}確認取消辦理/.test(joined)&&
-    !/取消通知作廢|恢復舉辦|改為正常舉辦/.test(joined)) return true;
-  if(/^【延期公告】/.test(title)&&/活動確定延期/.test(joined)&&
-    /新日期尚未確認|新日期另行通知/.test(joined)&&
-    !/新日期\s*[:|]\s*\d|改期至\s*\d/.test(joined)) return true;
-  if(/^SurveyCake\s*\|\s*謝謝您填寫了/.test(title)&&
-    /本次沒有參與任何場次/.test(joined)){
-    const choices=body.filter(value=>/場次\s*[:|]/.test(value));
-    if(choices.length&&choices.every(value=>/場次\s*[:|]\s*不申請此場次$/.test(value))) return true;
-  }
-  return /市集攤位招募結果通知$/.test(title)&&
-    body.some(value=>/^錄取\s*[:|]/.test(value))&&
-    body.some(value=>/^未錄取\s*[:|]/.test(value))&&
-    /請自行確認名單內是否有自己的品牌/.test(joined)&&
-    !/您已錄取|您已入選|您的品牌已錄取/.test(joined);
-};
 // Recognize explicitly labelled core fields in prose. Attachment-only setup
 // details and deadlines cannot substitute for the operating schedule.
 const tryExplicitProseCore = (context: ParserContext): EventDraft[] | null => {
@@ -2239,7 +2097,7 @@ const parseValidated = (request: ParseMarketTextRequest): ParsedMarketDraft => {
   };
   recordAdministrativeAndSensitiveSpans(context);
 
-  if (isRejectInput(request.inputText) || isAdministrativeOnlyNotice(context) || isUnconfirmedAcknowledgement(context) || isClosedOrUnselectedNotice(context)) {
+  if (classifyDocument(request.inputText, context) !== 'candidate_document') {
     return {
       schemaVersion: 1,
       disposition: 'reject',

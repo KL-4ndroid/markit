@@ -418,6 +418,7 @@ tsx tests/market-text-import-v2-phase3-baseline.test.ts
 tsx tests/market-text-import-v2-phase3-expansion-b.test.ts
 tsx tests/market-text-import-v2-time-grammar.test.ts
 tsx tests/market-text-import-v2-money-grammar.test.ts
+tsx tests/market-text-import-v2-document-grammar.test.ts
 tsx tests/market-text-import-merge.test.ts
 tsx tests/market-text-import-ui.test.ts
 tsx tests/market-text-import-lab.test.ts
