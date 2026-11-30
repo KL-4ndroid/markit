@@ -1,0 +1,77 @@
+'use client';
+
+import { useId, useRef, useState } from 'react';
+import { Button } from '@/components/ui/Button';
+import { EQUIPMENT_LIMITS, type EquipmentCategory, type EquipmentProvision, type EquipmentPricingBasis, type EquipmentUnit } from '@/lib/markets/market-equipment-details';
+import { CATEGORY_LABELS, PROVISION_LABELS, BASIS_LABELS, UNIT_LABELS, newEquipmentDraftLine, changeDraftLine, suggestDraftAmount, evaluateEquipmentDraft, type EquipmentDraftLine } from '@/lib/markets/market-equipment-draft';
+
+const dates=['2026-12-05','2026-12-06'];
+const context={dates,boothCost:1600,deposit:500};
+const money=(n:number|null|undefined)=>n==null?'待確認':'NT$ '+n.toLocaleString('zh-TW');
+const control='min-h-11 w-full min-w-0 rounded-control border border-primary/15 bg-atelier-paper px-3 py-2 text-sm text-foreground';
+const issueLabels:Record<string,string>={invalid_number_input:'請輸入有效的整數',invalid_label:'請確認設備名稱',missing_priced_quantity:'請確認計價數量',invalid_billed_dates:'請選擇計費日期',date_scope_unconfirmed:'計費日期不屬於本場次',arithmetic_conflict:'金額與計算結果不符',invalid_amount:'金額超出範圍',invalid_quantity:'數量超出範圍'};
+function example():EquipmentDraftLine[]{
+  return [
+    {...newEquipmentDraftLine('demo-free-table','table'),provision:'included_free',basis:'flat_total',quantityText:'1'},
+    {...newEquipmentDraftLine('demo-rental-table','table'),provision:'rental',basis:'flat_total',quantityText:'1',amountText:'200'},
+    {...newEquipmentDraftLine('demo-rental-chair','chair'),provision:'rental',basis:'per_item_day',quantityText:'2',unitPriceText:'50',amountText:'200',billedDates:[...dates]},
+    {...newEquipmentDraftLine('demo-power','power'),provision:'purchase',basis:'flat_total',amountText:''},
+  ];
+}
+
+// Synthetic-only lab. State lives inside this component; there is no save action,
+// real market input, storage, or submission bridge.
+export function MarketEquipmentDraftLab(){
+  const heading=useId();
+  const [rows,setRows]=useState<EquipmentDraftLine[]>(example);
+  const serial=useRef(0);
+  const [category,setCategory]=useState<EquipmentCategory>('table');
+  const preview=evaluateEquipmentDraft(rows,context);
+  const update=(id:string,patch:Partial<Omit<EquipmentDraftLine,'id'>>)=>setRows(old=>old.map(r=>r.id===id?changeDraftLine(r,patch):r));
+  return <section aria-labelledby={heading} className="mx-auto max-w-3xl space-y-4 px-4 py-8">
+    <header className="space-y-2">
+      <h2 id={heading} className="text-xl font-semibold text-foreground">設備與加購｜草稿實驗室</h2>
+      <p className="text-sm leading-6 text-muted-foreground">合成市集示例：12/05、12/06；攤位費 NT$ 1,600，保證金 NT$ 500。僅供操作驗證，不會儲存或修改任何市集。</p>
+      <Button variant="secondary" onClick={()=>setRows(example())}>重設示例</Button>
+    </header>
+    {rows.map((row,index)=>{
+      const paid=row.provision==='rental'||row.provision==='purchase';
+      const day=row.basis==='per_day'||row.basis==='per_item_day';
+      const computed=paid&&row.basis!=='flat_total'&&row.basis!=='unknown';
+      const suggestion=suggestDraftAmount(row,dates);
+      const issues=preview.issues.filter(issue=>issue.path==='items.'+index||issue.path.startsWith('items.'+index+'.'));
+      return <article key={row.id} className="space-y-3 rounded-2xl border border-primary/15 bg-atelier-paper p-4">
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div className="min-w-0 flex-1"><h3 className="break-words font-semibold">{row.label||'新設備'}</h3><p className="text-xs text-muted-foreground">{PROVISION_LABELS[row.provision]}</p></div>
+          <Button variant="ghost" aria-label={'移除第 '+(index+1)+' 項設備'} onClick={()=>setRows(old=>old.filter(r=>r.id!==row.id))}>移除</Button>
+        </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <label className="space-y-1 text-sm">類型<select className={control} value={row.category} onChange={e=>update(row.id,{category:e.target.value as EquipmentCategory})}>{Object.entries(CATEGORY_LABELS).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+          <label className="space-y-1 text-sm">名稱<input className={control} value={row.label} maxLength={120} onChange={e=>update(row.id,{label:e.target.value})}/></label>
+          <label className="space-y-1 text-sm">取得方式<select className={control} value={row.provision} onChange={e=>update(row.id,{provision:e.target.value as EquipmentProvision})}>{Object.entries(PROVISION_LABELS).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+          <label className="space-y-1 text-sm">數量（空白＝未知）<input className={control} inputMode="numeric" value={row.quantityText} onChange={e=>update(row.id,{quantityText:e.target.value})}/></label>
+          <label className="space-y-1 text-sm">單位<select className={control} value={row.unit} onChange={e=>update(row.id,{unit:e.target.value as EquipmentUnit})}>{Object.entries(UNIT_LABELS).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+          {paid?<label className="space-y-1 text-sm">計價方式<select className={control} value={row.basis} onChange={e=>update(row.id,{basis:e.target.value as EquipmentPricingBasis})}>{Object.entries(BASIS_LABELS).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>:null}
+          {computed?<label className="space-y-1 text-sm">單價（NT$）<input className={control} inputMode="numeric" value={row.unitPriceText} onChange={e=>update(row.id,{unitPriceText:e.target.value})}/></label>:null}
+          {paid&&row.basis!=='unknown'?<label className="space-y-1 text-sm">已確認總額（空白＝未知）<input className={control} inputMode="numeric" value={row.amountText} onChange={e=>update(row.id,{amountText:e.target.value})}/></label>:null}
+        </div>
+        {day&&paid?<fieldset className="space-y-1"><legend className="text-sm font-medium">計費日期</legend><div className="flex flex-wrap gap-2">{dates.map(date=><label key={date} className="flex min-h-11 items-center gap-2 rounded-control border border-primary/15 px-3 text-sm"><input type="checkbox" checked={row.billedDates.includes(date)} onChange={e=>update(row.id,{billedDates:e.target.checked?[...row.billedDates,date]:row.billedDates.filter(d=>d!==date)})}/>{date.slice(5)}</label>)}</div></fieldset>:null}
+        {computed?<div className="flex flex-wrap items-center justify-between gap-2 border-t border-primary/10 pt-3"><p className="text-sm">試算金額：{money(suggestion)}</p><Button variant="secondary" disabled={suggestion===null} onClick={()=>{if(suggestion!==null)update(row.id,{amountText:String(suggestion)});}}>確認試算金額</Button></div>:null}
+        {row.provision==='included_free'||row.provision==='self_provided'?<p className="text-sm">費用：NT$ 0</p>:null}
+        {issues.length?<div role="status" className="text-sm text-status-warning-text">{Array.from(new Set(issues.map(i=>issueLabels[i.code]??'請核對本項資料'))).join('、')}</div>:null}
+      </article>;
+    })}
+    <div className="flex flex-col gap-2 sm:flex-row">
+      <label className="flex-1 text-sm">新增設備<select className={control} value={category} onChange={e=>setCategory(e.target.value as EquipmentCategory)}>{Object.entries(CATEGORY_LABELS).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
+      <Button className="self-end" variant="secondary" disabled={rows.length>=EQUIPMENT_LIMITS.items} onClick={()=>{const id='draft-'+(++serial.current);setRows(old=>old.length>=EQUIPMENT_LIMITS.items?old:[...old,newEquipmentDraftLine(id,category)]);}}>新增項目</Button>
+    </div>
+    <section aria-live="polite" className="space-y-2 rounded-2xl border border-primary/15 bg-atelier-paper p-4">
+      <h3 className="font-semibold">即時費用預覽</h3>
+      <p className="text-sm">設備與加購已知小計：{money(preview.cost?.knownEquipmentAmount)}</p>
+      <p className="text-sm">市集已知固定成本：{money(preview.cost?.knownFixedCost)}</p>
+      <p className="text-sm">可退還保證金：{money(context.deposit)}</p>
+      <p className="font-semibold">完整應繳金額：{money(preview.cost?.payableAmount)}</p>
+      {preview.issues.length?<p className="text-sm text-status-warning-text">草稿含有無效欄位，請修正後再確認費用。</p>:preview.cost?.status!=='complete'?<p className="text-sm text-status-warning-text">仍有未確認費用，不會視為零元或完整成本。</p>:<p className="text-sm text-success">明細費用已確認（僅草稿）</p>}
+    </section>
+  </section>;
+}
