@@ -1639,6 +1639,12 @@ const applyDocumentSafety = (context: ParserContext, drafts: EventDraft[]): void
     const m = r.value.match(/^(?:(?:活動|市集|營業)?時間)\s*[:|]\s*(\d{2}:\d{2})\s*[-~]\s*(\d{2}:\d{2})$/);
     return m && structuredClock(m[1]) && structuredClock(m[2]) ? [{ line: r.line, start: m[1], end: m[2] }] : [];
   });
+  // Plain-text copies cannot recover colour/checkbox attendance selections.
+  const missingSelection = rows.filter(r=>/(?:無標色|無勾選記號|遺失勾選|選取標記遺失)/.test(r.value)
+    && /錄取|日曆|日期|標色|勾選/.test(r.value));
+  // Vendor-specific fees cannot be chosen when the document explicitly
+  // delegates the actual stall type to an individual notice.
+  const unconfirmedStall = rows.filter(r=>/實際(?:錄取)?攤型.{0,20}(?:個別通知|另行確認|確認單)/.test(r.value));
   const oneEvent = drafts.length === 1;
   for (const draft of drafts) {
     const event = draft.event;
@@ -1652,6 +1658,8 @@ const applyDocumentSafety = (context: ParserContext, drafts: EventDraft[]): void
         c.evidenceIds = [...new Set([...c.evidenceIds, ...ids])];
       }
     };
+    if (missingSelection.length) block(['dates','boothCost','deposit'], missingSelection.map(r=>r.line), 'attendance_selection_marks_missing');
+    if (unconfirmedStall.length) block(['boothCost','tableRental','chairRental','umbrellaRental','tableFree','chairFree','umbrellaFree'], unconfirmedStall.map(r=>r.line), 'vendor_stall_type_unconfirmed');
     if (!hasSelected && oneEvent && (invitation.length || (visitorFree.length && menu.length >= 2) || headerOnlyAttendance)) {
       block(['dates'], [...invitation, ...visitorFree, ...categoryDeposit].map(r => r.line), 'advertised_dates_not_selected');
     }

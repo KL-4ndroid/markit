@@ -23,3 +23,7 @@ assert.equal(segments.length,2);
 assert.equal(segments[0][0],two[0]);
 assert.equal(segments[1][0],two[3]);
 console.log('market text import V2 document classification and segmentation passed');
+
+assert.equal(classify('手作主辦自動回覆信件 Re: 報名 4/6.7 春日市集\n這是主辦的自動回覆信件，我們已收到您的來信。'),'unconfirmed_acknowledgement');
+assert.equal(classify('春日市集 - 場次取消聲明\n確定取消。\n日後可享攤位費9折優惠。'),'closed_or_unselected');
+assert.equal(classify('【3/4-3/7 // 活動取消公告】\n本次活動取消。\n另有4/6-4/7招募資訊。'),'closed_or_unselected');

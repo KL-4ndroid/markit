@@ -36,6 +36,7 @@ const isUnconfirmedAcknowledgement = (context: SourceDocument): boolean => {
   const body=rows.slice(1);
   if(body.some(r=>/^(?:活動|市集)(?:日期|時間|地點)\s*[:|]/.test(r.value))) return false;
   if(/^自動回覆\s*:/.test(title)&&body.some(r=>/已收到.{0,15}來信.{0,15}回覆/.test(r.value))) return true;
+  if(/自動回覆信件.*(?:Re:|報名)/i.test(title)&&body.some(r=>/自動回覆信件/.test(r.value)&&/已收到.{0,15}來信/.test(r.value))) return true;
   return /^【尚未完成報名】/.test(title)&&body.some(r=>/尚未完成報名|未完成不代表錄取/.test(r.value));
 };
 const isClosedOrUnselectedNotice = (context: SourceDocument): boolean => {
@@ -43,6 +44,9 @@ const isClosedOrUnselectedNotice = (context: SourceDocument): boolean => {
   const joined=body.join('\n');
   if(/^(?:【活動取消通知】|取消通知\s*\|)/.test(title)&&
     /確定取消本次活動|市集.{0,12}確認取消辦理/.test(joined)&&
+    !/取消通知作廢|恢復舉辦|改為正常舉辦/.test(joined)) return true;
+  if(/場次取消聲明|活動取消公告/.test(title)&&
+    /(?:確定取消|活動取消|活動合作決定暫停)/.test(joined)&&
     !/取消通知作廢|恢復舉辦|改為正常舉辦/.test(joined)) return true;
   if(/^【延期公告】/.test(title)&&/活動確定延期/.test(joined)&&
     /新日期尚未確認|新日期另行通知/.test(joined)&&
