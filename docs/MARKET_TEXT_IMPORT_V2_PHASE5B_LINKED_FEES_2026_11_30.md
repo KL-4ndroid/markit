@@ -1,0 +1,3 @@
+# Phase 5B — linked selected fee review
+
+Link explicit selection evidence to named ledger rows in bounded equipment/order sections. Confirmed attendance, selection marks, unique item mapping, explicit TWD, arithmetic/day/quantity agreement, and declared total reconciliation govern review. Other equipment has no form field, not absorbed into booth cost. Duplicate/conflicting or unrecognized rows require review. Separate free+paid remains unsupported by existing single state. Fix checkbox stall type matching before equipment classification. Review model only; no form application until state synchronization and overwrite controls. New tests registered; full CI pending. No main/schema/permissions/production changes.

@@ -1,0 +1,3 @@
+# Phase 5B — equipment corpus stall-choice conflict gate
+
+Baseline bf02f7e CI 46430763220: 39/40 complete, one unsafe case V2-H-039 (conflicting stall choices still admitted booth fee); preceding 300 cases 290/300, zero annotated unsafe. Block booth and deposit when stall selections conflict, retain source evidence, withhold reconciled ledger when dependent fees cannot be confirmed, and suppress generic booth/deposit candidates even without explicit ledger. Identical repeated stall answers are not conflicts. Add focused positive and negative unit and integration checks. All 40 original expectations unchanged and now mandatory. New CI pending; no claim of 40/40 yet. No schema, permissions, sync, deployment or main changes.

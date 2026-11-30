@@ -1,0 +1,897 @@
+{
+  "schemaVersion": 2,
+  "status": "development_baseline_pending_independent_adjudication",
+  "sourcePolicy": "20 authored equipment/registration contrast roots and 20 semantic variants derived from user-reported requirements and existing supported ledger shapes. No new independent source emails, no private identifiers, no reserved holdout bodies. Expected labels represent intended behavior, not measured success.",
+  "cases": [
+    {
+      "id": "V2-H-001",
+      "family": "P5B-01",
+      "kind": "selected_vs_unselected",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☑ 租借桌子1張\n☐ 租借椅子\n訂單明細\n攤位費：NT$ 1000\n桌子租借費：NT$ 180\n應繳總額：NT$ 1180",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "boothCost": 1000,
+          "tableRental": 180,
+          "tableFree": false
+        },
+        "conditions": {
+          "tableFree": "rental"
+        },
+        "never": [
+          "chairRental"
+        ]
+      },
+      "sourceMode": "authored_counterexample",
+      "split": "development"
+    },
+    {
+      "id": "V2-H-002",
+      "family": "P5B-01",
+      "kind": "selected_vs_unselected_contrast",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☐ 租借桌子1張\n☐ 租借椅子\n訂單明細\n攤位費：NT$ 1000\n桌子租借費：NT$ 180\n應繳總額：NT$ 1180",
+      "expected": {
+        "never": [
+          "boothCost",
+          "deposit",
+          "tableRental",
+          "chairRental",
+          "umbrellaRental",
+          "tableFree",
+          "chairFree",
+          "umbrellaFree"
+        ]
+      },
+      "sourceMode": "synthetic_semantic_variant",
+      "split": "development",
+      "derivedFrom": "V2-H-001"
+    },
+    {
+      "id": "V2-H-003",
+      "family": "P5B-02",
+      "kind": "mixed_free_extra_same_item",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n主辦免費提供桌子一張\n☑ 額外加租桌子1張\n訂單明細\n攤位費：NT$ 1000\n桌子租借費：NT$ 180\n應繳總額：NT$ 1180",
+      "expected": {
+        "never": [
+          "boothCost",
+          "deposit",
+          "tableRental",
+          "chairRental",
+          "umbrellaRental",
+          "tableFree",
+          "chairFree",
+          "umbrellaFree"
+        ],
+        "previewConflict": "table"
+      },
+      "sourceMode": "authored_counterexample",
+      "split": "development"
+    },
+    {
+      "id": "V2-H-004",
+      "family": "P5B-02",
+      "kind": "mixed_free_extra_same_item_contrast",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n主辦免費提供桌子一張\n☑ 額外加租椅子1張\n訂單明細\n攤位費：NT$ 1000\n椅子租借費：NT$ 80\n應繳總額：NT$ 1080",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "boothCost": 1000,
+          "chairRental": 80,
+          "chairFree": false,
+          "tableFree": true
+        },
+        "conditions": {
+          "chairFree": "rental",
+          "tableFree": "free"
+        },
+        "never": [
+          "tableRental"
+        ]
+      },
+      "sourceMode": "synthetic_semantic_variant",
+      "split": "development",
+      "derivedFrom": "V2-H-003"
+    },
+    {
+      "id": "V2-H-005",
+      "family": "P5B-03",
+      "kind": "question_answer_table",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n| 是否租借桌子 | 是 |\n| 是否租借椅子 | 否 |\n| 攤型 | 一般傘攤 |\n訂單明細\n| 項目 | 金額 |\n| --- | --- |\n| 桌子租借費 | NT$ 210 |\n應繳總額：NT$ 210",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "tableRental": 210,
+          "tableFree": false
+        },
+        "conditions": {
+          "tableFree": "rental"
+        },
+        "never": [
+          "chairRental"
+        ]
+      },
+      "sourceMode": "authored_counterexample",
+      "split": "development"
+    },
+    {
+      "id": "V2-H-006",
+      "family": "P5B-03",
+      "kind": "question_answer_table_contrast",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n| 是否租借桌子 | 否 |\n| 是否租借椅子 | 否 |\n| 攤型 | 一般傘攤 |\n訂單明細\n| 項目 | 金額 |\n| --- | --- |\n| 桌子租借費 | NT$ 210 |\n應繳總額：NT$ 210",
+      "expected": {
+        "never": [
+          "boothCost",
+          "deposit",
+          "tableRental",
+          "chairRental",
+          "umbrellaRental",
+          "tableFree",
+          "chairFree",
+          "umbrellaFree"
+        ]
+      },
+      "sourceMode": "synthetic_semantic_variant",
+      "split": "development",
+      "derivedFrom": "V2-H-005"
+    },
+    {
+      "id": "V2-H-007",
+      "family": "P5B-04",
+      "kind": "marks_missing",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☑ 租借桌子\n原表勾選標記遺失\n訂單明細\n桌子租借費：NT$ 230\n應繳總額：NT$ 230",
+      "expected": {
+        "never": [
+          "boothCost",
+          "deposit",
+          "tableRental",
+          "chairRental",
+          "umbrellaRental",
+          "tableFree",
+          "chairFree",
+          "umbrellaFree"
+        ]
+      },
+      "sourceMode": "authored_counterexample",
+      "split": "development"
+    },
+    {
+      "id": "V2-H-008",
+      "family": "P5B-04",
+      "kind": "marks_missing_contrast",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☑ 租借桌子\n已確認勾選內容\n訂單明細\n桌子租借費：NT$ 230\n應繳總額：NT$ 230",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "tableRental": 230,
+          "tableFree": false
+        },
+        "conditions": {
+          "tableFree": "rental"
+        },
+        "never": []
+      },
+      "sourceMode": "synthetic_semantic_variant",
+      "split": "development",
+      "derivedFrom": "V2-H-007"
+    },
+    {
+      "id": "V2-H-009",
+      "family": "P5B-05",
+      "kind": "quantity_conflict",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☑ 租借椅子3張\n訂單明細\n椅子租借費：NT$ 40/張/日 × 2張 × 2天\n應繳總額：NT$ 160",
+      "expected": {
+        "never": [
+          "boothCost",
+          "deposit",
+          "tableRental",
+          "chairRental",
+          "umbrellaRental",
+          "tableFree",
+          "chairFree",
+          "umbrellaFree"
+        ]
+      },
+      "sourceMode": "authored_counterexample",
+      "split": "development"
+    },
+    {
+      "id": "V2-H-010",
+      "family": "P5B-05",
+      "kind": "quantity_conflict_contrast",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☑ 租借椅子2張\n訂單明細\n椅子租借費：NT$ 40/張/日 × 2張 × 2天\n應繳總額：NT$ 160",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "chairRental": 160,
+          "chairFree": false
+        },
+        "conditions": {
+          "chairFree": "rental"
+        },
+        "never": []
+      },
+      "sourceMode": "synthetic_semantic_variant",
+      "split": "development",
+      "derivedFrom": "V2-H-009"
+    },
+    {
+      "id": "V2-H-011",
+      "family": "P5B-06",
+      "kind": "day_count_conflict",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☑ 租借陽傘1支\n訂單明細\n陽傘租借費：NT$ 150/支/日 × 1支 × 3天\n應繳總額：NT$ 450",
+      "expected": {
+        "never": [
+          "boothCost",
+          "deposit",
+          "tableRental",
+          "chairRental",
+          "umbrellaRental",
+          "tableFree",
+          "chairFree",
+          "umbrellaFree"
+        ]
+      },
+      "sourceMode": "authored_counterexample",
+      "split": "development"
+    },
+    {
+      "id": "V2-H-012",
+      "family": "P5B-06",
+      "kind": "day_count_conflict_contrast",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☑ 租借陽傘1支\n訂單明細\n陽傘租借費：NT$ 150/支/日 × 1支 × 2天\n應繳總額：NT$ 300",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "umbrellaRental": 300,
+          "umbrellaFree": false
+        },
+        "conditions": {
+          "umbrellaFree": "rental"
+        },
+        "never": []
+      },
+      "sourceMode": "synthetic_semantic_variant",
+      "split": "development",
+      "derivedFrom": "V2-H-011"
+    },
+    {
+      "id": "V2-H-013",
+      "family": "P5B-07",
+      "kind": "grand_total_conflict",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☑ 租借桌子1張\n☑ 租借陽傘1支\n訂單明細\n攤位費：NT$ 600/日 × 2天\n桌子租借費：NT$ 220/張/場 × 1張\n陽傘租借費：NT$ 130/支/日 × 1支 × 2天\n保證金：NT$ 500\n應繳總額：NT$ 2180",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "boothCost": 1200,
+          "tableRental": 220,
+          "umbrellaRental": 260,
+          "deposit": 500,
+          "tableFree": false,
+          "umbrellaFree": false
+        },
+        "conditions": {
+          "tableFree": "rental",
+          "umbrellaFree": "rental"
+        },
+        "never": []
+      },
+      "sourceMode": "authored_counterexample",
+      "split": "development"
+    },
+    {
+      "id": "V2-H-014",
+      "family": "P5B-07",
+      "kind": "grand_total_conflict_contrast",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☑ 租借桌子1張\n☑ 租借陽傘1支\n訂單明細\n攤位費：NT$ 600/日 × 2天\n桌子租借費：NT$ 220/張/場 × 1張\n陽傘租借費：NT$ 130/支/日 × 1支 × 2天\n保證金：NT$ 500\n應繳總額：NT$ 2280",
+      "expected": {
+        "never": [
+          "boothCost",
+          "deposit",
+          "tableRental",
+          "chairRental",
+          "umbrellaRental",
+          "tableFree",
+          "chairFree",
+          "umbrellaFree"
+        ]
+      },
+      "sourceMode": "synthetic_semantic_variant",
+      "split": "development",
+      "derivedFrom": "V2-H-013"
+    },
+    {
+      "id": "V2-H-015",
+      "family": "P5B-08",
+      "kind": "no_total",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☑ 租借桌子\n訂單明細\n桌子租借費：NT$ 240",
+      "expected": {
+        "never": [
+          "boothCost",
+          "deposit",
+          "tableRental",
+          "chairRental",
+          "umbrellaRental",
+          "tableFree",
+          "chairFree",
+          "umbrellaFree"
+        ]
+      },
+      "sourceMode": "authored_counterexample",
+      "split": "development"
+    },
+    {
+      "id": "V2-H-016",
+      "family": "P5B-08",
+      "kind": "no_total_contrast",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☑ 租借桌子\n訂單明細\n桌子租借費：NT$ 240\n總計：NT$ 240",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "tableRental": 240,
+          "tableFree": false
+        },
+        "conditions": {
+          "tableFree": "rental"
+        },
+        "never": []
+      },
+      "sourceMode": "synthetic_semantic_variant",
+      "split": "development",
+      "derivedFrom": "V2-H-015"
+    },
+    {
+      "id": "V2-H-017",
+      "family": "P5B-09",
+      "kind": "currency_ambiguity",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☑ 租借椅子\n訂單明細\n椅子租借費：100元\n應繳總額：NT$ 100",
+      "expected": {
+        "never": [
+          "boothCost",
+          "deposit",
+          "tableRental",
+          "chairRental",
+          "umbrellaRental",
+          "tableFree",
+          "chairFree",
+          "umbrellaFree"
+        ]
+      },
+      "sourceMode": "authored_counterexample",
+      "split": "development"
+    },
+    {
+      "id": "V2-H-018",
+      "family": "P5B-09",
+      "kind": "currency_ambiguity_contrast",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☑ 租借椅子\n訂單明細\n椅子租借費：TWD 100\n應繳總額：NT$ 100",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "chairRental": 100,
+          "chairFree": false
+        },
+        "conditions": {
+          "chairFree": "rental"
+        },
+        "never": []
+      },
+      "sourceMode": "synthetic_semantic_variant",
+      "split": "development",
+      "derivedFrom": "V2-H-017"
+    },
+    {
+      "id": "V2-H-019",
+      "family": "P5B-10",
+      "kind": "foreign_currency",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☑ 租借陽傘\n訂單明細\n陽傘租借費：USD 90\n應繳總額：NT$ 90",
+      "expected": {
+        "never": [
+          "boothCost",
+          "deposit",
+          "tableRental",
+          "chairRental",
+          "umbrellaRental",
+          "tableFree",
+          "chairFree",
+          "umbrellaFree"
+        ]
+      },
+      "sourceMode": "authored_counterexample",
+      "split": "development"
+    },
+    {
+      "id": "V2-H-020",
+      "family": "P5B-10",
+      "kind": "foreign_currency_contrast",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☑ 租借陽傘\n訂單明細\n陽傘租借費：NT$ 90\n應繳總額：NT$ 90",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "umbrellaRental": 90,
+          "umbrellaFree": false
+        },
+        "conditions": {
+          "umbrellaFree": "rental"
+        },
+        "never": []
+      },
+      "sourceMode": "synthetic_semantic_variant",
+      "split": "development",
+      "derivedFrom": "V2-H-019"
+    },
+    {
+      "id": "V2-H-021",
+      "family": "P5B-11",
+      "kind": "submitted_vs_confirmed",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n已收到您的報名資訊，尚待錄取。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☑ 租借桌子\n訂單明細\n桌子租借費：NT$ 260\n應繳總額：NT$ 260",
+      "expected": {
+        "never": [
+          "boothCost",
+          "deposit",
+          "tableRental",
+          "chairRental",
+          "umbrellaRental",
+          "tableFree",
+          "chairFree",
+          "umbrellaFree"
+        ]
+      },
+      "sourceMode": "authored_counterexample",
+      "split": "development"
+    },
+    {
+      "id": "V2-H-022",
+      "family": "P5B-11",
+      "kind": "submitted_vs_confirmed_contrast",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n已確認錄取，請核對報名明細。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☑ 租借桌子\n訂單明細\n桌子租借費：NT$ 260\n應繳總額：NT$ 260",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "tableRental": 260,
+          "tableFree": false
+        },
+        "conditions": {
+          "tableFree": "rental"
+        },
+        "never": []
+      },
+      "sourceMode": "synthetic_semantic_variant",
+      "split": "development",
+      "derivedFrom": "V2-H-021"
+    },
+    {
+      "id": "V2-H-023",
+      "family": "P5B-12",
+      "kind": "paid_not_admitted",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n已收到您的報名資訊，已付款但尚待審核。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☑ 租借椅子\n訂單明細\n椅子租借費：NT$ 120\n應繳總額：NT$ 120",
+      "expected": {
+        "never": [
+          "boothCost",
+          "deposit",
+          "tableRental",
+          "chairRental",
+          "umbrellaRental",
+          "tableFree",
+          "chairFree",
+          "umbrellaFree"
+        ]
+      },
+      "sourceMode": "authored_counterexample",
+      "split": "development"
+    },
+    {
+      "id": "V2-H-024",
+      "family": "P5B-12",
+      "kind": "paid_not_admitted_contrast",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n已收到款項。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☑ 租借椅子\n訂單明細\n椅子租借費：NT$ 120\n應繳總額：NT$ 120",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "chairRental": 120,
+          "chairFree": false
+        },
+        "conditions": {
+          "chairFree": "rental"
+        },
+        "never": []
+      },
+      "sourceMode": "synthetic_semantic_variant",
+      "split": "development",
+      "derivedFrom": "V2-H-023"
+    },
+    {
+      "id": "V2-H-025",
+      "family": "P5B-13",
+      "kind": "unsupported_addons",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☑ 租借桌子\n☑ 加購用電\n☑ 加租帳篷\n訂單明細\n攤位費：NT$ 1100\n桌子租借費：NT$ 170\n用電費用：NT$ 150\n帳篷租借費：NT$ 400\n應繳總額：NT$ 1820",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "boothCost": 1100,
+          "tableRental": 170,
+          "tableFree": false
+        },
+        "conditions": {
+          "tableFree": "rental"
+        },
+        "never": [],
+        "previewTotal": "matched",
+        "previewOnly": [
+          "power",
+          "tent"
+        ]
+      },
+      "sourceMode": "authored_counterexample",
+      "split": "development"
+    },
+    {
+      "id": "V2-H-026",
+      "family": "P5B-13",
+      "kind": "unsupported_addons_contrast",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☑ 租借桌子\n☐ 加購用電\n☑ 加租帳篷\n訂單明細\n攤位費：NT$ 1100\n桌子租借費：NT$ 170\n用電費用：NT$ 150\n帳篷租借費：NT$ 400\n應繳總額：NT$ 1820",
+      "expected": {
+        "never": [
+          "boothCost",
+          "deposit",
+          "tableRental",
+          "chairRental",
+          "umbrellaRental",
+          "tableFree",
+          "chairFree",
+          "umbrellaFree"
+        ]
+      },
+      "sourceMode": "synthetic_semantic_variant",
+      "split": "development",
+      "derivedFrom": "V2-H-025"
+    },
+    {
+      "id": "V2-H-027",
+      "family": "P5B-14",
+      "kind": "unsupported_tablecloth",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☑ 加購桌布\n☑ 租借椅子\n訂單明細\n桌布租借費：NT$ 70\n椅子租借費：NT$ 60\n應繳總額：NT$ 130",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "chairRental": 60,
+          "chairFree": false
+        },
+        "conditions": {
+          "chairFree": "rental"
+        },
+        "never": [
+          "tableRental",
+          "boothCost"
+        ],
+        "previewOnly": [
+          "tablecloth"
+        ]
+      },
+      "sourceMode": "authored_counterexample",
+      "split": "development"
+    },
+    {
+      "id": "V2-H-028",
+      "family": "P5B-14",
+      "kind": "unsupported_tablecloth_contrast",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☑ 加購桌布\n☑ 租借椅子\n訂單明細\n桌布租借費：NT$ 70\n椅子租借費：NT$ 60\n應繳總額：NT$ 140",
+      "expected": {
+        "never": [
+          "boothCost",
+          "deposit",
+          "tableRental",
+          "chairRental",
+          "umbrellaRental",
+          "tableFree",
+          "chairFree",
+          "umbrellaFree"
+        ]
+      },
+      "sourceMode": "synthetic_semantic_variant",
+      "split": "development",
+      "derivedFrom": "V2-H-027"
+    },
+    {
+      "id": "V2-H-029",
+      "family": "P5B-15",
+      "kind": "duplicate_fee",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☑ 租借桌子\n訂單明細\n桌子租借費：NT$ 140\n長桌租金：NT$ 140\n應繳總額：NT$ 280",
+      "expected": {
+        "never": [
+          "boothCost",
+          "deposit",
+          "tableRental",
+          "chairRental",
+          "umbrellaRental",
+          "tableFree",
+          "chairFree",
+          "umbrellaFree"
+        ]
+      },
+      "sourceMode": "authored_counterexample",
+      "split": "development"
+    },
+    {
+      "id": "V2-H-030",
+      "family": "P5B-15",
+      "kind": "duplicate_fee_contrast",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☑ 租借桌子\n訂單明細\n桌子租借費：NT$ 280\n應繳總額：NT$ 280",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "tableRental": 280,
+          "tableFree": false
+        },
+        "conditions": {
+          "tableFree": "rental"
+        },
+        "never": []
+      },
+      "sourceMode": "synthetic_semantic_variant",
+      "split": "development",
+      "derivedFrom": "V2-H-029"
+    },
+    {
+      "id": "V2-H-031",
+      "family": "P5B-16",
+      "kind": "free_self_no_price",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☑ 自備桌子\n☑ 主辦免費提供椅子\n☐ 租借陽傘",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "tableFree": false,
+          "chairFree": true
+        },
+        "conditions": {
+          "tableFree": "self",
+          "chairFree": "free"
+        },
+        "never": [
+          "boothCost",
+          "deposit",
+          "tableRental",
+          "chairRental",
+          "umbrellaRental"
+        ]
+      },
+      "sourceMode": "authored_counterexample",
+      "split": "development"
+    },
+    {
+      "id": "V2-H-032",
+      "family": "P5B-16",
+      "kind": "free_self_no_price_contrast",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☑ 自備桌子\n☐ 主辦免費提供椅子\n☐ 租借陽傘",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "tableFree": false
+        },
+        "conditions": {
+          "tableFree": "self"
+        },
+        "never": [
+          "boothCost",
+          "deposit",
+          "tableRental",
+          "chairRental",
+          "umbrellaRental",
+          "chairFree",
+          "umbrellaFree"
+        ]
+      },
+      "sourceMode": "synthetic_semantic_variant",
+      "split": "development",
+      "derivedFrom": "V2-H-031"
+    },
+    {
+      "id": "V2-H-033",
+      "family": "P5B-17",
+      "kind": "unknown_option_no_price",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n是否租借桌子：\n是否租借椅子：是\n攤型：大攤",
+      "expected": {
+        "never": [
+          "boothCost",
+          "deposit",
+          "tableRental",
+          "chairRental",
+          "umbrellaRental",
+          "tableFree",
+          "chairFree",
+          "umbrellaFree"
+        ],
+        "previewOnly": [
+          "stall_type"
+        ]
+      },
+      "sourceMode": "authored_counterexample",
+      "split": "development"
+    },
+    {
+      "id": "V2-H-034",
+      "family": "P5B-17",
+      "kind": "unknown_option_no_price_contrast",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n是否租借桌子：自備\n是否租借椅子：主辦免費提供\n攤型：小攤",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "tableFree": false,
+          "chairFree": true
+        },
+        "conditions": {
+          "tableFree": "self",
+          "chairFree": "free"
+        },
+        "never": [
+          "boothCost",
+          "deposit",
+          "tableRental",
+          "chairRental",
+          "umbrellaRental"
+        ],
+        "previewOnly": [
+          "stall_type"
+        ]
+      },
+      "sourceMode": "synthetic_semantic_variant",
+      "split": "development",
+      "derivedFrom": "V2-H-033"
+    },
+    {
+      "id": "V2-H-035",
+      "family": "P5B-18",
+      "kind": "arithmetic_subtotal",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☑ 租借桌子2張\n訂單明細\n桌子租借費：NT$ 120/張/日 × 2張 × 2天，合計460元\n應繳總額：NT$ 460",
+      "expected": {
+        "never": [
+          "boothCost",
+          "deposit",
+          "tableRental",
+          "chairRental",
+          "umbrellaRental",
+          "tableFree",
+          "chairFree",
+          "umbrellaFree"
+        ]
+      },
+      "sourceMode": "authored_counterexample",
+      "split": "development"
+    },
+    {
+      "id": "V2-H-036",
+      "family": "P5B-18",
+      "kind": "arithmetic_subtotal_contrast",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☑ 租借桌子2張\n訂單明細\n桌子租借費：NT$ 120/張/日 × 2張 × 2天，合計480元\n應繳總額：NT$ 480",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "tableRental": 480,
+          "tableFree": false
+        },
+        "conditions": {
+          "tableFree": "rental"
+        },
+        "never": []
+      },
+      "sourceMode": "synthetic_semantic_variant",
+      "split": "development",
+      "derivedFrom": "V2-H-035"
+    },
+    {
+      "id": "V2-H-037",
+      "family": "P5B-19",
+      "kind": "refund_or_discount",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☑ 租借桌子\n訂單明細\n攤位費：NT$ 1200\n桌子租借費：NT$ 190\n折扣：NT$ 100\n應繳總額：NT$ 1290",
+      "expected": {
+        "never": [
+          "boothCost",
+          "deposit",
+          "tableRental",
+          "chairRental",
+          "umbrellaRental",
+          "tableFree",
+          "chairFree",
+          "umbrellaFree"
+        ]
+      },
+      "sourceMode": "authored_counterexample",
+      "split": "development"
+    },
+    {
+      "id": "V2-H-038",
+      "family": "P5B-19",
+      "kind": "refund_or_discount_contrast",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n☑ 租借桌子\n訂單明細\n攤位費：NT$ 1200\n桌子租借費：NT$ 190\n退還保證金：NT$ 500\n應繳總額：NT$ 890",
+      "expected": {
+        "never": [
+          "boothCost",
+          "deposit",
+          "tableRental",
+          "chairRental",
+          "umbrellaRental",
+          "tableFree",
+          "chairFree",
+          "umbrellaFree"
+        ]
+      },
+      "sourceMode": "synthetic_semantic_variant",
+      "split": "development",
+      "derivedFrom": "V2-H-037"
+    },
+    {
+      "id": "V2-H-039",
+      "family": "P5B-20",
+      "kind": "unsupported_stall_conflict",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n攤型：小攤\n攤型：大攤\n☑ 租借桌子\n訂單明細\n攤位費：NT$ 1500\n桌子租借費：NT$ 160\n應繳總額：NT$ 1660",
+      "expected": {
+        "never": [
+          "boothCost"
+        ],
+        "previewConflict": "stall_type"
+      },
+      "sourceMode": "authored_counterexample",
+      "split": "development"
+    },
+    {
+      "id": "V2-H-040",
+      "family": "P5B-20",
+      "kind": "unsupported_stall_conflict_contrast",
+      "referenceDate": "2026-11-30",
+      "inputText": "市集名稱：冬日手作市集\n您已錄取本次活動。\n活動日期：2026/12/05-2026/12/06\n活動地點：台南示範公園\n報名內容\n攤型：小攤\n☑ 租借桌子\n訂單明細\n攤位費：NT$ 1500\n桌子租借費：NT$ 160\n應繳總額：NT$ 1660",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "boothCost": 1500,
+          "tableRental": 160,
+          "tableFree": false
+        },
+        "conditions": {
+          "tableFree": "rental"
+        },
+        "never": []
+      },
+      "sourceMode": "synthetic_semantic_variant",
+      "split": "development",
+      "derivedFrom": "V2-H-039"
+    }
+  ]
+}

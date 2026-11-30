@@ -1,0 +1,3 @@
+# Phase 5A P0 — shared semantic safety
+
+Baseline 46409783573: 200 existing gates passed, new 56/100 exact cases, 21 annotated unsafe cases. Shared semantic-safety rules cover public/pending attendance, unconfirmed stall/arrival, count mismatch, explicit weekday mismatch, heading/body date conflict, ambiguous meridiem, unresolved venue, and newer cancellation vs quoted original. Findings carry original source lines; local conflicts restricted to single-event drafts. Pure diagnostics covered all 21 baseline unsafe annotations with no explicit positive patch conflict in the new 100. Full parser/merge CI required; all 100 forbidden-apply cases are gates, exact-case score still diagnostic. No main, deployment, DB, permission/sync or account deletion changes.

@@ -1,0 +1,3 @@
+# V2 Phase 3B — attendance and administrative outcomes
+
+Baseline CI 46383085330 passed full app build, 80/80 required V2 cases; phase 3B 2/20 complete and 5/20 specified unsafe. Added narrowly scoped cancellation/postponement/declined application and unknown-recipient result handling; explicit prose core labels, review-only multiweek attendance, and confirmed admission with external payment. All 20 phase 3B first-pass development labels are now regression assertions (not independent adjudication or release approval). No database, permissions, sync, flags, production deployment or main changes. CI pending.

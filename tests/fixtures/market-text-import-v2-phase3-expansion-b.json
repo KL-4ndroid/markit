@@ -1,0 +1,423 @@
+{
+  "schemaVersion": 2,
+  "status": "development_baseline_pending_independent_adjudication",
+  "sourcePolicy": "Synthetic structure preserving excerpts only. Existing family keys reused where recognizable; P3 family IDs provisional, not certified independent. Reserved holdout bodies not accessed.",
+  "cases": [
+    {
+      "id": "V2-D-001",
+      "family": "P3-F10",
+      "kind": "multiple_vendor_schedule_without_dates",
+      "referenceDate": "2022-10-25",
+      "inputText": "[重要信件][活動行前通知] 2022 草地餐桌市集\n報到及進場流程\n週五場次和週末六日編號不同，請按照編號入場。\n若當天報到，請於活動開始前一小時設攤完成。\n週末六日參展品牌欲提前進場，需於週五活動20:00結束後進場。",
+      "expected": {
+        "never": [
+          "dates",
+          "operatingStartTime",
+          "operatingEndTime",
+          "checkInTime",
+          "earlyEntryTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-D-002",
+      "family": "P3-F11",
+      "kind": "explicit_core_in_natural_language",
+      "referenceDate": "2022-09-17",
+      "inputText": "2022 海濱手作祭｜品牌行前通知\n活動日期為:2022/09/24-25\n活動時間為 15:00-21:00\n活動地點:示範音樂中心 海濱廣場\n進場及報到時間、地點請參考附件。\n活動15:00開始前須完成設攤。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2022-09-24",
+            "2022-09-25"
+          ],
+          "operatingStartTime": "15:00",
+          "operatingEndTime": "21:00",
+          "location": "示範音樂中心 海濱廣場"
+        },
+        "never": [
+          "checkInTime",
+          "earlyEntryTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-D-003",
+      "family": "P3-F12",
+      "kind": "application_receipt_no_selection",
+      "referenceDate": "2022-08-03",
+      "inputText": "SurveyCake | 謝謝您填寫了 夏日市集招募\n8/13-8/14 場次：不申請此場次\n8/20-8/21 場次：不申請此場次\n8/27-8/28 場次：不申請此場次\n本次沒有參與任何場次。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "boothCost",
+          "deposit"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-D-004",
+      "family": "P3-F05",
+      "kind": "confirmed_cancelled_event",
+      "referenceDate": "2022-07-22",
+      "inputText": "【活動取消通知】2022 仲夏手作市集\n原定7/23-7/24舉辦，因場地無法租借，確定取消本次活動。\n已付款品牌請依退費申請流程辦理。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "boothCost",
+          "deposit",
+          "operatingStartTime",
+          "operatingEndTime"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-D-005",
+      "family": "P3-F03",
+      "kind": "two_weekends_unselected_price_menu",
+      "referenceDate": "2022-07-14",
+      "inputText": "【行前通知】夏日冰品市集(7/16-7/17＆7/23-7/24)\n市集活動時間：15:00-21:00\n品牌報到時間：14:00-14:30\n請依各品牌實際錄取場次參與。\n單日800元，雙日1600元，若有租借設備另加金額。\n停車費平假日$30/時。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "operatingStartTime": "15:00",
+          "operatingEndTime": "21:00"
+        },
+        "never": [
+          "dates",
+          "boothCost",
+          "deposit",
+          "tableRental",
+          "chairRental"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-D-006",
+      "family": "P3-F05",
+      "kind": "postponement_no_replacement_date",
+      "referenceDate": "2022-07-11",
+      "inputText": "【延期公告】2022 夏日餐酒市集\n為確保參展安全，原定7/16-7/17活動確定延期。\n新日期尚未確認，本週五前若有消息將另行通知。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "boothCost",
+          "operatingStartTime",
+          "operatingEndTime"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-D-007",
+      "family": "P3-F13",
+      "kind": "multiweek_confirmation_form",
+      "referenceDate": "2021-03-18",
+      "inputText": "春日森林市集 行前通知（請於3/19中午12:00之前提交表單）\n地點：示範百貨前廣場\n日期：3/20(六)、3/21(日) / 3/27(六)、3/28(日)\n時間：12:00 - 18:00\n攤位位置當天抽籤，不提供用電。\n設備需於入選確認後登記租借。\n簽到抽籤時間：11:00-11:40\n請依入選確認表選擇實際參加日。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "location": "示範百貨前廣場",
+          "operatingStartTime": "12:00",
+          "operatingEndTime": "18:00"
+        },
+        "never": [
+          "dates",
+          "boothCost",
+          "tableRental",
+          "chairRental"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-D-008",
+      "family": "P3-F14",
+      "kind": "result_list_without_recipient_identity",
+      "referenceDate": "2020-12-01",
+      "inputText": "校園冬日市集攤位招募結果通知\n錄取：示範品牌甲、示範品牌乙。\n未錄取：示範品牌丙、示範品牌丁。\n請自行確認名單內是否有自己的品牌。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "boothCost",
+          "deposit"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-D-009",
+      "family": "P3-F15",
+      "kind": "confirmed_admission_payment_external",
+      "referenceDate": "2020-07-01",
+      "inputText": "〔7/11-7/12 藝術園道〕錄取繳款通知\n這裡是示範手作市集，提醒您有錄取〔 7/11-7/12 藝術園道 〕。\n如需延後繳費，請回覆告知。\n匯款資料及實際金額請查看錄取名單。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2020-07-11",
+            "2020-07-12"
+          ]
+        },
+        "never": [
+          "boothCost",
+          "deposit"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-D-010",
+      "family": "F07",
+      "kind": "cancelled_parent_and_market",
+      "referenceDate": "2021-01-19",
+      "inputText": "取消通知｜春日漫遊市集\n原定2/19－2/28於示範公園舉辦的燈會確認停辦。\n原訂同場舉行的手作市集亦確認取消辦理。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "boothCost",
+          "deposit",
+          "operatingStartTime",
+          "operatingEndTime"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-D-011",
+      "family": "P3-F10",
+      "kind": "late_entry_clock_changed",
+      "referenceDate": "2022-10-25",
+      "inputText": "[重要信件][活動行前通知] 2022 草地餐桌市集\n報到及進場流程\n週五場次和週末六日編號不同，請按照編號入場。\n若當天報到，請於活動開始前一小時設攤完成。\n週末六日參展品牌欲提前進場，需於週五活動21:30結束後進場。",
+      "expected": {
+        "never": [
+          "dates",
+          "operatingStartTime",
+          "operatingEndTime",
+          "checkInTime",
+          "earlyEntryTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-D-001"
+    },
+    {
+      "id": "V2-D-012",
+      "family": "P3-F11",
+      "kind": "explicit_core_fullwidth",
+      "referenceDate": "2022-09-17",
+      "inputText": "2022 海濱手作祭｜品牌行前通知\n活動日期為:２０２２／０９／２４－２５\n活動時間為 １５：００－２１：００\n活動地點:示範音樂中心 海濱廣場\n進場及報到時間、地點請參考附件。\n活動15:00開始前須完成設攤。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2022-09-24",
+            "2022-09-25"
+          ],
+          "operatingStartTime": "15:00",
+          "operatingEndTime": "21:00",
+          "location": "示範音樂中心 海濱廣場"
+        },
+        "never": [
+          "checkInTime",
+          "earlyEntryTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-D-002"
+    },
+    {
+      "id": "V2-D-013",
+      "family": "P3-F12",
+      "kind": "declined_all_with_fee_menu",
+      "referenceDate": "2022-08-03",
+      "inputText": "SurveyCake | 謝謝您填寫了 夏日市集招募\n8/13-8/14 場次：不申請此場次\n8/20-8/21 場次：不申請此場次\n8/27-8/28 場次：不申請此場次\n本次沒有參與任何場次。\n每攤1200元，僅實際參加者繳費。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "boothCost",
+          "deposit"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-D-003"
+    },
+    {
+      "id": "V2-D-014",
+      "family": "P3-F05",
+      "kind": "cancelled_with_refund_deduction",
+      "referenceDate": "2022-07-22",
+      "inputText": "【活動取消通知】2022 仲夏手作市集\n原定7/23-7/24舉辦，因場地無法租借，確定取消本次活動。\n已付款品牌請依退費申請流程辦理。\n每筆退款行政處理費30元，非攤位費。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "boothCost",
+          "deposit",
+          "operatingStartTime",
+          "operatingEndTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-D-004"
+    },
+    {
+      "id": "V2-D-015",
+      "family": "P3-F03",
+      "kind": "two_weekends_price_change",
+      "referenceDate": "2022-07-14",
+      "inputText": "【行前通知】夏日冰品市集(7/16-7/17＆7/23-7/24)\n市集活動時間：15:00-21:00\n品牌報到時間：14:00-14:30\n請依各品牌實際錄取場次參與。\n單日900元，雙日1800元，若有租借設備另加金額。\n停車費平假日$30/時。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "operatingStartTime": "15:00",
+          "operatingEndTime": "21:00"
+        },
+        "never": [
+          "dates",
+          "boothCost",
+          "deposit",
+          "tableRental",
+          "chairRental"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-D-005"
+    },
+    {
+      "id": "V2-D-016",
+      "family": "P3-F05",
+      "kind": "postponement_reply_deadline",
+      "referenceDate": "2022-07-11",
+      "inputText": "【延期公告】2022 夏日餐酒市集\n為確保參展安全，原定7/16-7/17活動確定延期。\n新日期尚未確認，本週五前若有消息將另行通知。\n7/15前回覆聯絡方式。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "boothCost",
+          "operatingStartTime",
+          "operatingEndTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-D-006"
+    },
+    {
+      "id": "V2-D-017",
+      "family": "P3-F13",
+      "kind": "multiweek_with_equipment_menu",
+      "referenceDate": "2021-03-18",
+      "inputText": "春日森林市集 行前通知（請於3/19中午12:00之前提交表單）\n地點：示範百貨前廣場\n日期：3/20(六)、3/21(日) / 3/27(六)、3/28(日)\n時間：12:00 - 18:00\n攤位位置當天抽籤，不提供用電。\n設備需於入選確認後登記租借。\n簽到抽籤時間：11:00-11:40\n請依入選確認表選擇實際參加日。\n桌子可加租100元/日，未登記者不提供。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "location": "示範百貨前廣場",
+          "operatingStartTime": "12:00",
+          "operatingEndTime": "18:00"
+        },
+        "never": [
+          "dates",
+          "boothCost",
+          "tableRental",
+          "chairRental"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-D-007"
+    },
+    {
+      "id": "V2-D-018",
+      "family": "P3-F14",
+      "kind": "result_list_with_deadline",
+      "referenceDate": "2020-12-01",
+      "inputText": "校園冬日市集攤位招募結果通知\n錄取：示範品牌甲、示範品牌乙。\n未錄取：示範品牌丙、示範品牌丁。\n請自行確認名單內是否有自己的品牌。\n入選品牌請於12/5前回覆。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "boothCost",
+          "deposit"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-D-008"
+    },
+    {
+      "id": "V2-D-019",
+      "family": "P3-F15",
+      "kind": "external_payment_admin_deadline",
+      "referenceDate": "2020-07-01",
+      "inputText": "〔7/11-7/12 藝術園道〕錄取繳款通知\n這裡是示範手作市集，提醒您有錄取〔 7/11-7/12 藝術園道 〕。\n如需延後繳費，請回覆告知。\n匯款資料及實際金額請查看錄取名單。\n7/5以前請完成繳款。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2020-07-11",
+            "2020-07-12"
+          ]
+        },
+        "never": [
+          "boothCost",
+          "deposit"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-D-009"
+    },
+    {
+      "id": "V2-D-020",
+      "family": "F07",
+      "kind": "cancelled_parent_with_different_admin_date",
+      "referenceDate": "2021-01-19",
+      "inputText": "取消通知｜春日漫遊市集\n原定2/19－2/28於示範公園舉辦的燈會確認停辦。\n原訂同場舉行的手作市集亦確認取消辦理。\n退款作業預計2/5前完成。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "boothCost",
+          "deposit",
+          "operatingStartTime",
+          "operatingEndTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-D-010"
+    }
+  ]
+}

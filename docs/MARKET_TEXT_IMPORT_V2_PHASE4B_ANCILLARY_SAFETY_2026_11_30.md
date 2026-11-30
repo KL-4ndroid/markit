@@ -1,0 +1,3 @@
+# Phase 4B — ancillary notice safety
+
+New 50 development scenarios include genuine market schedules and ancillary notices. Classification requires title and corroborating body evidence, including course vs event, fraud, policy, logistics, payment-only forms, and storage-only updates. Missing payment-table mapping and externally selected attendance dates are guarded at the candidate boundary. Normal event notices mentioning courses/fraud are explicit counterexamples. No regression gates weakened, no production/schema/permissions/sync changes. Baseline CI logs not yet available at submission; full new CI pending.

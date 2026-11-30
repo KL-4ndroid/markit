@@ -1,0 +1,3 @@
+# Phase 4A — shared time grammar and candidate safety
+
+2026-11-30. Baseline run 46387252896 verified 100/100 V2 development cases and full app quality gates. Extracted pure clock grammar. Generic parser now checks clock boundaries and values, rejects ambiguous/reversed same-day ranges rather than converting to single times, matches arrival clocks at their label, blocks vehicle/conditional arrival single values and conflicting candidates. Explicit date-specific midnight schedules remain review-only. Added new direct and actual parser/merge tests. No changes to schema, production flags, main or account-deletion. Full CI pending. New generic semantics are deliberately conservative; unknown overnight and logistics schedules remain manual/review-only.

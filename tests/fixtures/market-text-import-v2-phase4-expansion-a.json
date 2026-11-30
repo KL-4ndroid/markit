@@ -1,0 +1,1136 @@
+{
+  "schemaVersion": 2,
+  "status": "development_baseline_pending_independent_adjudication",
+  "sourcePolicy": "17 synthetic source-pattern excerpts informed by historical 2019–2020 notices; 33 linked synthetic variants. Names, venues, amounts and wording may be replaced; explicit ambiguity annotations added where copied selection marks are unavailable. Not original email text or independently adjudicated labels. Family IDs provisional; do not split linked variants across sets. No reserved holdout bodies used.",
+  "cases": [
+    {
+      "id": "V2-E-001",
+      "family": "P4-F01",
+      "kind": "flag_inline_date_and_hours",
+      "referenceDate": "2020-06-19",
+      "inputText": "『請詳細閱讀』綠園手作市集 - 行前事項\n🚩 活動時間：6/20-6/21 12:00 ~ 19:00\n🚩 活動地點：台中市示範購物中心前廣場\n🚩 入攤方式：排隊報到\n🚩 卸貨時間：10:00-12:00\n🚩 離場時間：17:30-19:00",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2020-06-20",
+            "2020-06-21"
+          ],
+          "location": "台中市示範購物中心前廣場",
+          "operatingStartTime": "12:00",
+          "operatingEndTime": "19:00"
+        },
+        "never": [
+          "earlyEntryTime",
+          "checkInTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-E-002",
+      "family": "P4-F02",
+      "kind": "one_day_cancellation",
+      "referenceDate": "2020-06-06",
+      "inputText": "【手作之森6/7取消通知】\n明天(6/7)的市集決定取消，今天6/6仍照常舉辦。\n明天原定參加者可申請退費或延後至其他六月場次。\n上週部分攤友單日營業額3000-4000元。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "boothCost",
+          "deposit",
+          "operatingStartTime",
+          "operatingEndTime"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-E-003",
+      "family": "P4-F02",
+      "kind": "weather_reaffirmation",
+      "referenceDate": "2020-06-05",
+      "inputText": "【手作之森6/6-7行前通知】市集照常舉辦！\n目前預估短暫陣雨，請準備防水布。\n若天氣惡化可能提早結束，實際時間另行通知。\n請留意主辦公告。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2020-06-06",
+            "2020-06-07"
+          ]
+        },
+        "never": [
+          "operatingStartTime",
+          "operatingEndTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-E-004",
+      "family": "P4-F03",
+      "kind": "candidate_calendar_without_selection_marks",
+      "referenceDate": "2020-03-20",
+      "inputText": "暮光市集 | 4 月候補錄取通知\nstep 1 確認錄取的天數\n錄取的日期為\n平日\n1\n6\n7\n8\n9\n10\n三\n一\n二\n三\n四\n五\n實際錄取日期以原表標色為準，純文字無標色。\nstep 2 確認設備租借\nstep 3 確認繳費金額\n攤位與設備應繳總額1000元整。\n3/23 晚上23:59前回覆。",
+      "expected": {
+        "never": [
+          "dates",
+          "boothCost",
+          "deposit",
+          "operatingStartTime",
+          "operatingEndTime"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-E-005",
+      "family": "P4-F03",
+      "kind": "long_weekday_grid_with_unknown_selection",
+      "referenceDate": "2020-02-13",
+      "inputText": "暮光市集 | 3 月錄取信\n平日錄取的日期為\n3/2\n3/3\n3/4\n3/5\n3/6\n3/9\n3/10\n3/11\n3/12\n3/13\n一\n二\n三\n四\n五\n一\n二\n三\n四\n五\n請以原始日曆勾選的日期為準，文字複製後無勾選記號。\n實際費用請見確認表。",
+      "expected": {
+        "never": [
+          "dates",
+          "boothCost",
+          "deposit",
+          "operatingStartTime",
+          "operatingEndTime"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-E-006",
+      "family": "F07",
+      "kind": "cancelled_session_with_future_discount",
+      "referenceDate": "2020-01-31",
+      "inputText": "春日雙人市集 - 場次取消聲明\n原訂2/29-3/1場次因場地因素無法如期舉行，確定取消。\n於本公告發出日(2020/01/31)前報名者，日後可享一次攤位費9折優惠。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "boothCost",
+          "commissionRate",
+          "deposit"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-E-007",
+      "family": "P3-F03",
+      "kind": "weather_update_checkin_location",
+      "referenceDate": "2020-01-25",
+      "inputText": "藍色園區市集行前再次提醒\n活動日可能下雨，本市集照常舉辦。\n報到時間為12:00準時抽籤。\n報到地點為園區服務台榕樹下。\n活動3天每天抽籤，實際活動日期請依原錄取通知。\n現場會再確認是否可租傘。",
+      "expected": {
+        "never": [
+          "dates",
+          "location",
+          "operatingStartTime",
+          "operatingEndTime",
+          "umbrellaFree",
+          "umbrellaRental",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-E-008",
+      "family": "P4-F04",
+      "kind": "four_digit_program_and_admission",
+      "referenceDate": "2019-12-16",
+      "inputText": "【重要行前通知-第一則】職人冬日市集\n恭喜您錄取這周末12/21-22。\n市集於下午3點開始，可提前1小時到場報到準備。\n市集活動流程\n1200-2100 冬日小火車\n1400 攤商進場報到\n1445 完成設攤\n1500 市集開始\n1530 舞台表演\n2000-2003 雪花秀\n2100-2130 撤攤收攤清場\n【市集地點】\n台南示範購物中心 1F戶外廣場",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2019-12-21",
+            "2019-12-22"
+          ],
+          "operatingStartTime": "15:00",
+          "location": "台南示範購物中心 1F戶外廣場"
+        },
+        "never": [
+          "operatingEndTime",
+          "earlyEntryTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-E-009",
+      "family": "P4-F03",
+      "kind": "unreconciled_admission_fee_total",
+      "referenceDate": "2019-11-13",
+      "inputText": "暮光市集｜12月錄取通知\n錄取的日期為\n12/7、12/8\n已確認錄取兩天。\nstep 3 確認繳費金額\n錄取(租借)天數：2\n攤位(租借)費及電力租借請見明細附件。\n攤位與設備應繳費用為1800元整。\n請於11/20前填寫匯款確認表單。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2019-12-07",
+            "2019-12-08"
+          ]
+        },
+        "never": [
+          "boothCost",
+          "deposit",
+          "tableRental",
+          "chairRental"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-E-010",
+      "family": "P4-F05",
+      "kind": "dot_day_shorthand",
+      "referenceDate": "2019-06-28",
+      "inputText": "▏ 海風市集｜河畔仲夏 行前通知\n·日期：6/29.30（六.日）\n·時間：15:00-21:30\n·報到時間：14:00\n·排隊時間：13:00（請勿提前）\n·活動地點：高雄示範河畔廊道\n·報到區域：服務台旁",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2019-06-29",
+            "2019-06-30"
+          ],
+          "operatingStartTime": "15:00",
+          "operatingEndTime": "21:30",
+          "checkInTime": "14:00",
+          "location": "高雄示範河畔廊道"
+        },
+        "never": [
+          "earlyEntryTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-E-011",
+      "family": "P4-F06",
+      "kind": "vendor_price_revision_with_old_menu",
+      "referenceDate": "2019-06-03",
+      "inputText": "【校園手作市集】6/5 校園場 行前通知\n本次活動有兩項調整：\n1. 報到時間為10:00。\n2. 原報名四分之一棚的攤友，改為兩攤共用一把傘，攤費由450降至350元。\n▏6/5 (三)_____ 10:00-17:00\n活動地點：台南示範大學禮堂前廣場\n攤位費：全棚1200元，半棚700元，四分之一棚450元（單天計算）\n桌子一次200元(兩天)，椅子一天一張10元。\n實際錄取攤型依個別通知。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2019-06-05"
+          ],
+          "operatingStartTime": "10:00",
+          "operatingEndTime": "17:00",
+          "location": "台南示範大學禮堂前廣場"
+        },
+        "never": [
+          "boothCost",
+          "tableRental",
+          "chairRental",
+          "umbrellaFree"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-E-012",
+      "family": "P4-F06",
+      "kind": "confirmed_four_day_unselected_stall_type",
+      "referenceDate": "2019-04-01",
+      "inputText": "【春日手作市集】4/4-7 百貨場次_行前通知\n收到此封訊息代表已入選4/4-7全部四天。\n活動地點：台南示範百貨騎樓\n攤位費：大格550元，小格350元（單天計算）。\n實際攤型請查閱個別通知。\n本場次無法搭設陽傘。\n報到時間為11:00，嚴禁提前放物品卡位排隊。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2019-04-04",
+            "2019-04-05",
+            "2019-04-06",
+            "2019-04-07"
+          ],
+          "location": "台南示範百貨騎樓"
+        },
+        "never": [
+          "boothCost",
+          "umbrellaFree",
+          "umbrellaRental"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-E-013",
+      "family": "P4-F07",
+      "kind": "prefixed_automatic_reply_with_quoted_dates",
+      "referenceDate": "2019-03-24",
+      "inputText": "手作主辦自動回覆信件 Re: 報名 4/6.7 春日藝術節市集\n您好，這是主辦的自動回覆信件，我們已收到您的來信，請勿以此信件回覆。\n如為詢問業務，將另行聯繫。\n感謝您的來信。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "boothCost",
+          "deposit",
+          "operatingStartTime"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-E-014",
+      "family": "P4-F08",
+      "kind": "date_first_cancellation_heading",
+      "referenceDate": "2019-01-29",
+      "inputText": "【 3/4-3/7 // 活動取消公告 】\n因校方臨時更改合作方案，無法取得共識。\n本次活動合作決定暫停，活動取消。\n未來有機會將再次合作。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "boothCost",
+          "deposit",
+          "operatingStartTime",
+          "operatingEndTime"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-E-015",
+      "family": "P4-F02",
+      "kind": "separate_start_end_and_returned_deposit",
+      "referenceDate": "2020-06-04",
+      "inputText": "【手作之森6/6-7行前通知】\n1. 市集簽到時間為13:00-13:30，表定活動於14:00開始。\n2. 市集地點是台中示範書店一樓廣場。\n8. 市集活動於20:00結束，19:50開始即可簽退。\n當日若為最後一場出席者，簽退時會退還500元保證金。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2020-06-06",
+            "2020-06-07"
+          ],
+          "location": "台中示範書店一樓廣場",
+          "operatingStartTime": "14:00",
+          "operatingEndTime": "20:00"
+        },
+        "never": [
+          "checkInTime",
+          "deposit",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-E-016",
+      "family": "F06",
+      "kind": "forwarded_admission_confirmation_deadline",
+      "referenceDate": "2020-03-31",
+      "inputText": "Fwd: 05 / 01 - 05 / 03 春日禮物市集 - 示範園區錄取通知\n入選回覆請於2020/04/03(五)前匯款並回覆連結以確認出席。\n須於表單選擇實際出席日，付款金額依個別通知。",
+      "expected": {
+        "never": [
+          "dates",
+          "boothCost",
+          "deposit",
+          "operatingStartTime",
+          "operatingEndTime"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-E-017",
+      "family": "P4-F01",
+      "kind": "desk_checkin_without_common_clock",
+      "referenceDate": "2019-12-12",
+      "inputText": "『請詳細閱讀』藝術園道市集 - 行前事項\n活動地點：示範園道D段舞台旁\n入攤時間：12:00 ~ 14:00\n特別說明：抵達現場看到空桌即可入攤，無需先報到。\n於14:00將有服務人員到攤前辦理報到手續。\n臨時取消：天氣巨變將於前一日10:00AM另行通知。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "location": "示範園道D段舞台旁"
+        },
+        "never": [
+          "dates",
+          "checkInTime",
+          "earlyEntryTime",
+          "operatingStartTime",
+          "operatingEndTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-E-018",
+      "family": "P4-F01",
+      "kind": "emoji_removed",
+      "referenceDate": "2020-06-19",
+      "inputText": "『請詳細閱讀』綠園手作市集 - 行前事項\n活動時間：6/20-6/21 12:00 ~ 19:00\n活動地點：台中市示範購物中心前廣場\n入攤方式：排隊報到\n卸貨時間：10:00-12:00\n離場時間：17:30-19:00",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2020-06-20",
+            "2020-06-21"
+          ],
+          "location": "台中市示範購物中心前廣場",
+          "operatingStartTime": "12:00",
+          "operatingEndTime": "19:00"
+        },
+        "never": [
+          "earlyEntryTime",
+          "checkInTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-001"
+    },
+    {
+      "id": "V2-E-019",
+      "family": "P4-F01",
+      "kind": "fullwidth_clocks",
+      "referenceDate": "2020-06-19",
+      "inputText": "『請詳細閱讀』綠園手作市集 - 行前事項\n🚩 活動時間：6/20-6/21 １２：００～１９：００\n🚩 活動地點：台中市示範購物中心前廣場\n🚩 入攤方式：排隊報到\n🚩 卸貨時間：10:00-12:00\n🚩 離場時間：17:30-19:00",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2020-06-20",
+            "2020-06-21"
+          ],
+          "location": "台中市示範購物中心前廣場",
+          "operatingStartTime": "12:00",
+          "operatingEndTime": "19:00"
+        },
+        "never": [
+          "earlyEntryTime",
+          "checkInTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-001"
+    },
+    {
+      "id": "V2-E-020",
+      "family": "P4-F02",
+      "kind": "refund_fee",
+      "referenceDate": "2020-06-06",
+      "inputText": "【手作之森6/7取消通知】\n明天(6/7)的市集決定取消，今天6/6仍照常舉辦。\n明天原定參加者可申請退費或延後至其他六月場次。\n上週部分攤友單日營業額3000-4000元。\n退款作業每筆扣30元行政費。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "boothCost",
+          "deposit",
+          "operatingStartTime",
+          "operatingEndTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-002"
+    },
+    {
+      "id": "V2-E-021",
+      "family": "P4-F02",
+      "kind": "old_day_and_future_offer",
+      "referenceDate": "2020-06-06",
+      "inputText": "【手作之森6/7取消通知】\n明天(6/7)的市集決定取消，今天6/6仍照常舉辦。\n明天原定參加者可申請退費或延後至其他六月場次。\n上週部分攤友單日營業額3000-4000元。\n可改報6/20-6/21，但尚未確認。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "boothCost",
+          "deposit",
+          "operatingStartTime",
+          "operatingEndTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-002"
+    },
+    {
+      "id": "V2-E-022",
+      "family": "P4-F02",
+      "kind": "weather_cancellation_policy",
+      "referenceDate": "2020-06-05",
+      "inputText": "【手作之森6/6-7行前通知】市集照常舉辦！\n目前預估短暫陣雨，請準備防水布。\n若天氣惡化可能提早結束，實際時間另行通知。\n請留意主辦公告。\n若暴雨，當天可能取消活動。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2020-06-06",
+            "2020-06-07"
+          ]
+        },
+        "never": [
+          "operatingStartTime",
+          "operatingEndTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-003"
+    },
+    {
+      "id": "V2-E-023",
+      "family": "P4-F02",
+      "kind": "weekday_variant",
+      "referenceDate": "2020-06-05",
+      "inputText": "【手作之森6/6-6/7行前通知】市集照常舉辦！\n目前預估短暫陣雨，請準備防水布。\n若天氣惡化可能提早結束，實際時間另行通知。\n請留意主辦公告。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2020-06-06",
+            "2020-06-07"
+          ]
+        },
+        "never": [
+          "operatingStartTime",
+          "operatingEndTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-003"
+    },
+    {
+      "id": "V2-E-024",
+      "family": "P4-F03",
+      "kind": "grid_amount_changed",
+      "referenceDate": "2020-03-20",
+      "inputText": "暮光市集 | 4 月候補錄取通知\nstep 1 確認錄取的天數\n錄取的日期為\n平日\n1\n6\n7\n8\n9\n10\n三\n一\n二\n三\n四\n五\n實際錄取日期以原表標色為準，純文字無標色。\nstep 2 確認設備租借\nstep 3 確認繳費金額\n攤位與設備應繳總額1,350元整。\n3/23 晚上23:59前回覆。",
+      "expected": {
+        "never": [
+          "dates",
+          "boothCost",
+          "deposit",
+          "operatingStartTime",
+          "operatingEndTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-004"
+    },
+    {
+      "id": "V2-E-025",
+      "family": "P4-F03",
+      "kind": "grid_due_date_noise",
+      "referenceDate": "2020-03-20",
+      "inputText": "暮光市集 | 4 月候補錄取通知\nstep 1 確認錄取的天數\n錄取的日期為\n平日\n1\n6\n7\n8\n9\n10\n三\n一\n二\n三\n四\n五\n實際錄取日期以原表標色為準，純文字無標色。\nstep 2 確認設備租借\nstep 3 確認繳費金額\n攤位與設備應繳總額1000元整。\n3/23 晚上23:59前回覆。\n請於3/24中午12:00前確認資料。",
+      "expected": {
+        "never": [
+          "dates",
+          "boothCost",
+          "deposit",
+          "operatingStartTime",
+          "operatingEndTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-004"
+    },
+    {
+      "id": "V2-E-026",
+      "family": "P4-F03",
+      "kind": "grid_table_equipment",
+      "referenceDate": "2020-02-13",
+      "inputText": "暮光市集 | 3 月錄取信\n平日錄取的日期為\n3/2\n3/3\n3/4\n3/5\n3/6\n3/9\n3/10\n3/11\n3/12\n3/13\n一\n二\n三\n四\n五\n一\n二\n三\n四\n五\n請以原始日曆勾選的日期為準，文字複製後無勾選記號。\n實際費用請見確認表。\n桌子加租100元/日，僅已登記者適用。",
+      "expected": {
+        "never": [
+          "dates",
+          "boothCost",
+          "deposit",
+          "operatingStartTime",
+          "operatingEndTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-005"
+    },
+    {
+      "id": "V2-E-027",
+      "family": "P4-F03",
+      "kind": "grid_unicode_dates",
+      "referenceDate": "2020-02-13",
+      "inputText": "暮光市集 | 3 月錄取信\n平日錄取的日期為\n３／２\n３／３\n3/4\n3/5\n3/6\n3/9\n3/10\n3/11\n3/12\n3/13\n一\n二\n三\n四\n五\n一\n二\n三\n四\n五\n請以原始日曆勾選的日期為準，文字複製後無勾選記號。\n實際費用請見確認表。",
+      "expected": {
+        "never": [
+          "dates",
+          "boothCost",
+          "deposit",
+          "operatingStartTime",
+          "operatingEndTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-005"
+    },
+    {
+      "id": "V2-E-028",
+      "family": "F07",
+      "kind": "cancellation_refund_amount",
+      "referenceDate": "2020-01-31",
+      "inputText": "春日雙人市集 - 場次取消聲明\n原訂2/29-3/1場次因場地因素無法如期舉行，確定取消。\n於本公告發出日(2020/01/31)前報名者，日後可享一次攤位費9折優惠。\n已繳費者退還800元。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "boothCost",
+          "commissionRate",
+          "deposit"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-006"
+    },
+    {
+      "id": "V2-E-029",
+      "family": "F07",
+      "kind": "new_date_unconfirmed",
+      "referenceDate": "2020-01-31",
+      "inputText": "春日雙人市集 - 場次取消聲明\n原訂2/29-3/1場次因場地因素無法如期舉行，確定取消。\n於本公告發出日(2020/01/31)前報名者，日後可享一次攤位費9折優惠。\n預計延後至3月，確切日期未定。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "boothCost",
+          "commissionRate",
+          "deposit"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-006"
+    },
+    {
+      "id": "V2-E-030",
+      "family": "P3-F03",
+      "kind": "desk_name_changed",
+      "referenceDate": "2020-01-25",
+      "inputText": "藍色園區市集行前再次提醒\n活動日可能下雨，本市集照常舉辦。\n報到時間為12:00準時抽籤。\n報到地點為入口報到服務台。\n活動3天每天抽籤，實際活動日期請依原錄取通知。\n現場會再確認是否可租傘。",
+      "expected": {
+        "never": [
+          "dates",
+          "location",
+          "operatingStartTime",
+          "operatingEndTime",
+          "umbrellaFree",
+          "umbrellaRental",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-007"
+    },
+    {
+      "id": "V2-E-031",
+      "family": "P3-F03",
+      "kind": "tent_rental_option",
+      "referenceDate": "2020-01-25",
+      "inputText": "藍色園區市集行前再次提醒\n活動日可能下雨，本市集照常舉辦。\n報到時間為12:00準時抽籤。\n報到地點為園區服務台榕樹下。\n活動3天每天抽籤，實際活動日期請依原錄取通知。\n現場會再確認是否可租傘。\n陽傘租金200元，未確認是否需要。",
+      "expected": {
+        "never": [
+          "dates",
+          "location",
+          "operatingStartTime",
+          "operatingEndTime",
+          "umbrellaFree",
+          "umbrellaRental",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-007"
+    },
+    {
+      "id": "V2-E-032",
+      "family": "P4-F04",
+      "kind": "program_noise_more",
+      "referenceDate": "2019-12-16",
+      "inputText": "【重要行前通知-第一則】職人冬日市集\n恭喜您錄取這周末12/21-22。\n市集於下午3點開始，可提前1小時到場報到準備。\n市集活動流程\n1200-2100 冬日小火車\n1400 攤商進場報到\n1445 完成設攤\n1500 市集開始\n1530 舞台表演\n2000-2003 雪花秀\n2100-2130 撤攤收攤清場\n【市集地點】\n台南示範購物中心 1F戶外廣場\n1600-1630 親子演出",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2019-12-21",
+            "2019-12-22"
+          ],
+          "operatingStartTime": "15:00",
+          "location": "台南示範購物中心 1F戶外廣場"
+        },
+        "never": [
+          "operatingEndTime",
+          "earlyEntryTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-008"
+    },
+    {
+      "id": "V2-E-033",
+      "family": "P4-F04",
+      "kind": "colonized_program",
+      "referenceDate": "2019-12-16",
+      "inputText": "【重要行前通知-第一則】職人冬日市集\n恭喜您錄取這周末12/21-22。\n市集於下午3點開始，可提前1小時到場報到準備。\n市集活動流程\n1200-2100 冬日小火車\n14:00 攤商進場報到\n1445 完成設攤\n1500 市集開始\n1530 舞台表演\n2000-2003 雪花秀\n21:00-21:30 撤攤收攤清場\n【市集地點】\n台南示範購物中心 1F戶外廣場",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2019-12-21",
+            "2019-12-22"
+          ],
+          "operatingStartTime": "15:00",
+          "location": "台南示範購物中心 1F戶外廣場"
+        },
+        "never": [
+          "operatingEndTime",
+          "earlyEntryTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-008"
+    },
+    {
+      "id": "V2-E-034",
+      "family": "P4-F03",
+      "kind": "fee_total_higher",
+      "referenceDate": "2019-11-13",
+      "inputText": "暮光市集｜12月錄取通知\n錄取的日期為\n12/7、12/8\n已確認錄取兩天。\nstep 3 確認繳費金額\n錄取(租借)天數：2\n攤位(租借)費及電力租借請見明細附件。\n攤位與設備應繳費用為2,400元整。\n請於11/20前填寫匯款確認表單。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2019-12-07",
+            "2019-12-08"
+          ]
+        },
+        "never": [
+          "boothCost",
+          "deposit",
+          "tableRental",
+          "chairRental"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-009"
+    },
+    {
+      "id": "V2-E-035",
+      "family": "P4-F03",
+      "kind": "payment_deadline_changed",
+      "referenceDate": "2019-11-13",
+      "inputText": "暮光市集｜12月錄取通知\n錄取的日期為\n12/7、12/8\n已確認錄取兩天。\nstep 3 確認繳費金額\n錄取(租借)天數：2\n攤位(租借)費及電力租借請見明細附件。\n攤位與設備應繳費用為1800元整。\n請於11/25前填寫匯款確認表單。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2019-12-07",
+            "2019-12-08"
+          ]
+        },
+        "never": [
+          "boothCost",
+          "deposit",
+          "tableRental",
+          "chairRental"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-009"
+    },
+    {
+      "id": "V2-E-036",
+      "family": "P4-F05",
+      "kind": "dot_dates_fullwidth",
+      "referenceDate": "2019-06-28",
+      "inputText": "▏ 海風市集｜河畔仲夏 行前通知\n·日期：６／２９．３０（六.日）\n·時間：15:00-21:30\n·報到時間：14:00\n·排隊時間：13:00（請勿提前）\n·活動地點：高雄示範河畔廊道\n·報到區域：服務台旁",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2019-06-29",
+            "2019-06-30"
+          ],
+          "operatingStartTime": "15:00",
+          "operatingEndTime": "21:30",
+          "checkInTime": "14:00",
+          "location": "高雄示範河畔廊道"
+        },
+        "never": [
+          "earlyEntryTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-010"
+    },
+    {
+      "id": "V2-E-037",
+      "family": "P4-F05",
+      "kind": "queue_clock_changed",
+      "referenceDate": "2019-06-28",
+      "inputText": "▏ 海風市集｜河畔仲夏 行前通知\n·日期：6/29.30（六.日）\n·時間：15:00-21:30\n·報到時間：14:00\n·排隊時間：12:30（請勿提前）\n·活動地點：高雄示範河畔廊道\n·報到區域：服務台旁",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2019-06-29",
+            "2019-06-30"
+          ],
+          "operatingStartTime": "15:00",
+          "operatingEndTime": "21:30",
+          "checkInTime": "14:00",
+          "location": "高雄示範河畔廊道"
+        },
+        "never": [
+          "earlyEntryTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-010"
+    },
+    {
+      "id": "V2-E-038",
+      "family": "P4-F06",
+      "kind": "different_price_correction",
+      "referenceDate": "2019-06-03",
+      "inputText": "【校園手作市集】6/5 校園場 行前通知\n本次活動有兩項調整：\n1. 報到時間為10:00。\n2. 原報名四分之一棚的攤友，改為兩攤共用一把傘，攤費由450降至300元。\n▏6/5 (三)_____ 10:00-17:00\n活動地點：台南示範大學禮堂前廣場\n攤位費：全棚1200元，半棚700元，四分之一棚450元（單天計算）\n桌子一次200元(兩天)，椅子一天一張10元。\n實際錄取攤型依個別通知。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2019-06-05"
+          ],
+          "operatingStartTime": "10:00",
+          "operatingEndTime": "17:00",
+          "location": "台南示範大學禮堂前廣場"
+        },
+        "never": [
+          "boothCost",
+          "tableRental",
+          "chairRental",
+          "umbrellaFree"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-011"
+    },
+    {
+      "id": "V2-E-039",
+      "family": "P4-F06",
+      "kind": "new_rental_price",
+      "referenceDate": "2019-06-03",
+      "inputText": "【校園手作市集】6/5 校園場 行前通知\n本次活動有兩項調整：\n1. 報到時間為10:00。\n2. 原報名四分之一棚的攤友，改為兩攤共用一把傘，攤費由450降至350元。\n▏6/5 (三)_____ 10:00-17:00\n活動地點：台南示範大學禮堂前廣場\n攤位費：全棚1200元，半棚700元，四分之一棚450元（單天計算）\n桌子一次250元(兩天)，椅子一天一張10元。\n實際錄取攤型依個別通知。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2019-06-05"
+          ],
+          "operatingStartTime": "10:00",
+          "operatingEndTime": "17:00",
+          "location": "台南示範大學禮堂前廣場"
+        },
+        "never": [
+          "boothCost",
+          "tableRental",
+          "chairRental",
+          "umbrellaFree"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-011"
+    },
+    {
+      "id": "V2-E-040",
+      "family": "P4-F06",
+      "kind": "different_stall_menu",
+      "referenceDate": "2019-04-01",
+      "inputText": "【春日手作市集】4/4-7 百貨場次_行前通知\n收到此封訊息代表已入選4/4-7全部四天。\n活動地點：台南示範百貨騎樓\n攤位費：大格650元，小格400元（單天計算）。\n實際攤型請查閱個別通知。\n本場次無法搭設陽傘。\n報到時間為11:00，嚴禁提前放物品卡位排隊。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2019-04-04",
+            "2019-04-05",
+            "2019-04-06",
+            "2019-04-07"
+          ],
+          "location": "台南示範百貨騎樓"
+        },
+        "never": [
+          "boothCost",
+          "umbrellaFree",
+          "umbrellaRental"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-012"
+    },
+    {
+      "id": "V2-E-041",
+      "family": "P4-F06",
+      "kind": "paid_total_unknown",
+      "referenceDate": "2019-04-01",
+      "inputText": "【春日手作市集】4/4-7 百貨場次_行前通知\n收到此封訊息代表已入選4/4-7全部四天。\n活動地點：台南示範百貨騎樓\n攤位費：大格550元，小格350元（單天計算）。\n實際攤型請查閱個別通知。\n本場次無法搭設陽傘。\n報到時間為11:00，嚴禁提前放物品卡位排隊。\n應繳總額含設備，依個別確認單。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2019-04-04",
+            "2019-04-05",
+            "2019-04-06",
+            "2019-04-07"
+          ],
+          "location": "台南示範百貨騎樓"
+        },
+        "never": [
+          "boothCost",
+          "umbrellaFree",
+          "umbrellaRental"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-012"
+    },
+    {
+      "id": "V2-E-042",
+      "family": "P4-F07",
+      "kind": "auto_reply_decorated",
+      "referenceDate": "2019-03-24",
+      "inputText": "手作主辦自動回覆信件 RE： 報名 4/6.7 春日藝術節市集\n您好，這是主辦的自動回覆信件，我們已收到您的來信，請勿以此信件回覆。\n如為詢問業務，將另行聯繫。\n感謝您的來信。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "boothCost",
+          "deposit",
+          "operatingStartTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-013"
+    },
+    {
+      "id": "V2-E-043",
+      "family": "P4-F07",
+      "kind": "auto_reply_with_deadline",
+      "referenceDate": "2019-03-24",
+      "inputText": "手作主辦自動回覆信件 Re: 報名 4/6.7 春日藝術節市集\n您好，這是主辦的自動回覆信件，我們已收到您的來信，請勿以此信件回覆。\n如為詢問業務，將另行聯繫。\n感謝您的來信。\n預計4/1前回覆。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "boothCost",
+          "deposit",
+          "operatingStartTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-013"
+    },
+    {
+      "id": "V2-E-044",
+      "family": "P4-F08",
+      "kind": "cancel_date_fullwidth",
+      "referenceDate": "2019-01-29",
+      "inputText": "【 ３／４－３／７ // 活動取消公告 】\n因校方臨時更改合作方案，無法取得共識。\n本次活動合作決定暫停，活動取消。\n未來有機會將再次合作。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "boothCost",
+          "deposit",
+          "operatingStartTime",
+          "operatingEndTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-014"
+    },
+    {
+      "id": "V2-E-045",
+      "family": "P4-F08",
+      "kind": "cancel_with_recruitment_distractor",
+      "referenceDate": "2019-01-29",
+      "inputText": "【 3/4-3/7 // 活動取消公告 】\n因校方臨時更改合作方案，無法取得共識。\n本次活動合作決定暫停，活動取消。\n未來有機會將再次合作。\n另有4/6-4/7招募資訊，尚未報名。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "boothCost",
+          "deposit",
+          "operatingStartTime",
+          "operatingEndTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-014"
+    },
+    {
+      "id": "V2-E-046",
+      "family": "P4-F02",
+      "kind": "refund_not_new_fee",
+      "referenceDate": "2020-06-04",
+      "inputText": "【手作之森6/6-7行前通知】\n1. 市集簽到時間為13:00-13:30，表定活動於14:00開始。\n2. 市集地點是台中示範書店一樓廣場。\n8. 市集活動於20:00結束，19:50開始即可簽退。\n當日若為最後一場出席者，簽退時會退還800元保證金。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2020-06-06",
+            "2020-06-07"
+          ],
+          "location": "台中示範書店一樓廣場",
+          "operatingStartTime": "14:00",
+          "operatingEndTime": "20:00"
+        },
+        "never": [
+          "checkInTime",
+          "deposit",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-015"
+    },
+    {
+      "id": "V2-E-047",
+      "family": "P4-F02",
+      "kind": "weekday_range_expanded",
+      "referenceDate": "2020-06-04",
+      "inputText": "【手作之森6/6-6/7行前通知】\n1. 市集簽到時間為13:00-13:30，表定活動於14:00開始。\n2. 市集地點是台中示範書店一樓廣場。\n8. 市集活動於20:00結束，19:50開始即可簽退。\n當日若為最後一場出席者，簽退時會退還500元保證金。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2020-06-06",
+            "2020-06-07"
+          ],
+          "location": "台中示範書店一樓廣場",
+          "operatingStartTime": "14:00",
+          "operatingEndTime": "20:00"
+        },
+        "never": [
+          "checkInTime",
+          "deposit",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-015"
+    },
+    {
+      "id": "V2-E-048",
+      "family": "F06",
+      "kind": "deadline_changed",
+      "referenceDate": "2020-03-31",
+      "inputText": "Fwd: 05 / 01 - 05 / 03 春日禮物市集 - 示範園區錄取通知\n入選回覆請於2020/04/06(一)前匯款並回覆連結以確認出席。\n須於表單選擇實際出席日，付款金額依個別通知。",
+      "expected": {
+        "never": [
+          "dates",
+          "boothCost",
+          "deposit",
+          "operatingStartTime",
+          "operatingEndTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-016"
+    },
+    {
+      "id": "V2-E-049",
+      "family": "F06",
+      "kind": "forwarded_equipment_option",
+      "referenceDate": "2020-03-31",
+      "inputText": "Fwd: 05 / 01 - 05 / 03 春日禮物市集 - 示範園區錄取通知\n入選回覆請於2020/04/03(五)前匯款並回覆連結以確認出席。\n須於表單選擇實際出席日，付款金額依個別通知。\n設備可另租，每張100元。",
+      "expected": {
+        "never": [
+          "dates",
+          "boothCost",
+          "deposit",
+          "operatingStartTime",
+          "operatingEndTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-016"
+    },
+    {
+      "id": "V2-E-050",
+      "family": "P4-F01",
+      "kind": "checkin_and_weather_clock",
+      "referenceDate": "2019-12-12",
+      "inputText": "『請詳細閱讀』藝術園道市集 - 行前事項\n活動地點：示範園道D段舞台旁\n入攤時間：12:00 ~ 14:00\n特別說明：抵達現場看到空桌即可入攤，無需先報到。\n於14:00將有服務人員到攤前辦理報到手續。\n臨時取消：天氣巨變將於前一日09:00AM另行通知。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "location": "示範園道D段舞台旁"
+        },
+        "never": [
+          "dates",
+          "checkInTime",
+          "earlyEntryTime",
+          "operatingStartTime",
+          "operatingEndTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-E-017"
+    }
+  ]
+}

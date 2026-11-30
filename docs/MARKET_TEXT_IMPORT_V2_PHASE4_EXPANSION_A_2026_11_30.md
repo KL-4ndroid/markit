@@ -1,0 +1,5 @@
+# Phase 4 expansion A — 150 cumulative development scenarios
+
+2026-11-30. Verified base cc8adc0 via CI 46400149707: 100/100 required V2 cases, zero annotated forbidden applications, all module gates and production build pass. Node stress probes: 20k input two parses plus validation 89.3 ms; 400 headings 2.3 ms; long ambiguity/size rejection 3.4 ms. These are CI measurements, not mobile device results.
+
+Added 17 historical source-pattern synthetic cases and 33 linked variants, 50 new development scenarios. Focus on inline date/time, one-day cancellation, weather reaffirmation, lost calendar selection marks, future discounts, check-in venue vs event venue, compact program clocks, unreconciled payment totals, dot dates, price revisions and prefixed/forwarded replies. Labels provisional; new exact and forbidden-apply metrics diagnostic, parser/evidence contracts mandatory. Prior 100-case gates unchanged. No original private emails, mail IDs, private contact details or reserved holdout bodies. Family identifiers provisional, not independent split certification. No main/production/DB/permission/sync changes. Baseline CI pending.

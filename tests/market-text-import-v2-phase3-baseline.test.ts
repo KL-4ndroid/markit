@@ -57,3 +57,9 @@ console.log('market text import V2 phase 3 totals: '+JSON.stringify({
   variantCases:corpus.cases.filter(f=>f.derivedFrom).length
 }));
 // Research baseline: do not promote pending first-pass labels to release gates.
+
+// Lock the repaired development cases and every annotated forbidden apply policy.
+assert.deepEqual(report.filter(item=>item.unsafe.length>0),[],'phase 3 forbidden apply regressions');
+assert.deepEqual(report.filter(item=>item.failures.some(f=>f.startsWith('parser:'))),[],'phase 3 parser errors');
+const locked = new Set(corpus.cases.map(f=>f.id));
+for(const item of report.filter(item=>locked.has(item.id))) assert.deepEqual(item.failures,[],'phase 3 regression '+item.id);

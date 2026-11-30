@@ -1,0 +1,3 @@
+# Phase 4B — money lexical module and patch boundary
+
+2026-11-30. Extracted lexical money/equipment helpers without changing their original token extraction semantics, and added a conservative candidate-level safety check for integer nonnegative safe amounts and malformed yuan source tokens. Merge boundary rejects invalid single clocks, reversed/equal selected operating pairs, and negative/noninteger/unsafe fee amounts (commission semantics unchanged). This is not full currency or price-role redesign: malformed non-yuan tokens and document/selection semantics require further coverage. Added regression tests for malformed fee tokens and direct patch misuse. Full CI pending. No main, production configuration, schema, permissions, sync, or account deletion changes.
