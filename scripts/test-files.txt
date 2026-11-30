@@ -414,6 +414,7 @@ tsx tests/market-text-import-v2-gmail.test.ts
 tsx tests/market-text-import-v2-long-document.test.ts
 tsx tests/market-text-import-v2-phase2-baseline.test.ts
 tsx tests/market-text-import-v2-date-grammar.test.ts
+tsx tests/market-text-import-v2-phase3-baseline.test.ts
 tsx tests/market-text-import-merge.test.ts
 tsx tests/market-text-import-ui.test.ts
 tsx tests/market-text-import-lab.test.ts
