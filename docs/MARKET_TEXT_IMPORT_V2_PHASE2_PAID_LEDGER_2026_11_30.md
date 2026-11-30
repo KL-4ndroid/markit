@@ -1,0 +1,3 @@
+# V2 Phase 2 P1 — paid booth ledger
+
+Recognized paid ledger with unique valid selected dates, one booth item per day, known equipment fee and matching total permits booth item sum only. Unpaid, unknown item, wrong weekday, duplicate date, quantity mismatch and total mismatch do not authorize fee. No guessed event name or equipment rental classification. This is a narrow synthetic ledger format, not universal receipt support. 39/39 development cases, 0 specified unsafe cases, and seven targeted variants passed isolated JS diagnostics; all 39 now locked as regression gates. Actual TypeScript CI, independent adjudication and holdout still pending. No main, database, permissions or production changes.

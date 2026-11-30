@@ -2032,6 +2032,52 @@ const tryOfferedPriceMenu = (context: ParserContext): EventDraft[] | null => {
   return [draft];
 };
 
+// Only an explicitly paid, fully itemized ledger can authorize booth cost.
+// Order dates are not event dates, and equipment cost is not booth cost.
+const tryPaidBoothLedger = (context: ParserContext): EventDraft[] | null => {
+  const rows=noticeRows(context);
+  if(!rows[0]||!/^【市集商城】付款狀態\s*:/.test(rows[0].value)) return null;
+  // Recognized but incomplete/ambiguous ledgers must not fall back to heuristics.
+  const blocked=(): EventDraft[] => {
+    const event: ParsedMarketEvent = {id:'event-1',label:'待確認市集',candidateIds:[],candidates:[]};
+    const ids=[addEvidence(context,rows[0].line)];
+    addWarning(context,'fee_date_mapping_unknown','warning',ids,'boothCost');
+    return [{event,name:null,location:null}];
+  };
+  if(rows.length<7||!/^【市集商城】付款狀態\s*:\s*已付款$/.test(rows[0].value)) return blocked();
+  const heads=rows.filter(r=>/^(20\d{2})\s+(\d{1,2})月\s*\|\s*[^|]+攤位費用$/.test(r.value));
+  const totals=rows.filter(r=>/^總計\s*NT\$\s*[\d,]+$/.test(r.value));
+  if(heads.length!==1||totals.length!==1||rows.at(-1)!==totals[0]) return blocked();
+  const h=heads[0].value.match(/^(20\d{2})\s+(\d{1,2})月\s*\|/);
+  if(!h||rows.indexOf(heads[0])!==2||!/^訂單日期\s*:/.test(rows[1].value)) return blocked();
+  const items=rows.slice(3,-1);
+  const dates: string[]=[]; const evidence: SourceLine[]=[]; let booth=0,other=0;
+  const amount=(s: string)=>/^(?:\d+|\d{1,3}(?:,\d{3})+)$/.test(s)?Number(s.replace(/,/g,'')):NaN;
+  for(let i=0;i<items.length;i++){
+    const row=items[i];
+    const selected=row.value.match(/^(?:週([日一二三四五六])\s+)?(\d{1,2})\/(\d{1,2})\s+.{1,30}攤位$/);
+    if(selected){
+      const price=items[i+1]?.value.match(/^1\s*[x×]\s*NT\$\s*([\d,]+)$/i);
+      const date=dateKey(Number(h[1]),Number(selected[2]),Number(selected[3]));
+      if(!price||!date||Number(selected[2])!==Number(h[2])||dates.includes(date)||!Number.isSafeInteger(amount(price[1]))) return blocked();
+      if(selected[1]&&'日一二三四五六'[new Date(date).getUTCDay()]!==selected[1]) return blocked();
+      dates.push(date);booth+=amount(price[1]);evidence.push(row.line,items[i+1].line);i++;
+    }else{
+      const extra=row.value.match(/^設備加租\s+1\s*[x×]\s*NT\$\s*([\d,]+)$/i);
+      if(!extra||!Number.isSafeInteger(amount(extra[1]))) return blocked();
+      other+=amount(extra[1]);evidence.push(row.line);
+    }
+  }
+  if(!dates.length||dates.length>14||!Number.isSafeInteger(booth)||!Number.isSafeInteger(other)||!Number.isSafeInteger(booth+other)) return blocked();
+  const draft=noticeDraft(context,null,heads[0].line,dates.sort(),[heads[0].line,...evidence]);
+  const total=amount(totals[0].value.match(/NT\$\s*([\d,]+)/)?.[1]??'');
+  const ids=[addEvidence(context,rows[0].line),addEvidence(context,heads[0].line),...evidence.map(line=>addEvidence(context,line)),addEvidence(context,totals[0].line)];
+  if(Number.isSafeInteger(total)&&total===booth+other){
+    addCandidate<ParsedMoneyValue>(draft.event,'boothCost','exact',{amount:booth,currency:'TWD',currencyStatus:'exact',role:'selected_booth_total',unit:'per_event',coversDates:dates},ids,'reconciled_selected_booth_items');
+  }else addWarning(context,'fee_date_mapping_unknown','warning',ids,'boothCost');
+  return [draft];
+};
+
 const parseValidated = (request: ParseMarketTextRequest): ParsedMarketDraft => {
   const context: ParserContext = {
     inputText: request.inputText,
@@ -2059,7 +2105,7 @@ const parseValidated = (request: ParseMarketTextRequest): ParsedMarketDraft => {
   }
 
   const registrationTable = tryParseRegistrationTable(context);
-  const structured = registrationTable ? [registrationTable] : tryConflictingAdmissionDates(context) ?? tryWeekdayAdmission(context) ?? tryDecoratedDateBlocks(context) ?? tryNamedSessions(context) ?? tryFreeInvitation(context) ?? tryAttendanceReply(context) ?? tryMarketNewsletter(context) ?? tryRocEventSchedule(context) ?? tryReceiptSchedule(context) ?? tryLogisticsNotice(context) ?? tryCompactNotice(context) ?? tryBilingualNotice(context) ?? tryShortAdmission(context) ?? tryOfferedPriceMenu(context);
+  const structured = registrationTable ? [registrationTable] : tryConflictingAdmissionDates(context) ?? tryWeekdayAdmission(context) ?? tryDecoratedDateBlocks(context) ?? tryNamedSessions(context) ?? tryFreeInvitation(context) ?? tryAttendanceReply(context) ?? tryMarketNewsletter(context) ?? tryRocEventSchedule(context) ?? tryReceiptSchedule(context) ?? tryLogisticsNotice(context) ?? tryCompactNotice(context) ?? tryBilingualNotice(context) ?? tryShortAdmission(context) ?? tryOfferedPriceMenu(context) ?? tryPaidBoothLedger(context);
   const parsedEvents = structured ?? mergeRepeatedEvents(
     findEventSegments(context.lines).map((segment, index) => parseEvent(context, segment, index)),
   );

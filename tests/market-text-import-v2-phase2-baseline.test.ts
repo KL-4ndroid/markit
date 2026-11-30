@@ -63,6 +63,23 @@ console.log('market text import V2 phase 2 totals: '+JSON.stringify({
 assert.deepEqual(report.filter(item => item.unsafe.length > 0), [], 'phase 2 unsafe apply regressions');
 
 assert.deepEqual(report.filter(item => item.failures.some(failure => failure.startsWith('parser:'))), [], 'phase 2 unexpected parser errors');
-const repairedIds = new Set([1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39].map(n => 'V2-B-' + String(n).padStart(3,'0')));
+const repairedIds = new Set(Array.from({length:39},(_,i)=>i+1).map(n => 'V2-B-' + String(n).padStart(3,'0')));
 assert.equal(report.filter(item => repairedIds.has(item.id)).length, repairedIds.size);
 for (const item of report.filter(item => repairedIds.has(item.id))) assert.deepEqual(item.failures, [], 'phase 2 repaired regression ' + item.id);
+
+// Paid-order variants must not authorize booth cost when reconciliation or identity fails.
+const paidOrder = corpus.cases.find(f=>f.id==='V2-B-021')!;
+for(const inputText of [
+  "【市集商城】付款狀態：已付款\n訂單日期：2026-11-25 09:42AM GMT+08:00\n2027 1月｜示範廊道 攤位費用\n週五 1/22 遮陽傘攤位\n1 x NT$650\n1/23 遮陽傘攤位\n1 x NT$1180\n1/24 遮陽傘攤位\n1 x NT$1180\n設備加租 1 x NT$200\n總計 NT$3310", // wrong_total
+  "【市集商城】付款狀態：已付款\n訂單日期：2026-11-25 09:42AM GMT+08:00\n2027 1月｜示範廊道 攤位費用\n週五 1/22 遮陽傘攤位\n1 x NT$650\n1/23 遮陽傘攤位\n1 x NT$1180\n1/24 遮陽傘攤位\n1 x NT$1180\n未分類費用 1 x NT$200\n總計 NT$3210", // unknown_item
+  "【市集商城】付款狀態：未付款\n訂單日期：2026-11-25 09:42AM GMT+08:00\n2027 1月｜示範廊道 攤位費用\n週五 1/22 遮陽傘攤位\n1 x NT$650\n1/23 遮陽傘攤位\n1 x NT$1180\n1/24 遮陽傘攤位\n1 x NT$1180\n設備加租 1 x NT$200\n總計 NT$3210", // unpaid
+  "【市集商城】付款狀態：已付款\n訂單日期：2026-11-25 09:42AM GMT+08:00\n2027 1月｜示範廊道 攤位費用\n週六 1/22 遮陽傘攤位\n1 x NT$650\n1/23 遮陽傘攤位\n1 x NT$1180\n1/24 遮陽傘攤位\n1 x NT$1180\n設備加租 1 x NT$200\n總計 NT$3210", // wrong_weekday
+  "【市集商城】付款狀態：已付款\n訂單日期：2026-11-25 09:42AM GMT+08:00\n2027 1月｜示範廊道 攤位費用\n週五 1/22 遮陽傘攤位\n1 x NT$650\n1/23 遮陽傘攤位\n1 x NT$1180\n1/23 遮陽傘攤位\n1 x NT$1180\n設備加租 1 x NT$200\n總計 NT$3210", // duplicate_date
+  "【市集商城】付款狀態：已付款\n訂單日期：2026-11-25 09:42AM GMT+08:00\n2027 1月｜示範廊道 攤位費用\n週五 1/22 遮陽傘攤位\n2 x NT$650\n1/23 遮陽傘攤位\n1 x NT$1180\n1/24 遮陽傘攤位\n1 x NT$1180\n設備加租 1 x NT$200\n總計 NT$3210", // wrong_quantity
+  "【市集商城】付款狀態：已付款\n訂單日期：2026-11-25 09:42AM GMT+08:00\n2027 1月｜示範廊道 攤位費用\n週五 1/22 遮陽傘攤位\n1 x NT$650\n1/23 遮陽傘攤位\n1 x NT$1180\n1/24 遮陽傘攤位\n1 x NT$1180\n設備加租 1 x NT$300\n總計 NT$3210", // wrong_equipment
+]){
+ const response=parseMarketText({inputText,referenceDate:paidOrder.referenceDate,locale:'zh-TW'});
+ assert.ok(response.ok);
+ assert.equal(response.draft.events.some(e=>e.candidates.some(c=>c.field==='boothCost'&&['eligible','requires_option'].includes(c.applyPolicy))),false);
+ assert.equal(validateParsedMarketDraft(inputText,paidOrder.referenceDate,response.draft).valid,true);
+}
