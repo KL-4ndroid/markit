@@ -12,6 +12,8 @@ assert.equal(structuredClock('12:60'),false);
 assert.equal(structuredClock('99:00'),false);
 assert.equal(validNoticeHours('20:00','01:00'),false);
 assert.equal(validNoticeHours('12:00','12:00'),false);
+assert.deepEqual(scanClockRanges('市集時間:14:00~19:00'),[{start:'14:00',end:'19:00',valid:true}]);
+assert.deepEqual(scanClockRanges('14:09:00-19:00'),[]);
 assert.deepEqual(scanClockRanges('9:00-17:30'),[{start:'09:00',end:'17:30',valid:true}]);
 assert.deepEqual(scanClockRanges('29:00-30:00；14:00-19:00'),[{start:'29:00',end:'30:00',valid:false},{start:'14:00',end:'19:00',valid:true}]);
 assert.deepEqual(scanClockRanges('123:00-24:00'),[]);

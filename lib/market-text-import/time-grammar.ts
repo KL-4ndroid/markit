@@ -12,7 +12,7 @@ export const validNoticeHours = (start: string, end: string): boolean =>
 // Keep every syntactic range, including invalid ranges. Never skip a malformed
 // first pair and silently substitute a later logistical clock.
 export const scanClockRanges = (value: string): Array<{ start: string; end: string; valid: boolean }> =>
-  Array.from(value.matchAll(/(?<![\d:])(\d{1,2}):(\d{2})\s*(?:-|~|至)\s*(\d{1,2}):(\d{2})(?![\d:])/g), match => {
+  Array.from(value.matchAll(/(?<!\d)(?<!\d:)(\d{1,2}):(\d{2})\s*(?:-|~|至)\s*(\d{1,2}):(\d{2})(?![\d:])/g), match => {
     const start = normalizeClockParts(match[1], match[2]);
     const end = normalizeClockParts(match[3], match[4]);
     return { start, end, valid: validNoticeHours(start, end) };
