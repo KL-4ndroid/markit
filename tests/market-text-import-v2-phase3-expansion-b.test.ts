@@ -60,3 +60,6 @@ console.log('market text import V2 phase 3B totals: '+JSON.stringify({
 
 
 assert.deepEqual(report.filter(item=>item.failures.some(f=>f.startsWith('parser:'))),[],'phase 3B parser errors');
+
+assert.deepEqual(report.filter(item=>item.unsafe.length>0),[],'phase 3B forbidden apply regressions');
+assert.deepEqual(report.filter(item=>item.failures.length>0),[],'phase 3B complete development regressions');
