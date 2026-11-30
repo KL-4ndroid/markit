@@ -8,6 +8,7 @@ export interface RegistrationSelection {
   item: RegistrationItem;
   state: SelectionState;
   label: string;
+  answer?: string;
   evidence: SourceLine[];
 }
 export interface RegistrationSelectionReview {
@@ -47,14 +48,22 @@ const readState = (value: string): SelectionState => {
 
 // Recognize only a bounded answer row, not any mention of an item. Raw
 // source coordinates remain intact after NFKC and Markdown normalization.
-const readRow = (value: string): { label: string; state: SelectionState } | null => {
-  const checkbox = value.match(/^[-*]?\s*(☑\uFE0F?|✅\uFE0F?|✓|\[x\]|☐\uFE0F?|□|\[ \])\s*(?:額外)?(?:租借|加租|加購|需要|自備)?\s*(.+)$/iu);
+const readRow = (value: string): { label: string; state: SelectionState; answer?: string } | null => {
+  const checkbox = value.match(/^[-*]?\s*(☑\uFE0F?|✅\uFE0F?|✓|\[x\]|☐\uFE0F?|□|\[ \])\s*(.+)$/iu);
   if (checkbox) {
-    const label = checkbox[2].trim();
+    const raw=checkbox[2].trim();
+    const prefix=raw.match(/^(?:額外)?(不租借|不需要|不租|自行準備|自行攜帶|自備|主辦免費提供|免費提供|租借|加租|加購|需要)\s*/);
+    const label=prefix?raw.slice(prefix[0].length):raw;
     if (!new RegExp('^'+ITEM+'(?:\\s|$|[:|（(]|\\d|[一兩二三四五六七八九十])').test(label)) return null;
-    // A checked negative option is not a selected rental.
-    if (/不租|不需要|未選|尚未|自備|自行準備/.test(label)) return null;
-    return {label,state:/^(?:☐|□|\[ \])/.test(checkbox[1])?'not_selected':'selected'};
+    const unchecked=/^(?:☐|□|\[ \])/.test(checkbox[1]);
+    if(unchecked) return {label,state:prefix&&/不租|不需要|自備|自行|免費/.test(prefix[1])?'unknown':'not_selected'};
+    if(prefix&&/不租|不需要/.test(prefix[1])) return {label,state:'not_selected'};
+    if(prefix&&/自備|自行/.test(prefix[1])) return {label,state:'self_provided'};
+    if(prefix&&/免費/.test(prefix[1])) return {label,state:'included_free'};
+    if(/不租|不需要|未選|尚未|自備|自行準備/.test(label)) return {label,state:'unknown'};
+    const stall=label.match(/^(?:攤位類型|攤型)\s*[:|]\s*(大攤|小攤|半攤|全攤|傘攤|一般傘攤|帳篷攤|餐車攤|一般攤)$/);
+    if(itemFor(label)==='stall_type'&&!stall) return {label,state:'unknown'};
+    return {label,state:'selected',...(stall?{answer:stall[1]}:{})};
   }
   const cells = value.match(/^\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|$/);
   const qa = cells ? [cells[1],cells[2]] : (() => {
@@ -64,7 +73,7 @@ const readRow = (value: string): { label: string; state: SelectionState } | null
   if (qa) {
     const key=qa[0].trim(),answer=qa[1].trim();
     if (/^(?:攤位類型|攤型)$/.test(key)) {
-      return {label:key,state:/^(?:大攤|小攤|半攤|全攤|傘攤|一般傘攤|帳篷攤|餐車攤|一般攤)$/.test(answer)?'selected':'unknown'};
+      return /^(?:大攤|小攤|半攤|全攤|傘攤|一般傘攤|帳篷攤|餐車攤|一般攤)$/.test(answer)?{label:key,state:'selected',answer}:{label:key,state:'unknown'};
     }
     const q=key.match(new RegExp('^(?:是否)?(?:需要|租借|加租|加購)?\\s*('+ITEM+')\\s*(?:是否租借|是否需要|租借|加購|需求)?$'));
     if(q) return {label:q[1],state:readState(answer)};
@@ -95,12 +104,13 @@ export const readRegistrationSelections = (inputText: string): RegistrationSelec
     if(!inSection||!value) continue;
     const answer=readRow(value);
     if(!answer) continue;
-    selections.push({item:itemFor(answer.label),state:missingMarks?'unknown':answer.state,label:answer.label,evidence:[line]});
+    selections.push({item:itemFor(answer.label),state:missingMarks?'unknown':answer.state,label:answer.label,...(!missingMarks&&answer.answer?{answer:answer.answer}:{}),evidence:[line]});
   }
   const conflicts:RegistrationItem[]=[];
   for(const item of new Set(selections.map(s=>s.item))){
     const states=new Set(selections.filter(s=>s.item===item).map(s=>s.state));
-    if(states.size>1) conflicts.push(item);
+    const answers=new Set(selections.filter(s=>s.item===item&&s.answer).map(s=>s.answer));
+    if(states.size>1||answers.size>1) conflicts.push(item);
   }
   return {status,selections,conflicts,missingMarks};
 };
