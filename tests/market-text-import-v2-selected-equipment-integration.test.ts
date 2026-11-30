@@ -36,7 +36,11 @@ for(const input of [head+ledger.replace('2500','2600'),head.replace('☑ 租借�
   const p=inspect(input).patch;
   for(const field of ['boothCost','deposit','tableRental','chairRental'] as const)assert.equal(p.formData[field],undefined,field);
 }
-const self=inspect(head.split('報名內容')[0]+'報名內容\n☑ 自備桌子\n☑ 主辦免費提供椅子').patch;
+const selfResult=inspect(head.split('報名內容')[0]+'報名內容\n☑ 自備桌子\n☑ 主辦免費提供椅子');
+const self=selfResult.patch;
+const selfChoices=selfResult.event.candidates.filter(c=>c.reasonCode==='selected_registration_equipment').map(c=>({candidateId:c.id}));
+assert.deepEqual(buildMarketTextImportPatch(selfResult.event,selfChoices,['2026-12-05']).equipmentFree,{});
+assert.deepEqual(buildMarketTextImportPatch(selfResult.event,selfChoices,['2026-12-05','2026-12-06']).equipmentConditions,{tableFree:'self',chairFree:'free'});
 assert.deepEqual(self.equipmentConditions,{tableFree:'self',chairFree:'free'});
 const selfNext=applyMarketTextImportFormData({...previous,tableRental:500,chairRental:100},self);
 assert.equal(selfNext.tableRental,0);

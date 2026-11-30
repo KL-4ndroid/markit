@@ -26,4 +26,6 @@ assert.equal(inspect(head+ledger.replace('應繳總額：NT$ 2500','')).totalSta
 assert.equal(inspect(head.replace('☑ 租借桌子1張','☑ 租借桌子1張\n主辦免費提供桌子')+ledger).fees.find(f=>f.item==='table')?.reason,'duplicate_or_conflicting_item');
 assert.equal(inspect(head.replace('訂單明細','訂單明細\n桌布租借費：NT$ 100')+ledger).fees.find(f=>f.item==='tablecloth')?.state,'review');
 assert.equal(inspect(head+ledger.replace('桌子租借費：NT$ 200/張/場 × 1張','| 桌子租借費 | NT$ 200/張/場 × 1張 |')).totalStatus,'matched');
+assert.equal(inspect(head+ledger.replace('桌子租借費：','桌子：').replace('椅子租借費：','椅子：')).totalStatus,'matched');
+assert.equal(inspect(head.replace('☑ 租借桌子1張\n','')+ledger.replace('桌子租借費：','桌子：')).fees.find(f=>f.item==='table')?.reason,'equipment_not_selected');
 console.log('market text import V2 linked registration fees passed');

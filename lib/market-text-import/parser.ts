@@ -2379,7 +2379,8 @@ const applySelectedRegistration = (context: ParserContext, drafts: EventDraft[])
   const review=readRegistrationSelections(context.inputText);
   const hasSupportedSelection=review.selections.some(s=>['table','chair','umbrella'].includes(s.item));
   const dateCandidates=drafts.length===1?drafts[0].event.candidates.filter(c=>c.field==='dates'&&c.applyPolicy==='eligible'):[];
-  const dates=dateCandidates.length===1?selectedDates(drafts[0].event):undefined;
+  const dateValue=dateCandidates.length===1?dateCandidates[0].value:null;
+  const dates=dateValue&&typeof dateValue==='object'&&'kind' in dateValue&&dateValue.kind==='selected_dates'&&'dates' in dateValue&&Array.isArray(dateValue.dates)&&dateValue.dates.every((date):date is string=>typeof date==='string'&&isValidDateKey(date))?dateValue.dates:undefined;
   const ledger=linkRegistrationFees(context.inputText,dates?.length);
   if(!ledger.hasLedger&&!hasSupportedSelection) return;
   const supported=[['table','tableRental','tableFree'],['chair','chairRental','chairFree'],['umbrella','umbrellaRental','umbrellaFree']] as const;
@@ -2420,7 +2421,7 @@ const applySelectedRegistration = (context: ParserContext, drafts: EventDraft[])
       const state=choices[0].state;
       if(state!=='included_free'&&state!=='self_provided')continue;
       if(ledger.hasLedger&&ledger.totalStatus!=='matched')continue;
-      addCandidate<ParsedEquipmentValue>(event,free,'exact',{type:item,provision:state},
+      addCandidate<ParsedEquipmentValue>(event,free,'exact',{type:item,provision:state,coversDates:dates},
         choices.flatMap(s=>s.evidence.map(l=>addEvidence(context,l))),'selected_registration_equipment');
     }
   }

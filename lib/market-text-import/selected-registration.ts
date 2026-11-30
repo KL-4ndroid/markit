@@ -98,10 +98,18 @@ export const readRegistrationSelections = (inputText: string): RegistrationSelec
   const missingMarks=/(?:無標色|無勾選記號|選取標記遺失|勾選標記遺失|遺失勾選)/.test(text);
   const selections: RegistrationSelection[]=[];
   let inSection=false;
+  let inLedger=false;
   for(const {line,value} of current){
-    if(startsSection(value)){inSection=true;continue;}
-    if(endsSection(value)){inSection=false;continue;}
+    if(startsSection(value)){
+      inSection=true;
+      inLedger=/^(?:#{1,6}\s*)?(?:設備租借明細|加購明細|訂單明細)\s*[:|]?$/.test(value);
+      continue;
+    }
+    if(endsSection(value)){inSection=false;inLedger=false;continue;}
     if(!inSection||!value) continue;
+    // Ledger price rows are not selection answers, even if the item name
+    // is written without a fee suffix. Selection evidence is separate.
+    if(inLedger)continue;
     const answer=readRow(value);
     if(!answer) continue;
     selections.push({item:itemFor(answer.label),state:missingMarks?'unknown':answer.state,label:answer.label,...(!missingMarks&&answer.answer?{answer:answer.answer}:{}),evidence:[line]});

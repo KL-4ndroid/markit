@@ -108,6 +108,7 @@ export type EquipmentProvision =
 export interface ParsedEquipmentValue {
   type: 'table' | 'chair' | 'umbrella' | 'tent' | 'power' | 'other';
   provision: EquipmentProvision;
+  coversDates?: string[];
   quantity?: number;
   money?: ParsedMoneyValue;
   detail?: string;
