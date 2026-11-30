@@ -40,14 +40,18 @@ export function MarketEquipmentDraftLab(){
       const computed=paid&&row.basis!=='flat_total'&&row.basis!=='unknown';
       const suggestion=suggestDraftAmount(row,dates);
       const issues=preview.issues.filter(issue=>issue.path==='items.'+index||issue.path.startsWith('items.'+index+'.'));
-      return <article key={row.id} className="space-y-3 rounded-2xl border border-primary/15 bg-atelier-paper p-4">
+      const rowHeading=heading+'-'+row.id;
+      const errorId=rowHeading+'-issues';
+      const labelLength=Array.from(row.label.trim()).length;
+      const labelInvalid=issues.some(issue=>issue.path==='items.'+index+'.label');
+      return <article key={row.id} aria-labelledby={rowHeading} aria-describedby={issues.length?errorId:undefined} className="min-w-0 space-y-3 rounded-2xl border border-primary/15 bg-atelier-paper p-4">
         <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="min-w-0 flex-1"><h3 className="break-words font-semibold">{row.label||'新設備'}</h3><p className="text-xs text-muted-foreground">{PROVISION_LABELS[row.provision]}</p></div>
+          <div className="min-w-0 flex-1"><h3 id={rowHeading} className="break-words font-semibold">{index+1}. {row.label||'新設備'}</h3><p className="text-xs text-muted-foreground">{PROVISION_LABELS[row.provision]}</p></div>
           <Button variant="ghost" aria-label={'移除第 '+(index+1)+' 項設備'} onClick={()=>setRows(old=>old.filter(r=>r.id!==row.id))}>移除</Button>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
           <label className="space-y-1 text-sm">類型<select className={control} value={row.category} onChange={e=>update(row.id,{category:e.target.value as EquipmentCategory})}>{Object.entries(CATEGORY_LABELS).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
-          <label className="space-y-1 text-sm">名稱<input className={control} value={row.label} maxLength={120} onChange={e=>update(row.id,{label:e.target.value})}/></label>
+          <label className="min-w-0 space-y-1 text-sm">名稱<input className={control} value={row.label} maxLength={EQUIPMENT_LIMITS.label*2} aria-invalid={labelInvalid||undefined} aria-describedby={labelInvalid?errorId:undefined} onChange={e=>update(row.id,{label:e.target.value})}/><span className="block text-xs text-muted-foreground">{labelLength} / {EQUIPMENT_LIMITS.label} 字</span></label>
           <label className="space-y-1 text-sm">取得方式<select className={control} value={row.provision} onChange={e=>update(row.id,{provision:e.target.value as EquipmentProvision})}>{Object.entries(PROVISION_LABELS).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
           <label className="space-y-1 text-sm">數量（空白＝未知）<input className={control} inputMode="numeric" value={row.quantityText} onChange={e=>update(row.id,{quantityText:e.target.value})}/></label>
           <label className="space-y-1 text-sm">單位<select className={control} value={row.unit} onChange={e=>update(row.id,{unit:e.target.value as EquipmentUnit})}>{Object.entries(UNIT_LABELS).map(([key,label])=><option key={key} value={key}>{label}</option>)}</select></label>
@@ -56,9 +60,12 @@ export function MarketEquipmentDraftLab(){
           {paid&&row.basis!=='unknown'?<label className="space-y-1 text-sm">已確認總額（空白＝未知）<input className={control} inputMode="numeric" value={row.amountText} onChange={e=>update(row.id,{amountText:e.target.value})}/></label>:null}
         </div>
         {day&&paid?<fieldset className="space-y-1"><legend className="text-sm font-medium">計費日期</legend><div className="flex flex-wrap gap-2">{dates.map(date=><label key={date} className="flex min-h-11 items-center gap-2 rounded-control border border-primary/15 px-3 text-sm"><input type="checkbox" checked={row.billedDates.includes(date)} onChange={e=>update(row.id,{billedDates:e.target.checked?[...row.billedDates,date]:row.billedDates.filter(d=>d!==date)})}/>{date.slice(5)}</label>)}</div></fieldset>:null}
-        {computed?<div className="flex flex-wrap items-center justify-between gap-2 border-t border-primary/10 pt-3"><p className="text-sm">試算金額：{money(suggestion)}</p><Button variant="secondary" disabled={suggestion===null} onClick={()=>{if(suggestion!==null)update(row.id,{amountText:String(suggestion)});}}>確認試算金額</Button></div>:null}
+        {computed?<div className="space-y-2 border-t border-primary/10 pt-3">
+          <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-sm">試算金額：{money(suggestion)}</p><Button variant="secondary" disabled={suggestion===null} onClick={()=>{if(suggestion!==null)update(row.id,{amountText:String(suggestion)});}}>確認試算金額</Button></div>
+          <p className="text-xs text-muted-foreground" aria-live="polite">{row.amountText===''?'尚未確認總額；修改類型、數量、單位、單價或日期後須重新確認。':suggestion!==null&&Number(row.amountText)===suggestion&&!issues.length?'已確認本項試算金額。':'請核對已輸入總額與試算結果。'}</p>
+        </div>:null}
         {row.provision==='included_free'||row.provision==='self_provided'?<p className="text-sm">費用：NT$ 0</p>:null}
-        {issues.length?<div role="status" className="text-sm text-status-warning-text">{Array.from(new Set(issues.map(i=>issueLabels[i.code]??'請核對本項資料'))).join('、')}</div>:null}
+        {issues.length?<div id={errorId} role="status" className="text-sm text-status-warning-text">{Array.from(new Set(issues.map(i=>issueLabels[i.code]??'請核對本項資料'))).join('、')}</div>:null}
       </article>;
     })}
     <div className="flex flex-col gap-2 sm:flex-row">
@@ -69,9 +76,10 @@ export function MarketEquipmentDraftLab(){
       <h3 className="font-semibold">即時費用預覽</h3>
       <p className="text-sm">設備與加購已知小計：{money(preview.cost?.knownEquipmentAmount)}</p>
       <p className="text-sm">市集已知固定成本：{money(preview.cost?.knownFixedCost)}</p>
+      <p className="text-sm">完整固定成本（不含保證金）：{money(preview.cost?.fixedCost)}</p>
       <p className="text-sm">可退還保證金：{money(context.deposit)}</p>
       <p className="font-semibold">完整應繳金額：{money(preview.cost?.payableAmount)}</p>
-      {preview.issues.length?<p className="text-sm text-status-warning-text">草稿含有無效欄位，請修正後再確認費用。</p>:preview.cost?.status!=='complete'?<p className="text-sm text-status-warning-text">仍有未確認費用，不會視為零元或完整成本。</p>:<p className="text-sm text-success">明細費用已確認（僅草稿）</p>}
+      {preview.issues.length?<p className="text-sm text-status-warning-text">草稿含有無效欄位，請修正後再確認費用。</p>:preview.cost?.status!=='complete'?<p className="text-sm text-status-warning-text">仍有未確認費用，不會視為零元或完整成本。{preview.cost?.unresolvedItemIds.length?`（${preview.cost.unresolvedItemIds.length} 項）`:null}</p>:<p className="text-sm text-success">明細費用已確認（僅草稿）</p>}
     </section>
   </section>;
 }

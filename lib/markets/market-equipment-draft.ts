@@ -31,7 +31,13 @@ export function newEquipmentDraftLine(id:string,category:EquipmentCategory='tabl
 }
 export function changeDraftLine(row:EquipmentDraftLine,change:Partial<Omit<EquipmentDraftLine,'id'>>):EquipmentDraftLine {
   const next={...row,...change};
-  if(change.category!==undefined&&change.category!==row.category&&row.label===CATEGORY_LABELS[row.category])next.label=change.category==='other'?'':CATEGORY_LABELS[change.category];
+  if(change.category!==undefined&&change.category!==row.category){
+    // An empty custom label should not survive a switch back to a named category.
+    // Preserve a user-entered custom label, but never carry a confirmed price
+    // or unit price across a category change.
+    if(change.label===undefined&&(!row.label.trim()||row.label===CATEGORY_LABELS[row.category]))next.label=change.category==='other'?'':CATEGORY_LABELS[change.category];
+    next.unitPriceText='';next.amountText='';
+  }
   if(change.provision!==undefined&&change.provision!==row.provision){
     next.basis=free(next.provision)?'flat_total':next.provision==='unknown'?'unknown':'flat_total';
     next.unitPriceText='';next.amountText='';next.billedDates=[];
