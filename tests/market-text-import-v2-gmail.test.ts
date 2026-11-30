@@ -66,7 +66,7 @@ const evaluate = (fixture: Fixture) => {
 
 const report = fixtures.map(evaluate);
 console.log('market text import V2 Gmail strict development diagnostics: ' + JSON.stringify(report));
-assert.deepEqual(report[0].failures, [], 'plain registration regression');
+for (const index of [0, 1, 2, 6]) assert.deepEqual(report[index].failures, [], 'Gmail regression ' + report[index].id);
 
 const first = fixtures[0];
 for (const inputText of [
