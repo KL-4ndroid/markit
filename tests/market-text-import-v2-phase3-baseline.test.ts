@@ -61,5 +61,5 @@ console.log('market text import V2 phase 3 totals: '+JSON.stringify({
 // Lock the repaired development cases and every annotated forbidden apply policy.
 assert.deepEqual(report.filter(item=>item.unsafe.length>0),[],'phase 3 forbidden apply regressions');
 assert.deepEqual(report.filter(item=>item.failures.some(f=>f.startsWith('parser:'))),[],'phase 3 parser errors');
-const locked = new Set(["V2-C-001","V2-C-002","V2-C-003","V2-C-004","V2-C-005","V2-C-006","V2-C-007","V2-C-008","V2-C-009","V2-C-010","V2-C-011","V2-C-013","V2-C-014","V2-C-015","V2-C-016","V2-C-017","V2-C-018","V2-C-019","V2-C-020","V2-C-021","V2-C-022","V2-C-023","V2-C-024","V2-C-025","V2-C-026","V2-C-028","V2-C-029","V2-C-030"]);
+const locked = new Set(corpus.cases.map(f=>f.id));
 for(const item of report.filter(item=>locked.has(item.id))) assert.deepEqual(item.failures,[],'phase 3 regression '+item.id);

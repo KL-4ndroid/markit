@@ -40,7 +40,7 @@ export const shortStructuredRange = (start: string | null, end: string | null): 
 };
 
 export const readNoticeRange = (raw: string, year: number): string[] => {
-  const value = normalizeForMatch(raw).replace(/\s*([/.])\s*/g,'$1');
+  const value = normalizeForMatch(raw).replace(/\s*([/.])\s*/g,'$1').replace(/\(([日一二三四五六])([日一二三四五六])\)$/, '$1$2');
   const m = value.match(/^(?:(20\d{2})[/.])?(\d{1,2})[/.](\d{1,2})(?:\s*\(([日一二三四五六])\))?\s*[-~至]\s*(?:(20\d{2})[/.])?(?:(\d{1,2})[/.])?(\d{1,2})(?:\s*\(([日一二三四五六])\))?(?:\s*([日一二三四五六])([日一二三四五六])|\s*\(([日一二三四五六])\s*-\s*([日一二三四五六])\))?$/);
   if(!m) return [];
   const y=Number(m[1]??year);

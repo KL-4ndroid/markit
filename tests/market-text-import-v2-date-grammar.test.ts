@@ -14,3 +14,6 @@ assert.deepEqual(readNoticeRange('2024/02/28-02/29',2024),['2024-02-28','2024-02
 assert.equal(dateKey(2026,2,29),null);
 assert.deepEqual(shortStructuredRange(null,'2026-01-02'),[]);
 console.log('market text import V2 pure date grammar passed');
+
+assert.deepEqual(readNoticeRange('2022/12/17-12/18（六日）',2022),['2022-12-17','2022-12-18']);
+assert.deepEqual(readNoticeRange('2022/12/17-12/18（五六）',2022),[]);
