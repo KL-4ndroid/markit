@@ -4,13 +4,13 @@ import { join } from 'node:path';
 import { MARKET_TEXT_IMPORT_V2_CASES } from './fixtures/market-text-import-v2-user-scenarios';
 
 type Case = { id:string; family?:string; inputText:string; referenceDate:string; sourceMode?:string; derivedFrom?:string; split?:string; expected:unknown };
-const files=['gmail-scenarios','phase2','phase3','phase3-expansion-b','phase4-expansion-a','phase4-expansion-b','phase5-expansion-a'];
+const files=['gmail-scenarios','phase2','phase3','phase3-expansion-b','phase4-expansion-a','phase4-expansion-b','phase5-expansion-a','phase5b-equipment'];
 const rows: Case[] = MARKET_TEXT_IMPORT_V2_CASES.map(x=>({...x,sourceMode:'user_reported_synthetic'}));
 for(const file of files){
   const parsed=JSON.parse(readFileSync(join(__dirname,'fixtures','market-text-import-v2-'+file+'.json'),'utf8'));
   rows.push(...(parsed.cases??parsed));
 }
-assert.equal(rows.length,300);
+assert.equal(rows.length,340);
 const byId=new Map(rows.map(x=>[x.id,x]));
 assert.equal(byId.size,rows.length);
 for(const row of rows){
