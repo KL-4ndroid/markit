@@ -16,6 +16,8 @@ import type {
 
 import { DAY_MS, normalizeForMatch, isValidDateKey, dateKey, enumerateDates, shortStructuredRange, readNoticeRange, readRecentNoticeRange } from './date-grammar';
 
+import { structuredClock, normalizeClockParts, validNoticeHours, scanClockRanges } from './time-grammar';
+
 const MAX_INPUT_CODE_POINTS = 20_000;
 
 interface SourceLine {
@@ -703,64 +705,52 @@ const findDateCandidate = (
 };
 
 const parseTimes = (context: ParserContext, lines: SourceLine[], event: ParsedMarketEvent): void => {
-  const entries = lines.map((line) => ({ line, normalized: normalizeForMatch(line.text) }));
-  const timeExpression = /(\d{1,2}):(\d{2})\s*(?:-|~|至)\s*(\d{1,2}):(\d{2})/;
-  const normalizeTime = (hour: string, minute: string): string => `${hour.padStart(2, '0')}:${minute}`;
-
+  const entries = lines.map(line => ({ line, normalized: normalizeForMatch(line.text) }));
   const labeledOperatingLines = entries.filter(({ normalized }) => /^(?:[▪▩★]\s*)?(?:活動|市集|營業)?時間\s*[:｜|]/.test(normalized));
   const inlineOperatingLines = entries.filter(({ normalized }) => (
     labeledOperatingLines.length === 0
     && /\d{1,4}[/.月]\d{1,2}/.test(normalized)
-    && timeExpression.test(normalized)
+    && scanClockRanges(normalized).length > 0
     && !/(報到|進場|撤場|截止|匯款|付款)/.test(normalized)
   ));
   const operatingLines = labeledOperatingLines.length > 0 ? labeledOperatingLines : inlineOperatingLines;
   if (operatingLines.length === 1) {
     const { line, normalized } = operatingLines[0];
-    const match = normalized.match(timeExpression);
-    const timeRanges = [...normalized.matchAll(new RegExp(timeExpression.source, 'g'))];
-    const conditional = /平日|假日|最後一日/.test(normalized) || timeRanges.length > 1;
-    if (match && !conditional) {
-      const evidenceIds = [addEvidence(context, line)];
-      addCandidate<ParsedTimeValue>(event, 'operatingStartTime', 'exact', {
-        kind: 'single', start: normalizeTime(match[1], match[2]),
-      }, evidenceIds, 'explicit_operating_start');
-      addCandidate<ParsedTimeValue>(event, 'operatingEndTime', 'exact', {
-        kind: 'single', end: normalizeTime(match[3], match[4]),
-      }, evidenceIds, 'explicit_operating_end');
-    } else if (match) {
-      const evidenceIds = [addEvidence(context, line)];
-      addWarning(context, 'conditional_schedule_unsupported', 'warning', evidenceIds, 'operatingStartTime');
+    const ranges = scanClockRanges(normalized);
+    const conditional = /平日|假日|最後一日/.test(normalized) || ranges.length > 1;
+    if (ranges.length === 1 && ranges[0].valid && !conditional) {
+      addFixedHours(context, event, ranges[0].start, ranges[0].end, [line]);
+    } else if (ranges.length) {
+      addWarning(context, 'conditional_schedule_unsupported', 'warning', [addEvidence(context, line)], 'operatingStartTime');
     }
   }
 
   for (const { line, normalized } of entries) {
-    const match = normalized.match(timeExpression);
-    const single = normalized.match(/(?:報到時間|進場時間|提前進場)\s*[:｜|]\s*(\d{1,2}):(\d{2})(?!\s*(?:-|~|至))/);
-    if (!match && !single) continue;
+    // Match the clock immediately following its own label, never the first
+    // unrelated clock elsewhere on the line.
+    const label = normalized.match(/(?:報到時間|進場時間|提前進場)\s*[:｜|]\s*/);
+    if (!label || label.index === undefined) continue;
+    const field = label[0].includes('報到時間') ? 'checkInTime' : 'earlyEntryTime';
+    const remainder = normalized.slice(label.index + label[0].length);
+    const firstClock = remainder.match(/^(\d{1,2}):(\d{2})(?![\d:])/);
+    if (!firstClock) continue;
+    const time = normalizeClockParts(firstClock[1], firstClock[2]);
+    const ranges = scanClockRanges(remainder);
     const evidenceIds = [addEvidence(context, line)];
-    if (/報到時間/.test(normalized) && match) {
-      addCandidate<ParsedTimeValue>(event, 'checkInTime', 'unsupported', {
-        kind: 'window',
-        start: normalizeTime(match[1], match[2]),
-        end: normalizeTime(match[3], match[4]),
-      }, evidenceIds, 'check_in_window_unsupported');
-      addWarning(context, 'conditional_schedule_unsupported', 'warning', evidenceIds, 'checkInTime');
-    } else if (/(?:進場時間|提前進場)/.test(normalized) && match) {
-      addCandidate<ParsedTimeValue>(event, 'earlyEntryTime', 'unsupported', {
-        kind: 'window',
-        start: normalizeTime(match[1], match[2]),
-        end: normalizeTime(match[3], match[4]),
-      }, evidenceIds, 'entry_window_unsupported');
-      addWarning(context, 'conditional_schedule_unsupported', 'warning', evidenceIds, 'earlyEntryTime');
-    } else if (/報到時間/.test(normalized) && single) {
-      addCandidate<ParsedTimeValue>(event, 'checkInTime', 'exact', {
-        kind: 'single', start: normalizeTime(single[1], single[2]),
-      }, evidenceIds, 'explicit_check_in_time');
-    } else if (/(?:進場時間|提前進場)/.test(normalized) && single) {
-      addCandidate<ParsedTimeValue>(event, 'earlyEntryTime', 'exact', {
-        kind: 'single', start: normalizeTime(single[1], single[2]),
-      }, evidenceIds, 'explicit_entry_time');
+    const isRange = /^\s*(?:-|~|至)/.test(remainder.slice(firstClock[0].length));
+    if (isRange) {
+      if (ranges.length === 1 && ranges[0].valid && ranges[0].start === time) {
+        addCandidate<ParsedTimeValue>(event, field, 'unsupported', {
+          kind: 'window', start: ranges[0].start, end: ranges[0].end,
+        }, evidenceIds, field === 'checkInTime' ? 'check_in_window_unsupported' : 'entry_window_unsupported');
+      }
+      addWarning(context, 'conditional_schedule_unsupported', 'warning', evidenceIds, field);
+    } else if (structuredClock(time) && !/車輛|餐車|食品|餐飲|分流|各區|依編號|平日|假日|前一日|前一天/.test(normalized)
+      && !/\d{1,2}:\d{2}/.test(remainder.slice(firstClock[0].length))) {
+      addCandidate<ParsedTimeValue>(event, field, 'exact', { kind: 'single', start: time }, evidenceIds,
+        field === 'checkInTime' ? 'explicit_check_in_time' : 'explicit_entry_time');
+    } else {
+      addWarning(context, 'conditional_schedule_unsupported', 'warning', evidenceIds, field);
     }
   }
 };
@@ -1377,9 +1367,6 @@ const addStructuredSchedule = (context: ParserContext, event: ParsedMarketEvent,
   addCandidate<ParsedTimeValue>(event, field, 'unsupported', { kind: 'per_date', entries }, ids, 'conditional_schedule_unsupported');
   addWarning(context, 'conditional_schedule_unsupported', 'warning', ids, field);
 };
-
-const structuredClock = (s: string, allowMidnight = false): boolean =>
-  /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(s) || (allowMidnight && /^24:[0-5]\d$/.test(s));
 
 // Narrow adapter: three unique decorated headings, title, and complete date-specific rows.
 const tryDecoratedDateBlocks = (context: ParserContext): EventDraft[] | null => {
@@ -2143,9 +2130,6 @@ const isClosedOrUnselectedNotice = (context: ParserContext): boolean => {
     /請自行確認名單內是否有自己的品牌/.test(joined)&&
     !/您已錄取|您已入選|您的品牌已錄取/.test(joined);
 };
-const validNoticeHours = (start: string,end: string): boolean =>
-  structuredClock(start)&&structuredClock(end)&&start<end;
-
 // Recognize explicitly labelled core fields in prose. Attachment-only setup
 // details and deadlines cannot substitute for the operating schedule.
 const tryExplicitProseCore = (context: ParserContext): EventDraft[] | null => {
@@ -2233,6 +2217,44 @@ const tryExternalPaymentAdmission = (context: ParserContext): EventDraft[] | nul
   return [structuredEvent(context,0,c[1],[confirms[0].line],dates,[title.line,confirms[0].line],m[2].trim(),title.line,true)];
 };
 
+const applyTimeCandidateSafety = (context: ParserContext, drafts: EventDraft[]): void => {
+  const fields: MarketFormField[] = ['operatingStartTime','operatingEndTime','checkInTime','earlyEntryTime'];
+  for (const { event } of drafts) {
+    const usable = event.candidates.filter(c => fields.includes(c.field as MarketFormField)
+      && c.applyPolicy === 'eligible');
+    const read = (candidate: FieldCandidate<unknown>): string | undefined => {
+      const value = candidate.value as ParsedTimeValue | null;
+      return value?.kind === 'single' ? (candidate.field === 'operatingEndTime' ? value.end : value.start) : undefined;
+    };
+    const block = (candidates: FieldCandidate<unknown>[], reason: string) => {
+      const ids = [...new Set(candidates.flatMap(c => c.evidenceIds))];
+      for (const c of candidates) {
+        c.status = 'unsupported'; c.applyPolicy = 'never'; c.reasonCode = reason;
+        c.evidenceIds = [...new Set([...c.evidenceIds, ...ids])];
+      }
+      for (const field of new Set(candidates.map(c => c.field as MarketFormField))) {
+        addWarning(context, 'core_conflict', 'blocking', ids, field);
+      }
+    };
+    for (const field of fields) {
+      const candidates = usable.filter(c => c.field === field);
+      const values = candidates.map(read);
+      if (values.some(v => !v || !structuredClock(v)) || new Set(values).size > 1) {
+        block(candidates, 'invalid_or_conflicting_clock');
+      }
+    }
+    const operating = usable.filter(c => c.field === 'operatingStartTime' || c.field === 'operatingEndTime');
+    const start = operating.find(c => c.field === 'operatingStartTime');
+    const end = operating.find(c => c.field === 'operatingEndTime');
+    if (start && end) {
+      const a = read(start), b = read(end);
+      if (start.applyPolicy !== 'eligible' || end.applyPolicy !== 'eligible' || !a || !b || !validNoticeHours(a,b)) {
+        block(operating, 'invalid_or_conflicting_operating_range');
+      }
+    }
+  }
+};
+
 const parseValidated = (request: ParseMarketTextRequest): ParsedMarketDraft => {
   const context: ParserContext = {
     inputText: request.inputText,
@@ -2266,6 +2288,7 @@ const parseValidated = (request: ParseMarketTextRequest): ParsedMarketDraft => {
   );
   cleanPreEventNoticeName(context, parsedEvents);
   applyDocumentSafety(context, parsedEvents);
+  applyTimeCandidateSafety(context, parsedEvents);
   const hasCoreCandidate = parsedEvents.some(({ event }) => event.candidates.some((candidate) => (
     candidate.field === 'name' || candidate.field === 'dates' || candidate.field === 'location'
   )));
