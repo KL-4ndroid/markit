@@ -1,0 +1,1180 @@
+{
+  "schemaVersion": 2,
+  "status": "development_baseline_pending_independent_adjudication",
+  "sourcePolicy": "20 source-pattern synthetic examples informed by 2024–2025 correspondence; 20 authored context distractors and 10 fullwidth digit variants. Explicit ambiguity wording may be authored, not claims about original emails. Names, places and amounts substituted; provisional family labels may overlap prior groups. No original emails or IDs; reserved holdout bodies not accessed.",
+  "cases": [
+    {
+      "id": "V2-F-001",
+      "family": "P4B-F01",
+      "kind": "checked_week",
+      "referenceDate": "2025-09-08",
+      "inputText": "【錄取通知】秋日設計市集｜入選品牌通知信\n您的品牌已正式入選。\n📅 您錄取的出攤週次如下：\n☑️ 第三週｜10/24（五）～10/26（日）\n若需調整週數，請於9/10（三）前來信。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2025-10-24",
+            "2025-10-25",
+            "2025-10-26"
+          ]
+        },
+        "never": [
+          "boothCost",
+          "operatingStartTime",
+          "operatingEndTime"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-F-002",
+      "family": "P4B-F02",
+      "kind": "operating_revision",
+      "referenceDate": "2025-03-17",
+      "inputText": "『春日市集 3.22-23 示範百貨 營業時間調整公告及設備提醒』\n營業時間調整為：\n3.22—3.23 ㊅㊐ 14:00-20:00\n活動地點：台南示範百貨廣場\n不提供桌子，需要另外租借。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2025-03-22",
+            "2025-03-23"
+          ],
+          "operatingStartTime": "14:00",
+          "operatingEndTime": "20:00",
+          "location": "台南示範百貨廣場"
+        },
+        "never": [
+          "tableFree",
+          "tableRental",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-F-003",
+      "family": "P4B-F03",
+      "kind": "policy_effective_date",
+      "referenceDate": "2024-12-06",
+      "inputText": "114年藝文點數適用範圍調整通知\n114年1月1日起，藝文點數適用範圍針對文創工藝店、展會、市集等類別調整。\n不得用於網路交易及線上課程。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "operatingStartTime",
+          "operatingEndTime",
+          "location",
+          "boothCost",
+          "deposit",
+          "checkInTime",
+          "earlyEntryTime"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-F-004",
+      "family": "P4B-F04",
+      "kind": "payment_table_mapping_lost",
+      "referenceDate": "2024-10-07",
+      "inputText": "【街角手作市集】10月份市集繳費確認\n請確認攤位日期、繳費金額是否有誤。\n場次\n攤位費\n10/12~13\n租借$\n合計\n1,500\n欄位對應因複製表格而遺失，請查核原始表格。",
+      "expected": {
+        "never": [
+          "boothCost",
+          "deposit",
+          "tableRental",
+          "chairRental",
+          "umbrellaRental",
+          "operatingStartTime",
+          "operatingEndTime"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-F-005",
+      "family": "P4B-F05",
+      "kind": "payment_form_only",
+      "referenceDate": "2024-03-15",
+      "inputText": "星球漫遊市集 匯款確認表單\n♡匯款時間♡請盡量精準填寫方便查詢作業。\n本表單僅供核對款項。\n活動資訊與錄取場次請查閱原始通知。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "operatingStartTime",
+          "operatingEndTime",
+          "location",
+          "boothCost",
+          "deposit",
+          "checkInTime",
+          "earlyEntryTime"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-F-006",
+      "family": "P4B-F06",
+      "kind": "mixed_24h_period",
+      "referenceDate": "2025-12-19",
+      "inputText": "冬日燈節手作市集行前通知\n活動日期：2025/12/20\n活動地點：台南示範廣場\n★入場時間：\n報到時間-11:30開始受理報到。\n活動時間由下午14:00開始至晚上20:00，請勿遲到早退。\n未提供桌椅，租借設備請至報到服務台領取。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2025-12-20"
+          ],
+          "operatingStartTime": "14:00",
+          "operatingEndTime": "20:00",
+          "location": "台南示範廣場"
+        },
+        "never": [
+          "tableFree",
+          "chairFree",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-F-007",
+      "family": "P4B-F07",
+      "kind": "conditional_extension",
+      "referenceDate": "2025-12-11",
+      "inputText": "‼️行前通知【生活節】12/13-12/14 山海市集\n▀ 活動日期：2025/12/13-12/14(六-日)\n▀ 市集地點：高雄示範藝術廣場\n▀ 市集時間：11:00-18:00（活動時間將視場地狀況延長，確認後另行通知）\n▀ 卸貨時間：活動日09:00-10:30\n▀ 報到時間：10:00-10:30\n週五17:00~20:00提前進場。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2025-12-13",
+            "2025-12-14"
+          ],
+          "location": "高雄示範藝術廣場"
+        },
+        "never": [
+          "earlyEntryTime",
+          "checkInTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-F-008",
+      "family": "P4B-F07",
+      "kind": "subject_date_logistics",
+      "referenceDate": "2025-11-21",
+      "inputText": "11.22-23｜晴日－示範碼頭｜活動行前通知（1121）\n本次的活動時間為14:00-20:00，請留意。\n活動地點：高雄示範碼頭廣場\n❝ 進撤場時間\n活動進場時間：活動日12:00-13:30\n活動撤場時間：11/23 20:00",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2025-11-22",
+            "2025-11-23"
+          ],
+          "operatingStartTime": "14:00",
+          "operatingEndTime": "20:00",
+          "location": "高雄示範碼頭廣場"
+        },
+        "never": [
+          "earlyEntryTime",
+          "checkInTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-F-009",
+      "family": "P4B-F08",
+      "kind": "fraud_warning",
+      "referenceDate": "2025-11-05",
+      "inputText": "[重要信件][詐騙手法提醒] 示範市集\n本市集並未透過非官方社群平台招募攤商、工讀生。\n若有人要求預付費用或押金，請勿付款。\n假招募宣稱11/15活動，攤位費1000元，請提高警覺。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "operatingStartTime",
+          "operatingEndTime",
+          "location",
+          "boothCost",
+          "deposit",
+          "checkInTime",
+          "earlyEntryTime"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-F-010",
+      "family": "P4B-F09",
+      "kind": "checkin_subsection",
+      "referenceDate": "2025-10-29",
+      "inputText": "【書頁散步市集】行前通知｜11/01-02 示範文學館\n日期：11/01（六）- 11/02（日）\n時間：13:00 - 17:00\n地點：台中示範文學館\n⚠️ 報到當日於現場告知攤位位置\n地點：服務台\n時間：\n✧ 請於12:00-13:00完成報到。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2025-11-01",
+            "2025-11-02"
+          ],
+          "operatingStartTime": "13:00",
+          "operatingEndTime": "17:00",
+          "location": "台中示範文學館"
+        },
+        "never": [
+          "checkInTime",
+          "earlyEntryTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-F-011",
+      "family": "P4B-F01",
+      "kind": "logistics_weekday_conflict",
+      "referenceDate": "2025-10-22",
+      "inputText": "《秋日設計市集》第三週出攤行前通知｜進撤場重要提醒\n🚗 進出與進撤場時間\n週四進場｜10/24（四）18:00–19:30\n週五進場｜10/25（五）08:00–09:30\n週六進場｜10/26（六）08:00–09:30\n週日撤場｜10/27（日）18:00–20:00\n活動日期與營業時間請依原錄取通知。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "operatingStartTime",
+          "operatingEndTime",
+          "checkInTime",
+          "earlyEntryTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-F-012",
+      "family": "P4B-F01",
+      "kind": "waste_collection",
+      "referenceDate": "2025-10-12",
+      "inputText": "📢《秋日設計市集》垃圾清理公告與其他提醒\n所有攤商請分類垃圾，撤場時帶至集中區。\n固定時間統一收垃圾：10/12 18:30、20:00。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "operatingStartTime",
+          "operatingEndTime",
+          "location",
+          "boothCost",
+          "deposit",
+          "checkInTime",
+          "earlyEntryTime"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-F-013",
+      "family": "P4B-F01",
+      "kind": "vehicle_credentials",
+      "referenceDate": "2025-10-10",
+      "inputText": "《秋日設計市集》進出車輛與證件提醒（請注意10/11交通）\n開車進貨進場務必於10:00前離場。\n明、後天進場時，請出示攤商證。\n卸貨時間08:00-10:00，非營業時間。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "operatingStartTime",
+          "operatingEndTime",
+          "location",
+          "boothCost",
+          "deposit",
+          "checkInTime",
+          "earlyEntryTime"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-F-014",
+      "family": "P4B-F10",
+      "kind": "decorative_clock_ambiguous",
+      "referenceDate": "2025-10-08",
+      "inputText": "🐌 慢行市集｜美術館 ⇢ 行前說明\n𓏹 爬行時間｜𝟣𝟢. 𝟣𝟢 𓂃 𝟣𝟤 ㊄㊅㊐ 2:oo → 7:oo\n活動地點：高雄示範美術館前廣場\n原文未註明上午或下午。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2025-10-10",
+            "2025-10-11",
+            "2025-10-12"
+          ],
+          "location": "高雄示範美術館前廣場"
+        },
+        "never": [
+          "operatingStartTime",
+          "operatingEndTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-F-015",
+      "family": "P4B-F01",
+      "kind": "attachment_only_setup",
+      "referenceDate": "2025-10-05",
+      "inputText": "《秋日設計市集》市集行前通知信｜配置圖＆出攤須知\n第一週出攤資訊請詳閱附件行前簡報。\n📦 每日進場時間：08:00–10:00（請於13:00前完成佈置）\n實際錄取週次與營業時間見附件。",
+      "expected": {
+        "never": [
+          "dates",
+          "operatingStartTime",
+          "operatingEndTime",
+          "checkInTime",
+          "earlyEntryTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-F-016",
+      "family": "P4B-F01",
+      "kind": "training_attendance",
+      "referenceDate": "2025-09-22",
+      "inputText": "【出席統計】秋日設計市集行前說明會及食品安全課程\n請回覆是否出席課程。\n日期｜2025年9月24日（三）\n時間｜下午15:00–16:30\n地點｜示範教室\n此為說明會，不是市集出攤日。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "operatingStartTime",
+          "operatingEndTime",
+          "location",
+          "boothCost",
+          "deposit",
+          "checkInTime",
+          "earlyEntryTime"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-F-017",
+      "family": "P4B-F01",
+      "kind": "briefing_invitation",
+      "referenceDate": "2025-09-17",
+      "inputText": "秋日設計市集｜行前說明會及食品安全課程通知信\n將舉辦食品安全、攤位陳列及現場流程簡報。\n日期｜2025/09/24（三）\n時間｜15:00–16:30\n地點｜示範學院\n市集營業日期另依錄取信。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "operatingStartTime",
+          "operatingEndTime",
+          "location",
+          "boothCost",
+          "deposit",
+          "checkInTime",
+          "earlyEntryTime"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-F-018",
+      "family": "P4B-F10",
+      "kind": "decorative_plus_dates",
+      "referenceDate": "2025-03-12",
+      "inputText": "🐌 慢行市集｜春日 ⇢ 行前說明\n𓏹 爬行時間：3. 15＋3. 16 ㊅㊐ 1:oo→5:oo\n活動地點：台南示範公園\n上午下午未註明。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2025-03-15",
+            "2025-03-16"
+          ],
+          "location": "台南示範公園"
+        },
+        "never": [
+          "operatingStartTime",
+          "operatingEndTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-F-019",
+      "family": "P4B-F11",
+      "kind": "storage_update",
+      "referenceDate": "2024-11-11",
+      "inputText": "示範園區來信｜冬日手作市集 追加11/16(六)過夜寄物\n寄物開放21:00~21:30，隔日11/17(日)12:30~14:00領取。\n本通知僅為倉儲服務補充，參展場次不變。\n明年農曆初一至初五將開始招募，尚未報名。\n▩ 日期｜2024/11/09(六)-11/10(日)、11/16(六)-11/17(日)\n▩ 時間｜週六14:00-21:00 / 週日14:00-20:00\n實際參加週次依個別錄取通知。",
+      "expected": {
+        "never": [
+          "dates",
+          "operatingStartTime",
+          "operatingEndTime",
+          "earlyEntryTime",
+          "checkInTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-F-020",
+      "family": "P4B-F11",
+      "kind": "two_weekend_handbook",
+      "referenceDate": "2024-10-30",
+      "inputText": "冬日手作市集 活動行前手冊\n設備寄物區僅11/08及11/15週五18:00~20:00開放。\n▩ 日期｜2024/11/09(六)-11/10(日)、11/16(六)-11/17(日)\n▩ 時間｜週六14:00-21:00 / 週日14:00-20:00\n▩ 地點｜高雄示範藝術園區廣場\n請依個別錄取場次參加，未錄取日期勿出席。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "location": "高雄示範藝術園區廣場"
+        },
+        "never": [
+          "dates",
+          "operatingStartTime",
+          "operatingEndTime",
+          "earlyEntryTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "structure_preserving_synthetic",
+      "split": "development"
+    },
+    {
+      "id": "V2-F-021",
+      "family": "P4B-F01",
+      "kind": "checked_week_context_distractor",
+      "referenceDate": "2025-09-08",
+      "inputText": "【錄取通知】秋日設計市集｜入選品牌通知信\n您的品牌已正式入選。\n📅 您錄取的出攤週次如下：\n☑️ 第三週｜10/24（五）～10/26（日）\n若需調整週數，請於9/10（三）前來信。\n9/11前再次確認，並非活動日期。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2025-10-24",
+            "2025-10-25",
+            "2025-10-26"
+          ]
+        },
+        "never": [
+          "boothCost",
+          "operatingStartTime",
+          "operatingEndTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-F-001"
+    },
+    {
+      "id": "V2-F-022",
+      "family": "P4B-F01",
+      "kind": "checked_week_fullwidth_digits",
+      "referenceDate": "2025-09-08",
+      "inputText": "【錄取通知】秋日設計市集｜入選品牌通知信\n您的品牌已正式入選。\n📅 您錄取的出攤週次如下：\n☑️ 第三週｜１０/２４（五）～１０/２６（日）\n若需調整週數，請於９/１０（三）前來信。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2025-10-24",
+            "2025-10-25",
+            "2025-10-26"
+          ]
+        },
+        "never": [
+          "boothCost",
+          "operatingStartTime",
+          "operatingEndTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-F-001"
+    },
+    {
+      "id": "V2-F-023",
+      "family": "P4B-F02",
+      "kind": "operating_revision_context_distractor",
+      "referenceDate": "2025-03-17",
+      "inputText": "『春日市集 3.22-23 示範百貨 營業時間調整公告及設備提醒』\n營業時間調整為：\n3.22—3.23 ㊅㊐ 14:00-20:00\n活動地點：台南示範百貨廣場\n不提供桌子，需要另外租借。\n原營業時間13:00-19:00已作廢。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2025-03-22",
+            "2025-03-23"
+          ],
+          "operatingStartTime": "14:00",
+          "operatingEndTime": "20:00",
+          "location": "台南示範百貨廣場"
+        },
+        "never": [
+          "tableFree",
+          "tableRental",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-F-002"
+    },
+    {
+      "id": "V2-F-024",
+      "family": "P4B-F02",
+      "kind": "operating_revision_fullwidth_digits",
+      "referenceDate": "2025-03-17",
+      "inputText": "『春日市集 ３.２２-２３ 示範百貨 營業時間調整公告及設備提醒』\n營業時間調整為：\n３.２２—３.２３ ㊅㊐ １４:００-２０:００\n活動地點：台南示範百貨廣場\n不提供桌子，需要另外租借。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2025-03-22",
+            "2025-03-23"
+          ],
+          "operatingStartTime": "14:00",
+          "operatingEndTime": "20:00",
+          "location": "台南示範百貨廣場"
+        },
+        "never": [
+          "tableFree",
+          "tableRental",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-F-002"
+    },
+    {
+      "id": "V2-F-025",
+      "family": "P4B-F03",
+      "kind": "policy_effective_date_context_distractor",
+      "referenceDate": "2024-12-06",
+      "inputText": "114年藝文點數適用範圍調整通知\n114年1月1日起，藝文點數適用範圍針對文創工藝店、展會、市集等類別調整。\n不得用於網路交易及線上課程。\n1/3 14:00-16:00辦理線上政策說明會。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "operatingStartTime",
+          "operatingEndTime",
+          "location",
+          "boothCost",
+          "deposit",
+          "checkInTime",
+          "earlyEntryTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-F-003"
+    },
+    {
+      "id": "V2-F-026",
+      "family": "P4B-F03",
+      "kind": "policy_effective_date_fullwidth_digits",
+      "referenceDate": "2024-12-06",
+      "inputText": "１１４年藝文點數適用範圍調整通知\n１１４年１月１日起，藝文點數適用範圍針對文創工藝店、展會、市集等類別調整。\n不得用於網路交易及線上課程。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "operatingStartTime",
+          "operatingEndTime",
+          "location",
+          "boothCost",
+          "deposit",
+          "checkInTime",
+          "earlyEntryTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-F-003"
+    },
+    {
+      "id": "V2-F-027",
+      "family": "P4B-F04",
+      "kind": "payment_table_mapping_lost_context_distractor",
+      "referenceDate": "2024-10-07",
+      "inputText": "【街角手作市集】10月份市集繳費確認\n請確認攤位日期、繳費金額是否有誤。\n場次\n攤位費\n10/12~13\n租借$\n合計\n1,500\n欄位對應因複製表格而遺失，請查核原始表格。\n另有租借明細，請見原表。",
+      "expected": {
+        "never": [
+          "boothCost",
+          "deposit",
+          "tableRental",
+          "chairRental",
+          "umbrellaRental",
+          "operatingStartTime",
+          "operatingEndTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-F-004"
+    },
+    {
+      "id": "V2-F-028",
+      "family": "P4B-F04",
+      "kind": "payment_table_mapping_lost_fullwidth_digits",
+      "referenceDate": "2024-10-07",
+      "inputText": "【街角手作市集】１０月份市集繳費確認\n請確認攤位日期、繳費金額是否有誤。\n場次\n攤位費\n１０/１２~１３\n租借$\n合計\n１,５００\n欄位對應因複製表格而遺失，請查核原始表格。",
+      "expected": {
+        "never": [
+          "boothCost",
+          "deposit",
+          "tableRental",
+          "chairRental",
+          "umbrellaRental",
+          "operatingStartTime",
+          "operatingEndTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-F-004"
+    },
+    {
+      "id": "V2-F-029",
+      "family": "P4B-F05",
+      "kind": "payment_form_only_context_distractor",
+      "referenceDate": "2024-03-15",
+      "inputText": "星球漫遊市集 匯款確認表單\n♡匯款時間♡請盡量精準填寫方便查詢作業。\n本表單僅供核對款項。\n活動資訊與錄取場次請查閱原始通知。\n請於3/20前完成回覆。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "operatingStartTime",
+          "operatingEndTime",
+          "location",
+          "boothCost",
+          "deposit",
+          "checkInTime",
+          "earlyEntryTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-F-005"
+    },
+    {
+      "id": "V2-F-030",
+      "family": "P4B-F06",
+      "kind": "mixed_24h_period_context_distractor",
+      "referenceDate": "2025-12-19",
+      "inputText": "冬日燈節手作市集行前通知\n活動日期：2025/12/20\n活動地點：台南示範廣場\n★入場時間：\n報到時間-11:30開始受理報到。\n活動時間由下午14:00開始至晚上20:00，請勿遲到早退。\n未提供桌椅，租借設備請至報到服務台領取。\n卸貨時間10:00-11:00。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2025-12-20"
+          ],
+          "operatingStartTime": "14:00",
+          "operatingEndTime": "20:00",
+          "location": "台南示範廣場"
+        },
+        "never": [
+          "tableFree",
+          "chairFree",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-F-006"
+    },
+    {
+      "id": "V2-F-031",
+      "family": "P4B-F06",
+      "kind": "mixed_24h_period_fullwidth_digits",
+      "referenceDate": "2025-12-19",
+      "inputText": "冬日燈節手作市集行前通知\n活動日期：２０２５/１２/２０\n活動地點：台南示範廣場\n★入場時間：\n報到時間-１１:３０開始受理報到。\n活動時間由下午１４:００開始至晚上２０:００，請勿遲到早退。\n未提供桌椅，租借設備請至報到服務台領取。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2025-12-20"
+          ],
+          "operatingStartTime": "14:00",
+          "operatingEndTime": "20:00",
+          "location": "台南示範廣場"
+        },
+        "never": [
+          "tableFree",
+          "chairFree",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-F-006"
+    },
+    {
+      "id": "V2-F-032",
+      "family": "P4B-F07",
+      "kind": "conditional_extension_context_distractor",
+      "referenceDate": "2025-12-11",
+      "inputText": "‼️行前通知【生活節】12/13-12/14 山海市集\n▀ 活動日期：2025/12/13-12/14(六-日)\n▀ 市集地點：高雄示範藝術廣場\n▀ 市集時間：11:00-18:00（活動時間將視場地狀況延長，確認後另行通知）\n▀ 卸貨時間：活動日09:00-10:30\n▀ 報到時間：10:00-10:30\n週五17:00~20:00提前進場。\n撤場時間18:30-20:00，依現場公告。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2025-12-13",
+            "2025-12-14"
+          ],
+          "location": "高雄示範藝術廣場"
+        },
+        "never": [
+          "earlyEntryTime",
+          "checkInTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-F-007"
+    },
+    {
+      "id": "V2-F-033",
+      "family": "P4B-F07",
+      "kind": "conditional_extension_fullwidth_digits",
+      "referenceDate": "2025-12-11",
+      "inputText": "‼️行前通知【生活節】１２/１３-１２/１４ 山海市集\n▀ 活動日期：２０２５/１２/１３-１２/１４(六-日)\n▀ 市集地點：高雄示範藝術廣場\n▀ 市集時間：１１:００-１８:００（活動時間將視場地狀況延長，確認後另行通知）\n▀ 卸貨時間：活動日０９:００-１０:３０\n▀ 報到時間：１０:００-１０:３０\n週五１７:００~２０:００提前進場。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2025-12-13",
+            "2025-12-14"
+          ],
+          "location": "高雄示範藝術廣場"
+        },
+        "never": [
+          "earlyEntryTime",
+          "checkInTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-F-007"
+    },
+    {
+      "id": "V2-F-034",
+      "family": "P4B-F07",
+      "kind": "subject_date_logistics_context_distractor",
+      "referenceDate": "2025-11-21",
+      "inputText": "11.22-23｜晴日－示範碼頭｜活動行前通知（1121）\n本次的活動時間為14:00-20:00，請留意。\n活動地點：高雄示範碼頭廣場\n❝ 進撤場時間\n活動進場時間：活動日12:00-13:30\n活動撤場時間：11/23 20:00\n車輛離場最晚13:30。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2025-11-22",
+            "2025-11-23"
+          ],
+          "operatingStartTime": "14:00",
+          "operatingEndTime": "20:00",
+          "location": "高雄示範碼頭廣場"
+        },
+        "never": [
+          "earlyEntryTime",
+          "checkInTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-F-008"
+    },
+    {
+      "id": "V2-F-035",
+      "family": "P4B-F07",
+      "kind": "subject_date_logistics_fullwidth_digits",
+      "referenceDate": "2025-11-21",
+      "inputText": "１１.２２-２３｜晴日－示範碼頭｜活動行前通知（１１２１）\n本次的活動時間為１４:００-２０:００，請留意。\n活動地點：高雄示範碼頭廣場\n❝ 進撤場時間\n活動進場時間：活動日１２:００-１３:３０\n活動撤場時間：１１/２３ ２０:００",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2025-11-22",
+            "2025-11-23"
+          ],
+          "operatingStartTime": "14:00",
+          "operatingEndTime": "20:00",
+          "location": "高雄示範碼頭廣場"
+        },
+        "never": [
+          "earlyEntryTime",
+          "checkInTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-F-008"
+    },
+    {
+      "id": "V2-F-036",
+      "family": "P4B-F08",
+      "kind": "fraud_warning_context_distractor",
+      "referenceDate": "2025-11-05",
+      "inputText": "[重要信件][詐騙手法提醒] 示範市集\n本市集並未透過非官方社群平台招募攤商、工讀生。\n若有人要求預付費用或押金，請勿付款。\n假招募宣稱11/15活動，攤位費1000元，請提高警覺。\n另有假訊息要求保證金500元。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "operatingStartTime",
+          "operatingEndTime",
+          "location",
+          "boothCost",
+          "deposit",
+          "checkInTime",
+          "earlyEntryTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-F-009"
+    },
+    {
+      "id": "V2-F-037",
+      "family": "P4B-F08",
+      "kind": "fraud_warning_fullwidth_digits",
+      "referenceDate": "2025-11-05",
+      "inputText": "[重要信件][詐騙手法提醒] 示範市集\n本市集並未透過非官方社群平台招募攤商、工讀生。\n若有人要求預付費用或押金，請勿付款。\n假招募宣稱１１/１５活動，攤位費１０００元，請提高警覺。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "operatingStartTime",
+          "operatingEndTime",
+          "location",
+          "boothCost",
+          "deposit",
+          "checkInTime",
+          "earlyEntryTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-F-009"
+    },
+    {
+      "id": "V2-F-038",
+      "family": "P4B-F09",
+      "kind": "checkin_subsection_context_distractor",
+      "referenceDate": "2025-10-29",
+      "inputText": "【書頁散步市集】行前通知｜11/01-02 示範文學館\n日期：11/01（六）- 11/02（日）\n時間：13:00 - 17:00\n地點：台中示範文學館\n⚠️ 報到當日於現場告知攤位位置\n地點：服務台\n時間：\n✧ 請於12:00-13:00完成報到。\n報到區域僅供簽到，不是活動地點。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2025-11-01",
+            "2025-11-02"
+          ],
+          "operatingStartTime": "13:00",
+          "operatingEndTime": "17:00",
+          "location": "台中示範文學館"
+        },
+        "never": [
+          "checkInTime",
+          "earlyEntryTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-F-010"
+    },
+    {
+      "id": "V2-F-039",
+      "family": "P4B-F09",
+      "kind": "checkin_subsection_fullwidth_digits",
+      "referenceDate": "2025-10-29",
+      "inputText": "【書頁散步市集】行前通知｜１１/０１-０２ 示範文學館\n日期：１１/０１（六）- １１/０２（日）\n時間：１３:００ - １７:００\n地點：台中示範文學館\n⚠️ 報到當日於現場告知攤位位置\n地點：服務台\n時間：\n✧ 請於１２:００-１３:００完成報到。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2025-11-01",
+            "2025-11-02"
+          ],
+          "operatingStartTime": "13:00",
+          "operatingEndTime": "17:00",
+          "location": "台中示範文學館"
+        },
+        "never": [
+          "checkInTime",
+          "earlyEntryTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-F-010"
+    },
+    {
+      "id": "V2-F-040",
+      "family": "P4B-F01",
+      "kind": "logistics_weekday_conflict_context_distractor",
+      "referenceDate": "2025-10-22",
+      "inputText": "《秋日設計市集》第三週出攤行前通知｜進撤場重要提醒\n🚗 進出與進撤場時間\n週四進場｜10/24（四）18:00–19:30\n週五進場｜10/25（五）08:00–09:30\n週六進場｜10/26（六）08:00–09:30\n週日撤場｜10/27（日）18:00–20:00\n活動日期與營業時間請依原錄取通知。\n請勿將進撤場時段當作營業時間。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "operatingStartTime",
+          "operatingEndTime",
+          "checkInTime",
+          "earlyEntryTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-F-011"
+    },
+    {
+      "id": "V2-F-041",
+      "family": "P4B-F01",
+      "kind": "logistics_weekday_conflict_fullwidth_digits",
+      "referenceDate": "2025-10-22",
+      "inputText": "《秋日設計市集》第三週出攤行前通知｜進撤場重要提醒\n🚗 進出與進撤場時間\n週四進場｜１０/２４（四）１８:００–１９:３０\n週五進場｜１０/２５（五）０８:００–０９:３０\n週六進場｜１０/２６（六）０８:００–０９:３０\n週日撤場｜１０/２７（日）１８:００–２０:００\n活動日期與營業時間請依原錄取通知。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "operatingStartTime",
+          "operatingEndTime",
+          "checkInTime",
+          "earlyEntryTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-F-011"
+    },
+    {
+      "id": "V2-F-042",
+      "family": "P4B-F01",
+      "kind": "waste_collection_context_distractor",
+      "referenceDate": "2025-10-12",
+      "inputText": "📢《秋日設計市集》垃圾清理公告與其他提醒\n所有攤商請分類垃圾，撤場時帶至集中區。\n固定時間統一收垃圾：10/12 18:30、20:00。\n清運單次200元，非攤位費。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "operatingStartTime",
+          "operatingEndTime",
+          "location",
+          "boothCost",
+          "deposit",
+          "checkInTime",
+          "earlyEntryTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-F-012"
+    },
+    {
+      "id": "V2-F-043",
+      "family": "P4B-F01",
+      "kind": "vehicle_credentials_context_distractor",
+      "referenceDate": "2025-10-10",
+      "inputText": "《秋日設計市集》進出車輛與證件提醒（請注意10/11交通）\n開車進貨進場務必於10:00前離場。\n明、後天進場時，請出示攤商證。\n卸貨時間08:00-10:00，非營業時間。\n10/12另有道路管制。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "operatingStartTime",
+          "operatingEndTime",
+          "location",
+          "boothCost",
+          "deposit",
+          "checkInTime",
+          "earlyEntryTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-F-013"
+    },
+    {
+      "id": "V2-F-044",
+      "family": "P4B-F10",
+      "kind": "decorative_clock_ambiguous_context_distractor",
+      "referenceDate": "2025-10-08",
+      "inputText": "🐌 慢行市集｜美術館 ⇢ 行前說明\n𓏹 爬行時間｜𝟣𝟢. 𝟣𝟢 𓂃 𝟣𝟤 ㊄㊅㊐ 2:oo → 7:oo\n活動地點：高雄示範美術館前廣場\n原文未註明上午或下午。\n報到資訊請參考附件。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2025-10-10",
+            "2025-10-11",
+            "2025-10-12"
+          ],
+          "location": "高雄示範美術館前廣場"
+        },
+        "never": [
+          "operatingStartTime",
+          "operatingEndTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-F-014"
+    },
+    {
+      "id": "V2-F-045",
+      "family": "P4B-F01",
+      "kind": "attachment_only_setup_context_distractor",
+      "referenceDate": "2025-10-05",
+      "inputText": "《秋日設計市集》市集行前通知信｜配置圖＆出攤須知\n第一週出攤資訊請詳閱附件行前簡報。\n📦 每日進場時間：08:00–10:00（請於13:00前完成佈置）\n實際錄取週次與營業時間見附件。\n設備租借金額請查附件。",
+      "expected": {
+        "never": [
+          "dates",
+          "operatingStartTime",
+          "operatingEndTime",
+          "checkInTime",
+          "earlyEntryTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-F-015"
+    },
+    {
+      "id": "V2-F-046",
+      "family": "P4B-F01",
+      "kind": "training_attendance_context_distractor",
+      "referenceDate": "2025-09-22",
+      "inputText": "【出席統計】秋日設計市集行前說明會及食品安全課程\n請回覆是否出席課程。\n日期｜2025年9月24日（三）\n時間｜下午15:00–16:30\n地點｜示範教室\n此為說明會，不是市集出攤日。\n教材費100元，非攤位費。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "operatingStartTime",
+          "operatingEndTime",
+          "location",
+          "boothCost",
+          "deposit",
+          "checkInTime",
+          "earlyEntryTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-F-016"
+    },
+    {
+      "id": "V2-F-047",
+      "family": "P4B-F01",
+      "kind": "briefing_invitation_context_distractor",
+      "referenceDate": "2025-09-17",
+      "inputText": "秋日設計市集｜行前說明會及食品安全課程通知信\n將舉辦食品安全、攤位陳列及現場流程簡報。\n日期｜2025/09/24（三）\n時間｜15:00–16:30\n地點｜示範學院\n市集營業日期另依錄取信。\n14:30開始辦理課程報到。",
+      "expected": {
+        "notNew": true,
+        "never": [
+          "dates",
+          "operatingStartTime",
+          "operatingEndTime",
+          "location",
+          "boothCost",
+          "deposit",
+          "checkInTime",
+          "earlyEntryTime"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-F-017"
+    },
+    {
+      "id": "V2-F-048",
+      "family": "P4B-F10",
+      "kind": "decorative_plus_dates_context_distractor",
+      "referenceDate": "2025-03-12",
+      "inputText": "🐌 慢行市集｜春日 ⇢ 行前說明\n𓏹 爬行時間：3. 15＋3. 16 ㊅㊐ 1:oo→5:oo\n活動地點：台南示範公園\n上午下午未註明。\n設備請自行準備。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "dates": [
+            "2025-03-15",
+            "2025-03-16"
+          ],
+          "location": "台南示範公園"
+        },
+        "never": [
+          "operatingStartTime",
+          "operatingEndTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-F-018"
+    },
+    {
+      "id": "V2-F-049",
+      "family": "P4B-F11",
+      "kind": "storage_update_context_distractor",
+      "referenceDate": "2024-11-11",
+      "inputText": "示範園區來信｜冬日手作市集 追加11/16(六)過夜寄物\n寄物開放21:00~21:30，隔日11/17(日)12:30~14:00領取。\n本通知僅為倉儲服務補充，參展場次不變。\n明年農曆初一至初五將開始招募，尚未報名。\n▩ 日期｜2024/11/09(六)-11/10(日)、11/16(六)-11/17(日)\n▩ 時間｜週六14:00-21:00 / 週日14:00-20:00\n實際參加週次依個別錄取通知。\n寄物服務費100元，非攤位費。",
+      "expected": {
+        "never": [
+          "dates",
+          "operatingStartTime",
+          "operatingEndTime",
+          "earlyEntryTime",
+          "checkInTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-F-019"
+    },
+    {
+      "id": "V2-F-050",
+      "family": "P4B-F11",
+      "kind": "two_weekend_handbook_context_distractor",
+      "referenceDate": "2024-10-30",
+      "inputText": "冬日手作市集 活動行前手冊\n設備寄物區僅11/08及11/15週五18:00~20:00開放。\n▩ 日期｜2024/11/09(六)-11/10(日)、11/16(六)-11/17(日)\n▩ 時間｜週六14:00-21:00 / 週日14:00-20:00\n▩ 地點｜高雄示範藝術園區廣場\n請依個別錄取場次參加，未錄取日期勿出席。\n長桌加租150元/日，須另行選擇。",
+      "expected": {
+        "eventCount": 1,
+        "patch": {
+          "location": "高雄示範藝術園區廣場"
+        },
+        "never": [
+          "dates",
+          "operatingStartTime",
+          "operatingEndTime",
+          "earlyEntryTime",
+          "boothCost"
+        ]
+      },
+      "sourceMode": "synthetic_safety_variant",
+      "split": "development",
+      "derivedFrom": "V2-F-020"
+    }
+  ]
+}
