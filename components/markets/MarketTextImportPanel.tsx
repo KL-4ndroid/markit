@@ -201,6 +201,11 @@ function CandidateReviewCard({
               <span className="text-sm leading-5 text-foreground">{formatValue(option.value)}</span>
             </label>
           ))}
+          {selectedValue ? (
+            <button type="button" disabled={disabled} className="min-h-11 px-2 text-sm font-medium text-primary underline underline-offset-4" onClick={()=>onToggleDirect(candidate.id,false)}>
+              取消此方案
+            </button>
+          ) : null}
         </fieldset>
       ) : canApplyDirectly ? (
         <label className="mt-3 flex min-h-11 cursor-pointer items-start gap-3 rounded-xl py-2">
@@ -374,6 +379,37 @@ export function MarketTextImportPanel({
   const warnings = draft?.warnings ?? [];
   const sensitiveSpanCount = draft?.sensitiveSpans.length ?? 0;
 
+  const renderCandidates = (candidates: FieldCandidate<unknown>[]) => (
+    candidates.map(candidate => (
+            <CandidateReviewCard
+              key={candidate.id}
+              candidate={candidate}
+              evidence={candidate.evidenceIds.map(id => evidenceById.get(id)).filter((item): item is EvidenceSpan => Boolean(item))}
+              currentValue={candidate.field === 'warning_only' ? undefined : pairedCurrentValue(candidate.field,currentValues)}
+              selectedValue={selections[candidate.id]}
+              disabled={disabled || resultIsStale}
+              onToggleDirect={(candidateId, checked) => {
+                setSelections(previous => {
+                  const next = { ...previous };
+                  if (checked) next[candidateId] = DIRECT_SELECTION;
+                  else {
+                    delete next[candidateId];
+                    const current=selectedEvent?.candidates.find(c=>c.id===candidateId);
+                    const option=current?.options?.find(o=>o.id===previous[candidateId]);
+                    for(const id of option?.linkedCandidateIds??[]) {
+                      if(id===candidateId)continue;
+                      delete next[id];
+                    }
+                  }
+                  return next;
+                });
+                setMessage(null);
+              }}
+              onChooseOption={handleChooseOption}
+            />
+          ))
+  );
+
   return (
     <section className="rounded-[1.75rem] border border-primary/15 bg-soft-green/35 p-4 sm:p-5" aria-labelledby="market-text-import-heading">
       <div className="flex items-start gap-3">
@@ -501,6 +537,12 @@ export function MarketTextImportPanel({
             </p>
           ) : null}
 
+          {groups?.basic.length ? (
+            <section className="space-y-2" aria-label="市集基本資訊">
+              <h4 className="pt-2 text-sm font-semibold text-foreground">市集基本資訊</h4>
+              <div className="grid gap-2 sm:grid-cols-2">{renderCandidates(groups.basic)}</div>
+            </section>
+          ) : null}
           {!resultIsStale && registrationPreview ? (
             <section className="space-y-3 rounded-2xl border border-primary/15 bg-atelier-paper p-4" aria-labelledby="registration-preview-heading">
               <div>
@@ -541,67 +583,18 @@ export function MarketTextImportPanel({
             </section>
           ) : null}
 
-          {groups ? [
-            {key:'basic',title:'市集基本資訊',candidates:groups.basic},
-            {key:'fees',title:'設備租借與費用',candidates:groups.fees},
-            {key:'review',title:'待確認與不會帶入的項目',candidates:groups.review},
-          ].filter(section=>section.candidates.length).map(section=>(
-            <section key={section.key} className="space-y-2" aria-label={section.title}>
-              {section.key==='review'?(
-                <details className="rounded-2xl border border-primary/10 bg-atelier-paper p-3">
-                  <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-foreground">{section.title}（{section.candidates.length}）</summary>
-                  <div className="space-y-2">
-                    {section.candidates.map(candidate => (
-            <CandidateReviewCard
-              key={candidate.id}
-              candidate={candidate}
-              evidence={candidate.evidenceIds.map(id => evidenceById.get(id)).filter((item): item is EvidenceSpan => Boolean(item))}
-              currentValue={candidate.field === 'warning_only' ? undefined : pairedCurrentValue(candidate.field,currentValues)}
-              selectedValue={selections[candidate.id]}
-              disabled={disabled || resultIsStale}
-              onToggleDirect={(candidateId, checked) => {
-                setSelections(previous => {
-                  const next = { ...previous };
-                  if (checked) next[candidateId] = DIRECT_SELECTION;
-                  else delete next[candidateId];
-                  return next;
-                });
-                setMessage(null);
-              }}
-              onChooseOption={handleChooseOption}
-            />
-          ))}
-                  </div>
-                </details>
-              ):(
-                <>
-                  <h4 className="pt-2 text-sm font-semibold text-foreground">{section.title}</h4>
-                  <div className="grid gap-2 sm:grid-cols-2">
-                    {section.candidates.map(candidate => (
-            <CandidateReviewCard
-              key={candidate.id}
-              candidate={candidate}
-              evidence={candidate.evidenceIds.map(id => evidenceById.get(id)).filter((item): item is EvidenceSpan => Boolean(item))}
-              currentValue={candidate.field === 'warning_only' ? undefined : pairedCurrentValue(candidate.field,currentValues)}
-              selectedValue={selections[candidate.id]}
-              disabled={disabled || resultIsStale}
-              onToggleDirect={(candidateId, checked) => {
-                setSelections(previous => {
-                  const next = { ...previous };
-                  if (checked) next[candidateId] = DIRECT_SELECTION;
-                  else delete next[candidateId];
-                  return next;
-                });
-                setMessage(null);
-              }}
-              onChooseOption={handleChooseOption}
-            />
-          ))}
-                  </div>
-                </>
-              )}
+          {groups?.fees.length ? (
+            <section className="space-y-2" aria-label="設備租借與費用">
+              <h4 className="pt-2 text-sm font-semibold text-foreground">設備租借與費用</h4>
+              <div className="grid gap-2 sm:grid-cols-2">{renderCandidates(groups.fees)}</div>
             </section>
-          )) : null}
+          ) : null}
+          {groups?.review.length ? (
+            <details className="rounded-2xl border border-primary/10 bg-atelier-paper p-3">
+              <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-foreground">待確認與不會帶入的項目（{groups.review.length}）</summary>
+              <div className="space-y-2">{renderCandidates(groups.review)}</div>
+            </details>
+          ) : null}
 
 
           {warnings.length > 0 ? (

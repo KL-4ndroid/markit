@@ -41,3 +41,12 @@ assert.match(merge, /candidate\.applyPolicy === 'eligible'/);
 assert.match(merge, /candidate\.applyPolicy === 'requires_option' && Boolean\(selection\.optionId\)/);
 
 console.log('market text import Gate 7 preview UI and safe-merge guardrails passed');
+
+assert.match(panel,/實際報名與勾選項目/);
+assert.match(panel,/原文應繳總額（非匯入合計）/);
+assert.match(panel,/本次將帶入 \{selectedCount\} 項，只更新草稿/);
+assert.match(panel,/取消不適用的勾選/);
+assert.match(panel,/取消此方案/);
+assert.match(panel,/selectionPreview\.blockedIds\.length/);
+assert.ok(panel.indexOf('aria-label="市集基本資訊"')<panel.indexOf('id="registration-preview-heading"'));
+assert.match(panel,/!resultIsStale && registrationPreview/);
