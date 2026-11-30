@@ -58,3 +58,6 @@ console.log('market text import V2 phase 2 totals: '+JSON.stringify({
 }));
 // Research-only baseline; never treat a diagnostic run as a release gate.
 // Existing regression gates remain unchanged. Evidence contract above is enforced.
+
+// Phase 2 P0: every explicitly forbidden apply policy is now a hard regression.
+assert.deepEqual(report.filter(item => item.unsafe.length > 0), [], 'phase 2 unsafe apply regressions');
