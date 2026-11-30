@@ -1296,11 +1296,17 @@ const determineReadiness = (disposition: ParsedMarketDraft['disposition'], event
  * An event-wide timestamp range does not establish each day's opening hours.
  */
 const tryParseRegistrationTable = (context: ParserContext): EventDraft | null => {
-  const registrationIndex = context.lines.findIndex(line => /^#{1,6}\s*報名內容\s*$/.test(line.text.trim()));
-  if (registrationIndex < 0) return null;
+  const plain = context.lines.some(line => /^已收到您的報名資訊[。！]?$/.test(line.text.trim()));
+  const markers = context.lines.filter(line => /^(?:#{1,6}\s*)?報名內容\s*$/.test(line.text.trim()));
+  if (markers.length !== 1) return null;
+  if (plain && /(?:報名已取消|未錄取|審核未通過|報名未成功)/.test(context.inputText)) return null;
+  const registrationIndex = markers[0].index;
+  if (!plain && !/^#{1,6}\s*報名內容\s*$/.test(markers[0].text.trim())) return null;
   const readRow = (line: SourceLine) => {
     const cells = line.text.trim().match(/^\|\s*([^|]+?)\s*\|\s*([^|]+?)\s*\|\s*$/);
-    return cells ? { line, key: cells[1].trim(), value: cells[2].trim() } : null;
+    if (cells) return { line, key: cells[1].trim(), value: cells[2].trim() };
+    const keyValue = plain ? line.text.trim().match(/^(活動日期|市集日期|活動名稱|市集名稱|活動地點|市集地點|報名截止|地點|活動)\s+(.+)$/) : null;
+    return keyValue ? { line, key: keyValue[1], value: keyValue[2].trim() } : null;
   };
   const headerRows = context.lines.slice(0, registrationIndex).flatMap(line => {
     const row = readRow(line);
@@ -1311,7 +1317,11 @@ const tryParseRegistrationTable = (context: ParserContext): EventDraft | null =>
   const locations = headerRows.filter(row => /^(?:地點|活動地點|市集地點)$/.test(row.key));
   if (activity.length !== 1 || dates.length !== 1 || locations.length !== 1) return null;
   // Only claim this specific layout, not arbitrary tables or mixed announcements.
-  if (context.lines.slice(0, registrationIndex).some(line => line.text.trim() && !readRow(line))) return null;
+  if (!plain && context.lines.slice(0, registrationIndex).some(line => line.text.trim() && !readRow(line))) return null;
+  if (plain && context.lines.slice(0, registrationIndex).some(line => {
+    const text = line.text.trim();
+    return text && !readRow(line) && !/^(?:已收到您的報名資訊[。！]?|這是報名回函[，,].*|如需更改報名.*|報名截止後更改.*|品牌\s+.+)$/.test(text);
+  })) return null;
   if (headerRows.some(row => !/^(?:活動|活動名稱|市集名稱|活動日期|市集日期|地點|活動地點|市集地點|報名截止)$/.test(row.key) && !/^:?-+:?$/.test(row.key))) return null;
   const range = normalizeForMatch(dates[0].value).match(/^(20\d{2})[/.](\d{1,2})[/.](\d{1,2})\s+\d{1,2}:\d{2}\s*(?:\([^)]*\))?\s*[-~至]\s*(20\d{2})[/.](\d{1,2})[/.](\d{1,2})\s+\d{1,2}:\d{2}\s*(?:\([^)]*\))?$/);
   if (!range) return null;
@@ -1330,15 +1340,22 @@ const tryParseRegistrationTable = (context: ParserContext): EventDraft | null =>
   addCandidate(event, 'location', 'exact', location, [addEvidence(context, locations[0].line)], 'explicit_event_location');
   addWarning(context, 'conditional_schedule_unsupported', 'warning', dateEvidence, 'operatingStartTime');
 
-  const body = context.lines.slice(registrationIndex + 1).filter(line => line.text.trim());
-  const bodyRows = body.flatMap(line => {
-    const row = readRow(line);
-    return row ? [row] : [];
-  });
+  const allBody = context.lines.slice(registrationIndex + 1).filter(line => line.text.trim());
+  // Invoice/status metadata is not a fee item. Only a complete four-line
+  // summary may authorize the plain-text fee; never infer from grand total alone.
+  const footerIndex = plain ? allBody.findIndex(line => /^發票資訊$/.test(line.text.trim())) : -1;
+  const body = footerIndex < 0 ? allBody : allBody.slice(0, footerIndex);
+  const bodyRows = plain && body.length === 4 && /^總計$/.test(body[2].text.trim())
+    ? [{ line: body[0], key: body[0].text.trim(), value: body[1].text.trim() },
+      { line: body[2], key: body[2].text.trim(), value: body[3].text.trim() }]
+    : plain ? [] : body.flatMap(line => {
+      const row = readRow(line);
+      return row ? [row] : [];
+    });
   const items = bodyRows.filter(row => !/^:?-+:?$/.test(row.key) && !/^(?:\*\*)?總計(?:\*\*)?$/.test(row.key));
   const totals = bodyRows.filter(row => /^(?:\*\*)?總計(?:\*\*)?$/.test(row.key));
   // Do not confuse grand totals, rental fees, or other line items with booth costs.
-  if (body.length === bodyRows.length && items.length === 1 && totals.length === 1) {
+  if ((plain ? body.length === 4 && bodyRows.length === 2 : body.length === bodyRows.length) && items.length === 1 && totals.length === 1) {
     const item = normalizeForMatch(items[0].key);
     const selected = item.match(/^(\d{1,2})\/(\d{1,2})\s*-\s*(?:(\d{1,2})\/)?(\d{1,2})\s*(?:[一二兩三四五六七八九十\d]+日)?\s*\/\s*[^/]{1,40}攤\s*-?\s*NT\$?\s*([\d,]+)\s*元?\s*\/\s*日[。.]?\s*[×xX*]\s*(\d+)\s*天$/i);
     const readTotal = (value: string) => {
@@ -1352,7 +1369,7 @@ const tryParseRegistrationTable = (context: ParserContext): EventDraft | null =>
       const days = Number(selected[6]);
       const first = dateKey(Number(range[1]), Number(selected[1]), Number(selected[2]));
       const last = dateKey(Number(range[4]), Number(selected[3] ?? selected[1]), Number(selected[4]));
-      const evidenceIds = [addEvidence(context, items[0].line), addEvidence(context, totals[0].line), ...dateEvidence];
+      const evidenceIds = [addEvidence(context, items[0].line), addEvidence(context, totals[0].line), ...(plain ? [addEvidence(context, body[1]), addEvidence(context, body[3])] : []), ...dateEvidence];
       if (first === start && last === end && days === eventDates.length && days > 0
         && Number.isSafeInteger(daily) && daily >= 0 && Number.isSafeInteger(daily * days)
         && itemTotal === daily * days && grandTotal === itemTotal) {
