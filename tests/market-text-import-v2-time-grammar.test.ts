@@ -40,4 +40,5 @@ inspect('市集時間：14:00-19:00\n車輛進場時間：11:00',['earlyEntryTim
 inspect('市集時間：14:00-19:00\n報到時間：12:00\n報到時間：13:00',['checkInTime']);
 inspect('市集時間：14:00-19:00\n報到時間：12:00-13:00',['checkInTime']);
 inspect('市集時間：14:00-19:00\n報到時間：12:00',['earlyEntryTime'],{checkInTime:'12:00'});
+inspect('市集時間：14:00-19:00\n營業時間：14:00-20:00',operating);
 console.log('market text import V2 time grammar and unsafe clock guards passed');

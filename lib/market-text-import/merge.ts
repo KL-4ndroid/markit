@@ -10,6 +10,9 @@ import type {
   ParsedTimeValue,
 } from './types';
 
+import { structuredClock, validNoticeHours } from './time-grammar';
+import { isSafeMoneyAmount } from './money-grammar';
+
 export interface MarketTextImportSelection {
   candidateId: string;
   optionId?: string;
@@ -37,7 +40,7 @@ const selectedValue = (
 const readTime = (field: MarketFormField, value: unknown): string | null => {
   if (!isRecord(value) || value.kind !== 'single') return null;
   const time = field === 'operatingEndTime' ? value.end : value.start;
-  return typeof time === 'string' ? time : null;
+  return typeof time === 'string' && structuredClock(time) ? time : null;
 };
 
 const readDates = (value: unknown): string[] | null => {
@@ -46,8 +49,9 @@ const readDates = (value: unknown): string[] | null => {
   return dates.length > 0 ? dates : null;
 };
 
-const readAmount = (value: unknown): number | null => {
+const readAmount = (field: MarketFormField, value: unknown): number | null => {
   if (!isRecord(value) || typeof value.amount !== 'number' || !Number.isFinite(value.amount)) return null;
+  if (field !== 'commissionRate' && !isSafeMoneyAmount(value.amount)) return null;
   return value.amount;
 };
 
@@ -103,7 +107,7 @@ export function buildMarketTextImportPatch(
       || candidate.field === 'chairRental'
       || candidate.field === 'umbrellaRental'
     ) {
-      const amount = readAmount(value as ParsedMoneyValue);
+      const amount = readAmount(candidate.field, value as ParsedMoneyValue);
       if (amount !== null) {
         formData[candidate.field] = amount;
         applied = true;
@@ -123,6 +127,18 @@ export function buildMarketTextImportPatch(
     }
 
     if (applied) appliedCandidateIds.push(candidate.id);
+  }
+
+  // The form patch is a second boundary: refuse a reversed/equal pair even
+  // if a malformed or stale candidate reached this layer.
+  if (formData.operatingStartTime && formData.operatingEndTime &&
+    !validNoticeHours(formData.operatingStartTime, formData.operatingEndTime)) {
+    delete formData.operatingStartTime;
+    delete formData.operatingEndTime;
+    for (let index = appliedCandidateIds.length - 1; index >= 0; index -= 1) {
+      const field = event.candidates.find(candidate => candidate.id === appliedCandidateIds[index])?.field;
+      if (field === 'operatingStartTime' || field === 'operatingEndTime') appliedCandidateIds.splice(index,1);
+    }
   }
 
   return {

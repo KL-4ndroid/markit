@@ -18,6 +18,8 @@ import { DAY_MS, normalizeForMatch, isValidDateKey, dateKey, enumerateDates, sho
 
 import { structuredClock, normalizeClockParts, validNoticeHours, scanClockRanges } from './time-grammar';
 
+import { parseAmount, splitClauses, moneyUnit, equipmentType, equipmentQuantity, currencyFor, isSafeMoneyAmount, hasMalformedYuanAmount } from './money-grammar';
+
 const MAX_INPUT_CODE_POINTS = 20_000;
 
 interface SourceLine {
@@ -755,69 +757,11 @@ const parseTimes = (context: ParserContext, lines: SourceLine[], event: ParsedMa
   }
 };
 
-const parseAmount = (value: string): number | null => {
-  const match = value.match(/([\d,]+)\s*元/);
-  if (!match) return null;
-  const amount = Number(match[1].replace(/,/g, ''));
-  return Number.isFinite(amount) ? amount : null;
-};
-
-const splitClauses = (value: string): string[] => value
-  .replace(/(\d),(?=\d{3}\b)/g, '$1__THOUSANDS__')
-  .split(/[；;,、。+]/)
-  .map((part) => part.replace(/__THOUSANDS__/g, ',').trim())
-  .filter(Boolean);
-
-const moneyUnit = (value: string): ParsedMoneyValue['unit'] => (
-  /[／/]\s*(?:日|天)|每天|每日/.test(value)
-    ? 'per_day'
-    : /[／/]\s*(?:張|支|座|組|個|台)|每\s*(?:張|支|座|組|個|台)/.test(value)
-      ? 'per_item'
-      : /(?:整場|本次|本場|活動\s*\d*\s*天|\d+\s*日.*(?:攤位費|攤位租金))/.test(value)
-        ? 'per_event'
-        : 'unknown'
-);
-
 const selectedDates = (event: ParsedMarketEvent): string[] | undefined => {
   const candidate = event.candidates.find((item) => item.field === 'dates');
   if (!candidate?.value || typeof candidate.value !== 'object' || !('kind' in candidate.value)) return undefined;
   if (candidate.value.kind !== 'selected_dates' || !('dates' in candidate.value) || !Array.isArray(candidate.value.dates)) return undefined;
   return candidate.value.dates.filter((value): value is string => typeof value === 'string');
-};
-
-const equipmentType = (value: string): ParsedEquipmentValue['type'] | null => {
-  if (/(?:桌|table)/i.test(value)) return 'table';
-  if (/(?:椅|chair)/i.test(value)) return 'chair';
-  if (/(?:傘|陽傘|遮陽傘|umbrella|parasol)/i.test(value)) return 'umbrella';
-  if (/(?:帳篷|歐帳|棚|tent)/i.test(value)) return 'tent';
-  if (/(?:電力|供電|用電|插座|發電機|power)/i.test(value)) return 'power';
-  return null;
-};
-
-const equipmentQuantity = (value: string, type: ParsedEquipmentValue['type']): number | undefined => {
-  const noun = type === 'table'
-    ? '(?:長桌|桌子|桌)'
-    : type === 'chair'
-      ? '(?:折疊椅|塑膠椅|PE ?椅|椅子|椅)'
-      : type === 'umbrella'
-        ? '(?:遮陽傘|陽傘|傘)'
-        : type === 'tent'
-          ? '(?:帳篷|歐帳|棚)'
-          : '(?:電力|供電|用電)';
-  const match = value.match(new RegExp(`${noun}\\s*([0-9]+|一|兩|二|三|四)\\s*(?:張|支|座|頂|組|台)`, 'i'))
-    ?? value.match(new RegExp(`(一|兩|二|三|四)\\s*${noun}`, 'i'));
-  if (!match) return undefined;
-  const chinese: Record<string, number> = { 一: 1, 兩: 2, 二: 2, 三: 3, 四: 4 };
-  return chinese[match[1]] ?? Number(match[1]);
-};
-
-const currencyFor = (context: ParserContext, value: string): Pick<ParsedMoneyValue, 'currency' | 'currencyStatus'> => {
-  const allText = context.inputText;
-  if (/(?:新台幣|NTD|TWD)/i.test(value)) return { currency: 'TWD', currencyStatus: 'exact' };
-  if (/(?:台北|新北|桃園|新竹|台中|彰化|嘉義|台南|高雄|屏東|宜蘭|花蓮|台東|澎湖|金門|連江|大港開唱|駁二|松山文創|衛武營|南紡|愛河|新光三越)/.test(allText)) {
-    return { currency: 'TWD', currencyStatus: 'inferable' };
-  }
-  return { currency: null, currencyStatus: 'unknown' };
 };
 
 const parseMoneyAndEquipment = (
@@ -857,7 +801,7 @@ const parseMoneyAndEquipment = (
       addWarning(context, 'fee_date_mapping_unknown', 'warning', evidenceIds, 'boothCost');
     } else {
     const options: CandidateOption<ParsedMoneyValue>[] = priceParts.map((part, index) => {
-      const currency = currencyFor(context, part.text);
+      const currency = currencyFor(context.inputText, part.text);
       return {
         id: `${event.id}-boothCost-option-${index + 1}`,
         value: {
@@ -924,7 +868,7 @@ const parseMoneyAndEquipment = (
     const amount = boothComponent ? Number(boothComponent[1].replace(/,/g, '')) : parseAmount(normalized);
     if (amount !== null) {
       const evidenceIds = [addEvidence(context, selectedLine.line)];
-      const currency = currencyFor(context, normalized);
+      const currency = currencyFor(context.inputText, normalized);
       const ambiguousDateMapping = /錄取(?:[（(]?租借[）)]?)?天數/.test(context.inputText) && priceParts.length > 0;
       const status = currency.currency === 'TWD' && !ambiguousDateMapping ? 'exact' : 'unsupported';
       const candidate = addCandidate<ParsedMoneyValue>(event, 'boothCost', status, {
@@ -953,7 +897,7 @@ const parseMoneyAndEquipment = (
     const evidenceIds = [addEvidence(context, price.line)];
     const candidate = addCandidate<ParsedMoneyValue>(event, 'boothCost', 'unsupported', {
       amount: price.amount,
-      ...currencyFor(context, price.text),
+      ...currencyFor(context.inputText, price.text),
       role: 'published_booth_price',
       unit: moneyUnit(price.text),
     }, evidenceIds, 'published_booth_price_not_selected');
@@ -969,7 +913,7 @@ const parseMoneyAndEquipment = (
     if (seenDeposits.has(amount)) continue;
     seenDeposits.add(amount);
     const evidenceIds = [addEvidence(context, entry.line)];
-    const currency = currencyFor(context, match[0]);
+    const currency = currencyFor(context.inputText, match[0]);
     const candidate = addCandidate<ParsedMoneyValue>(event, 'deposit', currency.currency ? 'exact' : 'unsupported', {
       amount, ...currency, role: 'deposit', unit: 'per_event',
     }, evidenceIds, currency.currency ? 'explicit_deposit' : 'deposit_currency_unknown');
@@ -990,7 +934,7 @@ const parseMoneyAndEquipment = (
       const evidenceIds = [addEvidence(context, line)];
       const candidate = addCandidate<ParsedMoneyValue>(event, 'notes', 'ignore', {
         amount: Number(match[1].replace(/,/g, '')),
-        ...currencyFor(context, match[0]),
+        ...currencyFor(context.inputText, match[0]),
         role,
         unit: 'unknown',
       }, evidenceIds, 'payment_amount_not_booth_cost');
@@ -1006,7 +950,7 @@ const parseMoneyAndEquipment = (
     const evidenceIds = [addEvidence(context, line)];
     const candidate = addCandidate<ParsedMoneyValue>(event, 'notes', 'unsupported', {
       amount,
-      ...currencyFor(context, component[0]),
+      ...currencyFor(context.inputText, component[0]),
       role: 'equipment_total',
       unit: /四日|兩日|\d+日/.test(component[0]) ? 'per_event' : moneyUnit(component[0]),
       ...(selectedDates(event)?.length ? { coversDates: selectedDates(event) } : {}),
@@ -1066,7 +1010,7 @@ const parseMoneyAndEquipment = (
           ...(equipmentQuantity(rawPart, type) ? { quantity: equipmentQuantity(rawPart, type) } : {}),
           money: {
             amount,
-            ...currencyFor(context, rawPart),
+            ...currencyFor(context.inputText, rawPart),
             role: type === 'power' ? 'power_fee' : 'equipment_unit_price',
             unit: moneyUnit(rawPart),
           },
@@ -2255,6 +2199,33 @@ const applyTimeCandidateSafety = (context: ParserContext, drafts: EventDraft[]):
   }
 };
 
+// Defend against malformed source amounts and unsafe JS numbers in every
+// adapter without rewriting the original evidence or discarding price options.
+const applyMoneyCandidateSafety = (context: ParserContext, drafts: EventDraft[]): void => {
+  const fields: MarketFormField[] = ['boothCost','deposit','tableRental','chairRental','umbrellaRental'];
+  const evidence = new Map(context.evidence.map(item => [item.id,item]));
+  for (const { event } of drafts) {
+    for (const candidate of event.candidates) {
+      if (!fields.includes(candidate.field as MarketFormField) ||
+        (candidate.applyPolicy !== 'eligible' && candidate.applyPolicy !== 'requires_option')) continue;
+      const values = candidate.applyPolicy === 'requires_option'
+        ? (candidate.options ?? []).map(option => option.value)
+        : [candidate.value];
+      const ids = [...new Set([...candidate.evidenceIds,...(candidate.options??[]).flatMap(option=>option.evidenceIds)])];
+      const badValue = values.some(value => !value || typeof value !== 'object' || !('amount' in value) || !isSafeMoneyAmount(value.amount));
+      const badSource = ids.some(id => {
+        const item = evidence.get(id);
+        return item?.source === 'input_text' && hasMalformedYuanAmount(normalizeForMatch(item.text));
+      });
+      if (badValue || badSource) {
+        candidate.status = 'unsupported'; candidate.applyPolicy = 'never';
+        candidate.reasonCode = 'malformed_or_unsafe_money_amount';
+        addWarning(context,'unsupported_field','warning',ids,candidate.field as MarketFormField);
+      }
+    }
+  }
+};
+
 const parseValidated = (request: ParseMarketTextRequest): ParsedMarketDraft => {
   const context: ParserContext = {
     inputText: request.inputText,
@@ -2289,6 +2260,7 @@ const parseValidated = (request: ParseMarketTextRequest): ParsedMarketDraft => {
   cleanPreEventNoticeName(context, parsedEvents);
   applyDocumentSafety(context, parsedEvents);
   applyTimeCandidateSafety(context, parsedEvents);
+  applyMoneyCandidateSafety(context, parsedEvents);
   const hasCoreCandidate = parsedEvents.some(({ event }) => event.candidates.some((candidate) => (
     candidate.field === 'name' || candidate.field === 'dates' || candidate.field === 'location'
   )));
