@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { groupImportCandidates, previewImportSelection, buildRegistrationPreview, DIRECT_SELECTION } from '../lib/market-text-import/registration-review-view';
+import { groupImportCandidates, previewImportSelection, buildRegistrationPreview, defaultSelections, DIRECT_SELECTION } from '../lib/market-text-import/registration-review-view';
 import { readRegistrationSelections } from '../lib/market-text-import/selected-registration';
 import { linkRegistrationFees } from '../lib/market-text-import/linked-registration-fees';
 import type { ParsedMarketEvent } from '../lib/market-text-import/types';
@@ -40,3 +40,12 @@ assert.equal(withheld.fees[0].disposition,'待確認／不自動帶入');
 assert.equal(JSON.stringify(review).includes('evidence'),false);
 assert.equal(JSON.stringify(review).includes('租借桌子1張'),false);
 console.log('market text import V2 registration review presentation passed');
+
+// Invalid preselected fee combinations cannot prevent importing safe basic fields.
+const simple={...event,candidates:event.candidates.filter(c=>c.id!=='f')};
+assert.deepEqual(defaultSelections(simple,{dates:[dates[0]]}),{});
+assert.deepEqual(defaultSelections(simple,{}),{d:DIRECT_SELECTION,r:DIRECT_SELECTION});
+assert.deepEqual(defaultSelections(simple,{dates,tableFree:'需自備'}),{});
+assert.deepEqual(defaultSelections(event,{}),{d:DIRECT_SELECTION});
+assert.deepEqual(defaultSelections(simple,{dates}),{r:DIRECT_SELECTION});
+assert.equal(previewImportSelection(event,defaultSelections(event,{}),{}).blockedIds.length,0);

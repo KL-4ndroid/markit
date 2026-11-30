@@ -24,7 +24,7 @@ interface MarketTextImportPanelProps {
   onApply: (patch: MarketTextImportPatch) => void;
 }
 
-import { DIRECT_SELECTION, groupImportCandidates, previewImportSelection, buildRegistrationPreview } from '@/lib/market-text-import/registration-review-view';
+import { DIRECT_SELECTION, groupImportCandidates, previewImportSelection, buildRegistrationPreview, hasCurrentValue, pairedCurrentValue, defaultSelections } from '@/lib/market-text-import/registration-review-view';
 
 const FIELD_LABELS: Record<MarketFormField | 'warning_only', string> = {
   name: '市集名稱',
@@ -70,14 +70,6 @@ const WARNING_LABELS: Record<string, string> = {
   unsupported_field: '這項資訊會保留供人工確認，不會直接填入欄位。',
 };
 
-const hasCurrentValue = (value: unknown): boolean => {
-  if (Array.isArray(value)) return value.length > 0;
-  if (typeof value === 'string') return value.trim().length > 0;
-  if (typeof value === 'number') return value !== 0;
-  if (typeof value === 'boolean') return value;
-  return value !== null && value !== undefined;
-};
-
 const localReferenceDate = (): string => {
   const date = new Date();
   return [date.getFullYear(), date.getMonth() + 1, date.getDate()]
@@ -113,29 +105,6 @@ const formatValue = (value: unknown): string => {
   }
   if (typeof record.start === 'string' && typeof record.end === 'string') return `${record.start}－${record.end}`;
   return '保留原文供人工確認';
-};
-
-// A rental import changes the paired provision state, and vice versa.
-const pairedCurrentValue=(field:MarketFormField,current:Partial<Record<MarketFormField,unknown>>):unknown=>{
-  const pairs=[['tableRental','tableFree'],['chairRental','chairFree'],['umbrellaRental','umbrellaFree']] as const;
-  for(const [rental,free] of pairs){
-    if(field===rental&&hasCurrentValue(current[free]))return current[free]===true?'主辦免費提供':current[free];
-    if(field===free&&hasCurrentValue(current[rental]))return '目前租金 '+String(current[rental])+' 元';
-  }
-  return current[field];
-};
-
-const defaultSelections = (
-  event: ParsedMarketEvent,
-  currentValues: Partial<Record<MarketFormField, unknown>>,
-): Record<string, string> => {
-  const output: Record<string, string> = {};
-  for (const candidate of event.candidates) {
-    if (candidate.applyPolicy !== 'eligible') continue;
-    if (candidate.field === 'warning_only' || hasCurrentValue(pairedCurrentValue(candidate.field,currentValues))) continue;
-    output[candidate.id] = DIRECT_SELECTION;
-  }
-  return output;
 };
 
 interface CandidateReviewCardProps {
@@ -276,7 +245,7 @@ export function MarketTextImportPanel({
 
   const selectEvent = (event: ParsedMarketEvent) => {
     setSelectedEventId(event.id);
-    setSelections(defaultSelections(event, currentValues));
+    setSelections(focusedResult ? {} : defaultSelections(event, currentValues));
     setMessage(null);
   };
 

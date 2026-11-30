@@ -57,3 +57,38 @@ export function buildRegistrationPreview(selection:RegistrationSelectionReview,l
   }));
   return {status:statusLabels[selection.status],rows,fees,hasLedger:ledger.hasLedger,totalStatus:ledger.totalStatus,declaredTotal:ledger.declaredTotal,missingMarks:selection.missingMarks};
 }
+
+export const hasCurrentValue = (value: unknown): boolean => {
+  if (Array.isArray(value)) return value.length > 0;
+  if (typeof value === 'string') return value.trim().length > 0;
+  if (typeof value === 'number') return value !== 0;
+  if (typeof value === 'boolean') return value;
+  return value !== null && value !== undefined;
+};
+
+// A rental import changes the paired provision state, and vice versa.
+export const pairedCurrentValue=(field:MarketFormField,current:Partial<Record<MarketFormField,unknown>>):unknown=>{
+  const pairs=[['tableRental','tableFree'],['chairRental','chairFree'],['umbrellaRental','umbrellaFree']] as const;
+  for(const [rental,free] of pairs){
+    if(field===rental&&hasCurrentValue(current[free]))return current[free]===true?'主辦免費提供':current[free];
+    if(field===free&&hasCurrentValue(current[rental]))return '目前租金 '+String(current[rental])+' 元';
+  }
+  return current[field];
+};
+
+export const defaultSelections = (
+  event: ParsedMarketEvent,
+  currentValues: Partial<Record<MarketFormField, unknown>>,
+): Record<string, string> => {
+  const output: Record<string, string> = {};
+  for (const candidate of event.candidates) {
+    if (candidate.applyPolicy !== 'eligible') continue;
+    if (candidate.field === 'warning_only' || hasCurrentValue(pairedCurrentValue(candidate.field,currentValues))) continue;
+    output[candidate.id] = DIRECT_SELECTION;
+  }
+  // Never preselect an option that the form's actual date/choice boundary rejects.
+  // Keep it visible for deliberate review rather than blocking valid basic fields.
+  const blocked=new Set(previewImportSelection(event,output,currentValues).blockedIds);
+  return Object.fromEntries(Object.entries(output).filter(([id])=>!blocked.has(id)));
+};
+
