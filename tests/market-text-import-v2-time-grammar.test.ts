@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { parseMarketText } from '../lib/market-text-import/parser';
 import { buildMarketTextImportPatch } from '../lib/market-text-import/merge';
 import { validateParsedMarketDraft } from '../lib/market-text-import/validation';
-import { structuredClock, scanClockRanges, validNoticeHours, readUniformOperatingRange } from '../lib/market-text-import/time-grammar';
+import { structuredClock, scanClockRanges, validNoticeHours, readUniformOperatingRange, isDateScopedOperatingRow } from '../lib/market-text-import/time-grammar';
 import type { MarketFormField } from '../lib/market-text-import/types';
 
 assert.equal(structuredClock('23:59'),true);
@@ -52,3 +52,11 @@ assert.equal(readUniformOperatingRange('時間:2:00-7:00,未註明上午或下�
 inspect('6. 市集活動時間：14:00-20:00',['checkInTime'],{operatingStartTime:'14:00',operatingEndTime:'20:00'});
 inspect('時間：15:00-21:00（報到時間為14:00-14:30）',['checkInTime'],{operatingStartTime:'15:00',operatingEndTime:'21:00'});
 inspect('市集時間：14:00-19:00\n營業時間：14:00-19:00',[],{operatingStartTime:'14:00',operatingEndTime:'19:00'});
+
+assert.equal(isDateScopedOperatingRow('5/23 14:00~22:00'),true);
+assert.equal(isDateScopedOperatingRow('2026/5/24(日) 14:00~21:00'),true);
+assert.equal(isDateScopedOperatingRow('14:00-20:00'),false);
+assert.equal(readUniformOperatingRange('2.市集時間:5/22 14:00~22:00'),null);
+assert.equal(readUniformOperatingRange('時間:5/22、5/23 14:00~22:00'),null);
+inspect('2.市集時間：10/03 14:00-22:00\n10/04 14:00-21:00',operating);
+inspect('市集時間：14:00-22:00\n10/04 14:00-21:00',operating);

@@ -26,6 +26,13 @@ export const isOperatingTimeLabel = (value: string): boolean =>
 export const readUniformOperatingRange = (value: string): { start: string; end: string } | null => {
   if (!isOperatingTimeLabel(value) || /平日|假日|最後一日|未註明上午或下午|上午下午未註明/.test(value)) return null;
   const schedule = value.replace(/\s*\(報到時間(?:為|[:|])?\s*\d{1,2}:\d{2}\s*[-~至]\s*\d{1,2}:\d{2}\)\s*$/,'');
+  const payload = schedule.replace(/^.*?[:|](?=\s*\S)/,'').trim();
+  if (isDateScopedOperatingRow(payload)) return null;
   const ranges=scanClockRanges(schedule);
   return ranges.length===1&&ranges[0].valid?{start:ranges[0].start,end:ranges[0].end}:null;
 };
+
+// A date-specific range is not a uniform schedule merely because it is
+// the first row after a label. Preserve the existing single-value boundary.
+export const isDateScopedOperatingRow = (value: string): boolean =>
+  /^(?:20\d{2}[/.])?\d{1,2}[/.月]\s*\d{1,2}(?:日)?(?:\s*\([^)]*\))?\s*(?:[-~、,]\s*(?:\d{1,2}[/.月])?\d{1,2}(?:日)?(?:\s*\([^)]*\))?)?\s+\d{1,2}:\d{2}/.test(value);

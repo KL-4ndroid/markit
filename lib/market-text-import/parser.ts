@@ -16,7 +16,7 @@ import type {
 
 import { DAY_MS, normalizeForMatch, isValidDateKey, dateKey, enumerateDates, shortStructuredRange, readNoticeRange, readRecentNoticeRange, readDotDayPair, readDecoratedDaySequence } from './date-grammar';
 
-import { structuredClock, normalizeClockParts, validNoticeHours, scanClockRanges, isOperatingTimeLabel, readUniformOperatingRange } from './time-grammar';
+import { structuredClock, normalizeClockParts, validNoticeHours, scanClockRanges, isOperatingTimeLabel, readUniformOperatingRange, isDateScopedOperatingRow } from './time-grammar';
 
 import { parseAmount, splitClauses, moneyUnit, equipmentType, equipmentQuantity, currencyFor, isSafeMoneyAmount, hasMalformedYuanAmount, hasMalformedPrefixedAmount, readExplicitTwdBoothFee } from './money-grammar';
 
@@ -636,9 +636,10 @@ const parseTimes = (context: ParserContext, lines: SourceLine[], event: ParsedMa
   ));
   const operatingLines = labeledOperatingLines.length > 0 ? labeledOperatingLines : inlineOperatingLines;
   if (labeledOperatingLines.length > 0) {
+    const hasDatedContinuation = entries.some(({normalized}) => isDateScopedOperatingRow(normalized));
     const values=labeledOperatingLines.map(({normalized})=>readUniformOperatingRange(normalized));
     const first=values[0];
-    if(first&&values.every(v=>v?.start===first.start&&v.end===first.end)){
+    if(first&&!hasDatedContinuation&&values.every(v=>v?.start===first.start&&v.end===first.end)){
       addFixedHours(context,event,first.start,first.end,labeledOperatingLines.map(r=>r.line));
     }else if(operatingLines.some(({normalized})=>scanClockRanges(normalized).length)){
       addWarning(context,'conditional_schedule_unsupported','warning',operatingLines.map(({line})=>addEvidence(context,line)),'operatingStartTime');
