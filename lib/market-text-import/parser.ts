@@ -1368,6 +1368,132 @@ const tryParseRegistrationTable = (context: ParserContext): EventDraft | null =>
   return { event, name, location };
 };
 
+// Read a cleaned view while keeping original source lines for evidence offsets.
+const structuredText = (line: SourceLine): string => normalizeForMatch(line.text
+  .replace(/&(?:nbsp|#160|#xA0|#32|#x20);/gi, ' ')
+  .replace(/\*\*/g, '')
+  .replace(/^[\s▰▱▩▪★✦]+|[\s▰▱▩▪★\\]+$/g, ''));
+
+const shortStructuredRange = (start: string | null, end: string | null): string[] => {
+  if (!start || !end || end < start || (Date.parse(end) - Date.parse(start)) / DAY_MS > 13) return [];
+  return enumerateDates(start, end);
+};
+
+const structuredEvent = (context: ParserContext, index: number, name: string, nameLines: SourceLine[],
+  dates: string[], dateLines: SourceLine[], location: string, locationLine: SourceLine,
+  inferred = false): EventDraft => {
+  const event: ParsedMarketEvent = { id: 'event-' + (index + 1), label: name, candidateIds: [], candidates: [] };
+  addCandidate(event, 'name', 'exact', name, nameLines.map(line => addEvidence(context, line)), 'explicit_market_name');
+  const ids = dateLines.map(line => addEvidence(context, line));
+  if (inferred) ids.unshift(addReferenceEvidence(context));
+  addCandidate<ParsedDateValue>(event, 'dates', inferred ? 'inferable' : 'exact', { kind: 'selected_dates', dates }, ids, inferred ? 'year_inferred' : 'explicit_event_dates');
+  addCandidate(event, 'location', 'exact', location, [addEvidence(context, locationLine)], 'explicit_event_location');
+  return { event, name, location };
+};
+
+const addStructuredSchedule = (context: ParserContext, event: ParsedMarketEvent, entries: Array<{ date: string; start: string; end: string }>,
+  source: SourceLine[], field: 'operatingStartTime' | 'checkInTime'): void => {
+  const ids = source.map(line => addEvidence(context, line));
+  addCandidate<ParsedTimeValue>(event, field, 'unsupported', { kind: 'per_date', entries }, ids, 'conditional_schedule_unsupported');
+  addWarning(context, 'conditional_schedule_unsupported', 'warning', ids, field);
+};
+
+const structuredClock = (s: string, allowMidnight = false): boolean =>
+  /^(?:[01]\d|2[0-3]):[0-5]\d$/.test(s) || (allowMidnight && /^24:[0-5]\d$/.test(s));
+
+// Narrow adapter: three unique decorated headings, title, and complete date-specific rows.
+const tryDecoratedDateBlocks = (context: ParserContext): EventDraft[] | null => {
+  const rows = context.lines.map(line => ({ line, value: structuredText(line) }));
+  const title = rows.filter(row => /[▰▱]/.test(row.line.text) && /企劃《[^》]+》/.test(row.value));
+  const dateHeads = rows.filter(row => /[▰▱]/.test(row.line.text) && /^活動日期$/.test(row.value));
+  const timeHeads = rows.filter(row => /[▰▱]/.test(row.line.text) && /^活動時間(?:\s*\(.*\))?$/.test(row.value));
+  const placeHeads = rows.filter(row => /[▰▱]/.test(row.line.text) && /^活動地點$/.test(row.value));
+  if ([title, dateHeads, timeHeads, placeHeads].some(group => group.length !== 1)) return null;
+  const [t, d, h, p] = [title[0], dateHeads[0], timeHeads[0], placeHeads[0]];
+  if (!(t.line.index < d.line.index && d.line.index < h.line.index && h.line.index < p.line.index)) return null;
+  const dateRows = rows.filter(row => row.line.index > d.line.index && row.line.index < h.line.index && row.value);
+  if (dateRows.length !== 1) return null;
+  const match = dateRows[0].value.match(/^(\d{1,2})\/(\d{1,2})\s*-\s*(\d{1,2})\/(\d{1,2})\s*\(([日一二三四五六])\s*-\s*([日一二三四五六])\)\s*連續([一二三四五六七八九十\d]+)天$/);
+  if (!match) return null;
+  const month = Number(match[1]), lastMonth = Number(match[3]);
+  const year = Number(context.referenceDate.slice(0, 4));
+  const weekday = '日一二三四五六';
+  const count = '一二三四五六七八九十'.includes(match[7]) ? '一二三四五六七八九十'.indexOf(match[7]) + 1 : Number(match[7]);
+  const possible = [year - 1, year, year + 1].flatMap(y => {
+    const start = dateKey(y, month, Number(match[2]));
+    const end = dateKey(y + (lastMonth < month ? 1 : 0), lastMonth, Number(match[4]));
+    const dates = shortStructuredRange(start, end);
+    if (!start || !end || !dates.length || dates.length !== count) return [];
+    const delta = (Date.parse(start) - Date.parse(context.referenceDate)) / DAY_MS;
+    if (delta < -30 || delta > 370 || weekday[new Date(start).getUTCDay()] !== match[5] || weekday[new Date(end).getUTCDay()] !== match[6]) return [];
+    return [dates];
+  });
+  if (possible.length !== 1) return null;
+  const dates = possible[0];
+  const place = rows.find(row => row.line.index > p.line.index && row.value);
+  const name = t.value.match(/企劃《([^》]+)》/)?.[1];
+  if (!name || !place || /[▰▱]/.test(place.line.text)) return null;
+  const scheduleRows = rows.filter(row => row.line.index > h.line.index && row.line.index < p.line.index && row.value);
+  const operating: Array<{ date: string; start: string; end: string }> = [];
+  const checkIn: Array<{ date: string; start: string; end: string }> = [];
+  const used: SourceLine[] = [];
+  for (const row of scheduleRows) {
+    const time = row.value.match(/^(\d{1,2})\/(\d{1,2})(?:\s*-\s*(\d{1,2})\/(\d{1,2}))?\s*\([^)]+\)\s*(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})\s*\|\s*報到時間\s*(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})/);
+    if (!time) continue;
+    if (!structuredClock(time[5]) || !structuredClock(time[6], true) || !structuredClock(time[7]) || !structuredClock(time[8])) return null;
+    const md = (m: string, day: string) => '-' + m.padStart(2, '0') + '-' + day.padStart(2, '0');
+    const from = dates.findIndex(date => date.endsWith(md(time[1], time[2])));
+    const to = dates.findIndex(date => date.endsWith(md(time[3] ?? time[1], time[4] ?? time[2])));
+    if (from < 0 || to < from) return null;
+    for (const date of dates.slice(from, to + 1)) {
+      operating.push({ date, start: time[5], end: time[6] });
+      checkIn.push({ date, start: time[7], end: time[8] });
+    }
+    used.push(row.line);
+  }
+  if (operating.length !== dates.length || dates.some(date => operating.filter(item => item.date === date).length !== 1)) return null;
+  const draft = structuredEvent(context, 0, name, [t.line], dates, [dateRows[0].line], place.value, place.line, true);
+  addStructuredSchedule(context, draft.event, operating, used, 'operatingStartTime');
+  addStructuredSchedule(context, draft.event, checkIn, used, 'checkInTime');
+  return [draft];
+};
+
+// Explicit named sessions must not be merged even when their parent and venue match.
+const tryNamedSessions = (context: ParserContext): EventDraft[] | null => {
+  const rows = context.lines.map(line => ({ line, value: structuredText(line) }));
+  const titles = rows.filter(row => /^(?:#\s*)?20\d{2}[^|]{2,70}\|[^|]+場次\|[^|]+\|報名表單$/.test(row.value));
+  const title = titles[0];
+  if (!title || titles.some(row => row.value.replace(/^#\s*/, '') !== title.value.replace(/^#\s*/, ''))) return null;
+  const parent = title.value.replace(/^#\s*/, '').split('|')[0].trim();
+  const pattern = /^([^:|]{1,24}場次)\s*:\s*(20\d{2})[/.](\d{1,2})[/.](\d{1,2})\s*\([^)]*\)\s*-\s*(?:(20\d{2})[/.])?(\d{1,2})[/.](\d{1,2})\s*\([^)]*\)\s*活動共計(\d+)天$/;
+  const heads = rows.flatMap(row => {
+    const match = row.value.match(pattern);
+    return match ? [{ row, match }] : [];
+  });
+  if (heads.length < 2 || new Set(heads.map(head => head.match[1])).size !== heads.length) return null;
+  const prepared = heads.map((head, i) => {
+    const a = head.match;
+    const dates = shortStructuredRange(dateKey(Number(a[2]), Number(a[3]), Number(a[4])),
+      dateKey(Number(a[5] ?? a[2]), Number(a[6]), Number(a[7])));
+    const block = rows.filter(row => row.line.index > head.row.line.index && row.line.index < (heads[i + 1]?.row.line.index ?? Infinity));
+    const places = block.filter(row => /^活動地點\s*:/.test(row.value));
+    const times = block.filter(row => /^活動時間\s*:/.test(row.value));
+    if (!dates.length || dates.length !== Number(a[8]) || places.length !== 1 || times.length !== 1) return null;
+    const location = places[0].value.replace(/^活動地點\s*:\s*/, '');
+    const schedule = times[0].value.match(/^活動時間\s*:\s*(\d{2}:\d{2})-(\d{2}:\d{2})\s*\/\s*活動最後一日-(\d{2}:\d{2})止$/);
+    if (!location || !schedule || schedule.slice(1).some(value => !structuredClock(value))) return null;
+    return { name: parent + '｜' + a[1], head: head.row.line, dates, place: places[0].line, location, time: times[0].line,
+      entries: dates.map((date, j) => ({ date, start: schedule[1], end: j === dates.length - 1 ? schedule[3] : schedule[2] })) };
+  });
+  if (prepared.some(item => !item)) return null;
+  return prepared.flatMap((item, i) => {
+    if (!item) return [];
+    const draft = structuredEvent(context, i, item.name, [title.line, item.head], item.dates, [item.head], item.location, item.place);
+    addStructuredSchedule(context, draft.event, item.entries, [item.time], 'operatingStartTime');
+    return [draft];
+  });
+};
+
 const parseValidated = (request: ParseMarketTextRequest): ParsedMarketDraft => {
   const context: ParserContext = {
     inputText: request.inputText,
@@ -1395,7 +1521,8 @@ const parseValidated = (request: ParseMarketTextRequest): ParsedMarketDraft => {
   }
 
   const registrationTable = tryParseRegistrationTable(context);
-  const parsedEvents = registrationTable ? [registrationTable] : mergeRepeatedEvents(
+  const structured = registrationTable ? [registrationTable] : tryDecoratedDateBlocks(context) ?? tryNamedSessions(context);
+  const parsedEvents = structured ?? mergeRepeatedEvents(
     findEventSegments(context.lines).map((segment, index) => parseEvent(context, segment, index)),
   );
   const hasCoreCandidate = parsedEvents.some(({ event }) => event.candidates.some((candidate) => (

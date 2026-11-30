@@ -99,6 +99,12 @@ const formatValue = (value: unknown): string => {
   }
   if (record.kind === 'selected_dates' && Array.isArray(record.dates)) return record.dates.join('、');
   if (record.kind === 'single') return String(record.start ?? record.end ?? '');
+  if (record.kind === 'per_date' && Array.isArray(record.entries)) {
+    return record.entries.map((entry: { date?: string; start?: string; end?: string }) => {
+      const end = entry.end?.startsWith('24:') ? '翌日 00:' + entry.end.slice(3) : entry.end;
+      return [entry.date, [entry.start, end].filter(Boolean).join('－')].filter(Boolean).join(' ');
+    }).join('；');
+  }
   if (typeof record.provision === 'string') {
     const quantity = typeof record.quantity === 'number' ? ` × ${record.quantity}` : '';
     return `${String(record.detail ?? record.type ?? '設備')}${quantity}`;
