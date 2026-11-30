@@ -1,0 +1,3 @@
+# Phase 5B P1 — selected answers and explicit fee arithmetic
+
+Selection follow-up cf63973 preserves checked negative/self/free choices and actual stall type, detects conflicting stall type. New standalone selected-fee grammar checks explicit TWD, item and day units, safe integer multiplication, subtotal and grand total. Unknown currency and unsupported formats remain review-only. Independent helper tests passed; actual TS CI pending. No parser or form integration yet, to avoid applying rental without equipment-state synchronization. Original 300-case corpus unchanged; last complete CI 290/300 full match, 0 annotated unsafe. No main, schema, permission or production changes.

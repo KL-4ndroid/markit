@@ -426,6 +426,7 @@ tsx tests/market-text-import-v2-corpus-audit.test.ts
 tsx tests/market-text-import-v2-semantic-safety.test.ts
 tsx tests/market-text-import-v2-phase5-expansion-a.test.ts
 tsx tests/market-text-import-v2-selected-registration.test.ts
+tsx tests/market-text-import-v2-selected-fee.test.ts
 tsx tests/market-text-import-merge.test.ts
 tsx tests/market-text-import-ui.test.ts
 tsx tests/market-text-import-lab.test.ts
