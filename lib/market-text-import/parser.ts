@@ -2019,6 +2019,108 @@ const tryPaidBoothLedger = (context: ParserContext): EventDraft[] | null => {
   return [draft];
 };
 
+// A notice's title and independent body schedule are separate evidence.
+// The following narrowly scoped paths never use logistical clocks as business hours.
+const phase3Rows = (context: ParserContext) => noticeRows(context).map(r=>({
+  line:r.line, value:r.value.replace(/^[⭓▀]\s*/u,'').replace(/^\|\s*/,''),
+}));
+const isUnconfirmedAcknowledgement = (context: ParserContext): boolean => {
+  const rows=phase3Rows(context), title=rows[0]?.value??'';
+  const body=rows.slice(1);
+  if(body.some(r=>/^(?:活動|市集)(?:日期|時間|地點)\s*[:|]/.test(r.value))) return false;
+  if(/^自動回覆\s*:/.test(title)&&body.some(r=>/已收到.{0,15}來信.{0,15}回覆/.test(r.value))) return true;
+  return /^【尚未完成報名】/.test(title)&&body.some(r=>/尚未完成報名|未完成不代表錄取/.test(r.value));
+};
+const readNoticeHeadingDates = (context: ParserContext, raw: string): string[] => {
+  const value=normalizeForMatch(raw).replace(/\s*([/.])\s*/g,'$1');
+  const single=value.match(/^(?:(20\d{2})[/.])?(\d{1,2})[/.](\d{1,2})$/);
+  if(single) {
+    if(single[1]){
+      const date=dateKey(Number(single[1]),Number(single[2]),Number(single[3]));
+      return date?[date]:[];
+    }
+    const dateRange=single[2]+'/'+single[3]+'-'+single[3];
+    return readRecentNoticeRange(context.referenceDate,dateRange);
+  }
+  return readRecentNoticeRange(context.referenceDate,value);
+};
+const tryCrossYearAdmission = (context: ParserContext): EventDraft[] | null => {
+  const rows=phase3Rows(context),title=rows[0];
+  if(!title||!rows.some(r=>/^收到本信件即代表錄取[。.]?$/.test(r.value))) return null;
+  if(rows.some(r=>/未錄取|未完成報名|另行選擇日期|取消錄取/.test(r.value))) return null;
+  const m=title.value.match(/^【錄取通知】\s*(\d{1,2}\s*[/.]\s*\d{1,2}\s*-\s*\d{1,2}\s*[/.]\s*\d{1,2})\s+(.{2,80}市集)\s*-\s*(.+)$/);
+  if(!m) return null;
+  const matches=rows.slice(1).filter(r=>/的場次$/.test(r.value));
+  if(matches.length!==1) return null;
+  const body=matches[0].value.match(/^(\d{1,2}\s*[/.]\s*\d{1,2}\s*-\s*\d{1,2}\s*[/.]\s*\d{1,2})\s+(.{2,80}市集)的場次$/);
+  const dates=readNoticeHeadingDates(context,m[1]);
+  if(!body||body[2]!==m[2]||!dates.length||JSON.stringify(dates)!==JSON.stringify(readNoticeHeadingDates(context,body[1]))) return null;
+  return [structuredEvent(context,0,m[2],[title.line],dates,[title.line,matches[0].line],m[3],title.line,true)];
+};
+const tryHeaderBodyNotice = (context: ParserContext): EventDraft[] | null => {
+  const rows=phase3Rows(context),title=rows[0];
+  if(!title||!/行前通知/.test(title.value)) return null;
+  const heading=title.value.match(/^(.{2,80}市集)\s*\|\s*(\d{1,2}[/.]\d{1,2})\s*▸\s*.+行前通知$/);
+  const decorated=title.value.match(/^【(?:行前通知異動|[^】]*20\d{2}[^】]*)】\s*(\d{1,2}[/.]\d{1,2}\s*-\s*\d{1,2}[/.]\d{1,2})(?:\s*\([日一二三四五六]{2}\))?\s*(.*)$/);
+  if(!heading&&!decorated) return null;
+  const dateRows=rows.filter(r=>/^(?:活動|市集)?日期\s*[:|]/.test(r.value));
+  const timeRows=rows.filter(r=>/^(?:活動|市集)?時間\s*[:|]/.test(r.value));
+  if(dateRows.length!==1||timeRows.length!==1) return null;
+  const body=dateRows[0].value.replace(/^(?:活動|市集)?日期\s*[:|]\s*/,'');
+  const titleDates=readNoticeHeadingDates(context,heading?heading[2]:decorated![1]);
+  const single=body.match(/^(20\d{2})[/.](\d{1,2})[/.](\d{1,2})\s*(?:(Sun|Mon|Tue|Wed|Thu|Fri|Sat)\.?)?$/i);
+  let dates=single?readNoticeHeadingDates(context,single[1]+'/'+single[2]+'/'+single[3]):readNoticeRange(body,Number(context.referenceDate.slice(0,4)));
+  if(single&&single[4]&&dates.length&&['sun','mon','tue','wed','thu','fri','sat'][new Date(dates[0]).getUTCDay()]!==single[4].toLowerCase()) dates=[];
+  const name=heading?heading[1]:null;
+  if(!titleDates.length||!dates.length||JSON.stringify(titleDates)!==JSON.stringify(dates)){
+    const event: ParsedMarketEvent={id:'event-1',label:name??'待確認市集',candidateIds:[],candidates:[]};
+    if(name) addCandidate(event,'name','exact',name,[addEvidence(context,title.line)],'explicit_market_name');
+    const ids=[addEvidence(context,title.line),addEvidence(context,dateRows[0].line)];
+    addCandidate<ParsedDateValue>(event,'dates','conflict',{kind:'selected_dates',dates:[...new Set([...titleDates,...dates])].sort()},ids,'heading_body_date_conflict');
+    addWarning(context,'core_conflict','blocking',ids,'dates');
+    return [{event,name,location:null}];
+  }
+  // Only the decorated logistics document path is handled here when dates agree.
+  if(!decorated) return null;
+  const draft=noticeDraft(context,null,title.line,dates,[title.line,dateRows[0].line]);
+  const time=timeRows[0].value.match(/^(?:活動|市集)?時間\s*[:|]\s*(\d{2}:\d{2})\s*[-~]\s*(\d{2}:\d{2})$/);
+  if(time&&structuredClock(time[1])&&structuredClock(time[2])&&time[1]<time[2]&&!rows.some(r=>/營業時間有異動|營業時間另行通知/.test(r.value))) {
+    addFixedHours(context,draft.event,time[1],time[2],[timeRows[0].line]);
+  }else addWarning(context,'conditional_schedule_unsupported','warning',[addEvidence(context,timeRows[0].line)],'operatingStartTime');
+  return [draft];
+};
+const tryProseNotice = (context: ParserContext): EventDraft[] | null => {
+  const rows=phase3Rows(context),title=rows[0];
+  if(!title||!/行前(?:通知|重要提醒)/.test(title.value)) return null;
+  const prose=rows.filter(r=>/^活動即將於/.test(r.value));
+  const m=prose.length===1?prose[0].value.match(/^活動即將於(\d{1,2}[/.]\d{1,2}\s*-\s*\d{1,2}[/.]\d{1,2})在([^，,。]{2,80})登場[，,]活動時間為每日\s*(\d{2}:\d{2})\s*[-~]\s*(\d{2}:\d{2})。?$/):null;
+  const headline=title.value.match(/^【行前重要提醒】\s*(\d{1,2}[/.]\d{1,2}\s*-\s*\d{1,2}[/.]\d{1,2})\s*\|\s*(.+市集)$/);
+  if(m&&headline){
+    const dates=readNoticeHeadingDates(context,m[1]);
+    if(!dates.length||JSON.stringify(dates)!==JSON.stringify(readNoticeHeadingDates(context,headline[1]))||!structuredClock(m[3])||!structuredClock(m[4])||m[3]>=m[4]) return null;
+    const draft=structuredEvent(context,0,headline[2],[title.line],dates,[title.line,prose[0].line],m[2],prose[0].line,true);
+    addFixedHours(context,draft.event,m[3],m[4],[prose[0].line]);
+    return [draft];
+  }
+  // No actual date in this notice: preserve partial fields only.
+  if(rows.some(r=>/\d{1,2}[/.月]\s*\d{1,2}/.test(r.value))) return null;
+  const times=rows.filter(r=>/^市集時間\s*[:|]/.test(r.value)||/^活動時間由/.test(r.value));
+  if(times.length!==1) return null;
+  const h=times[0].value.match(/^市集時間\s*[:|]\s*(\d{2}:\d{2})\s*[-~]\s*(\d{2}:\d{2})\s*pm$/i);
+  const am=times[0].value.match(/^活動時間由上午(\d{2}:\d{2})開始至下午(\d{2}:\d{2})[。.]?$/);
+  const start=h?h[1]:am?am[1]:'',end=h?h[2]:am?am[2]:'';
+  if(!structuredClock(start)||!structuredClock(end)||start>=end||(h&&Number(end.slice(0,2))<13)||(am&&(Number(start.slice(0,2))>=12||Number(end.slice(0,2))<13))) return null;
+  const place=rows.filter(r=>/^地點\s*[:|]/.test(r.value));
+  if(place.length>1) return null;
+  const name=title.value.replace(/行前通知$/,'').replace(/^「|」$/g,'').trim();
+  const event: ParsedMarketEvent={id:'event-1',label:name,candidateIds:[],candidates:[]};
+  addCandidate(event,'name','exact',name,[addEvidence(context,title.line)],'explicit_market_name');
+  const location=place[0]?.value.replace(/^地點\s*[:|]\s*/,'')??null;
+  if(location) addCandidate(event,'location','exact',location,[addEvidence(context,place[0].line)],'explicit_event_location');
+  addFixedHours(context,event,start,end,[times[0].line]);
+  return [{event,name,location}];
+};
+
 const parseValidated = (request: ParseMarketTextRequest): ParsedMarketDraft => {
   const context: ParserContext = {
     inputText: request.inputText,
@@ -2032,7 +2134,7 @@ const parseValidated = (request: ParseMarketTextRequest): ParsedMarketDraft => {
   };
   recordAdministrativeAndSensitiveSpans(context);
 
-  if (isRejectInput(request.inputText) || isAdministrativeOnlyNotice(context)) {
+  if (isRejectInput(request.inputText) || isAdministrativeOnlyNotice(context) || isUnconfirmedAcknowledgement(context)) {
     return {
       schemaVersion: 1,
       disposition: 'reject',
@@ -2046,7 +2148,7 @@ const parseValidated = (request: ParseMarketTextRequest): ParsedMarketDraft => {
   }
 
   const registrationTable = tryParseRegistrationTable(context);
-  const structured = registrationTable ? [registrationTable] : tryConflictingAdmissionDates(context) ?? tryWeekdayAdmission(context) ?? tryDecoratedDateBlocks(context) ?? tryNamedSessions(context) ?? tryFreeInvitation(context) ?? tryAttendanceReply(context) ?? tryMarketNewsletter(context) ?? tryRocEventSchedule(context) ?? tryReceiptSchedule(context) ?? tryLogisticsNotice(context) ?? tryCompactNotice(context) ?? tryBilingualNotice(context) ?? tryShortAdmission(context) ?? tryOfferedPriceMenu(context) ?? tryPaidBoothLedger(context);
+  const structured = registrationTable ? [registrationTable] : tryHeaderBodyNotice(context) ?? tryCrossYearAdmission(context) ?? tryProseNotice(context) ?? tryConflictingAdmissionDates(context) ?? tryWeekdayAdmission(context) ?? tryDecoratedDateBlocks(context) ?? tryNamedSessions(context) ?? tryFreeInvitation(context) ?? tryAttendanceReply(context) ?? tryMarketNewsletter(context) ?? tryRocEventSchedule(context) ?? tryReceiptSchedule(context) ?? tryLogisticsNotice(context) ?? tryCompactNotice(context) ?? tryBilingualNotice(context) ?? tryShortAdmission(context) ?? tryOfferedPriceMenu(context) ?? tryPaidBoothLedger(context);
   const parsedEvents = structured ?? mergeRepeatedEvents(
     findEventSegments(context.lines).map((segment, index) => parseEvent(context, segment, index)),
   );
