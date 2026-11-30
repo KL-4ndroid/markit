@@ -1,4 +1,5 @@
 import { resolveMarketBoothFee } from './market-booth-fee';
+import { readLegacyMarketFixedCost } from './legacy-market-fixed-cost';
 import { validateEquipmentDetails, type EquipmentIssue, type EquipmentProvision } from './market-equipment-details';
 
 export interface EquipmentCostSource {
@@ -75,8 +76,8 @@ export function readMarketEquipmentCost(source:EquipmentCostSource):EquipmentCos
   if(source.equipmentDetails==null){
     const rows=readLegacyEquipment(source);
     for(const row of rows)for(const code of row.issues)issues.push({path:row.category,code});
-    const equipment=rows.reduce((sum,row)=>sum+row.effectiveLegacyAmount,0);
-    const fixed=booth.amount+equipment;
+    const {equipmentAmount:equipment,fixedCost:fixed}=readLegacyMarketFixedCost(source,'tracked');
+    if(!Number.isSafeInteger(fixed)||!Number.isSafeInteger(fixed+deposit))issues.push({path:'total',code:'unsafe_or_noninteger_total'});
     // Compatibility: retain historical effective cost even if review is needed.
     return {...common,source:'legacy',status:issues.length?'review_required':'complete',knownEquipmentAmount:equipment,knownFixedCost:fixed,fixedCost:fixed,payableAmount:issues.length?null:fixed+deposit,issues};
   }

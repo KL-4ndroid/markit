@@ -1,4 +1,4 @@
-import { getMarketBoothFee } from '@/lib/markets/market-booth-fee';
+import { readLegacyMarketFixedCost } from '@/lib/markets/legacy-market-fixed-cost';
 import type { Market, MarketStatus } from '@/types/db';
 import type { MarketFinancialReadings } from '@/lib/analytics/market-financial-reading';
 import { formatDisplayDateRange } from '@/lib/presentation/formatters';
@@ -97,9 +97,6 @@ function buildPreparationSummary(
 ): MarketPreparationSummary | null {
   if (stage !== 'preparing') return null;
 
-  const tableRental = market.tableFree ? 0 : finiteAmount(market.tableRental);
-  const chairRental = market.chairFree ? 0 : finiteAmount(market.chairRental);
-  const umbrellaRental = market.umbrellaFree ? 0 : finiteAmount(market.umbrellaRental);
   const hasAnyTime = Boolean(
     market.checkInTime || market.operatingStartTime || market.operatingEndTime,
   );
@@ -118,10 +115,7 @@ function buildPreparationSummary(
       equipmentSummaryItem('chair', '椅', market.chairRental, market.chairFree),
       equipmentSummaryItem('umbrella', '傘', market.umbrellaRental, market.umbrellaFree),
     ],
-    estimatedExpense: getMarketBoothFee(market)
-      + tableRental
-      + chairRental
-      + umbrellaRental,
+    estimatedExpense: readLegacyMarketFixedCost(market,'preparation').fixedCost,
     deposit: finiteAmount(market.deposit),
   };
 }
