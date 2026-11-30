@@ -166,7 +166,7 @@
     },
     {
       "path": "tests/account-deletion-managed-target.test.ts",
-      "sha256": "5b65a931310eaf16d197d5385a1ede283d88b4ced04db9c90b4d9403c307e787"
+      "sha256": "33964b629705633c74c859ec998b67893da2e7a98515b5848bc1a77f5e94acbf"
     },
     {
       "path": "scripts/account-deletion-test-prg-migration.ts",
@@ -174,11 +174,11 @@
     },
     {
       "path": "scripts/lib/account-deletion-test-prg-upgrade.ts",
-      "sha256": "36a8d036483a64582da66c76980b0356d47c9343d9f6f1ec140f2b756a05a28e"
+      "sha256": "5a0e2106549c6a93b68ccac0147a9f83e8a2e83755a82a5260b453829886b430"
     },
     {
       "path": "scripts/prepare-account-deletion-test-prg-rollback.mjs",
-      "sha256": "052edc4e1551636dd80ad5a7ae6a9a335d38b30ab1b7c899afbe26a4ba0bbc53"
+      "sha256": "d814408b8a3b45deabd883e6c4e2c5d9032d911a55bebd7da9476e7970b3c398"
     },
     {
       "path": "scripts/verify-account-deletion-test-prg-upgrade.ts",

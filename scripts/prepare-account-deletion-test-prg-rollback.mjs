@@ -343,7 +343,13 @@ function baselineUpgradeFragments() {
 }
 
 if (emitBaselineUpgrade) {
-  console.log(JSON.stringify(baselineUpgradeFragments()));
+  const output = JSON.stringify(baselineUpgradeFragments()) + '\n';
+  await new Promise((resolve, reject) => {
+    process.stdout.write(output, error => {
+      if (error) reject(new Error('baseline_upgrade_stdout_write_failed'));
+      else resolve();
+    });
+  });
   process.exit(0);
 }
 
