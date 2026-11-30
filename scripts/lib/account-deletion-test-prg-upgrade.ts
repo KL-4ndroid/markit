@@ -45,13 +45,45 @@ END;
 $routine_line_endings$;`;
 }
 
+const BASELINE_OUTPUT_LIMIT = 8 * 1024 * 1024;
+
+export function readBaselineUpgradeFragments(args: readonly string[]) {
+  let output: string;
+  try {
+    output = execFileSync(process.execPath, args, {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+      maxBuffer: BASELINE_OUTPUT_LIMIT,
+    });
+  } catch (error) {
+    const code = (error as NodeJS.ErrnoException).code;
+    throw new Error(code === 'ENOBUFS' ? 'baseline_upgrade_output_limit_exceeded' : 'baseline_upgrade_generator_failed');
+  }
+
+  let result: unknown;
+  try {
+    result = JSON.parse(output);
+  } catch {
+    throw new Error('baseline_upgrade_json_invalid');
+  }
+  if (!result || typeof result !== 'object' || Array.isArray(result)
+    || !('before' in result) || typeof result.before !== 'string' || !result.before.trim()
+    || !('after' in result) || typeof result.after !== 'string' || !result.after.trim()) {
+    throw new Error('baseline_upgrade_fragments_invalid');
+  }
+  const { before, after } = result;
+  assert.ok(before.startsWith('DO $scope$') && after.includes('DO $preserve_after$'),
+    'baseline_upgrade_sql_sections_invalid');
+  if (/^\s*(?:BEGIN\s*;|COMMIT\b|ROLLBACK\b|PREPARE TRANSACTION\b)/im.test(before + after)) {
+    throw new Error('baseline_upgrade_sql_transaction_invalid');
+  }
+  return { before, after };
+}
+
 export function buildTestPrgUpgradeAndInstall() {
   const candidate = buildAccountDeletionMigration('test_prg');
-  const { before, after } = JSON.parse(execFileSync(process.execPath,
-    ['scripts/prepare-account-deletion-test-prg-rollback.mjs', '--emit-baseline-upgrade-body'],
-    { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] })) as { before: string; after: string };
-  assert.ok(before.startsWith('DO $scope$') && after.includes('DO $preserve_after$'));
-  assert.doesNotMatch(before + after, /^\s*(?:BEGIN\s*;|COMMIT\b|ROLLBACK\b|PREPARE TRANSACTION\b)/im);
+  const { before, after } = readBaselineUpgradeFragments(
+    ['scripts/prepare-account-deletion-test-prg-rollback.mjs', '--emit-baseline-upgrade-body']);
 
   // Reuse 096's transaction and advisory lock for the upgrade as well.
   const installer = '\nDO $candidate_migration$';

@@ -1,9 +1,59 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import { buildAccountDeletionMigration, DELETION_MANAGED_QUERY_URL, DELETION_MIGRATION_PROJECT,
   DELETION_TEST_PRG_PROJECT, DELETION_TEST_PRG_QUERY_URL } from '../scripts/lib/account-deletion-migration';
 import { managedMigrationSql, runManagedMigration } from '../scripts/lib/account-deletion-managed-target';
-import { buildTestPrgUpgradeAndInstall } from '../scripts/lib/account-deletion-test-prg-upgrade';
+import { buildTestPrgUpgradeAndInstall, readBaselineUpgradeFragments } from '../scripts/lib/account-deletion-test-prg-upgrade';
+
+const baselineGeneratorArgs = [
+  'scripts/prepare-account-deletion-test-prg-rollback.mjs',
+  '--emit-baseline-upgrade-body',
+];
+
+test('baseline upgrade pipe preserves both reviewed SQL fragments byte for byte', () => {
+  const fragments = readBaselineUpgradeFragments(baselineGeneratorArgs);
+  const output = JSON.stringify(fragments) + '\n';
+  // Captured from the original generator with stdout redirected to a regular file.
+  assert.equal(Buffer.byteLength(output), 302_420);
+  assert.equal(createHash('sha256').update(output).digest('hex'),
+    '79b6ff6ae0a6107659f9bcf7559528a920a461bd1d9e69c1a03510b5efc2f8dc');
+  // Original assembler supplied with the complete pre-fix output above.
+  assert.equal(buildTestPrgUpgradeAndInstall().sqlSha,
+    '9ac25c9ea3ca4b29c2977a6814dd0c0d75bf8433143a800177bbca5f11cffb3b');
+});
+
+test('baseline upgrade pipe preserves large JSON under the output limit', () => {
+  const before = 'DO $scope$\n' + '測'.repeat(300_000);
+  const after = 'DO $preserve_after$\n' + 'x'.repeat(300_000);
+  const result = readBaselineUpgradeFragments(['-e', `
+    const before = 'DO $scope$\\n' + '測'.repeat(300_000);
+    const after = 'DO $preserve_after$\\n' + 'x'.repeat(300_000);
+    process.stdout.write(JSON.stringify({ before, after }));
+  `]);
+  assert.ok(result.before === before && result.after === after);
+});
+
+test('baseline upgrade rejects malformed, incomplete and unsafe fragments without echoing them', () => {
+  const valid = { before: 'DO $scope$\n', after: 'DO $preserve_after$\n' };
+  for (const [output, message] of [
+    ['not JSON', 'baseline_upgrade_json_invalid'],
+    [JSON.stringify(valid).slice(0, -4), 'baseline_upgrade_json_invalid'],
+    ...[null, [], {}, { ...valid, before: 123 }, { ...valid, after: ' ' }]
+      .map(value => [JSON.stringify(value), 'baseline_upgrade_fragments_invalid']),
+    [JSON.stringify({ ...valid, after: 'missing preservation' }), 'baseline_upgrade_sql_sections_invalid'],
+    [JSON.stringify({ ...valid, after: valid.after + 'COMMIT;\n' }), 'baseline_upgrade_sql_transaction_invalid'],
+  ]) {
+    assert.throws(() => readBaselineUpgradeFragments(['-e', 'process.stdout.write(process.argv[1])', output]), { message });
+  }
+});
+
+test('baseline upgrade fails closed on bounded pipe overflow and generator failure', () => {
+  assert.throws(() => readBaselineUpgradeFragments(['-e', 'process.stdout.write("x".repeat(9 * 1024 * 1024))']),
+    { message: 'baseline_upgrade_output_limit_exceeded' });
+  assert.throws(() => readBaselineUpgradeFragments(['-e', 'process.stderr.write("private diagnostic"); process.exitCode = 1']),
+    { message: 'baseline_upgrade_generator_failed' });
+});
 
 const token = 'synthetic-management-token';
 const candidate = buildAccountDeletionMigration();

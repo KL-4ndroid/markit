@@ -43,11 +43,11 @@
     },
     {
       "path": "scripts/lib/account-deletion-test-prg-upgrade.ts",
-      "sha256": "36a8d036483a64582da66c76980b0356d47c9343d9f6f1ec140f2b756a05a28e"
+      "sha256": "5a0e2106549c6a93b68ccac0147a9f83e8a2e83755a82a5260b453829886b430"
     },
     {
       "path": "scripts/test-files.txt",
-      "sha256": "3a64e6dcc7b9159867d33bfaea72941dd55bf33e3f29056d822accc6ad0b4da4"
+      "sha256": "3005b740aee32cae4c35ac2b6f0c8af834df1df23f0f2836669767382f604241"
     },
     {
       "path": "tsconfig.account-deletion-workflow.json",
