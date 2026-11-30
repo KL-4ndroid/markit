@@ -1,0 +1,3 @@
+# Phase 4A — historical notice schedule recovery
+
+Baseline CI 46403977411: 17/50 complete and 12 annotated unsafe. After the selection safety commit 1ebc034, add narrow corroborated schedule paths for inline dates/time, dotted consecutive day pairs with weekday checks, explicit weather reaffirmation and separate operating start/end, confirmed program start, and vendor-revision/admission dates. No program ending time inferred from logistics. No fee inferred from refund or unselected stall types. All 50 exact annotated cases now required as regression checks; independent adjudication and full CI remain pending. No production, main, database, permissions or sync changes.

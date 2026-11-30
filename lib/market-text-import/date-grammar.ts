@@ -61,3 +61,13 @@ export const readRecentNoticeRange = (referenceDate: string, raw: string): strin
   });
   return possible.length===1?possible[0]:[];
 };
+
+// Dot-separated days are a list, not a decimal or an arbitrary range.
+// Require explicit matching weekday evidence and exactly two consecutive days.
+export const readDotDayPair = (referenceDate: string, raw: string): string[] => {
+  const value=normalizeForMatch(raw);
+  const m=value.match(/^(\d{1,2})\/(\d{1,2})\.(\d{1,2})\s*\(([日一二三四五六])\.([日一二三四五六])\)$/);
+  if(!m) return [];
+  const dates=readRecentNoticeRange(referenceDate,m[1]+'/'+m[2]+'('+m[4]+')-'+m[1]+'/'+m[3]+'('+m[5]+')');
+  return dates.length===2?dates:[];
+};

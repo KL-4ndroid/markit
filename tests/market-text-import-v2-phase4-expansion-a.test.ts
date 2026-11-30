@@ -56,9 +56,10 @@ console.log('market text import V2 phase 4 expansion A totals: '+JSON.stringify(
   sourceCases:corpus.cases.filter(f=>!f.derivedFrom).length,
   variantCases:corpus.cases.filter(f=>f.derivedFrom).length
 }));
-// New development labels are diagnostic until failures are reviewed.
-// Evidence and parser execution remain hard gates.
+// Repaired development labels are hard regression gates; not a blind-test score.
 assert.deepEqual(report.filter(item=>item.failures.some(f=>f.startsWith('parser:'))),[],'phase 4 parser errors');
 
 // The 12 baseline unsafe cases must not regress; exact coverage remains diagnostic.
 assert.deepEqual(report.filter(item=>item.unsafe.length>0),[],'phase 4 forbidden apply regressions');
+
+assert.deepEqual(report.filter(item=>item.failures.length>0),[],'phase 4 complete development regressions');
