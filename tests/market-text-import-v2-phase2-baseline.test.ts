@@ -56,8 +56,13 @@ console.log('market text import V2 phase 2 totals: '+JSON.stringify({
   sourceCases:corpus.cases.filter(f=>!f.derivedFrom).length,
   variantCases:corpus.cases.filter(f=>f.derivedFrom).length
 }));
-// Research-only baseline; never treat a diagnostic run as a release gate.
-// Existing regression gates remain unchanged. Evidence contract above is enforced.
+// Complete-case coverage remains a development diagnostic. Evidence, safety and
+// the explicitly repaired cases below are regression gates, not release approval.
 
 // Phase 2 P0: every explicitly forbidden apply policy is now a hard regression.
 assert.deepEqual(report.filter(item => item.unsafe.length > 0), [], 'phase 2 unsafe apply regressions');
+
+assert.deepEqual(report.filter(item => item.failures.some(failure => failure.startsWith('parser:'))), [], 'phase 2 unexpected parser errors');
+const repairedIds = new Set([2,3,4,6,8,10,12,13,15,18,19,23,24,25,26,29,31,33,35,37,39].map(n => 'V2-B-' + String(n).padStart(3,'0')));
+assert.equal(report.filter(item => repairedIds.has(item.id)).length, repairedIds.size);
+for (const item of report.filter(item => repairedIds.has(item.id))) assert.deepEqual(item.failures, [], 'phase 2 repaired regression ' + item.id);
