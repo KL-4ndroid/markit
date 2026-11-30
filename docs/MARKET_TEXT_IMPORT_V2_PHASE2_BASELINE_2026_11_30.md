@@ -1,0 +1,7 @@
+# V2 Phase 2 — Generalization development baseline
+
+2026-11-30. Latest phase-1 CI 46363221973 passed the 3 original development cases, 8 Gmail cases, long-document test, lint and mobile preparation. Full manifest still fails in the two pre-existing account-deletion JSON tests; production build has not run.
+
+This slice adds 21 structure-preserving synthetic cases based on selected Gmail document patterns, and 18 explicitly linked safety variants (39 new, 50 cumulative V2 development cases). The 15 anonymous family keys are provisional document-source groups, not independently verified organizer identities; some overlap earlier development sources. No raw mail, original private response, email ID or direct link is stored. Confidential invitation details excluded. Gmail was read-only.
+
+The baseline evaluator tests exact form patch values, event counts, review-only dates, non-new-market disposition and forbidden apply policies (including selectable options), with enforced evidence validation. New expectations are first-pass research labels, not independently adjudicated Gold. Diagnostic failures do not fail the existing regression gate; all old tests are kept. Next step: obtain CI diagnostic results, adjudicate assumptions (especially offered vs selected dates, and whether payment receipts should be supported), rank unsafe candidates, then generalize parser rules; do not tune using reserved families. Separate held-out mail metadata is not committed to the public repo. No main, database, permission or production changes.
