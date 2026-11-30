@@ -1,0 +1,9 @@
+# Phase 6C-2 — disposable Dexie transaction adapter (2026-12-01)
+
+Baseline d0207b9 repair removed redundant narrowed assertion guards. GitHub Actions run 46477976393 and Vercel repair status must be checked before advancing; final evidence recorded in PR.
+
+Implemented an isolated fixture database (name must start EquipmentFixture-, never MarketPulseDB) and repository, not imported into runtime. Market scope and current snapshot are read within the same read-write transaction as the global event-ID receipt. Reuse Phase 6C-1 CAS reducer; snapshot put and receipt add commit together, no caught transaction failure; exact retry returns original revision, different content or cross-market/owner reuse rejects. Read/replace only for trusted test actor; rejected outcomes reveal no private snapshot. Detect orphan receipt on retry and invalid current snapshot; no automatic repair. The global uniqueness guarantee is within this disposable DB, not across devices/server.
+
+Registered fake-indexeddb integration tests use existing dependency; two connections contend for one database, assert one CAS winner, verify close/reopen, inject receipt creation failure after projection write and verify rollback + retry, check owner isolation, legacy basis/date/tombstone and orphan receipt. This is not real browser/device/cloud verification. No dependency, live schema, runtime event, sync, auth, permissions, app routes or production data changes. The repository implements a test-only storage boundary; actor and seeded scope are not real authentication. No direct browser globals, shared domain remains platform neutral.
+
+Next: verify full CI/Preview. 6C-3 durable pending queue and explicit conflict/rebase in isolated DB, recovery after lost response/reopen; 6C-4 backup integrity, account switch, old-client/date/recurrence gates. Production write activation remains prohibited. Manual acceptance deferred per user.
