@@ -60,3 +60,6 @@ console.log('market text import V2 phase 5 expansion A totals: '+JSON.stringify(
 
 // New labels remain diagnostic until adjudicated. Do not weaken prior gates.
 assert.deepEqual(report.filter(item=>item.failures.some(f=>f.startsWith('parser:'))),[],'phase 5 parser errors');
+
+// P0: all newly annotated forbidden-apply cases are mandatory.
+assert.deepEqual(report.filter(item=>item.unsafe.length>0),[],'phase 5 forbidden apply regressions');

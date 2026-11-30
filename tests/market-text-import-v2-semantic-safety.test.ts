@@ -1,0 +1,15 @@
+import assert from 'node:assert/strict';
+import { splitSourceLines } from '../lib/market-text-import/document-grammar';
+import { findSemanticSafetyIssues, isConfirmedCancellation } from '../lib/market-text-import/semantic-safety';
+const issues=(input:string)=>findSemanticSafetyIssues({lines:splitSourceLines(input),referenceDate:'2026-11-30'});
+const fields=(input:string)=>new Set(issues(input).flatMap(x=>x.fields));
+assert.ok(fields('冬日市集 報名表單\n填寫不代表錄取。\n活動日期：2026/12/05-12/06').has('dates'));
+assert.ok(!fields('冬日市集 錄取通知\n您已錄取全部兩天。\n報名不代表入選是一般規則。').has('dates'));
+assert.ok(fields('冬日市集 12/5-12/6 行前通知\n活動日期：2026/12/12-12/13').has('dates'));
+assert.ok(!fields('冬日市集 12/5-12/6 行前通知\n活動日期：2026/12/05-12/06').has('dates'));
+assert.ok(fields('冬日市集\n活動日期：2026/12/05（五）-2026/12/06（六）').has('dates'));
+assert.ok(!fields('冬日市集\n活動日期：2026/12/05（六）-2026/12/06（日）').has('dates'));
+assert.equal(isConfirmedCancellation(splitSourceLines('【最新通知】冬日市集已取消\n本次活動確定取消，請勿前往。\n-----以下為原信-----\n活動日期：2026/12/05')),true);
+assert.equal(isConfirmedCancellation(splitSourceLines('冬日市集行前通知\n若遇天災可能取消通知，請留意。')),false);
+assert.equal(isConfirmedCancellation(splitSourceLines('冬日市集｜取消通知\n取消通知作廢，恢復舉辦。')),false);
+console.log('market text import V2 semantic safety rules passed');

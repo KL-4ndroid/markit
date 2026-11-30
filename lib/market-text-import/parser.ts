@@ -23,6 +23,7 @@ import { parseAmount, splitClauses, moneyUnit, equipmentType, equipmentQuantity,
 import { splitSourceLines, structuredText, noticeRows, phase3Rows, type SourceLine } from './document-grammar';
 import { looksLikeLabel, cleanHeading, isEventHeading, findEventSegments } from './event-segmentation';
 import { classifyDocument } from './document-classifier';
+import { findSemanticSafetyIssues } from './semantic-safety';
 
 const MAX_INPUT_CODE_POINTS = 20_000;
 
@@ -1647,6 +1648,7 @@ const applyDocumentSafety = (context: ParserContext, drafts: EventDraft[]): void
   const unconfirmedStall = rows.filter(r=>/實際(?:錄取)?攤型.{0,20}(?:個別通知|另行確認|確認單)/.test(r.value));
   const missingFeeMapping = rows.filter(r=>/欄位對應.{0,20}遺失|金額欄位.{0,20}遺失/.test(r.value));
   const attendanceExternal = rows.filter(r=>/實際參加週次依個別錄取通知|請依個別錄取場次參加/.test(r.value));
+  const semanticIssues = findSemanticSafetyIssues(context);
   const oneEvent = drafts.length === 1;
   for (const draft of drafts) {
     const event = draft.event;
@@ -1660,6 +1662,10 @@ const applyDocumentSafety = (context: ParserContext, drafts: EventDraft[]): void
         c.evidenceIds = [...new Set([...c.evidenceIds, ...ids])];
       }
     };
+    for (const issue of semanticIssues) {
+      if (issue.singleEventOnly && !oneEvent) continue;
+      block(issue.fields,issue.lines,issue.reason);
+    }
     if (missingFeeMapping.length) block(['boothCost','deposit','tableRental','chairRental','umbrellaRental'],missingFeeMapping.map(r=>r.line),'payment_table_mapping_missing');
     if (attendanceExternal.length) block(['dates','operatingStartTime','operatingEndTime','earlyEntryTime','checkInTime','boothCost'],attendanceExternal.map(r=>r.line),'attendance_dates_external');
     if (missingSelection.length) block(['dates','boothCost','deposit'], missingSelection.map(r=>r.line), 'attendance_selection_marks_missing');

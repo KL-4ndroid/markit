@@ -1,3 +1,4 @@
+import { isConfirmedCancellation } from './semantic-safety';
 import { normalizeForMatch } from './date-grammar';
 import { phase3Rows, type SourceLine } from './document-grammar';
 
@@ -91,6 +92,7 @@ export const classifyDocument = (inputText: string, context: SourceDocument): Do
   if (isAncillaryNotice(context)) return 'administrative_only';
   if (isAdministrativeOnlyNotice(context)) return 'administrative_only';
   if (isUnconfirmedAcknowledgement(context)) return 'unconfirmed_acknowledgement';
+  if (isConfirmedCancellation(context.lines)) return 'closed_or_unselected';
   if (isClosedOrUnselectedNotice(context)) return 'closed_or_unselected';
   return 'candidate_document';
 };
