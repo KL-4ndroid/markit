@@ -1,0 +1,3 @@
+# V2 Phase 2 P1 — shared bounded notice grammar
+
+Previous CI 46365648772: 21/39 full pass, 0/39 specified unsafe cases; 11 initial cases and historical tests passed. Full manifest still fails existing account-deletion JSON tests. This slice uses a common bounded date range grammar with NFKC matching and weekday verification for compact notices, bilingual schedules, explicit event-day receipts, logistics notices, and short admissions. Published dates remain review-only. Isolated JS diagnostic: 38/39, 0 specified unsafe cases. Regression gates lock those passing cases. Actual TypeScript CI and independent holdout still required. Paid order cost reconciliation remains separate. No production/main/database changes.
