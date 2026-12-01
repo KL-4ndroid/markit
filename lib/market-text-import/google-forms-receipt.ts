@@ -63,7 +63,7 @@ export function readNamedSessionReceipt(lines:SourceLine[]){
   // repeated price agree with the public price table. Never auto-select it.
   const branchRows=rows.filter(r=>r.line.index>zs.head.line.index&&r.line.index<ds.head.line.index);
   const branches=branchRows.flatMap(r=>{
-    if(!/^#{2,6}\s/.test(r.value))return [];
+    if(!/^#{2,6}\s/.test(r.value)&&!zones.some(z=>r.value.startsWith(z.zone+'_')&&/手作攤位/.test(r.value)))return [];
     const zone=zones.find(z=>heading(r.value).startsWith(z.zone+'_')&&/手作攤位/.test(r.value));
     return zone?[{r,zone}]:[];
   });
@@ -82,7 +82,11 @@ export function readNamedSessionReceipt(lines:SourceLine[]){
     const v=p[0].value.match(/^[^\d]+([\d,]+)元/),amount=v?readUnsignedAmount(v[1]):null;
     return amount===null?[]:[{field,amount,unit,evidence:[p[0].line,per[0].line]}];
   }):[];
-  const grid=es?.body.map(r=>r.value).filter(v=>v.startsWith('|')&&v.endsWith('|')).map(v=>v.slice(1,-1).split('|').map(c=>c.trim()))??[];
+  const grid=es?.body.flatMap(r=>{
+    if(r.value.startsWith('|')&&r.value.endsWith('|'))return [r.value.slice(1,-1).split('|').map(c=>c.trim())];
+    if(r.line.text.includes('\t'))return [r.line.text.split('\t').map(c=>clean(c))];
+    return [];
+  })??[];
   const headers=grid.filter(c=>c.length>=3&&c[0]===''&&c[1]===''&&c.slice(2).every(x=>/^\d$/.test(x)));
   const quantityOptions=headers.length===1&&headers[0][2]==='0'&&headers[0].slice(2).every((x,i)=>Number(x)===i)?headers[0].slice(2).map(Number):[];
   const quantityHints=equipment.flatMap(e=>{
@@ -92,5 +96,6 @@ export function readNamedSessionReceipt(lines:SourceLine[]){
     const selected=found[0].slice(2).flatMap((c,i)=>/^(?:✓|☑|✅)$/.test(c)?[quantityOptions[i]]:[]);
     return selected.length===1&&found[0].slice(2).every(c=>c===''||/^(?:✓|☑|✅)$/.test(c))?[{field:e.field,quantity:selected[0]}]:[];
   });
-  return {zones,commonVenue:venue[1].trim(),suggestedZone,quantityOptions,quantityHints,name:parts[0]+'｜'+parts[1],title:title.line,head:row.line,dates,selected,dateEvidence:[ds.head.line,...(selected?[dm[0].line]:[])],place:place.line,location:venue[1].trim()+(selectedZone?' '+selectedZone.detail:''),zoneEvidence:[zs.head.line,...(selectedZone?[zm[0].line]:[])],selectedZone:selectedZone?.zone,time:time.line,start:clock[1],entries:dates.map((date,i)=>({date,start:clock[1],end:i===dates.length-1?clock[3]:clock[2]})),prices,equipment,ack:ack[0].line};
+  const canConfirmDates=dm.length===0&&ds.body.some(r=>new RegExp('(?:^|\\|\\s*)'+dates.length+'天全程參與活動[。.]?(?:\\s*\\|$|$)').test(r.value));
+  return {zones,commonVenue:venue[1].trim(),suggestedZone,quantityOptions,quantityHints,canConfirmDates,name:parts[0]+'｜'+parts[1],title:title.line,head:row.line,dates,selected,dateEvidence:[ds.head.line,...(selected?[dm[0].line]:[])],place:place.line,location:venue[1].trim()+(selectedZone?' '+selectedZone.detail:''),zoneEvidence:[zs.head.line,...(selectedZone?[zm[0].line]:[])],selectedZone:selectedZone?.zone,time:time.line,start:clock[1],entries:dates.map((date,i)=>({date,start:clock[1],end:i===dates.length-1?clock[3]:clock[2]})),prices,equipment,ack:ack[0].line};
 }

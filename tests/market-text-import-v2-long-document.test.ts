@@ -160,3 +160,14 @@ assert.equal(extractClipboardStructure('<table><tr><td>broken'),null);
 assert.equal(extractClipboardStructure('x'.repeat(250001)),null);
 assert.equal(readMarketPaste({getData:type=>type==='text/plain'?'純文字':'<broken>'}).text,'純文字');
 console.log('market text import V2.2 P0 clipboard, branch, touch-confirmation estimate and safe explicit patch passed');
+
+const unmarkedDates=buildReceiptReview(receiptText.replace('| ✓ |','|   |'),null);
+assert.ok(unmarkedDates?.requiresDateConfirmation);
+assert.equal(calculateReceiptEstimate(unmarkedDates,answers),null);
+const noDatePatch={...receiptPatch,formData:{...receiptPatch.formData,dates:undefined}};
+assert.equal(buildConfirmedReceiptPatch(unmarkedDates,answers,noDatePatch,{},true),null);
+assert.deepEqual(buildConfirmedReceiptPatch(unmarkedDates,{...answers,confirmDates:true},noDatePatch,{},true)?.patch.formData.dates,smart.dates);
+assert.equal(buildConfirmedReceiptPatch(unmarkedDates,{...answers,confirmDates:true},noDatePatch,{dates:['2027-02-06']},true),null);
+const htmlOnlyGrid=receiptText.replace('| | | 0 | 1 | 2 |','');
+assert.equal(buildReceiptReview(htmlOnlyGrid,null),null);
+assert.deepEqual(buildReceiptReview(htmlOnlyGrid,structure)?.equipment.map(e=>e.options),[[0,1,2],[0,1,2],[0,1,2]]);

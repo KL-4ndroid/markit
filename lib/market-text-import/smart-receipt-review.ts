@@ -12,20 +12,29 @@ type Current=Partial<Record<MarketFormField,unknown>>;
 const rentalLabels:Record<RentalField,string>={umbrellaRental:'遮陽傘',tableRental:'長桌',chairRental:'折疊椅'};
 const rentalFree={umbrellaRental:'umbrellaFree',tableRental:'tableFree',chairRental:'chairFree'} as const;
 export interface ReceiptReview{
-  name:string; dates:string[]; commonVenue:string;
+  name:string; dates:string[]; commonVenue:string; requiresDateConfirmation:boolean;
   zones:Array<{id:string;label:string;daily:number;deposit:number}>;
   zoneHint?:{id:string;source:'explicit'|'structure'|'clipboard'};
   equipment:Array<{field:RentalField;label:string;unit:string;price:number;options:number[];hint?:{value:number;source:'explicit'|'clipboard'}}>;
 }
-export type ReceiptAnswers={zone:string|null;quantities:Partial<Record<RentalField,number>>};
+export type ReceiptAnswers={zone:string|null;quantities:Partial<Record<RentalField,number>>;confirmDates?:boolean};
 const sameDates=(a:unknown,b:string[])=>Array.isArray(a)&&a.length===b.length&&JSON.stringify([...a].sort())===JSON.stringify([...b].sort());
 export function buildReceiptReview(text:string,html:ClipboardStructure|null):ReceiptReview|null{
   const r=readNamedSessionReceipt(splitSourceLines(text));
-  if(!r||!r.selected||r.prices.length!==r.zones.length||r.equipment.length!==3||!r.quantityOptions.length)return null;
+  if(!r||(!r.selected&&!r.canConfirmDates)||r.prices.length!==r.zones.length||r.equipment.length!==3)return null;
   // Clipboard hints require identity and date context from the same copied document.
   const visible=html?normalizeForMatch(html.visibleText):'';
   const sourceHead=normalizeForMatch(r.head.text).replace(/^[▩\s]+|[\\\s]+$/g,'');
   const trusted=html&&visible.includes(normalizeForMatch(r.name))&&visible.includes(sourceHead)?html:null;
+  const gridOptions=trusted?.tables.flatMap(table=>{
+    const headers=table.rows.filter(row=>row.length>=3&&row.length<=12&&row[0].text===''&&!row.some(c=>c.ambiguous)&&row.slice(1).every((c,i)=>c.text===String(i)));
+    if(headers.length!==1)return [];
+    const labels=Object.values(rentalLabels);
+    if(!labels.every(label=>table.rows.filter(row=>row[0]?.text===label&&row.length===headers[0].length&&!row.some(c=>c.ambiguous)).length===1))return [];
+    return [headers[0].slice(1).map(c=>Number(c.text))];
+  })??[];
+  const options=r.quantityOptions.length?r.quantityOptions:gridOptions.length===1?gridOptions[0]:[];
+  if(!options.length)return null;
   let zoneHint:ReceiptReview['zoneHint']=r.selectedZone?{id:r.selectedZone,source:'explicit'}:r.suggestedZone?{id:r.suggestedZone,source:'structure'}:undefined;
   if(trusted){
     const marks=trusted.tables.flatMap(t=>t.rows.flatMap(row=>{
@@ -42,25 +51,25 @@ export function buildReceiptReview(text:string,html:ClipboardStructure|null):Rec
     let hint:ReceiptReview['equipment'][number]['hint']=direct?{value:direct.quantity,source:'explicit'}:undefined;
     if(trusted){
       const found=trusted.tables.flatMap(t=>{
-        const headers=t.rows.filter(row=>row.length>=r.quantityOptions.length+1&&row.slice(-r.quantityOptions.length).every((c,i)=>!c.ambiguous&&c.text===String(r.quantityOptions[i])));
+        const headers=t.rows.filter(row=>row.length>=options.length+1&&row.slice(-options.length).every((c,i)=>!c.ambiguous&&c.text===String(options[i])));
         if(headers.length!==1)return [];
         return t.rows.flatMap(row=>{
           if(row.length!==headers[0].length||row.some(c=>c.ambiguous)||row[0].text!==rentalLabels[e.field])return [];
-          const values=row.slice(-r.quantityOptions.length);
-          const marks=values.flatMap((c,i)=>c.selected||/^(?:✓|☑|✅)$/.test(c.text)?[r.quantityOptions[i]]:[]);
+          const values=row.slice(-options.length);
+          const marks=values.flatMap((c,i)=>c.selected||/^(?:✓|☑|✅)$/.test(c.text)?[options[i]]:[]);
           return marks.length===1?[marks[0]]:[];
         });
       });
       if(found.length===1&&(!direct||direct.quantity===found[0]))hint={value:found[0],source:'clipboard'};
       else if(found.length&&direct&&found.some(v=>v!==direct.quantity))hint=undefined;
     }
-    return {field:e.field,label:rentalLabels[e.field],unit:e.unit,price:e.amount,options:r.quantityOptions,hint};
+    return {field:e.field,label:rentalLabels[e.field],unit:e.unit,price:e.amount,options,hint};
   });
-  return {name:r.name,dates:r.dates,commonVenue:r.commonVenue,zones:r.prices.map(p=>({id:p.zone,label:r.zones.find(z=>z.zone===p.zone)?.detail??p.zone,daily:p.daily,deposit:p.deposit})),zoneHint,equipment};
+  return {name:r.name,dates:r.dates,commonVenue:r.commonVenue,requiresDateConfirmation:!r.selected,zones:r.prices.map(p=>({id:p.zone,label:r.zones.find(z=>z.zone===p.zone)?.detail??p.zone,daily:p.daily,deposit:p.deposit})),zoneHint,equipment};
 }
 export function calculateReceiptEstimate(model:ReceiptReview,answers:ReceiptAnswers){
   const zone=model.zones.find(z=>z.id===answers.zone);
-  if(!zone||!model.dates.length)return null;
+  if(!zone||!model.dates.length||(model.requiresDateConfirmation&&!answers.confirmDates))return null;
   const rentals=model.equipment.flatMap(e=>{
     const q=answers.quantities[e.field];
     return q!==undefined&&e.options.includes(q)&&Number.isInteger(q)&&q>=0&&isSafeMoneyAmount(e.price*q)?[{field:e.field,quantity:q,amount:e.price*q}]:[];
@@ -78,9 +87,12 @@ export function calculateReceiptEstimate(model:ReceiptReview,answers:ReceiptAnsw
 // free/self-provided status from a zero rental quantity.
 export function buildConfirmedReceiptPatch(model:ReceiptReview,answers:ReceiptAnswers,base:MarketTextImportPatch,current:Current,confirmed:boolean){
   const estimate=calculateReceiptEstimate(model,answers);
-  if(!confirmed||!estimate?.complete||estimate.total===null||!sameDates(base.formData.dates??current.dates,model.dates)||(base.formData.name??current.name)!==model.name)return null;
+  const existingDates=base.formData.dates??current.dates;
+  const manuallyConfirmDates=model.requiresDateConfirmation&&answers.confirmDates&&!hasCurrentValue(existingDates);
+  if(!confirmed||!estimate?.complete||estimate.total===null||(!sameDates(existingDates,model.dates)&&!manuallyConfirmDates)||(base.formData.name??current.name)!==model.name)return null;
   const patch:MarketTextImportPatch={...base,formData:{...base.formData},equipmentFree:{...base.equipmentFree},equipmentConditions:{...base.equipmentConditions},appliedCandidateIds:[...base.appliedCandidateIds]};
   const fields:MarketFormField[]=[],preserved:MarketFormField[]=[],resolved:MarketFormField[]=[];
+  if(manuallyConfirmDates){patch.formData.dates=[...model.dates];fields.push('dates');}
   const setFee=(field:'boothCost'|'deposit'|RentalField,amount:number)=>{
     if(hasCurrentValue(pairedCurrentValue(field,current))||patch.formData[field]!==undefined){preserved.push(field);return false;}
     resolved.push(field);

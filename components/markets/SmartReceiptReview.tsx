@@ -9,15 +9,17 @@ const money=(n:number)=>'NT$ '+n.toLocaleString('zh-TW');
 
 export function SmartReceiptReview({model,answers,onChange,confirmed,onConfirm,disabled,canApply,onApply,preservesExisting}:Props){
   const estimate=calculateReceiptEstimate(model,answers);
-  const done=(answers.zone?1:0)+model.equipment.filter(e=>answers.quantities[e.field]!==undefined).length;
+  const done=(answers.zone?1:0)+model.equipment.filter(e=>answers.quantities[e.field]!==undefined).length+(model.requiresDateConfirmation&&answers.confirmDates?1:0);
+  const totalQuestions=model.equipment.length+1+(model.requiresDateConfirmation?1:0);
   const change=(next:ReceiptAnswers)=>{onConfirm(false);onChange(next);};
   return <section className="min-w-0 space-y-4 rounded-2xl border border-primary/15 bg-atelier-paper p-3 sm:p-4" aria-label="快速確認報名資訊">
     <div>
       <h4 className="font-semibold text-foreground">只需確認報名選項</h4>
       <p className="mt-1 text-sm leading-6 text-muted-foreground">{model.name}・{model.dates.length} 天。這是報名預估，尚未確認錄取。</p>
-      <p className="mt-2 text-xs text-muted-foreground" role="status">已確認 {done} / {model.equipment.length+1} 項</p>
-      <progress aria-label="報名選項確認進度" value={done} max={model.equipment.length+1} className="mt-1 h-2 w-full accent-primary"/>
+      <p className="mt-2 text-xs text-muted-foreground" role="status">已確認 {done} / {totalQuestions} 項</p>
+      <progress aria-label="報名選項確認進度" value={done} max={totalQuestions} className="mt-1 h-2 w-full accent-primary"/>
     </div>
+    {model.requiresDateConfirmation?<label className="flex min-h-14 cursor-pointer items-start gap-3 rounded-xl border border-primary/15 p-3 text-sm leading-6"><input type="checkbox" checked={Boolean(answers.confirmDates)} disabled={disabled} onChange={e=>change({...answers,confirmDates:e.target.checked})} className="mt-1 h-5 w-5 shrink-0 accent-primary"/><span><strong>確認全程報名 {model.dates.length} 天</strong><br/>{model.dates[0]} 至 {model.dates.at(-1)}<br/><span className="text-xs text-muted-foreground">原文勾選未保留。若不是全程，請跳過費用並手動填寫日期。</span></span></label>:null}
     <fieldset className="space-y-2" disabled={disabled}>
       <legend className="text-sm font-semibold">你報名的是哪個攤位？</legend>
       {model.zones.map(z=><label key={z.id} className={cn('flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border p-3',answers.zone===z.id?'border-primary bg-soft-green/35':'border-primary/15')}>

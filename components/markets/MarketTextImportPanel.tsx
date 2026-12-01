@@ -340,7 +340,7 @@ export function MarketTextImportPanel({
   };
 
   const smartPatch=receiptReview&&!resultIsStale&&selectionPreview&&!selectionPreview.blockedIds.length?buildConfirmedReceiptPatch(receiptReview,receiptAnswers,selectionPreview.patch,currentValues,receiptConfirmed):null;
-  const smartCoreReady=Boolean(receiptReview&&selectionPreview&&!selectionPreview.blockedIds.length&&(selectionPreview.patch.formData.name??currentValues.name)===receiptReview.name&&JSON.stringify(selectionPreview.patch.formData.dates??currentValues.dates)===JSON.stringify(receiptReview.dates));
+  const smartCoreReady=Boolean(receiptReview&&selectionPreview&&!selectionPreview.blockedIds.length&&(selectionPreview.patch.formData.name??currentValues.name)===receiptReview.name&&(JSON.stringify(selectionPreview.patch.formData.dates??currentValues.dates)===JSON.stringify(receiptReview.dates)||(receiptReview.requiresDateConfirmation&&receiptAnswers.confirmDates&&!hasCurrentValue(selectionPreview.patch.formData.dates??currentValues.dates))));
   const handleSmartApply=()=>{
     if(!smartPatch||resultIsStale||disabled)return;
     const pending=(reviewSummary?.feePending??[]).filter(field=>!smartPatch.resolved.includes(field));
