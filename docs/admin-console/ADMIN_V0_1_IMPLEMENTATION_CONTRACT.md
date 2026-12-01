@@ -34,3 +34,6 @@ Existing-account provider identity contract CI passed. Add provider MFA orchestr
 
 ## Persistent session candidate
 MFA handoff accepted at 69794e8. Actual PostgreSQL adapter integration candidate uses two separate fixture roles, atomic pending delete-returning, expiry cleanup, hashed opaque admin session handles, active principal gate, idle/absolute expiry and revocation. Session maximum capped by verified provider token expiry, no refresh yet. Local touch is not a provider or RBAC authorization; no mounting. See ADMIN_A01_SESSION_STORAGE.md.
+
+## Owner-selected topology
+Separate Vercel project sharing repository; existing Supabase Auth and DB with dedicated unexposed private admin schema. Do not use a separate production password or grant product roles. Synthetic CI remains independent; production read-only preflight confirms PostgreSQL 17, so upgrade fixture major for compatibility. Dedicated project created but not deployed or linked; no secrets. Governance owner approval recorded, settings application pending. Free-first, no new paid feature without confirmation. No production schema or bootstrap until staged evidence and security review.

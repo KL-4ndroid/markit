@@ -27,14 +27,14 @@ jobs:
         run: |
           set -euo pipefail
           name="admin-fixture-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
-          docker pull postgres:16
+          docker pull postgres:17
           socket="$(mktemp -d /tmp/stallight-admin-socket-XXXXXXXX)"
           chmod 0777 "$socket"
           trap 'docker rm -f "$name" >/dev/null 2>&1 || true; sudo rm -rf -- "$socket"' EXIT
           docker run --rm --detach --network none --name "$name" \
             -e POSTGRES_PASSWORD=fixture-only-no-live-credential \
             -e POSTGRES_DB=admin_fixture_db \
-            --mount "type=bind,source=$socket,target=/var/run/postgresql" postgres:16
+            --mount "type=bind,source=$socket,target=/var/run/postgresql" postgres:17
           ready=0
           for i in $(seq 1 60); do
             if docker exec "$name" pg_isready -h 127.0.0.1 -U postgres -d admin_fixture_db >/dev/null 2>&1; then

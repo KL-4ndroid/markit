@@ -36,3 +36,6 @@ Identity baseline ec5af9d green. Continue PR #18; MFA SDK adapter, AES-GCM pendi
 
 ## Persistent session candidate
 MFA baseline 69794e8 green. PR #18 adds disposable PostgreSQL pending/session storage adapter and actual database integration tests. Verify new CI before acceptance; see ADMIN_A01_SESSION_STORAGE.md. Actual provider-session checks, persistent RBAC grants, auth HTTP/cookie/CSRF, rate limits and real audit still pending. No production SQL or identity changes.
+
+## Deployment/governance decision
+Owner selected Vercel B, Supabase A, approved main protection and free-first/prior confirmation for new charges. Empty protected stallight-admin project created; no Git link, deploy, credentials or production writes. Existing f57536c fully green. Prior auth transport write was blocked and not present in branch; do not assume committed. See ADMIN_DEPLOYMENT_DECISION_2026_12_01.md. PostgreSQL CI major aligned to production 17 in this candidate; verify new run. Apply main protection through authorized GitHub settings; do not waive required checks. Check Vercel team plan and project build settings before linking/deployment.
