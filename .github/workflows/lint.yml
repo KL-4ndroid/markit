@@ -152,6 +152,9 @@ jobs:
       - name: Run complete test manifest
         run: npm test
 
+      - name: Test synthetic admin read policy contract
+        run: node --test apps/admin/contracts/read-policy.test.mjs
+
       - name: Build production Web application without deployment secrets
         run: npm run build
 
