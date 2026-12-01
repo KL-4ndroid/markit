@@ -10,7 +10,7 @@ export interface ClipboardPaste { text:string; structure:ClipboardStructure|null
 
 const decode=(text:string)=>text.replace(/&(?:#(x[0-9a-f]+|\d+)|nbsp|amp|lt|gt|quot|apos);/gi,(raw,n:string|undefined)=>{
   if(n){const cp=n[0].toLowerCase()==='x'?parseInt(n.slice(1),16):Number(n);return Number.isInteger(cp)&&cp>=32&&cp<=0x10ffff&&!(cp>=0xd800&&cp<=0xdfff)?String.fromCodePoint(cp):' ';}
-  return ({'&nbsp;':' ','&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&apos;':"'"})[raw.toLowerCase()]??raw;
+  return (({'&nbsp;':' ','&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&apos;':"'"} as Record<string,string>)[raw.toLowerCase()])??raw;
 });
 const compact=(s:string)=>decode(s).normalize('NFKC').replace(/\s+/g,' ').trim();
 const voidTags=new Set(['area','base','br','col','embed','hr','img','input','link','meta','param','source','track','wbr']);

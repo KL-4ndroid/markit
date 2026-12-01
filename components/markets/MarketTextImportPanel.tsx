@@ -2,6 +2,9 @@
 
 import { AlertTriangle, Check, ClipboardPaste, Search, ShieldCheck } from 'lucide-react';
 import { useMemo, useState } from 'react';
+import { readMarketPaste, type ClipboardStructure } from '@/lib/platform/market-paste';
+import { buildReceiptReview, buildConfirmedReceiptPatch, type ReceiptReview, type ReceiptAnswers } from '@/lib/market-text-import/smart-receipt-review';
+import { SmartReceiptReview } from './SmartReceiptReview';
 
 import { Button } from '@/components/ui/Button';
 import { type MarketTextImportPatch } from '@/lib/market-text-import/merge';
@@ -204,6 +207,11 @@ export function MarketTextImportPanel({
 }: MarketTextImportPanelProps) {
   const [draft, setDraft] = useState<ParsedMarketDraft | null>(null);
   const [sourceExpanded,setSourceExpanded]=useState(true);
+  const [clipboard,setClipboard]=useState<{text:string;structure:ClipboardStructure}|null>(null);
+  const [receiptReview,setReceiptReview]=useState<ReceiptReview|null>(null);
+  const [receiptAnswers,setReceiptAnswers]=useState<ReceiptAnswers>({zone:null,quantities:{}});
+  const [receiptConfirmed,setReceiptConfirmed]=useState(false);
+  const resetReceipt=()=>{setReceiptReview(null);setReceiptAnswers({zone:null,quantities:{}});setReceiptConfirmed(false);};
   const [analyzedText, setAnalyzedText] = useState('');
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [selections, setSelections] = useState<Record<string, string>>({});
@@ -243,6 +251,7 @@ export function MarketTextImportPanel({
     setSuggestedFocus(null);
     setFocusedResult(false);
     setRegistrationPreview(null);
+    resetReceipt();
     setDraft(null);
     setSelectedEventId(null);
     setSelections({});
@@ -271,7 +280,9 @@ export function MarketTextImportPanel({
       setFocusedResult(Boolean(focus));
       setAnalyzedText(inputText);
       const event = response.draft.events.length === 1 ? response.draft.events[0] : null;
-      if(event && !focus && response.draft.disposition==='single_candidate'){
+      if(event && !focus && response.draft.disposition==='single_candidate'&&response.draft.warnings.some(w=>w.code==='registration_submitted_not_admitted')){
+        setReceiptReview(buildReceiptReview(inputText,clipboard?.text===inputText?clipboard.structure:null));
+      } else if(event && !focus && response.draft.disposition==='single_candidate'){
         const { readRegistrationSelections }=await import('@/lib/market-text-import/selected-registration');
         const { linkRegistrationFees }=await import('@/lib/market-text-import/linked-registration-fees');
         const dateCandidates=event.candidates.filter(c=>c.field==='dates'&&c.applyPolicy==='eligible');
@@ -328,6 +339,13 @@ export function MarketTextImportPanel({
     onApply(patch,{selectedCount:reviewSummary?.selectedCount??0,feePending:reviewSummary?.feePending??[]});
   };
 
+  const smartPatch=receiptReview&&!resultIsStale&&selectionPreview&&!selectionPreview.blockedIds.length?buildConfirmedReceiptPatch(receiptReview,receiptAnswers,selectionPreview.patch,currentValues,receiptConfirmed):null;
+  const smartCoreReady=Boolean(receiptReview&&selectionPreview&&!selectionPreview.blockedIds.length&&(selectionPreview.patch.formData.name??currentValues.name)===receiptReview.name&&JSON.stringify(selectionPreview.patch.formData.dates??currentValues.dates)===JSON.stringify(receiptReview.dates));
+  const handleSmartApply=()=>{
+    if(!smartPatch||resultIsStale||disabled)return;
+    const pending=(reviewSummary?.feePending??[]).filter(field=>!smartPatch.resolved.includes(field));
+    onApply(smartPatch.patch,{selectedCount:(reviewSummary?.selectedCount??0)+smartPatch.fields.length,feePending:pending});
+  };
   const selectedCount = reviewSummary?.selectedCount ?? 0;
   const warnings = draft?.warnings ?? [];
   const sensitiveSpanCount = draft?.sensitiveSpans.length ?? 0;
@@ -392,7 +410,17 @@ export function MarketTextImportPanel({
       <textarea
         id="market-text-import-input"
         value={inputText}
+        onPaste={event=>{
+          const paste=readMarketPaste(event.clipboardData);
+          const allSelected=event.currentTarget.selectionStart===0&&event.currentTarget.selectionEnd===inputText.length;
+          if(!paste.structure||!paste.text||(!allSelected&&inputText.length>0)){setClipboard(null);return;}
+          event.preventDefault();
+          onInputTextChange(paste.text);
+          setClipboard({text:paste.text,structure:paste.structure});
+          resetReceipt();setSuggestedFocus(null);setMessage('已取得剪貼簿文字與表格線索，分析後請核對實際選項。');
+        }}
         onChange={event => {
+          setClipboard(null);resetReceipt();
           onInputTextChange(event.target.value);
           setSuggestedFocus(null);
           setMessage(null);
@@ -414,6 +442,7 @@ export function MarketTextImportPanel({
               size="compact"
               disabled={disabled || isAnalyzing}
               onClick={() => {
+                setClipboard(null);resetReceipt();
                 onInputTextChange('');
                 setSuggestedFocus(null);
                 setFocusedResult(false);
@@ -506,6 +535,7 @@ export function MarketTextImportPanel({
           ) : null}
 
           {!resultIsStale&&warnings.some(w=>w.code==='registration_submitted_not_admitted')?<div className="rounded-xl border border-status-warning-border bg-status-warning-bg p-3 text-sm leading-6 text-status-warning-text" role="status"><strong>這是報名回覆，尚未確認錄取</strong><p>已勾選的報名日期可帶入；費用為公開價目，請以錄取通知為準。{warnings.some(w=>w.code==='registration_zone_unconfirmed')?' 攤位區域尚未確認。':''}{warnings.some(w=>w.code==='registration_marks_missing')?' 請核對原表單的勾選及設備數量。':''}</p></div>:null}
+          {receiptReview&&!resultIsStale?<SmartReceiptReview model={receiptReview} answers={receiptAnswers} onChange={setReceiptAnswers} confirmed={receiptConfirmed} onConfirm={setReceiptConfirmed} disabled={disabled||resultIsStale} canApply={smartCoreReady} onApply={handleSmartApply} preservesExisting={(['boothCost','deposit','umbrellaRental','tableRental','chairRental'] as const).some(f=>hasCurrentValue(pairedCurrentValue(f,currentValues)))}/>:null}
           {groups?.basic.length ? (
             <section className="space-y-2" aria-label="市集基本資訊">
               <h4 className="pt-2 text-sm font-semibold text-foreground">可帶入的市集基本資訊</h4>
@@ -563,7 +593,7 @@ export function MarketTextImportPanel({
             </section>
           ) : null}
           {groups?.review.length ? (
-            <details open={!resultIsStale&&warnings.some(w=>w.code==='registration_submitted_not_admitted')||undefined} className="rounded-2xl border border-primary/10 bg-atelier-paper p-3">
+            <details open={!receiptReview&&!resultIsStale&&warnings.some(w=>w.code==='registration_submitted_not_admitted')||undefined} className="rounded-2xl border border-primary/10 bg-atelier-paper p-3">
               <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-foreground">其他需要確認的資訊</summary>
               <div className="space-y-2">{renderCandidates(groups.review)}</div>
             </details>
@@ -604,7 +634,7 @@ export function MarketTextImportPanel({
       ) : null}
       {selectedEvent?<div className="sticky bottom-0 z-10 -mx-1 flex flex-col gap-2 border-t border-primary/15 bg-atelier-paper px-3 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs leading-5 text-muted-foreground">{resultIsStale?'請先重新分析':`本次帶入 ${selectedCount} 個欄位`}。帶入後仍可修改，不會直接建立市集。</p>
-        <Button type="button" onClick={handleApply} disabled={disabled||resultIsStale||selectedCount===0||Boolean(selectionPreview?.blockedIds.length)} leadingIcon={<Check className="h-4 w-4" aria-hidden="true"/>}>帶入已確認的資訊</Button>
+        <Button type="button" onClick={handleApply} disabled={disabled||resultIsStale||selectedCount===0||Boolean(selectionPreview?.blockedIds.length)} leadingIcon={<Check className="h-4 w-4" aria-hidden="true"/>}>{receiptReview?'只帶入基本資訊':'帶入已確認的資訊'}</Button>
       </div>:null}
     </section>
   );
