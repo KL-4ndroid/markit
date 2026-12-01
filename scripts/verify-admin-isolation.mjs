@@ -48,6 +48,10 @@ function verifyAdmin(dir) {
   assert.ok(keys.includes('/page'), 'Admin page missing');
   assert.ok(keys.some(key => privateRoute.test(key)), 'Admin probe missing');
   assert.ok(!keys.some(key => /^\/(markets|products|sales|subscription)(\/|$)/.test(key)), 'Product routes leaked into admin');
+  const middleware = join(dir, 'server', 'middleware-manifest.json');
+  assert.ok(existsSync(middleware), 'Admin middleware manifest missing');
+  const manifest = JSON.parse(readFileSync(middleware, 'utf8'));
+  assert.deepEqual(Object.keys(manifest.middleware ?? {}), [], 'Unexpected proxy/middleware in isolated admin fixture');
   const found = markerSet(join(dir, 'server'));
   for (const marker of markers) assert.ok(found.has(marker), 'Missing admin marker: ' + marker);
 }
@@ -63,12 +67,16 @@ function selfTest() {
     writeFileSync(join(web,'server','app-paths-manifest.json'),JSON.stringify({'/page':'app/page.js'}));
     writeFileSync(join(admin,'server','app-paths-manifest.json'),JSON.stringify({'/page':'app/page.js','/api/isolation-probe/route':'app/api/isolation-probe/route.js'}));
     writeFileSync(join(admin,'server','app','fixture.js'),markers.join(' '));
+    writeFileSync(join(admin,'server','middleware-manifest.json'),JSON.stringify({middleware:{}}));
     writeFileSync(join(mobile,'index.html'),'<main>product</main>');
     verifyWeb(web); verifyMobile(mobile); verifyAdmin(admin);
     writeFileSync(join(web,'static','bad.js'),markers[0]);
     assert.throws(()=>verifyWeb(web),/leaked/);
     writeFileSync(join(mobile,'bad.js'),markers[1]);
     assert.throws(()=>verifyMobile(mobile),/leaked/);
+    writeFileSync(join(admin,'server','middleware-manifest.json'),JSON.stringify({middleware:{'/':{}}}));
+    assert.throws(()=>verifyAdmin(admin),/Unexpected proxy/);
+    writeFileSync(join(admin,'server','middleware-manifest.json'),JSON.stringify({middleware:{}}));
     writeFileSync(join(admin,'server','app-paths-manifest.json'),JSON.stringify({'/page':'app/page.js','/api/isolation-probe/route':'probe','/markets/page':'bad'}));
     assert.throws(()=>verifyAdmin(admin),/Product routes leaked/);
   } finally { rmSync(temp,{recursive:true,force:true}); }

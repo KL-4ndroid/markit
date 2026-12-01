@@ -161,7 +161,8 @@ jobs:
           node scripts/verify-admin-isolation.mjs web
 
       - name: Build isolated admin fixture from existing lockfile
-        run: node node_modules/next/dist/bin/next build apps/admin
+        working-directory: apps/admin
+        run: node ../../node_modules/next/dist/bin/next build --webpack
 
       - name: Verify independent admin and retained Web artifacts
         run: |
