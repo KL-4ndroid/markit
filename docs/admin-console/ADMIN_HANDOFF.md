@@ -9,3 +9,6 @@ For each task record scope, SHA, environment, command/result, tested limitations
 
 ## 2026-12-01 A00-06 candidate
 The branch now includes a synthetic admin fixture and CI artifact checks. Use existing Node 24 lockfile, separate admin TS/project output; no new package or deployment. Read ADMIN_ISOLATION_SPIKE.md. Do not advance to V0.1 until the exact candidate's complete CI passes and remaining V0.0 gates are reviewed. Supabase Kk and Vercel access restored; live catalog and environment separation remain open. Earlier docs-only description above is historical.
+
+## Current handoff — A00-06 accepted
+Corrected SHA 738b5cb passed all three CI jobs in run 46642277776; Vercel root-app preview READY. A00-06 Verified (build only). Read ADMIN_V0_0_EXIT_REVIEW.md for remaining security, provider and governance gaps, and ADMIN_V0_1_IMPLEMENTATION_CONTRACT.md for the next batch. Do not interpret this docs update as V0.1 runtime or production release. Main still 8cfba522; PR #14 remains draft. No migration, production settings, or data access changes.

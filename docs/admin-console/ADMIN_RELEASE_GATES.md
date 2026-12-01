@@ -23,3 +23,6 @@ Proposed p95 read API 500ms, member search 800ms, aggregate 1.5s on defined test
 
 ## A00-06 candidate update
 Existing Web CI now also checks the scanner, builds the independent admin fixture and checks both outputs; Windows mobile verifies no fixture marker or route in export. Status Testing until exact commit CI evidence is recorded. Earlier docs-only status is historical. Live access restored but readback/review gates not complete. Native device execution is not part of this spike and remains independently gated.
+
+## 2026-12-01 authoritative gate update
+A00-06 build isolation verified for exact SHA 738b5cb via run 46642277776. DB catalog baseline verified; no migration ledger, preserve manual reviewed release process. Vercel production and preview metadata verified, actual resource isolation not yet proven. Threat engineering review and governance proposal recorded in ADMIN_V0_0_EXIT_REVIEW.md; unresolved critical Advisor findings require review and scoped isolation evidence before real-data admin. No auto-merge or production activation. V0.0 overall remains open. V0.1 planning contract is ready; implementation requiring real accounts/data, admin credentials, deployment, or schema is blocked until applicable gates are accepted. No policy bypass.

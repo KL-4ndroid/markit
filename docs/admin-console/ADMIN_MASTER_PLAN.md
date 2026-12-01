@@ -1,5 +1,5 @@
 # 拾光日子 STALLIGHT DAYS — Admin Console v1.1
-狀態：V0.0 規格候選；未授權正式環境啟用。基準 8cfba5226b51776f0e292df9d9e3f24571c33d44（2026-12-01）。
+狀態：V0.0 規格及建置隔離已部分驗收；整體 V0.0 尚未結案，未授權正式環境啟用。基準 8cfba5226b51776f0e292df9d9e3f24571c33d44（2026-12-01）。
 本目錄為營運後台規格入口，不能取代既有產品、同步、帳務與原生發布規格。若與 canonical source 不一致，先停止相關實作並更新 ADR／驗收，不修改既有使用者行為來配合後台。
 ## 目標及邊界
 獨立 Web 管理台，管理平台營運，不是攤主 Owner／manager／operator／viewer 的工作台。維持使用者 App 的現有根目錄、Next.js 16.4.6、Node 24、Dexie、Supabase、Capacitor、R2 與共用 domain contracts。候選 apps/admin 獨立部署及 Cookie；不將管理路由、套件、秘密、權限寫入行動端輸出、PWA cache 或使用者 bundle。先通過 build spike；不先搬動根目錄或重構 monorepo。
@@ -36,3 +36,6 @@ V0.0 基準、安全模型、部署與 DB readback、build isolation spike；V0.
 V0.0 未全通過不進入帶正式資料的開發。可進行無秘密、無遠端 DB 的 isolated spike，但不能聲稱正式可部署。
 ## 運作制度
 以 main 明確 SHA 為基準，獨立 PR；不自動合併或 promote。任務分開記錄 implemented、verified、released，證據必須綁 commit、環境、測試結果。以 [tracker](ADMIN_TASK_TRACKER.md)、[security](ADMIN_SECURITY_MODEL.md)、[gates](ADMIN_RELEASE_GATES.md)、[baseline](ADMIN_BASELINE_AUDIT.md)、[handoff](ADMIN_HANDOFF.md) 為準。
+
+## 2026-12-01 驗收索引
+A00-06 已通過 corrected SHA 738b5cb 的完整 CI。以 [V0.0 exit review](ADMIN_V0_0_EXIT_REVIEW.md) 為現行未結案條件，[V0.1 implementation contract](ADMIN_V0_1_IMPLEMENTATION_CONTRACT.md) 為後續候選工作規格。不得把建置證據視為正式權限或真實資料驗收。

@@ -4,12 +4,12 @@ Status vocabulary: Pending, In Progress, Implemented, Testing, Verified, Blocked
 |---|---|---|---|
 | A00-01 | Verified | explicit main SHA and CI jobs; see baseline | source only |
 | A00-02 | Verified | product, pricing, billing, role, sync, deletion and observability source crosswalk | source only |
-| A00-03 | In Progress | production Supabase catalog and migration readback (connection restored, full audit pending) | DB-LIVE |
-| A00-04 | In Progress | Vercel target/revision/env separation (connection restored, full audit pending) | DEPLOY-LIVE |
-| A00-05 | Implemented | security model, roadmap, test gates and handoff docs | review |
-| A00-06 | Testing | isolated admin build spike; root Web and mobile outputs unaffected | BUILD-SPIKE |
-| A00-07 | Pending | governance review default master, main protection and required CI | owner approval |
-| A00-08 | Pending | review threat model, scope data access and confirm baseline evidence | V0.0 exit |
+| A00-03 | Verified | bounded production catalog/ACL/RLS and absent migration ledger readback; legacy advisor findings tracked in ADMIN_V0_0_EXIT_REVIEW.md | catalog baseline only; real-data gate remains |
+| A00-04 | In Progress | production and preview targets/SHAs/READY verified; metadata inspection partial, actual separate resources and dedicated admin deploy not proven | DEPLOY-LIVE |
+| A00-05 | Verified | security model, roadmap, test gates and handoff docs | review |
+| A00-06 | Verified | corrected SHA 738b5cb, run 46642277776 all three jobs and artifact checks passed | build-level only |
+| A00-07 | In Progress | governance inventory and proposed settings documented; master default, main unprotected, rulesets empty; no settings change | owner approval / apply and readback |
+| A00-08 | In Progress | engineering threat review + data boundaries and negative test cases documented; security acceptance not run | V0.0 exit |
 | A01-01 | Pending | independent Web shell, build and deploy config | A00-06 |
 | A01-02 | Pending | admin principal store, invite/bootstrap, MFA, session revoke | A00-03, threat review |
 | A01-03 | Pending | server RBAC, CSRF, rate limit, sanitized errors | A01-02 |
@@ -36,4 +36,4 @@ Status vocabulary: Pending, In Progress, Implemented, Testing, Verified, Blocked
 | A09-01 | Pending | attribution, campaign drafts and referral controls | A05, PRICE |
 | A09-02 | Pending | regression, security, staged rollback and incident drill | release gates |
 | A10-01 | Pending | release each approved module independently | release gates |
-Next isolated action: verify A00-06 CI evidence for the exact new commit. DB-LIVE and DEPLOY-LIVE access restored, but their audit gates remain open before real-data work. A00-07 no settings mutations in this batch.
+Next: resolve V0.0 exit conditions in ADMIN_V0_0_EXIT_REVIEW.md. A00-06 is verified on exact corrected SHA; new docs commit does not change runtime. Do not start live V0.1 or claim formal exit. A01 implementation sequence is prepared; synthetic-only work may be separately approved under the master plan. No settings mutations in this batch.
