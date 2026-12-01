@@ -1,4 +1,4 @@
-// Non-runtime reference model. No route imports this module; no provider or DB.
+// Read boundary shared by tests and disabled server wiring. No provider or DB.
 import { evaluateReadPolicy } from './read-policy.mjs';
 
 const PATH = '/api/admin/v1/overview';

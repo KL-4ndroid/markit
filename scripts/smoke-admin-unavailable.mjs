@@ -3,7 +3,9 @@ import { spawn } from 'node:child_process';
 import { createServer } from 'node:net';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
-import { join } from 'node:path';
+import { join, resolve, relative, isAbsolute } from 'node:path';
+import { cpSync, existsSync, mkdtempSync, readdirSync, realpathSync, rmSync, mkdirSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const portProbe = createServer();
 portProbe.listen(0, '127.0.0.1');
@@ -12,7 +14,35 @@ const port = portProbe.address().port;
 await new Promise((resolve, reject) => portProbe.close(e => e ? reject(e) : resolve()));
 // Explicit minimal environment: do not inherit deployment credentials.
 const env = { NODE_ENV:'production', NEXT_TELEMETRY_DISABLED:'1', PATH:process.env.PATH ?? '', HOME:process.env.HOME ?? '', SystemRoot:process.env.SystemRoot ?? '' };
-const child = spawn(process.execPath,[join(root,'node_modules/next/dist/bin/next'),'start','--hostname','127.0.0.1','--port',String(port)],{cwd:join(root,'apps/admin'),env,stdio:'ignore'});
+const packaged = mkdtempSync(join(tmpdir(),'stallight-admin-standalone-'));
+let child;
+function verifyPackage(dir) {
+  for (const entry of readdirSync(dir,{withFileTypes:true})) {
+    const path=join(dir,entry.name);
+    if(entry.isSymbolicLink()) {
+      const target=relative(packaged,realpathSync(path));
+      assert.ok(!isAbsolute(target) && target !== '..' && !target.startsWith('../'), 'External package symlink');
+    } else if(entry.isDirectory()) {
+      assert.ok(entry.name !== '.git','Repository metadata in package');
+      verifyPackage(path);
+    } else {
+      assert.ok(!/^\.env(?:\.|$)/.test(entry.name),'Environment file in package');
+      assert.ok(!['fixture-schema.sql','fixture-test.sql','concurrent-rehearsal.py','read-policy.test.mjs','read-boundary.test.mjs'].includes(entry.name),'Fixture source in package');
+    }
+  }
+}
+try {
+  cpSync(join(root,'apps/admin/.next/standalone'),packaged,{recursive:true,verbatimSymlinks:true});
+  const appDir=join(packaged,'apps/admin');
+  assert.ok(existsSync(join(appDir,'server.js')),'Expected app-local standalone entry point');
+  mkdirSync(join(appDir,'.next/static'),{recursive:true});
+  cpSync(join(root,'apps/admin/.next/static'),join(appDir,'.next/static'),{recursive:true});
+  verifyPackage(packaged);
+  child=spawn(process.execPath,[join(appDir,'server.js')],{cwd:appDir,env:{...env,HOSTNAME:'127.0.0.1',PORT:String(port),NODE_PATH:''},stdio:'ignore'});
+} catch(error) {
+  rmSync(packaged,{recursive:true,force:true});
+  throw error;
+}
 const origin = 'http://127.0.0.1:'+port;
 let stopped = false;
 child.once('exit',()=>{stopped=true});
@@ -42,7 +72,20 @@ try {
   assert.equal(probe.status,200);
   assert.deepEqual(await probe.json(),{status:'fixture_only',marker:'STALLIGHT_ADMIN_ISOLATION_A00_06_SERVER'});
   assert.equal((await get('/api/admin/v1/members')).status,404);
-  console.log('PASS production admin unavailable page, preview denial, synthetic probe and absent private API');
+  for(const headers of [{},{cookie:'fixture_role=super_admin','x-admin-role':'super_admin',authorization:'Bearer synthetic-invalid'}]){
+    const response=await get('/api/admin/v1/overview',headers);
+    assert.equal(response.status,503,'Overview must be unavailable until reviewed adapters are wired');
+    assert.match(response.headers.get('cache-control')??'',/no-store/);
+    assert.deepEqual(await response.json(),{error:'unavailable'});
+  }
+  const rejected=await fetch(origin+'/api/admin/v1/overview',{method:'POST',signal:AbortSignal.timeout(3000)});
+  assert.equal(rejected.status,405);
+  const html=await (await get('/')).text();
+  const css=html.match(/href="([^"]+\.css(?:\?[^"]*)?)"/)?.[1];
+  assert.ok(css && css.startsWith('/_next/static/'),'Expected local stylesheet');
+  assert.equal((await get(css)).status,200);
+  console.log('PASS isolated standalone runtime, CSS, unavailable overview, preview denial, synthetic probe and absent member API');
 } finally {
-  if(!stopped){ const exited=once(child,'exit');child.kill();await exited; }
+  try { if(!stopped){ const exited=once(child,'exit');child.kill();await exited; } }
+  finally { rmSync(packaged,{recursive:true,force:true}); }
 }

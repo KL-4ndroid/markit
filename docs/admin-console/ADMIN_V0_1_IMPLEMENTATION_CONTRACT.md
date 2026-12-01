@@ -22,3 +22,6 @@ A01-04 and identity-storage constraints now have an actual PostgreSQL test candi
 
 ## Request boundary and parallel SQL candidate
 Serial PostgreSQL evidence accepted for f055e2a only. New candidate adds concurrent transaction tests and a dependency-injected, unmounted overview read handler; see ADMIN_A01_REQUEST_BOUNDARY.md. All mutations remain absent; no runtime authentication or actual rate limit/audit adapters implemented. A00 live gates remain open.
+
+## Integration candidate
+Unified candidate descends all four prior batches. Actual Next route /api/admin/v1/overview invokes the read boundary through server-only disabled wiring; all calls return unavailable until reviewed provider, quota, data and audit adapters exist. No env/header bypass. Standalone packaging and runtime smoke outside repository with no deployment credentials are required. No public login, real accounts, cloud resources or release authorization. See ADMIN_V0_1_INTEGRATION.md.

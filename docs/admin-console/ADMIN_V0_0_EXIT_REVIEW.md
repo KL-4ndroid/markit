@@ -26,3 +26,6 @@ Authenticated Supabase inventory returned 2 visible projects, only one matching 
 
 ## Synthetic database test environment candidate
 A no-network disposable PostgreSQL CI job is now defined to test local storage semantics. Not a Supabase staging clone, not provider compatibility evidence, no cloud resources or deployment. A00-04/07/08 remain open. See ADMIN_A01_STORAGE_REHEARSAL.md.
+
+## Packaging candidate
+Integrated candidate adds standalone packaging and runtime smoke outside repository. It may establish portable build/runtime packaging, not actual provider project or cloud resource separation. No dedicated cloud project provisioned because cost/protection and environment approval not established; no production settings touched. A00-04/07/08 remain open.

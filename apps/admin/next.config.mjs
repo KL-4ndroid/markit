@@ -4,6 +4,7 @@ import { fileURLToPath } from 'node:url';
 /** @type {import('next').NextConfig} */
 const config = {
   // Dependency tracing may use the repository lockfile, but route discovery must stay in this app.
+  output: 'standalone',
   outputFileTracingRoot: fileURLToPath(new URL('../..', import.meta.url)),
   typescript: { tsconfigPath: 'tsconfig.json' },
   poweredByHeader: false,

@@ -172,7 +172,7 @@ jobs:
           node scripts/verify-admin-isolation.mjs admin
           node scripts/verify-admin-isolation.mjs web
 
-      - name: Smoke isolated admin production unavailable state
+      - name: Smoke standalone admin runtime outside repository
         run: node scripts/smoke-admin-unavailable.mjs
 
       - name: Verify tests and build did not modify tracked files

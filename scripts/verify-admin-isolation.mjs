@@ -9,6 +9,7 @@ const markers = ['STALLIGHT_ADMIN_ISOLATION_A00_06_PAGE', 'STALLIGHT_ADMIN_ISOLA
 const previewMarker = 'STALLIGHT_ADMIN_DESIGN_PREVIEW_A01_01';
 const textTypes = new Set(['.js', '.mjs', '.cjs', '.json', '.txt', '.html', '.css', '.map', '.rsc', '.body', '.meta']);
 const privateRoute = /(?:^|\/)api\/isolation-probe(?:\/|$)/;
+const adminRoute = /(?:^|\/)api\/admin\/v1(?:\/|$)/;
 const previewRoute = /(?:^|\/)design-preview(?:\/|$)/;
 function walk(dir) {
   assert.ok(existsSync(dir), 'Missing required artifact: ' + dir);
@@ -35,7 +36,7 @@ function rejectMarkers(dir) {
 }
 function verifyWeb(dir) {
   assert.ok(Object.keys(readManifest(dir)).includes('/page'), 'Root app page missing');
-  assert.ok(!Object.keys(readManifest(dir)).some(key => privateRoute.test(key) || previewRoute.test(key)), 'Admin route leaked into root Web');
+  assert.ok(!Object.keys(readManifest(dir)).some(key => privateRoute.test(key) || previewRoute.test(key) || adminRoute.test(key)), 'Admin route leaked into root Web');
   rejectMarkers(join(dir, 'server', 'app'));
   if (existsSync(join(dir, 'server', 'chunks'))) rejectMarkers(join(dir, 'server', 'chunks'));
   rejectMarkers(join(dir, 'static'));
@@ -43,6 +44,7 @@ function verifyWeb(dir) {
 function verifyMobile(dir) {
   assert.ok(existsSync(join(dir, 'index.html')), 'Missing mobile index');
   assert.ok(!existsSync(join(dir, 'api', 'isolation-probe')), 'Admin route leaked into mobile');
+  assert.ok(!existsSync(join(dir, 'api', 'admin')), 'Admin API leaked into mobile');
   assert.ok(!existsSync(join(dir, 'design-preview')), 'Admin preview route leaked into mobile');
   rejectMarkers(dir);
 }
@@ -50,6 +52,8 @@ function verifyAdmin(dir) {
   const keys = Object.keys(readManifest(dir));
   assert.ok(keys.includes('/page'), 'Admin page missing');
   assert.ok(keys.some(key => privateRoute.test(key)), 'Admin probe missing');
+  assert.ok(keys.includes('/api/admin/v1/overview/route'), 'Disabled overview route missing');
+  assert.ok(!keys.some(key => adminRoute.test(key) && key !== '/api/admin/v1/overview/route'), 'Unexpected admin API');
   assert.ok(!keys.some(key => /^\/(markets|products|sales|subscription)(\/|$)/.test(key)), 'Product routes leaked into admin');
   const middleware = join(dir, 'server', 'middleware-manifest.json');
   assert.ok(existsSync(middleware), 'Admin middleware manifest missing');
@@ -68,7 +72,7 @@ function selfTest() {
     }
     mkdirSync(mobile);
     writeFileSync(join(web,'server','app-paths-manifest.json'),JSON.stringify({'/page':'app/page.js'}));
-    writeFileSync(join(admin,'server','app-paths-manifest.json'),JSON.stringify({'/page':'app/page.js','/api/isolation-probe/route':'app/api/isolation-probe/route.js'}));
+    writeFileSync(join(admin,'server','app-paths-manifest.json'),JSON.stringify({'/page':'app/page.js','/api/isolation-probe/route':'app/api/isolation-probe/route.js','/api/admin/v1/overview/route':'app/api/admin/v1/overview/route.js'}));
     writeFileSync(join(admin,'server','app','fixture.js'),markers.join(' '));
     writeFileSync(join(admin,'server','middleware-manifest.json'),JSON.stringify({middleware:{}}));
     writeFileSync(join(mobile,'index.html'),'<main>product</main>');
@@ -80,7 +84,7 @@ function selfTest() {
     writeFileSync(join(admin,'server','middleware-manifest.json'),JSON.stringify({middleware:{'/':{}}}));
     assert.throws(()=>verifyAdmin(admin),/Unexpected proxy/);
     writeFileSync(join(admin,'server','middleware-manifest.json'),JSON.stringify({middleware:{}}));
-    writeFileSync(join(admin,'server','app-paths-manifest.json'),JSON.stringify({'/page':'app/page.js','/api/isolation-probe/route':'probe','/markets/page':'bad'}));
+    writeFileSync(join(admin,'server','app-paths-manifest.json'),JSON.stringify({'/page':'app/page.js','/api/isolation-probe/route':'probe','/api/admin/v1/overview/route':'overview','/markets/page':'bad'}));
     assert.throws(()=>verifyAdmin(admin),/Product routes leaked/);
   } finally { rmSync(temp,{recursive:true,force:true}); }
 }

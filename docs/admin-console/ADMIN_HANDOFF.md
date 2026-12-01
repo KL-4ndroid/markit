@@ -24,3 +24,6 @@ Stacked candidate codex/admin-storage-rehearsal; see ADMIN_A01_STORAGE_REHEARSAL
 
 ## Request boundary candidate
 Prior PostgreSQL serial rehearsal passed run 46647205962. New stacked candidate adds 3 actual lock-contention tests and unmounted read API reference; see ADMIN_A01_REQUEST_BOUNDARY.md. Await exact candidate CI. No production credentials, endpoint, database, or setting changes. A00-04/07/08 remain open.
+
+## Unified integration candidate
+codex/admin-v0-1-integration descends PR #14–17, direct draft against main. Prior parallel SQL passed run 46648030029. See ADMIN_V0_1_INTEGRATION.md. Verify exact combined CI and standalone runtime, then retire stacked drafts only after review; no main merge. Real-data and provider gates remain open.

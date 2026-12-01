@@ -12,8 +12,8 @@ Status vocabulary: Pending, In Progress, Implemented, Testing, Verified, Blocked
 | A00-08 | In Progress | engineering threat review + data boundaries and negative test cases documented; security acceptance not run | V0.0 exit |
 | A01-01 | Verified | synthetic shell build + HTTP denial smoke passed c4f058b run 46645704082; visual browser and dedicated deployment pending | build/HTTP only |
 | A01-02 | In Progress | synthetic identity/session policy model; real principal store, invite, MFA and revocation not implemented | A00-03, environment, threat review |
-| A01-03 | In Progress | policy matrix verified at 64814e4; unmounted request boundary + DTO, quota/audit adapter contracts testing; no real runtime API | A01-02 |
-| A01-04 | Testing | serial SQL verified at f055e2a run 46647205962; concurrent DB and read-audit contract testing; no runtime audit | local CI only |
+| A01-03 | In Progress | verified policy model; mounted overview route wired to disabled server-only ports, standalone smoke pending | A01-02 |
+| A01-04 | In Progress | serial and concurrent SQL verified at 984c8bb run 46648030029; actual audit adapter not wired | local CI only |
 | A02-01 | Pending | minimal member / owner read model and data masking | A01 |
 | A02-02 | Pending | truthful overview, pagination, freshness, read-only API | A02-01 |
 | ADMIN-PRICE-01 | Pending | new-customer version and schedule, no old renewal changes | A01 |
@@ -45,3 +45,5 @@ Candidate branch codex/admin-policy-foundation is stacked on c4f058b so the A01-
 Storage rehearsal candidate on codex/admin-storage-rehearsal; independent CI with no remote DB or provider secrets. Await exact run result. A01-02 and 03 remain in progress; live gates unchanged.
 
 Stacked request boundary candidate: codex/admin-request-boundary. Keep PR #16 independent until full inherited CI completes. No real data or deployment gate waived.
+
+Integration candidate codex/admin-v0-1-integration descends PR #14–17; unified draft against main, no merges. Standalone packaging and mounted fail-closed overview route testing. A00-04 cloud resources, A00-07 governance and A00-08 runtime review remain open; no live provider integration.
