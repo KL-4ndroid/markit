@@ -58,8 +58,8 @@ const report=cases.map(f=>{
     const preview=buildRegistrationPreview(selection,ledger,event);
     if(f.expected.previewTotal)eq('previewTotal',preview.totalStatus,f.expected.previewTotal);
     for(const item of f.expected.previewOnly??[]){
-      eq('previewOnly:'+item,preview.rows.some(row=>row.item===item&&row.disposition.includes('尚無完整匯入欄位')),true);
-      eq('previewFeeOnly:'+item,preview.fees.filter(fee=>fee.item===item).every(fee=>fee.disposition==='待確認／不自動帶入'),true);
+      eq('previewOnly:'+item,preview.rows.some(row=>row.item===item&&row.dispositionCode==='no_field'),true);
+      eq('previewFeeOnly:'+item,preview.fees.filter(fee=>fee.item===item).every(fee=>fee.dispositionCode==='no_field'&&fee.field===undefined),true);
     }
   }
   return {id:f.id,kind:f.kind,failures,unsafe};

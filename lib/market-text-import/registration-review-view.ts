@@ -32,6 +32,8 @@ export const IMPORT_FIELD_LABELS: Record<MarketFormField | 'warning_only',string
 const itemLabels:Record<string,string>={table:'桌子',chair:'椅子',umbrella:'陽傘',tablecloth:'桌布',tent:'帳篷',power:'用電',lighting:'照明',stall_type:'攤型',other:'其他加購',booth:'攤位費',deposit:'保證金'};
 const stateLabels:Record<string,string>={selected:'已選',not_selected:'未選',self_provided:'需自備',included_free:'免費提供',unknown:'待確認'};
 const statusLabels:Record<string,string>={confirmed:'已確認錄取',submitted:'已提交報名（不等於錄取）',pending:'錄取尚未確認',unknown:'錄取狀態未確認'};
+type ReviewDisposition = 'selectable'|'preserve'|'manual'|'no_field';
+const dispositionLabels: Record<ReviewDisposition,string>={selectable:'可在下方勾選帶入',preserve:'保留原設定',manual:'請確認後手動填寫',no_field:'目前沒有對應的填寫欄位'};
 const allowedStalls=new Set(['大攤','小攤','半攤','全攤','傘攤','一般傘攤','帳篷攤','餐車攤','一般攤']);
 
 // Read-only presentation. Never expose arbitrary answer text, raw evidence,
@@ -47,24 +49,28 @@ export function buildRegistrationPreview(selection:RegistrationSelectionReview,l
     const state=conflict?'選項衝突':stateLabels[answer.state]??'待確認';
     const fields=item==='table'?['tableRental','tableFree']:item==='chair'?['chairRental','chairFree']:item==='umbrella'?['umbrellaRental','umbrellaFree']:[];
     const canApply=supported.has(item)&&candidates.some(c=>fields.includes(c.field));
+    const dispositionCode:ReviewDisposition=canApply?'selectable':answer.state==='not_selected'&&!conflict?'preserve':supported.has(item)?'manual':'no_field';
     return {item,label,state,answer:item==='stall_type'&&!conflict&&answer.answer&&allowedStalls.has(answer.answer)?answer.answer:undefined,
-      disposition:canApply?'可在下方勾選帶入':answer.state==='not_selected'&&!conflict?'保留原設定':supported.has(item)?'請確認後手動填寫':'目前沒有對應的填寫欄位'};
+      dispositionCode,disposition:dispositionLabels[dispositionCode]};
   });
-  const fees=ledger.fees.map(f=>({
+  const fees=ledger.fees.map(f=>{
+    const dispositionCode:ReviewDisposition=!f.field?'no_field':candidates.some(c=>c.field===f.field&&c.reasonCode==='selected_registration_fee')?'selectable':'manual';
+    return {
     field:f.field,
     unitPrice:f.calculation?.unitPrice,
     unit:f.calculation?.unit,
     item:f.item,label:f.field?IMPORT_FIELD_LABELS[f.field]:itemLabels[f.item]??'其他費用',
     total:f.calculation?.total,quantity:f.calculation&&(f.calculation.unit==='per_item'||f.calculation.unit==='per_item_day')?f.calculation.quantity:undefined,
     days:f.calculation&&(f.calculation.unit==='per_day'||f.calculation.unit==='per_item_day')?f.calculation.days:undefined,
-    disposition:!f.field?'目前沒有對應的填寫欄位':candidates.some(c=>c.field===f.field&&c.reasonCode==='selected_registration_fee')?'可在下方勾選帶入':'請確認後手動填寫',
-  }));
+    dispositionCode,disposition:dispositionLabels[dispositionCode],
+    };
+  });
   const calculatedTotal=ledger.calculatedTotal;
   const difference=calculatedTotal!==undefined&&ledger.declaredTotal!==undefined?Math.abs(calculatedTotal-ledger.declaredTotal):undefined;
   const mismatch=ledger.totalStatus==='review'&&difference!==undefined&&difference>0;
   const heading=ledger.totalStatus==='matched'?'費用加總相符':mismatch?'費用金額不一致':ledger.totalStatus==='absent'?'原文未提供應繳總額':'費用尚無法核對';
   const explanation=ledger.totalStatus==='matched'?'明細與原文應繳金額相符。下方可勾選能帶入的欄位，其他費用仍需自行確認。':mismatch?'系統已辨識費用明細，但加總與原文應繳金額不同。為避免記錄錯誤，本次不帶入費用欄位。':ledger.totalStatus==='absent'?'原文缺少應繳總額，無法確認所有費用是否正確。本次不帶入這些費用。':'部分金額、數量、場次或報名選項無法確認，暫時不能可靠地核對費用。本次不帶入這些費用。';
-  const pendingFields=fees.flatMap(f=>f.field&&f.disposition!=='可在下方勾選帶入'?[f.field]:[]);
+  const pendingFields=fees.flatMap(f=>f.field&&f.dispositionCode!=='selectable'?[f.field]:[]);
   return {status:statusLabels[selection.status],rows,fees,hasLedger:ledger.hasLedger,totalStatus:ledger.totalStatus,declaredTotal:ledger.declaredTotal,calculatedTotal,difference,mismatch,heading,explanation,pendingFields,missingMarks:selection.missingMarks};
 }
 

@@ -7,3 +7,6 @@
 - 套用後，當次新增表單內顯示已帶入欄位數及待確認費用/設備，逐項確認。提醒只存 React state，不寫入草稿持久層、事件、DB 或同步。原有原文 30 分鐘本機草稿政策不變。
 - 不改 parser、merge、財務公式、權限、同步、訂閱、資料庫、feature flags；無新增平台 API，Web/iOS/Android 共用視圖模型。PR #9 維持暫停。
 - 新增測試：截圖案例 2500/2600/100、未知列/缺總額/日期衝突/重複不顯示不可靠總和、欄位去重、草稿提醒與 RWD 結構。CI、Preview、實際桌機/360/390px 手機驗收待完成；不宣稱實際畫面已驗收。
+
+## 合併前回歸修正
+- CI 46550763181：ESLint、Mobile、Hex 及 Vercel Preview 通過；Phase 5B 40 案中 36 案通過，4 案因仍比對舊文案而失敗，unsafeCases=0。新增穩定 dispositionCode（selectable / preserve / manual / no_field），舊 40 案改驗證 no_field 且費用沒有對應欄位；保留全部既有 parser、patch、禁止套用及其他斷言。新版文案仍有獨立測試，待新完整 CI/Preview。使用者已要求合併 main。
