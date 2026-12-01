@@ -37,6 +37,9 @@ const STATUS_LABELS: Record<FieldCandidate<unknown>['status'], string> = {
 };
 
 const WARNING_LABELS: Record<string, string> = {
+  registration_submitted_not_admitted: '這是報名回覆，尚未確認錄取；日期為報名場次，費用請以錄取通知為準。',
+  registration_marks_missing: '原文的選擇可能沒有保留勾選記號，請核對原表單。',
+  registration_zone_unconfirmed: '已找到活動共同場地，但攤位區域未確認，請核對原表單。',
   event_selection_required: '原文包含多個活動，請先選擇一場。',
   choice_required: '有欄位需要你選擇正確方案。',
   core_conflict: '重要資訊互相衝突，請依原文確認。',
@@ -67,7 +70,7 @@ const formatValue = (value: unknown): string => {
   const record = value as Record<string, unknown>;
   if (typeof record.amount === 'number') {
     const unit = record.unit === 'per_day' ? '／日' : record.unit === 'per_item' ? '／件' : '';
-    return `${record.amount.toLocaleString('zh-TW')} ${record.currency === 'TWD' ? '元' : '（幣別未確認）'}${unit}`;
+    return `${record.amount.toLocaleString('zh-TW')} ${record.currency === 'TWD' ? '元' : '（幣別未確認）'}${unit}${typeof record.detail==='string'?' · '+record.detail:''}`;
   }
   if (record.kind === 'selected_dates' && Array.isArray(record.dates)) return record.dates.join('、');
   if (record.kind === 'single') return String(record.start ?? record.end ?? '');
@@ -502,6 +505,7 @@ export function MarketTextImportPanel({
             </p>
           ) : null}
 
+          {!resultIsStale&&warnings.some(w=>w.code==='registration_submitted_not_admitted')?<div className="rounded-xl border border-status-warning-border bg-status-warning-bg p-3 text-sm leading-6 text-status-warning-text" role="status"><strong>這是報名回覆，尚未確認錄取</strong><p>已勾選的報名日期可帶入；費用為公開價目，請以錄取通知為準。{warnings.some(w=>w.code==='registration_zone_unconfirmed')?' 攤位區域尚未確認。':''}{warnings.some(w=>w.code==='registration_marks_missing')?' 請核對原表單的勾選及設備數量。':''}</p></div>:null}
           {groups?.basic.length ? (
             <section className="space-y-2" aria-label="市集基本資訊">
               <h4 className="pt-2 text-sm font-semibold text-foreground">可帶入的市集基本資訊</h4>

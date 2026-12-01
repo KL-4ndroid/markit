@@ -126,7 +126,10 @@ export interface ParseWarning {
     | 'currency_unknown'
     | 'fee_date_mapping_unknown'
     | 'private_content_detected'
-    | 'unsupported_field';
+    | 'unsupported_field'
+    | 'registration_submitted_not_admitted'
+    | 'registration_marks_missing'
+    | 'registration_zone_unconfirmed';
   severity: 'info' | 'warning' | 'blocking';
   field?: MarketFormField;
   evidenceIds: string[];
