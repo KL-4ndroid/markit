@@ -28,3 +28,6 @@ Unified candidate descends all four prior batches. Actual Next route /api/admin/
 
 ## Existing-account identity decision
 Owner chose existing Supabase Auth account rather than duplicate password or identity. Bind initial platform enrollment to existing immutable Auth UUID, stored in approved server-side configuration/private principal store; never hardcode the real identifier/email in source. Password delegated to Supabase Auth; separate admin-specific enrollment, TOTP MFA, live provider session checks and separate admin session binding. Provider identity is not a role grant; product tokens alone never authorize admin. New server-only SDK factory and contract candidate are not instantiated by any route. Login, pending-session storage, MFA enrollment/challenge, revocation and deployment still gated.
+
+## MFA and pending-login candidate
+Existing-account provider identity contract CI passed. Add provider MFA orchestration, short-lived encrypted pending handoff with atomic take storage port, no credential leakage in intermediate responses. Provider enrollment verification may sign out other shared-account sessions: present explicit warning and obtain confirmation before enrollment. Final verified proof remains internal; no admin session or role automatically granted. No public login route, production identity changes or provider configuration.

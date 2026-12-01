@@ -56,6 +56,14 @@ export function createProviderIdentity({ origin, enrolledEmail, enrolledUserId, 
           identity, pendingProviderSession:{accessToken:session.access_token,refreshToken:session.refresh_token}};
       } catch { return deny(); }
     },
+    // Internal pending-login recheck; still not an admin authorization.
+    async verifyPendingSession(accessToken, expectedProviderSessionId) {
+      if (!configured || !uuid(expectedProviderSessionId)) return null;
+      try {
+        const identity = await verify(createAuth(), accessToken);
+        return identity?.providerSessionId === expectedProviderSessionId ? identity : null;
+      } catch { return null; }
+    },
     // A provider AAL2 session is necessary, but NOT sufficient for admin access.
     // Caller must additionally bind it to a fresh, separate admin session and
     // current authoritative principal/grants. No product-token exchange route.

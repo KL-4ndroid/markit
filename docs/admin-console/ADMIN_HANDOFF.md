@@ -30,3 +30,6 @@ codex/admin-v0-1-integration descends PR #14–17, direct draft against main. Pr
 
 ## Existing identity candidate
 Unified SHA 08a1a85 full Web/mobile/standalone CI 46648886136 and SQL 46648886236 passed. Owner's designated existing identity confirmed in correct production Auth via bounded metadata lookup; no verified TOTP factor. Do not put real email/UUID in public source. Provider SDK adapter and contract tests now added; still no credential storage, actual login route, live-session adapter or role activation. Next: verify exact CI; isolated MFA/pending-session and principal-store integration, governance and cloud separation. No production writes.
+
+## MFA handoff candidate
+Identity baseline ec5af9d green. Continue PR #18; MFA SDK adapter, AES-GCM pending credential vault and one-time transition flow added. Read ADMIN_A01_MFA_HANDOFF.md. No persistent store implementation, browser route, admin session issue or production factor enrollment. First MFA enrollment may sign out other sessions; user must see explicit warning/confirm. Verify exact CI, then implement atomic durable store + secure HTTP/session integration in isolated staging. A00-04/07/08 open.

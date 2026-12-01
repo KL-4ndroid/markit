@@ -27,7 +27,7 @@ function verifyPackage(dir) {
       verifyPackage(path);
     } else {
       assert.ok(!/^\.env(?:\.|$)/.test(entry.name),'Environment file in package');
-      assert.ok(!['fixture-schema.sql','fixture-test.sql','concurrent-rehearsal.py','read-policy.test.mjs','read-boundary.test.mjs'].includes(entry.name),'Fixture source in package');
+      assert.ok(!['fixture-schema.sql','fixture-test.sql','concurrent-rehearsal.py','read-policy.test.mjs','read-boundary.test.mjs','provider-identity.test.mjs','login-mfa.test.mjs'].includes(entry.name),'Fixture source in package');
     }
   }
 }
