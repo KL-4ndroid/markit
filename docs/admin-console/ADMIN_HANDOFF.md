@@ -33,3 +33,6 @@ Unified SHA 08a1a85 full Web/mobile/standalone CI 46648886136 and SQL 4664888623
 
 ## MFA handoff candidate
 Identity baseline ec5af9d green. Continue PR #18; MFA SDK adapter, AES-GCM pending credential vault and one-time transition flow added. Read ADMIN_A01_MFA_HANDOFF.md. No persistent store implementation, browser route, admin session issue or production factor enrollment. First MFA enrollment may sign out other sessions; user must see explicit warning/confirm. Verify exact CI, then implement atomic durable store + secure HTTP/session integration in isolated staging. A00-04/07/08 open.
+
+## Persistent session candidate
+MFA baseline 69794e8 green. PR #18 adds disposable PostgreSQL pending/session storage adapter and actual database integration tests. Verify new CI before acceptance; see ADMIN_A01_SESSION_STORAGE.md. Actual provider-session checks, persistent RBAC grants, auth HTTP/cookie/CSRF, rate limits and real audit still pending. No production SQL or identity changes.

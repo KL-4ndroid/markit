@@ -31,3 +31,6 @@ Owner chose existing Supabase Auth account rather than duplicate password or ide
 
 ## MFA and pending-login candidate
 Existing-account provider identity contract CI passed. Add provider MFA orchestration, short-lived encrypted pending handoff with atomic take storage port, no credential leakage in intermediate responses. Provider enrollment verification may sign out other shared-account sessions: present explicit warning and obtain confirmation before enrollment. Final verified proof remains internal; no admin session or role automatically granted. No public login route, production identity changes or provider configuration.
+
+## Persistent session candidate
+MFA handoff accepted at 69794e8. Actual PostgreSQL adapter integration candidate uses two separate fixture roles, atomic pending delete-returning, expiry cleanup, hashed opaque admin session handles, active principal gate, idle/absolute expiry and revocation. Session maximum capped by verified provider token expiry, no refresh yet. Local touch is not a provider or RBAC authorization; no mounting. See ADMIN_A01_SESSION_STORAGE.md.

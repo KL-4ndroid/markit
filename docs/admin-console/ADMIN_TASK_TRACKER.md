@@ -11,8 +11,8 @@ Status vocabulary: Pending, In Progress, Implemented, Testing, Verified, Blocked
 | A00-07 | In Progress | governance inventory and proposed settings documented; master default, main unprotected, rulesets empty; no settings change | owner approval / apply and readback |
 | A00-08 | In Progress | engineering threat review + data boundaries and negative test cases documented; security acceptance not run | V0.0 exit |
 | A01-01 | Verified | synthetic shell build + HTTP denial smoke passed c4f058b run 46645704082; visual browser and dedicated deployment pending | build/HTTP only |
-| A01-02 | In Progress | existing-account identity CI passed ec5af9d; SDK MFA adapter and encrypted pending-login orchestration candidate; persistent atomic store, admin session and live-session port not wired | A00-03, environment, threat review |
-| A01-03 | In Progress | verified policy model; mounted overview route wired to disabled server-only ports, standalone smoke pending | A01-02 |
+| A01-02 | In Progress | existing-account and MFA CI passed 69794e8; disposable PostgreSQL pending/session storage adapter integration testing; real provider session and grants not wired | A00-03, environment, threat review |
+| A01-03 | In Progress | verified policy model; mounted overview route wired to disabled server-only ports, standalone smoke passed 08a1a85 | A01-02 |
 | A01-04 | In Progress | serial and concurrent SQL verified at 984c8bb run 46648030029; actual audit adapter not wired | local CI only |
 | A02-01 | Pending | minimal member / owner read model and data masking | A01 |
 | A02-02 | Pending | truthful overview, pagination, freshness, read-only API | A02-01 |
@@ -51,3 +51,5 @@ Integration candidate codex/admin-v0-1-integration descends PR #14–17; unified
 Unified 08a1a85 CI 46648886136 and 46648886236 passed, standalone HTTP smoke accepted. Existing account identity target verified via minimal read-only provider metadata; actual address/UUID retained outside public repository. New identity adapter candidate pending exact CI; no role granted or login route enabled.
 
 Identity baseline ec5af9d passed runs 46650484683 / 46650484748. MFA and pending-login handoff candidate adds tests; no real login route or account change. A00-04/07/08 remain open.
+
+MFA handoff baseline 69794e8 passed runs 46651922604 / 46651922985. New persistent session adapter candidate uses the disposable database only, actual pg integration CI pending. No real login route, production migration, role grant or deployment. A00-04/07/08 remain open.

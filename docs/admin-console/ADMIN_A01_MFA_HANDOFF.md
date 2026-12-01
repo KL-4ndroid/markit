@@ -6,3 +6,6 @@ Pending-login vault uses Node crypto AES-256-GCM with random nonce and authentic
 ## Remaining required before mounting
 Actual persistent storage with transactional one-time take and TTL cleanup; protect and rotate key; rate limits, trusted origin and CSRF, secure host-only HttpOnly pending cookie, browser MFA UI with no-store and explicit enrollment effect, abandon-factor cleanup policy, actual provider live-session reader, persistent grants, independently issued/revoked admin session, audit, staging provider and negative/positive HTTP tests. No raw provider token in browser. Do not expose final proof as JSON. Existing account remains unchanged; admin overview still 503.
 Docs: https://supabase.com/docs/reference/javascript/auth-mfa-enroll ; https://supabase.com/docs/reference/javascript/auth-mfa-challenge ; https://supabase.com/docs/reference/javascript/auth-mfa-verify ; https://supabase.com/docs/reference/javascript/auth-setsession .
+
+## Accepted CI and persistent-store candidate
+Exact SHA 69794e87c352ad1db4645a392adadc83358e35d1 passed Web/mobile/standalone CI 46651922604 and SQL CI 46651922985. New candidate implements PostgreSQL atomic pending take/cleanup and hashed admin session handles with actual pg integration in an isolated container. See ADMIN_A01_SESSION_STORAGE.md. No provider or public HTTP wiring.
