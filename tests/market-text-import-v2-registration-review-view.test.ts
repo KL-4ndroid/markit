@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { groupImportCandidates, previewImportSelection, buildRegistrationPreview, defaultSelections, DIRECT_SELECTION } from '../lib/market-text-import/registration-review-view';
+import { groupImportCandidates, previewImportSelection, buildRegistrationPreview, defaultSelections, DIRECT_SELECTION, buildPresentationSummary } from '../lib/market-text-import/registration-review-view';
 import { readRegistrationSelections } from '../lib/market-text-import/selected-registration';
 import { linkRegistrationFees } from '../lib/market-text-import/linked-registration-fees';
 import type { ParsedMarketEvent } from '../lib/market-text-import/types';
@@ -49,3 +49,27 @@ assert.deepEqual(defaultSelections(simple,{dates,tableFree:'需自備'}),{});
 assert.deepEqual(defaultSelections(event,{}),{d:DIRECT_SELECTION});
 assert.deepEqual(defaultSelections(simple,{dates}),{r:DIRECT_SELECTION});
 assert.equal(previewImportSelection(event,defaultSelections(event,{}),{}).blockedIds.length,0);
+
+// Exact screenshot mismatch: totals remain visible, but never become a patch.
+const mismatchRaw='您已錄取本次活動。\n報名內容\n☑ 租借桌子1張\n☑ 租借椅子2張\n訂單明細\n攤位費：NT$ 800/日 × 2天\n桌子租借費：NT$ 200/張/場 × 1張\n椅子租借費：NT$ 50/張/日 × 2張 × 2天\n保證金：NT$ 500\n應繳總額：NT$ 2600';
+const mismatchView=buildRegistrationPreview(readRegistrationSelections(mismatchRaw),linkRegistrationFees(mismatchRaw,2),{...event,candidates:[]});
+assert.equal(mismatchView.heading,'費用金額不一致');
+assert.equal(mismatchView.calculatedTotal,2500);
+assert.equal(mismatchView.declaredTotal,2600);
+assert.equal(mismatchView.difference,100);
+assert.equal(mismatchView.mismatch,true);
+assert.deepEqual(mismatchView.pendingFields,['boothCost','tableRental','chairRental','deposit']);
+const incomplete=buildRegistrationPreview(readRegistrationSelections(mismatchRaw),linkRegistrationFees(mismatchRaw.replace('應繳總額','其他費用：NT$ 100\n應繳總額'),2),{...event,candidates:[]});
+assert.equal(incomplete.calculatedTotal,undefined);
+assert.equal(incomplete.difference,undefined);
+assert.equal(incomplete.heading,'費用尚無法核對');
+assert.equal(incomplete.mismatch,false);
+const noTotal=buildRegistrationPreview(readRegistrationSelections(mismatchRaw),linkRegistrationFees(mismatchRaw.replace('應繳總額：NT$ 2600',''),2),{...event,candidates:[]});
+assert.equal(noTotal.heading,'原文未提供應繳總額');
+assert.equal(noTotal.difference,undefined);
+
+const presentation=buildPresentationSummary({...event,candidates:[...event.candidates,{...event.candidates[0],id:'duplicate-date'}]}, {}, ['d','duplicate-date'],mismatchView.pendingFields);
+assert.equal(presentation.selectedCount,1);
+assert.equal(presentation.pendingCount,4);
+assert.deepEqual(presentation.feePending,mismatchView.pendingFields);
+assert.deepEqual(presentation.missingCore,['name','location']);

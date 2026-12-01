@@ -20,6 +20,8 @@ export interface LinkedRegistrationReview {
   evidence: SourceLine[];
   totalStatus: 'absent' | 'matched' | 'review';
   declaredTotal?: number;
+  /** Read-only display: only when every distinct ledger row is accounted for. */
+  calculatedTotal?: number;
 }
 const fields: Partial<Record<LedgerItem, MarketFormField>> = {
   booth:'boothCost',deposit:'deposit',table:'tableRental',chair:'chairRental',umbrella:'umbrellaRental',
@@ -106,9 +108,11 @@ export const linkRegistrationFees=(inputText:string,selectedDays?:number):Linked
   // Even unsupported items must be represented in the review, never hidden in booth cost.
   const amounts=fees.flatMap(f=>f.calculation?[f.calculation.total]:[]);
   const allAccounted=fees.length===amounts.length&&!unknownRows&&ledgerSections===1;
+  const sum=amounts.reduce((a,b)=>a+b,0);
+  const calculatedTotal=allAccounted&&amounts.length>0&&Number.isSafeInteger(sum)&&sum>=0?sum:undefined;
   const totalStatus=totals.length===0?'absent':declaredTotal!==undefined&&allAccounted&&reconcileSelectedFees(amounts,declaredTotal)?'matched':'review';
   if(totalStatus==='review'||unknownRows||ledgerSections>1){
     for(const f of fees)if(f.state==='verified'){f.state='review';f.reason='ledger_not_reconciled';f.evidence.push(...totals.map(t=>t.line));}
   }
-  return {fees,hasLedger:ledgerSections>0,evidence:ledgerEvidence,totalStatus,...(declaredTotal===undefined?{}:{declaredTotal})};
+  return {fees,hasLedger:ledgerSections>0,evidence:ledgerEvidence,totalStatus,...(declaredTotal===undefined?{}:{declaredTotal}),...(calculatedTotal===undefined?{}:{calculatedTotal})};
 };

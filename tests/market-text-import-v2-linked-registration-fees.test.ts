@@ -37,3 +37,9 @@ assert.equal(conflictingStall.fees.find(f=>f.item==='deposit')?.reason,'stall_ty
 assert.ok(conflictingStall.fees.every(f=>f.state==='review'));
 assert.ok(conflictingStall.fees.find(f=>f.item==='booth')?.evidence.some(l=>l.text==='攤型：大攤'));
 assert.equal(inspect(head.replace('攤型：一般傘攤','攤型：小攤\n攤型：小攤')+ledger).totalStatus,'matched');
+
+assert.equal(result.calculatedTotal,2500);
+assert.equal(inspect(head+ledger.replace('2500','2600')).calculatedTotal,2500);
+assert.equal(inspect(head+ledger.replace('應繳總額','其他費用：NT$ 100\n應繳總額')).calculatedTotal,undefined);
+assert.equal(inspect(head+ledger,3).calculatedTotal,undefined);
+assert.equal(inspect(head+ledger.replace('桌子租借費：NT$ 200/張/場 × 1張','桌子租借費：NT$ 200\n桌子租借費：NT$ 200')).calculatedTotal,undefined);
