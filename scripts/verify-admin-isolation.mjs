@@ -6,8 +6,10 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const markers = ['STALLIGHT_ADMIN_ISOLATION_A00_06_PAGE', 'STALLIGHT_ADMIN_ISOLATION_A00_06_SERVER'];
+const previewMarker = 'STALLIGHT_ADMIN_DESIGN_PREVIEW_A01_01';
 const textTypes = new Set(['.js', '.mjs', '.cjs', '.json', '.txt', '.html', '.css', '.map', '.rsc', '.body', '.meta']);
 const privateRoute = /(?:^|\/)api\/isolation-probe(?:\/|$)/;
+const previewRoute = /(?:^|\/)design-preview(?:\/|$)/;
 function walk(dir) {
   assert.ok(existsSync(dir), 'Missing required artifact: ' + dir);
   return readdirSync(dir, { withFileTypes: true }).flatMap(e => {
@@ -24,7 +26,7 @@ function markerSet(dir) {
   for (const file of walk(dir)) {
     if (!textTypes.has(extname(file))) continue;
     const value = readFileSync(file, 'utf8');
-    for (const marker of markers) if (value.includes(marker)) found.add(marker);
+    for (const marker of [...markers, previewMarker]) if (value.includes(marker)) found.add(marker);
   }
   return found;
 }
@@ -33,7 +35,7 @@ function rejectMarkers(dir) {
 }
 function verifyWeb(dir) {
   assert.ok(Object.keys(readManifest(dir)).includes('/page'), 'Root app page missing');
-  assert.ok(!Object.keys(readManifest(dir)).some(key => privateRoute.test(key)), 'Admin route leaked into root Web');
+  assert.ok(!Object.keys(readManifest(dir)).some(key => privateRoute.test(key) || previewRoute.test(key)), 'Admin route leaked into root Web');
   rejectMarkers(join(dir, 'server', 'app'));
   if (existsSync(join(dir, 'server', 'chunks'))) rejectMarkers(join(dir, 'server', 'chunks'));
   rejectMarkers(join(dir, 'static'));
@@ -41,6 +43,7 @@ function verifyWeb(dir) {
 function verifyMobile(dir) {
   assert.ok(existsSync(join(dir, 'index.html')), 'Missing mobile index');
   assert.ok(!existsSync(join(dir, 'api', 'isolation-probe')), 'Admin route leaked into mobile');
+  assert.ok(!existsSync(join(dir, 'design-preview')), 'Admin preview route leaked into mobile');
   rejectMarkers(dir);
 }
 function verifyAdmin(dir) {
@@ -72,7 +75,7 @@ function selfTest() {
     verifyWeb(web); verifyMobile(mobile); verifyAdmin(admin);
     writeFileSync(join(web,'static','bad.js'),markers[0]);
     assert.throws(()=>verifyWeb(web),/leaked/);
-    writeFileSync(join(mobile,'bad.js'),markers[1]);
+    writeFileSync(join(mobile,'bad.js'),previewMarker);
     assert.throws(()=>verifyMobile(mobile),/leaked/);
     writeFileSync(join(admin,'server','middleware-manifest.json'),JSON.stringify({middleware:{'/':{}}}));
     assert.throws(()=>verifyAdmin(admin),/Unexpected proxy/);

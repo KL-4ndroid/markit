@@ -10,7 +10,7 @@ Status vocabulary: Pending, In Progress, Implemented, Testing, Verified, Blocked
 | A00-06 | Verified | corrected SHA 738b5cb, run 46642277776 all three jobs and artifact checks passed | build-level only |
 | A00-07 | In Progress | governance inventory and proposed settings documented; master default, main unprotected, rulesets empty; no settings change | owner approval / apply and readback |
 | A00-08 | In Progress | engineering threat review + data boundaries and negative test cases documented; security acceptance not run | V0.0 exit |
-| A01-01 | Pending | independent Web shell, build and deploy config | A00-06 |
+| A01-01 | Testing | synthetic-only local design shell + unavailable root + production denial smoke; dedicated deployment pending | A00-06; no live data |
 | A01-02 | Pending | admin principal store, invite/bootstrap, MFA, session revoke | A00-03, threat review |
 | A01-03 | Pending | server RBAC, CSRF, rate limit, sanitized errors | A01-02 |
 | A01-04 | Pending | audit + idempotency + atomic action receipts; synthetic tests | A01-03 |
@@ -37,3 +37,5 @@ Status vocabulary: Pending, In Progress, Implemented, Testing, Verified, Blocked
 | A09-02 | Pending | regression, security, staged rollback and incident drill | release gates |
 | A10-01 | Pending | release each approved module independently | release gates |
 Next: resolve V0.0 exit conditions in ADMIN_V0_0_EXIT_REVIEW.md. A00-06 is verified on exact corrected SHA; new docs commit does not change runtime. Do not start live V0.1 or claim formal exit. A01 implementation sequence is prepared; synthetic-only work may be separately approved under the master plan. No settings mutations in this batch.
+
+A01-01 synthetic slice is now implemented, not runtime verified. V0.0 overall remains open; A01-02/03/04 live integration not started. No credentials, provider deployment or database writes. Re-run complete CI on this commit.

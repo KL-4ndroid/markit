@@ -12,3 +12,6 @@ The branch now includes a synthetic admin fixture and CI artifact checks. Use ex
 
 ## Current handoff — A00-06 accepted
 Corrected SHA 738b5cb passed all three CI jobs in run 46642277776; Vercel root-app preview READY. A00-06 Verified (build only). Read ADMIN_V0_0_EXIT_REVIEW.md for remaining security, provider and governance gaps, and ADMIN_V0_1_IMPLEMENTATION_CONTRACT.md for the next batch. Do not interpret this docs update as V0.1 runtime or production release. Main still 8cfba522; PR #14 remains draft. No migration, production settings, or data access changes.
+
+## A01-01 synthetic-only candidate
+Local-only design preview, unavailable public landing and production HTTP denial smoke added. See ADMIN_A01_01_SHELL.md. A00-04/07/08 still open; no live V0.1 integration. Do not deploy the fixture or introduce a preview override. CI evidence for this exact candidate pending.
