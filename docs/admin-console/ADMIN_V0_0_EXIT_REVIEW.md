@@ -23,3 +23,6 @@ References: [CI](https://github.com/KL-4ndroid/markit/actions/runs/46642277776),
 
 ## Environment inventory update
 Authenticated Supabase inventory returned 2 visible projects, only one matching this app; production has zero development branches. Vercel returned zero custom environments on markit-app and one linked project for the markit repository. No identified isolated admin environment. Do not repurpose another project or production Preview. A00-04 remains open. Governance exact GitHub check contexts observed: Lint, tests, and production build; Windows mobile preparation; Hex token budget. Vercel Preview Comments is a separate successful check; not automatically a production requirement. No settings or infrastructure changes. Synthetic policy candidate does not resolve A00-08 runtime acceptance.
+
+## Synthetic database test environment candidate
+A no-network disposable PostgreSQL CI job is now defined to test local storage semantics. Not a Supabase staging clone, not provider compatibility evidence, no cloud resources or deployment. A00-04/07/08 remain open. See ADMIN_A01_STORAGE_REHEARSAL.md.
