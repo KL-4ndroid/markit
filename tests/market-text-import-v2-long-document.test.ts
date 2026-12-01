@@ -171,3 +171,6 @@ assert.equal(buildConfirmedReceiptPatch(unmarkedDates,{...answers,confirmDates:t
 const htmlOnlyGrid=receiptText.replace('| | | 0 | 1 | 2 |','');
 assert.equal(buildReceiptReview(htmlOnlyGrid,null),null);
 assert.deepEqual(buildReceiptReview(htmlOnlyGrid,structure)?.equipment.map(e=>e.options),[[0,1,2],[0,1,2],[0,1,2]]);
+
+assert.equal(buildConfirmedReceiptPatch(smart,{...answers,zone:'B區'},{...receiptPatch,formData:{...receiptPatch.formData,location:'示範藝文園區 A區紅磚道'}},{},true)?.patch.formData.location,'示範藝文園區 B區廊道');
+assert.equal(buildConfirmedReceiptPatch(smart,{...answers,zone:'B區'},{...receiptPatch,formData:{...receiptPatch.formData,location:undefined}},{location:'示範藝文園區 A區紅磚道'},true),null);

@@ -82,6 +82,19 @@ export function calculateReceiptEstimate(model:ReceiptReview,answers:ReceiptAnsw
   if(total!==null&&!isSafeMoneyAmount(total))return null;
   return {zone,booth,deposit,rentals,equipmentTotal,total,complete};
 }
+// Both preview and apply share this boundary. An explicitly chosen source
+// location can be refined to the confirmed zone; an unrelated existing
+// location must not silently acquire fees belonging to another zone.
+export function canConfirmReceiptCore(model:ReceiptReview,answers:ReceiptAnswers,base:MarketTextImportPatch,current:Current):boolean{
+  const zone=model.zones.find(z=>z.id===answers.zone);
+  if(!zone||(base.formData.name??current.name)!==model.name)return false;
+  const dates=base.formData.dates??current.dates;
+  if(!sameDates(dates,model.dates)&&!(model.requiresDateConfirmation&&answers.confirmDates&&!hasCurrentValue(dates)))return false;
+  const location=base.formData.location??current.location;
+  const sourceLocations=[model.commonVenue,...model.zones.map(z=>model.commonVenue+' '+z.label)];
+  if(base.formData.location!==undefined)return sourceLocations.includes(base.formData.location);
+  return location===model.commonVenue||location===model.commonVenue+' '+zone.label;
+}
 // Explicit user action only, never called by defaultSelections or parser.
 // Do not persist estimates independently, overwrite existing values or infer
 // free/self-provided status from a zero rental quantity.
@@ -89,7 +102,7 @@ export function buildConfirmedReceiptPatch(model:ReceiptReview,answers:ReceiptAn
   const estimate=calculateReceiptEstimate(model,answers);
   const existingDates=base.formData.dates??current.dates;
   const manuallyConfirmDates=model.requiresDateConfirmation&&answers.confirmDates&&!hasCurrentValue(existingDates);
-  if(!confirmed||!estimate?.complete||estimate.total===null||(!sameDates(existingDates,model.dates)&&!manuallyConfirmDates)||(base.formData.name??current.name)!==model.name)return null;
+  if(!confirmed||!estimate?.complete||estimate.total===null||!canConfirmReceiptCore(model,answers,base,current))return null;
   const patch:MarketTextImportPatch={...base,formData:{...base.formData},equipmentFree:{...base.equipmentFree},equipmentConditions:{...base.equipmentConditions},appliedCandidateIds:[...base.appliedCandidateIds]};
   const fields:MarketFormField[]=[],preserved:MarketFormField[]=[],resolved:MarketFormField[]=[];
   if(manuallyConfirmDates){patch.formData.dates=[...model.dates];fields.push('dates');}
@@ -99,7 +112,7 @@ export function buildConfirmedReceiptPatch(model:ReceiptReview,answers:ReceiptAn
     if(amount!==0){patch.formData[field]=amount;fields.push(field);}
     return true;
   };
-  if(base.formData.location===model.commonVenue&&!hasCurrentValue(current.location)){patch.formData.location=model.commonVenue+' '+estimate.zone.label;}
+  if(base.formData.location!==undefined){patch.formData.location=model.commonVenue+' '+estimate.zone.label;}
   setFee('boothCost',estimate.booth);setFee('deposit',estimate.deposit);
   for(const rent of estimate.rentals){
     if(setFee(rent.field,rent.amount)&&rent.quantity>0){

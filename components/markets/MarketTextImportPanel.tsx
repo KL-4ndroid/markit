@@ -3,7 +3,7 @@
 import { AlertTriangle, Check, ClipboardPaste, Search, ShieldCheck } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { readMarketPaste, type ClipboardStructure } from '@/lib/platform/market-paste';
-import { buildReceiptReview, buildConfirmedReceiptPatch, type ReceiptReview, type ReceiptAnswers } from '@/lib/market-text-import/smart-receipt-review';
+import { buildReceiptReview, buildConfirmedReceiptPatch, canConfirmReceiptCore, type ReceiptReview, type ReceiptAnswers } from '@/lib/market-text-import/smart-receipt-review';
 import { SmartReceiptReview } from './SmartReceiptReview';
 
 import { Button } from '@/components/ui/Button';
@@ -340,7 +340,7 @@ export function MarketTextImportPanel({
   };
 
   const smartPatch=receiptReview&&!resultIsStale&&selectionPreview&&!selectionPreview.blockedIds.length?buildConfirmedReceiptPatch(receiptReview,receiptAnswers,selectionPreview.patch,currentValues,receiptConfirmed):null;
-  const smartCoreReady=Boolean(receiptReview&&selectionPreview&&!selectionPreview.blockedIds.length&&(selectionPreview.patch.formData.name??currentValues.name)===receiptReview.name&&(JSON.stringify(selectionPreview.patch.formData.dates??currentValues.dates)===JSON.stringify(receiptReview.dates)||(receiptReview.requiresDateConfirmation&&receiptAnswers.confirmDates&&!hasCurrentValue(selectionPreview.patch.formData.dates??currentValues.dates))));
+  const smartCoreReady=Boolean(receiptReview&&!resultIsStale&&selectionPreview&&!selectionPreview.blockedIds.length&&canConfirmReceiptCore(receiptReview,receiptAnswers,selectionPreview.patch,currentValues));
   const handleSmartApply=()=>{
     if(!smartPatch||resultIsStale||disabled)return;
     const pending=(reviewSummary?.feePending??[]).filter(field=>!smartPatch.resolved.includes(field));
