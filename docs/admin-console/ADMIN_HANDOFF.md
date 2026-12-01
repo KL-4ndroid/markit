@@ -27,3 +27,6 @@ Prior PostgreSQL serial rehearsal passed run 46647205962. New stacked candidate 
 
 ## Unified integration candidate
 codex/admin-v0-1-integration descends PR #14–17, direct draft against main. Prior parallel SQL passed run 46648030029. See ADMIN_V0_1_INTEGRATION.md. Verify exact combined CI and standalone runtime, then retire stacked drafts only after review; no main merge. Real-data and provider gates remain open.
+
+## Existing identity candidate
+Unified SHA 08a1a85 full Web/mobile/standalone CI 46648886136 and SQL 46648886236 passed. Owner's designated existing identity confirmed in correct production Auth via bounded metadata lookup; no verified TOTP factor. Do not put real email/UUID in public source. Provider SDK adapter and contract tests now added; still no credential storage, actual login route, live-session adapter or role activation. Next: verify exact CI; isolated MFA/pending-session and principal-store integration, governance and cloud separation. No production writes.

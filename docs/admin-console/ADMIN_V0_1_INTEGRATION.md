@@ -8,3 +8,6 @@ A00-06 corrected CI 46642277776; UI HTTP run 46645704082; policy run 46646463139
 - No change to user-facing business logic, native packaging configuration, subscription/sync/deletion gates, or root dependencies.
 ## Exit conditions
 Unified PR CI includes root Web/mobile, synthetic policies, PostgreSQL serial + observed contention, standalone smoke. Do not mark full V0.1 complete: browser UX, actual isolated cloud resources, separate admin provider identity/MFA/session revocation, persistent scoped grants, durable audit/quota/data adapters and production security review remain. No new paid project, credentials, remote migration or production activation. Governance requires owner acceptance. After acceptance of this integration, select dedicated staging identity/data environment and complete provider adapter integration; do not use existing product Preview as staging.
+
+## Accepted unified baseline
+Exact SHA 08a1a85988a7adb55cb417ec7c8185c7b6cb1ce9: Web/mobile/standalone run 46648886136 and PostgreSQL run 46648886236 passed. New identity candidate changes require fresh CI. No cloud deployment or production activation.

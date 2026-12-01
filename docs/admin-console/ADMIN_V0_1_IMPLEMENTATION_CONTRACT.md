@@ -25,3 +25,6 @@ Serial PostgreSQL evidence accepted for f055e2a only. New candidate adds concurr
 
 ## Integration candidate
 Unified candidate descends all four prior batches. Actual Next route /api/admin/v1/overview invokes the read boundary through server-only disabled wiring; all calls return unavailable until reviewed provider, quota, data and audit adapters exist. No env/header bypass. Standalone packaging and runtime smoke outside repository with no deployment credentials are required. No public login, real accounts, cloud resources or release authorization. See ADMIN_V0_1_INTEGRATION.md.
+
+## Existing-account identity decision
+Owner chose existing Supabase Auth account rather than duplicate password or identity. Bind initial platform enrollment to existing immutable Auth UUID, stored in approved server-side configuration/private principal store; never hardcode the real identifier/email in source. Password delegated to Supabase Auth; separate admin-specific enrollment, TOTP MFA, live provider session checks and separate admin session binding. Provider identity is not a role grant; product tokens alone never authorize admin. New server-only SDK factory and contract candidate are not instantiated by any route. Login, pending-session storage, MFA enrollment/challenge, revocation and deployment still gated.

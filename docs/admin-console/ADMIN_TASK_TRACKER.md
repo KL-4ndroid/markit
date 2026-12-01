@@ -11,7 +11,7 @@ Status vocabulary: Pending, In Progress, Implemented, Testing, Verified, Blocked
 | A00-07 | In Progress | governance inventory and proposed settings documented; master default, main unprotected, rulesets empty; no settings change | owner approval / apply and readback |
 | A00-08 | In Progress | engineering threat review + data boundaries and negative test cases documented; security acceptance not run | V0.0 exit |
 | A01-01 | Verified | synthetic shell build + HTTP denial smoke passed c4f058b run 46645704082; visual browser and dedicated deployment pending | build/HTTP only |
-| A01-02 | In Progress | synthetic identity/session policy model; real principal store, invite, MFA and revocation not implemented | A00-03, environment, threat review |
+| A01-02 | In Progress | existing-account Supabase identity adapter candidate + provider contract tests; pending-session store, MFA enrollment/challenge and actual live-session port not wired | A00-03, environment, threat review |
 | A01-03 | In Progress | verified policy model; mounted overview route wired to disabled server-only ports, standalone smoke pending | A01-02 |
 | A01-04 | In Progress | serial and concurrent SQL verified at 984c8bb run 46648030029; actual audit adapter not wired | local CI only |
 | A02-01 | Pending | minimal member / owner read model and data masking | A01 |
@@ -47,3 +47,5 @@ Storage rehearsal candidate on codex/admin-storage-rehearsal; independent CI wit
 Stacked request boundary candidate: codex/admin-request-boundary. Keep PR #16 independent until full inherited CI completes. No real data or deployment gate waived.
 
 Integration candidate codex/admin-v0-1-integration descends PR #14–17; unified draft against main, no merges. Standalone packaging and mounted fail-closed overview route testing. A00-04 cloud resources, A00-07 governance and A00-08 runtime review remain open; no live provider integration.
+
+Unified 08a1a85 CI 46648886136 and 46648886236 passed, standalone HTTP smoke accepted. Existing account identity target verified via minimal read-only provider metadata; actual address/UUID retained outside public repository. New identity adapter candidate pending exact CI; no role granted or login route enabled.

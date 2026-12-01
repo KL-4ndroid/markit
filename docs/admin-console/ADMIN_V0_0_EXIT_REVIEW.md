@@ -29,3 +29,5 @@ A no-network disposable PostgreSQL CI job is now defined to test local storage s
 
 ## Packaging candidate
 Integrated candidate adds standalone packaging and runtime smoke outside repository. It may establish portable build/runtime packaging, not actual provider project or cloud resource separation. No dedicated cloud project provisioned because cost/protection and environment approval not established; no production settings touched. A00-04/07/08 remain open.
+
+Unified standalone packaging and HTTP smoke at 08a1a85 passed; dedicated cloud isolation remains open. Existing-account identity strategy selected by owner; verified target metadata only, no password or MFA secret read, no real role grant. A00-04/07/08 remain open.
