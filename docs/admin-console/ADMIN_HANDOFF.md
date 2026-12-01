@@ -6,3 +6,6 @@ A00-06: isolated build spike using synthetic/no-secret environment. Inspect root
 DB-LIVE: correct Supabase access and catalog-only readback; DEPLOY-LIVE: correct Vercel project access, current revision and preview/prod boundary. Do not switch to unrelated projects. Keep deletion, payment, promo and sync gates unchanged. No user secrets in chat or repository. Governance review main protection/default branch separately. Preserve existing canonical subscription file index; update when implementation adds/moves relevant files or changes responsibility.
 ## Evidence convention
 For each task record scope, SHA, environment, command/result, tested limitations and next step. Distinguish source reviewed, isolated tested, staging tested and production released. Existing CI used as baseline, not fresh test run.
+
+## 2026-12-01 A00-06 candidate
+The branch now includes a synthetic admin fixture and CI artifact checks. Use existing Node 24 lockfile, separate admin TS/project output; no new package or deployment. Read ADMIN_ISOLATION_SPIKE.md. Do not advance to V0.1 until the exact candidate's complete CI passes and remaining V0.0 gates are reviewed. Supabase Kk and Vercel access restored; live catalog and environment separation remain open. Earlier docs-only description above is historical.

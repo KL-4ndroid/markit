@@ -21,3 +21,6 @@ Pinned main 8cfba5226b51776f0e292df9d9e3f24571c33d44; PR #13 Market Text Import 
 - REAL-BROWSER: PR #13 describes browser acceptance pending; no change or claim of resolution.
 ## Decisions
 No production changes, no migration, no customer record access, no pricing publication. Propose separate Web deploy in same repo only if isolation spike passes. Existing CI baseline accepted as source evidence, rerun affected gates after any executable change.
+
+## Access restoration addendum (2026-12-01)
+Supabase correct linked account Kk returned market-pulse-collab ACTIVE_HEALTHY and 40 public tables; Vercel returned markit-app and latest production deployment READY at pinned main 8cfba522. Connection blockers resolved; full migration/ACL/RLS and deploy environment separation audit remains pending. No secrets or row contents read; no live changes.

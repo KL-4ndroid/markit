@@ -20,3 +20,6 @@ Run synthetic/local: anonymous, ordinary user, owner, each staff role, revoked a
 Use synthetic users and independent test database. Check migration target and readback; test restore on isolated backup, no production time rollback as app recovery. CI evidence must match tested commit. Verify deployment URL is real app not auth page; actual Web/iOS/Android only claim tested platform. Fail on critical/high unresolved security bugs or data isolation failures. Revert/disable admin without disrupting App. No auto-merge/promote; keep documentation and release states separate.
 ## Performance
 Proposed p95 read API 500ms, member search 800ms, aggregate 1.5s on defined test fixture; existing core degradation <=5% measured under repeatable workload. Targets unverified, not contractual SLOs. Prioritize risk coverage not fixed test-count goal.
+
+## A00-06 candidate update
+Existing Web CI now also checks the scanner, builds the independent admin fixture and checks both outputs; Windows mobile verifies no fixture marker or route in export. Status Testing until exact commit CI evidence is recorded. Earlier docs-only status is historical. Live access restored but readback/review gates not complete. Native device execution is not part of this spike and remains independently gated.

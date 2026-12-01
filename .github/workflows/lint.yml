@@ -95,6 +95,9 @@ jobs:
       - name: Verify static routes
         run: npm.cmd run smoke:mobile
 
+      - name: Verify admin isolation in mobile output
+        run: node scripts/verify-admin-isolation.mjs mobile
+
       - name: Verify tracked source files remain unchanged
         run: |
           git diff --check
@@ -151,6 +154,19 @@ jobs:
 
       - name: Build production Web application without deployment secrets
         run: npm run build
+
+      - name: Verify admin isolation scanner and Web output
+        run: |
+          node scripts/verify-admin-isolation.mjs self-test
+          node scripts/verify-admin-isolation.mjs web
+
+      - name: Build isolated admin fixture from existing lockfile
+        run: node node_modules/next/dist/bin/next build apps/admin
+
+      - name: Verify independent admin and retained Web artifacts
+        run: |
+          node scripts/verify-admin-isolation.mjs admin
+          node scripts/verify-admin-isolation.mjs web
 
       - name: Verify tests and build did not modify tracked files
         run: |

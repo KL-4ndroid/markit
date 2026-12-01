@@ -4,10 +4,10 @@ Status vocabulary: Pending, In Progress, Implemented, Testing, Verified, Blocked
 |---|---|---|---|
 | A00-01 | Verified | explicit main SHA and CI jobs; see baseline | source only |
 | A00-02 | Verified | product, pricing, billing, role, sync, deletion and observability source crosswalk | source only |
-| A00-03 | Blocked | production Supabase catalog and migration readback | DB-LIVE |
-| A00-04 | Blocked | Vercel target/revision/env separation | DEPLOY-LIVE |
+| A00-03 | In Progress | production Supabase catalog and migration readback (connection restored, full audit pending) | DB-LIVE |
+| A00-04 | In Progress | Vercel target/revision/env separation (connection restored, full audit pending) | DEPLOY-LIVE |
 | A00-05 | Implemented | security model, roadmap, test gates and handoff docs | review |
-| A00-06 | Pending | isolated admin build spike; root Web and mobile outputs unaffected | BUILD-SPIKE |
+| A00-06 | Testing | isolated admin build spike; root Web and mobile outputs unaffected | BUILD-SPIKE |
 | A00-07 | Pending | governance review default master, main protection and required CI | owner approval |
 | A00-08 | Pending | review threat model, scope data access and confirm baseline evidence | V0.0 exit |
 | A01-01 | Pending | independent Web shell, build and deploy config | A00-06 |
@@ -36,4 +36,4 @@ Status vocabulary: Pending, In Progress, Implemented, Testing, Verified, Blocked
 | A09-01 | Pending | attribution, campaign drafts and referral controls | A05, PRICE |
 | A09-02 | Pending | regression, security, staged rollback and incident drill | release gates |
 | A10-01 | Pending | release each approved module independently | release gates |
-Next isolated action: A00-06 build spike. DB-LIVE and DEPLOY-LIVE must remain explicit blockers before real-data work. A00-07 no settings mutations in this batch.
+Next isolated action: verify A00-06 CI evidence for the exact new commit. DB-LIVE and DEPLOY-LIVE access restored, but their audit gates remain open before real-data work. A00-07 no settings mutations in this batch.
