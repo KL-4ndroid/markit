@@ -19,3 +19,6 @@ A pure, non-runtime read-policy contract and matrix tests now exercise the propo
 
 ## Disposable DB rehearsal candidate
 A01-04 and identity-storage constraints now have an actual PostgreSQL test candidate isolated in a CI container (not a migration). Read ADMIN_A01_STORAGE_REHEARSAL.md. No production interface, secrets, role grants or cloud environment created. Runtime implementation and deployment gates remain in force.
+
+## Request boundary and parallel SQL candidate
+Serial PostgreSQL evidence accepted for f055e2a only. New candidate adds concurrent transaction tests and a dependency-injected, unmounted overview read handler; see ADMIN_A01_REQUEST_BOUNDARY.md. All mutations remain absent; no runtime authentication or actual rate limit/audit adapters implemented. A00 live gates remain open.

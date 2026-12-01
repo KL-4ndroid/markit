@@ -21,3 +21,6 @@ codex/admin-policy-foundation adds a non-runtime read-policy contract and synthe
 
 ## Storage rehearsal handoff
 Stacked candidate codex/admin-storage-rehearsal; see ADMIN_A01_STORAGE_REHEARSAL.md. A01-01 build and HTTP passed at c4f058b. PR #15 independent CI remains pending at preparation time. Run disposable DB test and inherited regression; record exact SHA and results before status changes. No remote migration or environment settings changes.
+
+## Request boundary candidate
+Prior PostgreSQL serial rehearsal passed run 46647205962. New stacked candidate adds 3 actual lock-contention tests and unmounted read API reference; see ADMIN_A01_REQUEST_BOUNDARY.md. Await exact candidate CI. No production credentials, endpoint, database, or setting changes. A00-04/07/08 remain open.
