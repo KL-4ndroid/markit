@@ -141,6 +141,7 @@ const eslintConfig = [
   {
     ignores: [
       '.next/**',
+      'apps/admin/.next/**',
       'JapaneseD/**',
       'build/**',
       'coverage/**',

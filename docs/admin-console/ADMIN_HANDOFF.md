@@ -1,0 +1,17 @@
+# Handoff — V0.0 docs batch
+Pinned main 8cfba5226b51776f0e292df9d9e3f24571c33d44. This branch is docs only; no admin runtime, database migration, production change or deployment promotion. Review PR before merging. Read ADMIN_MASTER_PLAN.md → ADMIN_BASELINE_AUDIT.md → ADMIN_TASK_TRACKER.md → ADMIN_SECURITY_MODEL.md → ADMIN_RELEASE_GATES.md.
+## Next executable step (safe without live access)
+A00-06: isolated build spike using synthetic/no-secret environment. Inspect root tsconfig, eslint, mobile static output and npm scripts; add minimal independent admin build without moving existing app or changing domain/sync/financial rules. Record exact commands, exit codes and artifacts; discard/revise if boundary tests fail. Recheck latest main before new branch. Do not mark V0.0 complete solely because spike passes.
+## External blockers
+DB-LIVE: correct Supabase access and catalog-only readback; DEPLOY-LIVE: correct Vercel project access, current revision and preview/prod boundary. Do not switch to unrelated projects. Keep deletion, payment, promo and sync gates unchanged. No user secrets in chat or repository. Governance review main protection/default branch separately. Preserve existing canonical subscription file index; update when implementation adds/moves relevant files or changes responsibility.
+## Evidence convention
+For each task record scope, SHA, environment, command/result, tested limitations and next step. Distinguish source reviewed, isolated tested, staging tested and production released. Existing CI used as baseline, not fresh test run.
+
+## 2026-12-01 A00-06 candidate
+The branch now includes a synthetic admin fixture and CI artifact checks. Use existing Node 24 lockfile, separate admin TS/project output; no new package or deployment. Read ADMIN_ISOLATION_SPIKE.md. Do not advance to V0.1 until the exact candidate's complete CI passes and remaining V0.0 gates are reviewed. Supabase Kk and Vercel access restored; live catalog and environment separation remain open. Earlier docs-only description above is historical.
+
+## Current handoff — A00-06 accepted
+Corrected SHA 738b5cb passed all three CI jobs in run 46642277776; Vercel root-app preview READY. A00-06 Verified (build only). Read ADMIN_V0_0_EXIT_REVIEW.md for remaining security, provider and governance gaps, and ADMIN_V0_1_IMPLEMENTATION_CONTRACT.md for the next batch. Do not interpret this docs update as V0.1 runtime or production release. Main still 8cfba522; PR #14 remains draft. No migration, production settings, or data access changes.
+
+## A01-01 synthetic-only candidate
+Local-only design preview, unavailable public landing and production HTTP denial smoke added. See ADMIN_A01_01_SHELL.md. A00-04/07/08 still open; no live V0.1 integration. Do not deploy the fixture or introduce a preview override. CI evidence for this exact candidate pending.
