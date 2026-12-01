@@ -18,3 +18,6 @@ Local-only design preview, unavailable public landing and production HTTP denial
 
 ## Next stacked candidate
 codex/admin-policy-foundation adds a non-runtime read-policy contract and synthetic tests on c4f058b; PR #14 remains independently testable. No actual authentication, API, production data or provider configuration. Verify the policy CI and A01-01 HTTP smoke independently, then review both before integration. A00-04/07/08 still open.
+
+## Storage rehearsal handoff
+Stacked candidate codex/admin-storage-rehearsal; see ADMIN_A01_STORAGE_REHEARSAL.md. A01-01 build and HTTP passed at c4f058b. PR #15 independent CI remains pending at preparation time. Run disposable DB test and inherited regression; record exact SHA and results before status changes. No remote migration or environment settings changes.

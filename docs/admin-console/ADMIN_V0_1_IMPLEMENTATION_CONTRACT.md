@@ -16,3 +16,6 @@ A01-01 local-only visual shell implemented as a separate design-preview route, u
 
 ## A01-02/03 synthetic policy candidate
 A pure, non-runtime read-policy contract and matrix tests now exercise the proposed identity, session, role and explicit exact-scope grant rules. It accepts only a future verified server adapter snapshot, not caller-supplied metadata. It is not connected to an API, UI, cookies, database or identity provider. Every mutation, bulk export and private business-data capability is absent from the allowlist. See ADMIN_A01_POLICY_FOUNDATION.md for limits and acceptance. No real-data gate waived.
+
+## Disposable DB rehearsal candidate
+A01-04 and identity-storage constraints now have an actual PostgreSQL test candidate isolated in a CI container (not a migration). Read ADMIN_A01_STORAGE_REHEARSAL.md. No production interface, secrets, role grants or cloud environment created. Runtime implementation and deployment gates remain in force.
