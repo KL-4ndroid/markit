@@ -563,7 +563,7 @@ export function MarketTextImportPanel({
             </section>
           ) : null}
           {groups?.review.length ? (
-            <details className="rounded-2xl border border-primary/10 bg-atelier-paper p-3">
+            <details open={!resultIsStale&&warnings.some(w=>w.code==='registration_submitted_not_admitted')||undefined} className="rounded-2xl border border-primary/10 bg-atelier-paper p-3">
               <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-foreground">其他需要確認的資訊</summary>
               <div className="space-y-2">{renderCandidates(groups.review)}</div>
             </details>

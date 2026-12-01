@@ -8,7 +8,7 @@ const clean=(text:string)=>normalizeForMatch(text.replace(/&#(?:x([0-9a-f]+)|(\d
   return Number.isInteger(n)&&n>=32&&n<=0x10ffff&&!(n>=0xd800&&n<=0xdfff)?String.fromCodePoint(n):' ';
 }).replace(/&nbsp;/gi,' ').replace(/\*\*/g,'').replace(/\\_/g,'_').replace(/^[\s▩▪★]+|[\s\\]+$/g,''));
 const heading=(v:string)=>v.replace(/^#{1,6}\s*/,'').replace(/\s*\\?\*\s*$/,'').trim();
-const mark=(v:string)=>v.match(/^\|\s*(?:✓|☑|✅)\s*\|\s*\|\s*([^|]+?)\s*\|$/u)?.[1]?.trim()??v.match(/^(?:✓|☑|✅)\s+(.+)$/u)?.[1]?.trim();
+const mark=(v:string)=>v.match(/^\|\s*(?:✓|☑|✅)\s*\|\s*\|\s*(.+?)\s*\|$/u)?.[1]?.trim()??v.match(/^(?:✓|☑|✅)\s+(.+)$/u)?.[1]?.trim();
 export function readNamedSessionReceipt(lines:SourceLine[]){
   const rows=lines.map(line=>({line,value:clean(line.text)})).filter(r=>r.value);
   const ack=rows.filter(r=>/^以下是我們收到的回覆[。.]?$/.test(r.value));
@@ -22,6 +22,7 @@ export function readNamedSessionReceipt(lines:SourceLine[]){
   const matches=heads.filter(h=>h.m[1]===parts[1]);
   if(matches.length!==1||heads.length<2||new Set(heads.map(h=>h.m[1])).size!==heads.length)return null;
   const {row,m}=matches[0];
+  if(row.line.index<=title.line.index)return null;
   const dates=shortStructuredRange(dateKey(+m[2],+m[3],+m[4]),dateKey(+(m[5]??m[2]),+m[6],+m[7]));
   if(!dates.length||dates.length!==+m[8])return null;
   const at=rows.indexOf(row);
@@ -38,7 +39,7 @@ export function readNamedSessionReceipt(lines:SourceLine[]){
     return {head:found[0],body:rows.slice(i+1,next<0?Math.min(i+25,rows.length):next)};
   };
   const ds=section(/^報名日期$/),zs=section(/^欲報名攤位類型$/);
-  if(!ds||!zs)return null;
+  if(!ds||!zs||zs.head.line.index<=place.line.index||ds.head.line.index<=zs.head.line.index)return null;
   const dm=ds.body.flatMap(r=>{const v=mark(r.value);return v?[{...r,value:v}]:[];});
   const selected=dm.length===1&&new RegExp('^'+dates.length+'天全程參與活動[。.]?$').test(dm[0].value);
   const zones=[venue[2].trim(),venue[3].trim()].map(detail=>({detail,zone:detail.match(/^(.+?區)/)?.[1]??''}));

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { findLongMarketFocus, parseFocusedMarketText } from '../lib/market-text-import/long-document';
 import { parseMarketText } from '../lib/market-text-import/parser';
 import { validateParsedMarketDraft } from '../lib/market-text-import/validation';
+import { buildMarketTextImportPatch } from '../lib/market-text-import/merge';
+import { defaultSelections, previewImportSelection } from '../lib/market-text-import/registration-review-view';
 import { MARKET_TEXT_IMPORT_V2_CASES } from './fixtures/market-text-import-v2-user-scenarios';
 
 const fixture = MARKET_TEXT_IMPORT_V2_CASES[1];
@@ -92,3 +94,14 @@ assert.equal(checkReceipt(receiptText.replace('| ✓ |','|   |')).candidates.fin
 assert.equal(checkReceipt(receiptText.replace('|   |   | A區_','| ✓ |   | A區_')).candidates.find(c=>c.field==='location')?.value,'示範藝文園區 A區紅磚道');
 assert.equal(parseMarketText({inputText:receiptText+'\n您已取消報名',referenceDate:'2026-12-01',locale:'zh-TW'}).ok,false);
 console.log('full named-session Google Forms receipt regression passed');
+
+const receiptPatch=buildMarketTextImportPatch(receiptEvent,receiptEvent.candidates.map(c=>({candidateId:c.id})));
+assert.equal(receiptPatch.formData.name,'2027示範小夜市｜春節場次');
+assert.equal(receiptPatch.formData.location,'示範藝文園區');
+assert.equal(receiptPatch.formData.operatingStartTime,'14:00');
+for(const f of ['operatingEndTime','boothCost','deposit','tableRental','chairRental','umbrellaRental'] as const)assert.equal(receiptPatch.formData[f],undefined);
+const receiptDefault=previewImportSelection(receiptEvent,defaultSelections(receiptEvent,{}),{});
+assert.deepEqual(receiptDefault.blockedIds,[]);
+assert.deepEqual(receiptDefault.patch.formData,receiptPatch.formData);
+assert.equal(checkReceipt(receiptText.replace('**【**A區**】**','**【**&#x41;區**】**')).candidates.filter(c=>c.field==='boothCost').length,2);
+assert.equal(parseMarketText({inputText:receiptText+'\n以下是我們收到的回覆。',referenceDate:'2026-12-01',locale:'zh-TW'}).ok,false);
