@@ -26,6 +26,8 @@ import { clearFormData, loadFormData, saveFormData } from '@/lib/form-autosave';
 import { scheduleFormDraftSave } from '@/lib/form-draft-scheduler';
 import { getLifecyclePort } from '@/lib/platform/lifecycle-capability';
 import { applyMarketTextImportFormData, type MarketTextImportPatch } from '@/lib/market-text-import/merge';
+import { IMPORT_FIELD_LABELS } from '@/lib/market-text-import/registration-review-view';
+import type { MarketFormField } from '@/lib/market-text-import/types';
 import { isMarketTextImportEnabled } from '@/lib/market-text-import/release-gate';
 import {
   calculateMarketDurationLabel,
@@ -154,6 +156,7 @@ export function AddMarketForm({ isOpen, onClose, onSuccess }: AddMarketFormProps
   const [showDraftCloseConfirm, setShowDraftCloseConfirm] = useState(false);
   const [showMarketTextImportDialog, setShowMarketTextImportDialog] = useState(false);
   const [marketTextImportInput, setMarketTextImportInput] = useState('');
+  const [importReview,setImportReview]=useState<{selectedCount:number;feePending:MarketFormField[]}|null>(null);
 
   const draftId = useMemo(() => (user?.id ? `add-market:${user.id}` : null), [user?.id]);
   const currentDraft = useMemo<AddMarketDraft>(() => ({
@@ -179,6 +182,7 @@ export function AddMarketForm({ isOpen, onClose, onSuccess }: AddMarketFormProps
     }
 
     setDraftReady(false);
+    setImportReview(null);
     const savedDraft = loadFormData(draftId);
     if (isAddMarketDraft(savedDraft?.data)) {
       setFormData({ ...createDefaultMarketFormData(), ...savedDraft.data.formData });
@@ -241,6 +245,7 @@ export function AddMarketForm({ isOpen, onClose, onSuccess }: AddMarketFormProps
     setChairFree(DEFAULT_CHAIR_FREE);
     setUmbrellaFree(DEFAULT_UMBRELLA_FREE);
     setMarketTextImportInput('');
+    setImportReview(null);
     setShowMarketTextImportDialog(false);
     setErrors({});
     setSubmitError(null);
@@ -307,7 +312,8 @@ export function AddMarketForm({ isOpen, onClose, onSuccess }: AddMarketFormProps
     setSubmitError(null);
   };
 
-  const handleImportApply = (patch: MarketTextImportPatch) => {
+  const handleImportApply = (patch: MarketTextImportPatch, review:{selectedCount:number;feePending:MarketFormField[]}) => {
+    setImportReview(review);
     setFormData(previous => {
       const updated = applyMarketTextImportFormData(previous,patch);
       if (patch.formData.dates) Object.assign(updated, deriveMarketDateBounds(patch.formData.dates));
@@ -419,6 +425,12 @@ export function AddMarketForm({ isOpen, onClose, onSuccess }: AddMarketFormProps
         )}
       >
         <form id={FORM_ID} onSubmit={handleSubmit} noValidate>
+          {importReview?<section className="mb-4 space-y-2 rounded-2xl border border-primary/15 bg-atelier-paper p-4" aria-label="本次帶入結果">
+            <p className="font-semibold text-foreground" role="status">已帶入 {importReview.selectedCount} 個欄位</p>
+            {importReview.feePending.length>0?<><p className="text-sm leading-6 text-muted-foreground">以下費用或設備仍需確認，請在「費用與抽成條件」或「設備」內填寫或確認原本的內容。確認後可逐項標記完成。</p>
+            <ul className="space-y-1">{importReview.feePending.map(field=><li key={field} className="flex items-center justify-between gap-2 border-t border-primary/10 py-1 text-sm"><span>{IMPORT_FIELD_LABELS[field]}</span><Button type="button" variant="ghost" size="compact" disabled={isSubmitting} aria-label={`已確認${IMPORT_FIELD_LABELS[field]}`} onClick={()=>setImportReview(previous=>previous?{...previous,feePending:previous.feePending.filter(f=>f!==field)}:null)}>已確認</Button></li>)}</ul></>:<p className="text-sm text-muted-foreground">請檢查表單內容，再建立市集。</p>}
+            {importReview.feePending.length===0?<Button type="button" variant="ghost" size="compact" onClick={()=>setImportReview(null)}>關閉提醒</Button>:null}
+          </section>:null}
           <div className="japanese-surface-card p-5 sm:p-6">
             <MarketBasicFields
               idPrefix={FIELD_PREFIX}
@@ -447,6 +459,7 @@ export function AddMarketForm({ isOpen, onClose, onSuccess }: AddMarketFormProps
 
             <FormSectionDisclosure
               title="費用與抽成條件"
+              defaultOpen={importReview?.feePending.some(f=>f==='boothCost'||f==='deposit'||f==='commissionRate')??false}
               description="攤位費、保證金與營業額抽成比例"
               icon={DollarSign}
               tone="yellow"
@@ -465,6 +478,7 @@ export function AddMarketForm({ isOpen, onClose, onSuccess }: AddMarketFormProps
 
             <FormSectionDisclosure
               title="設備"
+              defaultOpen={importReview?.feePending.some(f=>/^(table|chair|umbrella)/.test(f))??false}
               description="免費提供、租用或自備桌椅與傘具"
               icon={Package}
               tone="green"
@@ -537,7 +551,8 @@ export function AddMarketForm({ isOpen, onClose, onSuccess }: AddMarketFormProps
         open={showMarketTextImportDialog}
         onClose={() => setShowMarketTextImportDialog(false)}
         title="從市集資訊帶入"
-        description="貼上報名資訊、招募資訊或錄取通知。分析後請自行選擇要帶入的欄位。"
+        description="確認解析結果後選擇要填入的資訊。"
+        presentation="sheet"
         size="xl"
         dismissible={!isSubmitting}
       >

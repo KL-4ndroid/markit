@@ -25,12 +25,12 @@ assert.doesNotMatch(
 );
 
 assert.match(panel, /<textarea/);
-assert.match(panel, />\s*分析資訊\s*</);
-assert.match(panel, />\s*套用已選欄位\s*</);
+assert.match(panel, /分析資訊/);
+assert.match(panel, /帶入已確認的資訊/);
 assert.match(panel, /type="checkbox"/);
 assert.match(panel, /type="radio"/);
-assert.match(panel, /查看判定原文/);
-assert.match(panel, /目前已有內容/);
+assert.match(panel, /查看資訊來源/);
+assert.match(panel, /保留原有內容/);
 assert.match(panel, /原文已變更，請重新分析後再套用/);
 assert.match(panel, /await import\('@\/lib\/market-text-import\/parser'\)/);
 assert.doesNotMatch(panel, /^import \{ parseMarketText \}/m, 'parser should stay out of the initial form bundle');
@@ -43,10 +43,21 @@ assert.match(merge, /candidate\.applyPolicy === 'requires_option' && Boolean\(se
 console.log('market text import Gate 7 preview UI and safe-merge guardrails passed');
 
 assert.match(panel,/實際報名與勾選項目/);
-assert.match(panel,/原文應繳總額（非匯入合計）/);
-assert.match(panel,/本次將帶入 \{selectedCount\} 項，只更新草稿/);
-assert.match(panel,/取消不適用的勾選/);
-assert.match(panel,/取消此方案/);
+assert.match(panel,/原文應繳金額/);
+assert.match(panel,/帶入後仍可修改，不會直接建立市集/);
+assert.match(panel,/取消衝突的勾選/);
+assert.match(panel,/不帶入此方案/);
 assert.match(panel,/selectionPreview\.blockedIds\.length/);
 assert.ok(panel.indexOf('aria-label="市集基本資訊"')<panel.indexOf('id="registration-preview-heading"'));
 assert.match(panel,/!resultIsStale && registrationPreview/);
+
+assert.match(panel,/系統計算合計/);
+assert.match(panel,/金額差異/);
+assert.match(panel,/接下來怎麼做/);
+assert.match(panel,/lg:grid-cols-\[minmax\(0,2fr\)_minmax\(0,3fr\)\]/);
+assert.match(panel,/aria-expanded=\{sourceExpanded\}/);
+assert.match(panel,/sticky bottom-0/);
+assert.match(panel,/onApply\(patch,\{selectedCount/);
+assert.match(addForm,/aria-label="本次帶入結果"/);
+assert.match(addForm,/setImportReview\(null\)/);
+assert.doesNotMatch(addForm.slice(addForm.indexOf('const currentDraft'),addForm.indexOf('const currentImportValues')), /importReview/);

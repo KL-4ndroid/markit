@@ -14,46 +14,25 @@ import type {
 } from '@/lib/market-text-import/types';
 import type { LongMarketFocus } from '@/lib/market-text-import/long-document';
 import { cn } from '@/lib/utils';
-import { buildImportReviewSummary } from '@/lib/market-text-import/review-summary';
+
 
 interface MarketTextImportPanelProps {
   inputText: string;
   currentValues: Partial<Record<MarketFormField, unknown>>;
   disabled?: boolean;
   onInputTextChange: (value: string) => void;
-  onApply: (patch: MarketTextImportPatch) => void;
+  onApply: (patch: MarketTextImportPatch, review: {selectedCount:number; feePending:MarketFormField[]}) => void;
 }
 
-import { DIRECT_SELECTION, groupImportCandidates, previewImportSelection, buildRegistrationPreview, hasCurrentValue, pairedCurrentValue, defaultSelections } from '@/lib/market-text-import/registration-review-view';
-
-const FIELD_LABELS: Record<MarketFormField | 'warning_only', string> = {
-  name: '市集名稱',
-  location: '地點',
-  dates: '市集日期',
-  earlyEntryTime: '提前進場',
-  checkInTime: '報到時間',
-  operatingStartTime: '開始營業',
-  operatingEndTime: '結束營業',
-  boothCost: '攤位費',
-  deposit: '保證金',
-  commissionRate: '抽成比例',
-  tableRental: '桌子租金',
-  chairRental: '椅子租金',
-  umbrellaRental: '傘具租金',
-  tableFree: '桌子取得方式',
-  chairFree: '椅子取得方式',
-  umbrellaFree: '傘具取得方式',
-  notes: '備註',
-  warning_only: '提醒',
-};
+import { DIRECT_SELECTION, groupImportCandidates, previewImportSelection, buildRegistrationPreview, hasCurrentValue, pairedCurrentValue, defaultSelections, buildPresentationSummary, IMPORT_FIELD_LABELS as FIELD_LABELS } from '@/lib/market-text-import/registration-review-view';
 
 const STATUS_LABELS: Record<FieldCandidate<unknown>['status'], string> = {
-  exact: '原文明確',
-  inferable: '系統推定',
+  exact: '已找到明確資訊',
+  inferable: '請確認推算結果',
   choice_required: '需要選擇',
   conflict: '資訊衝突',
-  not_present: '未提供',
-  unsupported: '暫不支援套用',
+  not_present: '尚未找到資訊',
+  unsupported: '請確認後手動填寫',
   ignore: '不會填入',
 };
 
@@ -65,9 +44,9 @@ const WARNING_LABELS: Record<string, string> = {
   conditional_schedule_unsupported: '日期相依或條件式時間無法安全填入單一欄位。',
   date_range_confirmation_required: '日期範圍較長，套用前請再次確認。',
   currency_unknown: '幣別無法確認，因此金額不會直接套用。',
-  fee_date_mapping_unknown: '費用與日期的對應不明，金額不會直接套用。',
+  fee_date_mapping_unknown: '費用、參加日期或報名明細尚未確認，請核對後填寫。',
   private_content_detected: '原文可能包含私人資訊；系統只在此裝置分析。',
-  unsupported_field: '這項資訊會保留供人工確認，不會直接填入欄位。',
+  unsupported_field: '部分資訊需要你核對原文後處理，不會自動填入。',
 };
 
 const localReferenceDate = (): string => {
@@ -140,7 +119,7 @@ function CandidateReviewCard({
           <p className="text-sm font-semibold text-foreground">
             {FIELD_LABELS[candidate.field] ?? '提醒'}
           </p>
-          <p className="mt-1 text-xs text-muted-foreground">{STATUS_LABELS[candidate.status]}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{candidate.field==='notes'&&candidate.applyPolicy==='never'&&candidate.status==='unsupported'?'僅供參考，請核對原文':STATUS_LABELS[candidate.status]}</p>
         </div>
         {candidate.applyPolicy === 'requires_extra_confirmation' ? (
         <p className="mt-2 text-xs leading-5 text-muted-foreground">這些日期是可參加的場次，尚未確認實際出席日期，請手動選擇。</p>
@@ -148,7 +127,7 @@ function CandidateReviewCard({
 
       {hasExisting && (canApplyDirectly || needsChoice) ? (
           <span className="rounded-full bg-soft-yellow px-2.5 py-1 text-[11px] font-medium text-secondary">
-            目前已有內容
+            保留原有內容（除非你勾選）
           </span>
         ) : null}
       </div>
@@ -172,7 +151,7 @@ function CandidateReviewCard({
           ))}
           {selectedValue ? (
             <button type="button" disabled={disabled} className="min-h-11 px-2 text-sm font-medium text-primary underline underline-offset-4" onClick={()=>onToggleDirect(candidate.id,false)}>
-              取消此方案
+              不帶入此方案
             </button>
           ) : null}
         </fieldset>
@@ -197,13 +176,13 @@ function CandidateReviewCard({
 
       {hasExisting && candidate.applyPolicy !== 'never' ? (
         <p className="mt-3 rounded-xl bg-soft-yellow/55 px-3 py-2 text-xs leading-5 text-secondary">
-          若勾選套用，將取代目前的「{formatValue(currentValue)}」。
+          若勾選帶入，將取代目前的「{formatValue(currentValue)}」。
         </p>
       ) : null}
 
       {evidence.length > 0 ? (
         <details className="mt-3 text-xs text-muted-foreground">
-          <summary className="min-h-11 cursor-pointer py-3 font-medium text-primary">查看判定原文</summary>
+          <summary className="min-h-11 cursor-pointer py-3 font-medium text-primary">查看資訊來源</summary>
           <div className="mt-1 space-y-1 border-l-2 border-primary/15 pl-3">
             {evidence.map(item => <p key={item.id} className="whitespace-pre-wrap leading-5">{item.text}</p>)}
           </div>
@@ -221,6 +200,7 @@ export function MarketTextImportPanel({
   onApply,
 }: MarketTextImportPanelProps) {
   const [draft, setDraft] = useState<ParsedMarketDraft | null>(null);
+  const [sourceExpanded,setSourceExpanded]=useState(true);
   const [analyzedText, setAnalyzedText] = useState('');
   const [selectedEventId, setSelectedEventId] = useState<string | null>(null);
   const [selections, setSelections] = useState<Record<string, string>>({});
@@ -239,9 +219,10 @@ export function MarketTextImportPanel({
     [draft],
   );
   const resultIsStale = Boolean(draft && analyzedText !== inputText);
-  const reviewSummary = selectedEvent ? buildImportReviewSummary(selectedEvent, currentValues) : null;
   const groups = selectedEvent ? groupImportCandidates(selectedEvent) : null;
   const selectionPreview = selectedEvent && !resultIsStale ? previewImportSelection(selectedEvent,selections,currentValues) : null;
+
+  const reviewSummary = selectedEvent ? buildPresentationSummary(selectedEvent,currentValues,selectionPreview?.patch.appliedCandidateIds??[],!resultIsStale?registrationPreview?.pendingFields:[]) : null;
 
   const selectEvent = (event: ParsedMarketEvent) => {
     setSelectedEventId(event.id);
@@ -283,6 +264,7 @@ export function MarketTextImportPanel({
         return;
       }
       setDraft(response.draft);
+      setSourceExpanded(response.draft.events.length===0);
       setFocusedResult(Boolean(focus));
       setAnalyzedText(inputText);
       const event = response.draft.events.length === 1 ? response.draft.events[0] : null;
@@ -340,11 +322,10 @@ export function MarketTextImportPanel({
       setMessage('請至少勾選一個可套用欄位。');
       return;
     }
-    onApply(patch);
-    setMessage(`已將 ${patch.appliedCandidateIds.length} 個欄位帶入表單，請繼續檢查後再建立市集。`);
+    onApply(patch,{selectedCount:reviewSummary?.selectedCount??0,feePending:reviewSummary?.feePending??[]});
   };
 
-  const selectedCount = selectionPreview?.appliedCount ?? 0;
+  const selectedCount = reviewSummary?.selectedCount ?? 0;
   const warnings = draft?.warnings ?? [];
   const sensitiveSpanCount = draft?.sensitiveSpans.length ?? 0;
 
@@ -380,7 +361,7 @@ export function MarketTextImportPanel({
   );
 
   return (
-    <section className="rounded-[1.75rem] border border-primary/15 bg-soft-green/35 p-4 sm:p-5" aria-labelledby="market-text-import-heading">
+    <section className="min-w-0 space-y-4" aria-labelledby="market-text-import-heading">
       <div className="flex items-start gap-3">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-atelier-paper text-primary shadow-sm">
           <ClipboardPaste className="h-5 w-5" aria-hidden="true" />
@@ -388,11 +369,20 @@ export function MarketTextImportPanel({
         <div className="min-w-0 flex-1">
           <h3 id="market-text-import-heading" className="text-base font-semibold text-foreground">從市集資訊帶入</h3>
           <p className="mt-1 text-sm leading-6 text-muted-foreground">
-            貼上你已確認與本次市集有關的文字。分析只會提出候選值，不會建立市集或自動覆蓋欄位。
+            貼上本次市集的招募、報名或錄取資訊，確認結果後即可填入表單。
           </p>
         </div>
       </div>
 
+      <ol className="grid grid-cols-3 gap-2 rounded-xl border border-primary/10 p-3 text-xs leading-5 sm:text-sm" aria-label="帶入市集資訊步驟">
+        <li aria-current={!draft||resultIsStale?'step':undefined} className={!draft||resultIsStale?'font-semibold text-primary':'text-muted-foreground'}>1. 貼上資訊</li>
+        <li aria-current={draft&&!resultIsStale?'step':undefined} className={draft&&!resultIsStale?'font-semibold text-primary':'text-muted-foreground'}>2. 確認結果</li>
+        <li className="text-muted-foreground">3. 帶入表單</li>
+      </ol>
+      <div className={cn('grid min-w-0 gap-4',draft&&'lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start')}>
+        <aside className="min-w-0 rounded-2xl border border-primary/10 bg-atelier-paper p-3 sm:p-4 lg:sticky lg:top-0">
+          {draft?<button type="button" aria-expanded={sourceExpanded} aria-controls="market-import-source" className="flex min-h-11 w-full items-center justify-between text-sm font-semibold text-primary lg:hidden" onClick={()=>setSourceExpanded(v=>!v)}>{sourceExpanded?'收起原始資訊':'查看或修改原始資訊'}<span aria-hidden="true">{sourceExpanded?'−':'+'}</span></button>:null}
+          <div id="market-import-source" className={cn(draft&&!sourceExpanded?'hidden lg:block':'block')}>
       <label htmlFor="market-text-import-input" className="mt-4 block text-sm font-medium text-foreground">
         市集原文
       </label>
@@ -405,7 +395,7 @@ export function MarketTextImportPanel({
           setMessage(null);
         }}
         disabled={disabled || isAnalyzing}
-        rows={7}
+        rows={draft?10:8}
         placeholder="貼上招募資訊、錄取通知或報名資訊……"
         className="mt-2 min-h-40 w-full resize-y rounded-2xl border border-primary/15 bg-atelier-paper px-4 py-3 text-sm leading-6 text-foreground shadow-sm outline-none placeholder:text-muted-foreground/65 focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:bg-muted/40"
       />
@@ -442,7 +432,7 @@ export function MarketTextImportPanel({
             disabled={disabled || !inputText.trim()}
             onClick={() => handleAnalyze()}
           >
-            分析資訊
+            {draft?'重新分析':'分析資訊'}
           </Button>
         </div>
       </div>
@@ -456,6 +446,9 @@ export function MarketTextImportPanel({
         </div>
       ) : null}
 
+          </div>
+        </aside>
+        <div className="min-w-0 space-y-4">
       {focusedResult && draft ? (
         <p className="mt-4 rounded-xl bg-soft-yellow/55 p-3 text-sm leading-6 text-secondary">本次僅分析你確認的活動區段。請核對整份原文後手動勾選欄位，費用與設備需另外確認。</p>
       ) : null}
@@ -486,8 +479,11 @@ export function MarketTextImportPanel({
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-sm font-semibold text-foreground">確認要帶入的欄位</p>
-              {reviewSummary && <p className="mt-1 text-sm text-foreground">已辨識 {reviewSummary.recognizedCount} 項／仍需確認 {reviewSummary.reviewCount} 項</p>}
-              <p className="mt-1 text-xs leading-5 text-muted-foreground">本次可帶入 {selectedCount} 項；待確認的資訊不會自動填入。</p>
+              <p className="mt-1 text-xs leading-5 text-muted-foreground">勾選正確資訊；未勾選的欄位會保留原本內容。</p>
+              {!resultIsStale&&reviewSummary?<div className="mt-3 grid grid-cols-2 gap-2">
+                <div className="rounded-xl border border-primary/10 p-3"><p className="text-xl font-semibold tabular-nums text-primary">{selectedCount}</p><p className="text-xs text-muted-foreground">本次帶入欄位</p></div>
+                <div className="rounded-xl border border-primary/10 p-3"><p className="text-xl font-semibold tabular-nums text-secondary">{reviewSummary.pendingCount}</p><p className="text-xs text-muted-foreground">需自行確認欄位</p></div>
+              </div>:null}
             </div>
             {sensitiveSpanCount > 0 ? (
               <span className="rounded-full bg-soft-yellow px-2.5 py-1 text-[11px] font-medium text-secondary">偵測到可能的私人內容</span>
@@ -496,7 +492,7 @@ export function MarketTextImportPanel({
 
           {reviewSummary && reviewSummary.missingCore.length > 0 && (
             <p className="rounded-xl bg-soft-yellow/55 p-3 text-sm leading-6 text-secondary">
-              必填欄位仍需確認：{reviewSummary.missingCore.map(field => FIELD_LABELS[field]).join('、')}。目前沒有可直接帶入的值，請核對原文或手動填寫。
+              尚未找到可帶入的必填資訊：{reviewSummary.missingCore.map(field => FIELD_LABELS[field]).join('、')}。目前沒有可直接帶入的值，請核對原文或手動填寫。
             </p>
           )}
 
@@ -508,7 +504,7 @@ export function MarketTextImportPanel({
 
           {groups?.basic.length ? (
             <section className="space-y-2" aria-label="市集基本資訊">
-              <h4 className="pt-2 text-sm font-semibold text-foreground">市集基本資訊</h4>
+              <h4 className="pt-2 text-sm font-semibold text-foreground">可帶入的市集基本資訊</h4>
               <div className="grid gap-2 sm:grid-cols-2">{renderCandidates(groups.basic)}</div>
             </section>
           ) : null}
@@ -516,7 +512,7 @@ export function MarketTextImportPanel({
             <section className="space-y-3 rounded-2xl border border-primary/15 bg-atelier-paper p-4" aria-labelledby="registration-preview-heading">
               <div>
                 <h4 id="registration-preview-heading" className="text-sm font-semibold text-foreground">實際報名與勾選項目</h4>
-                <p className="mt-1 text-xs leading-5 text-muted-foreground">{registrationPreview.status} · 以下為辨識摘要，不會直接寫入表單。</p>
+                <p className="mt-1 text-xs leading-5 text-muted-foreground">{registrationPreview.status} · 以下是原文的報名內容，只有你勾選的欄位才會帶入。</p>
               </div>
               {registrationPreview.missingMarks ? <p className="text-sm text-secondary">原文勾選標記不完整，請核對報名表。</p> : null}
               {registrationPreview.rows.map(row=>(
@@ -529,24 +525,28 @@ export function MarketTextImportPanel({
                 </div>
               ))}
               {registrationPreview.hasLedger ? (
-                <div className="space-y-2 border-t border-primary/15 pt-3">
-                  <h5 className="text-sm font-semibold text-foreground">原報名費用核對</h5>
+                <div className="space-y-3 border-t border-primary/15 pt-3" aria-label="費用核對結果">
+                  <div className={cn('rounded-xl border p-3 text-sm leading-6',registrationPreview.totalStatus==='matched'?'border-primary/15 bg-muted/25':'border-status-warning-border bg-status-warning-bg text-status-warning-text')} role="status">
+                    <p className="flex items-center gap-2 font-semibold">{registrationPreview.totalStatus==='matched'?<Check className="h-4 w-4 shrink-0" aria-hidden="true"/>:<AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true"/>}{registrationPreview.heading}</p>
+                    <p className="mt-1">{registrationPreview.explanation}</p>
+                  </div>
+                  <h5 className="text-sm font-semibold text-foreground">已辨識的費用明細</h5>
                   {registrationPreview.fees.map(fee=>(
-                    <div key={fee.item} className="flex flex-wrap justify-between gap-2 text-sm">
+                    <div key={fee.item} className="flex items-start justify-between gap-3 border-b border-primary/10 pb-2 text-sm">
                       <div className="min-w-0 flex-1">
-                        <p className="text-foreground">{fee.label}{fee.quantity?' · '+fee.quantity+' 件':''}{fee.days?' · '+fee.days+' 天':''}</p>
-                        <p className="text-xs leading-5 text-muted-foreground">{fee.disposition}</p>
+                        <p className="font-medium text-foreground">{fee.label}</p>
+                        {fee.unitPrice!==undefined&&fee.unit!=='per_event'?<p className="text-xs leading-5 text-muted-foreground">NT$ {fee.unitPrice.toLocaleString('zh-TW')}{fee.quantity?' × '+fee.quantity+' 件':''}{fee.days?' × '+fee.days+' 天':''}</p>:null}
+                        {registrationPreview.totalStatus==='matched'||fee.total===undefined||!fee.field?<p className="text-xs leading-5 text-muted-foreground">{fee.disposition}</p>:null}
                       </div>
-                      <span className="tabular-nums">{fee.total===undefined?'待確認':'NT$ '+fee.total.toLocaleString('zh-TW')}</span>
+                      <span className="shrink-0 tabular-nums">{fee.total===undefined?'未確認':'NT$ '+fee.total.toLocaleString('zh-TW')}</span>
                     </div>
                   ))}
-                  <div className="flex flex-wrap justify-between gap-2 border-t border-primary/10 pt-3 text-sm font-semibold">
-                    <span>原文應繳總額（非匯入合計）</span>
-                    <span className="tabular-nums">{registrationPreview.declaredTotal===undefined?'未確認':'NT$ '+registrationPreview.declaredTotal.toLocaleString('zh-TW')}</span>
-                  </div>
-                  <p className={cn('text-xs leading-5',registrationPreview.totalStatus==='matched'?'text-success':'text-secondary')}>
-                    {registrationPreview.totalStatus==='matched'?'原文明細加總相符，不代表所有項目都能帶入。':registrationPreview.totalStatus==='absent'?'缺少總額，費用需另外確認。':'明細或總額尚未核對一致。'}
-                  </p>
+                  <dl className="space-y-2 text-sm">
+                    <div className="flex justify-between gap-2"><dt>系統計算合計</dt><dd className="font-medium tabular-nums">{registrationPreview.calculatedTotal===undefined?'無法完整計算':'NT$ '+registrationPreview.calculatedTotal.toLocaleString('zh-TW')}</dd></div>
+                    <div className="flex justify-between gap-2"><dt>原文應繳金額</dt><dd className="font-medium tabular-nums">{registrationPreview.declaredTotal===undefined?'未確認':'NT$ '+registrationPreview.declaredTotal.toLocaleString('zh-TW')}</dd></div>
+                    {registrationPreview.mismatch&&registrationPreview.difference!==undefined?<div className="flex items-center justify-between gap-2 border-t border-primary/15 pt-2 font-semibold text-status-warning-text"><dt>金額差異</dt><dd className="text-lg tabular-nums">NT$ {registrationPreview.difference.toLocaleString('zh-TW')}</dd></div>:null}
+                  </dl>
+                  {registrationPreview.totalStatus!=='matched'?<p className="border-t border-primary/10 pt-3 text-sm leading-6"><strong>接下來怎麼做？</strong> 請核對主辦方的明細，再於新增市集表單手動填寫。其他已確認的資訊仍可帶入。</p>:null}
                 </div>
               ) : null}
             </section>
@@ -560,7 +560,7 @@ export function MarketTextImportPanel({
           ) : null}
           {groups?.review.length ? (
             <details className="rounded-2xl border border-primary/10 bg-atelier-paper p-3">
-              <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-foreground">待確認與不會帶入的項目（{groups.review.length}）</summary>
+              <summary className="min-h-11 cursor-pointer py-3 text-sm font-semibold text-foreground">其他需要確認的資訊</summary>
               <div className="space-y-2">{renderCandidates(groups.review)}</div>
             </details>
           ) : null}
@@ -585,27 +585,23 @@ export function MarketTextImportPanel({
               <Button variant="secondary" size="compact" disabled={disabled || resultIsStale} onClick={()=>{
                 setSelections(previous=>Object.fromEntries(Object.entries(previous).filter(([id])=>!selectionPreview.blockedIds.includes(id))));
                 setMessage(null);
-              }}>取消不適用的勾選</Button>
+              }}>取消衝突的勾選</Button>
             </div>
           ) : null}
-          <div className="flex flex-col gap-2 border-t border-primary/10 pt-3 sm:flex-row sm:items-center sm:justify-between">
-            <p className="text-xs text-muted-foreground">本次將帶入 {selectedCount} 項，只更新草稿。</p>
-            <Button
-              onClick={handleApply}
-              disabled={disabled || resultIsStale || selectedCount === 0 || Boolean(selectionPreview?.blockedIds.length)}
-              leadingIcon={<Check className="h-4 w-4" aria-hidden="true" />}
-            >
-              套用已選欄位
-            </Button>
-          </div>
         </div>
       ) : null}
+        </div>
+      </div>
 
       {message ? (
-        <p className="mt-4 rounded-xl bg-atelier-paper px-3 py-2 text-sm leading-6 text-foreground" role="status" aria-live="polite">
+        <p className="rounded-xl bg-atelier-paper px-3 py-2 text-sm leading-6 text-foreground" role="status" aria-live="polite">
           {message}
         </p>
       ) : null}
+      {selectedEvent?<div className="sticky bottom-0 z-10 -mx-1 flex flex-col gap-2 border-t border-primary/15 bg-atelier-paper px-3 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-xs leading-5 text-muted-foreground">{resultIsStale?'請先重新分析':`本次帶入 ${selectedCount} 個欄位`}。帶入後仍可修改，不會直接建立市集。</p>
+        <Button type="button" onClick={handleApply} disabled={disabled||resultIsStale||selectedCount===0||Boolean(selectionPreview?.blockedIds.length)} leadingIcon={<Check className="h-4 w-4" aria-hidden="true"/>}>帶入已確認的資訊</Button>
+      </div>:null}
     </section>
   );
 }
