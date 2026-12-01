@@ -26,6 +26,7 @@ import { classifyDocument } from './document-classifier';
 import { findSemanticSafetyIssues } from './semantic-safety';
 import { readRegistrationSelections } from './selected-registration';
 import { linkRegistrationFees } from './linked-registration-fees';
+import { readNamedSessionReceipt } from './google-forms-receipt';
 
 const MAX_INPUT_CODE_POINTS = 20_000;
 
@@ -2460,6 +2461,26 @@ const applyLabelledEventFees = (context:ParserContext,drafts:EventDraft[]):void=
   }
 };
 
+// Full Google Forms receipt: keep published fees and equipment prices review-only.
+const parseGoogleFormsReceipt=(context:ParserContext,receipt:NonNullable<ReturnType<typeof readNamedSessionReceipt>>):ParsedMarketDraft=>{
+  const event:ParsedMarketEvent={id:'event-1',label:receipt.name,candidateIds:[],candidates:[]};
+  const ids=(lines:SourceLine[])=>lines.map(line=>addEvidence(context,line));
+  addCandidate(event,'name','exact',receipt.name,ids([receipt.title,receipt.head]),'receipt_market_name');
+  addCandidate<ParsedDateValue>(event,'dates',receipt.selected?'exact':'unsupported',{kind:'selected_dates',dates:receipt.dates},ids([receipt.head,...receipt.dateEvidence]),receipt.selected?'receipt_requested_dates':'receipt_date_marks_missing');
+  addCandidate(event,'location','exact',receipt.location,ids([receipt.place,...receipt.zoneEvidence]),receipt.selectedZone?'receipt_requested_zone':'receipt_common_venue');
+  addCandidate<ParsedTimeValue>(event,'operatingStartTime','exact',{kind:'single',start:receipt.start},ids([receipt.time]),'receipt_uniform_start');
+  addCandidate<ParsedTimeValue>(event,'operatingEndTime','unsupported',{kind:'per_date',entries:receipt.entries},ids([receipt.time]),'conditional_schedule_unsupported');
+  addWarning(context,'conditional_schedule_unsupported','warning',ids([receipt.time]),'operatingEndTime');
+  addWarning(context,'registration_submitted_not_admitted','info',ids([receipt.ack,...receipt.dateEvidence]));
+  if(!receipt.selected)addWarning(context,'registration_marks_missing','warning',ids(receipt.dateEvidence),'dates');
+  if(!receipt.selectedZone)addWarning(context,'registration_zone_unconfirmed','warning',ids([receipt.place,...receipt.zoneEvidence]),'location');
+  for(const p of receipt.prices)addCandidate<ParsedMoneyValue & {detail:string}>(event,'boothCost','unsupported',{amount:p.daily,currency:'TWD',currencyStatus:'inferable',role:'published_booth_price',unit:'per_day',detail:p.zone+'；全檔期估算 '+p.total.toLocaleString('zh-TW')+' 元'},ids([...p.evidence,receipt.head]),'receipt_published_price');
+  if(receipt.prices.length===2&&new Set(receipt.prices.map(p=>p.deposit)).size===1)addCandidate<ParsedMoneyValue>(event,'deposit','unsupported',{amount:receipt.prices[0].deposit,currency:'TWD',currencyStatus:'inferable',role:'deposit',unit:'per_event'},ids(receipt.prices.flatMap(p=>p.evidence)),'receipt_published_deposit');
+  for(const e of receipt.equipment)addCandidate<ParsedMoneyValue & {detail:string}>(event,e.field,'unsupported',{amount:e.amount,currency:'TWD',currencyStatus:'inferable',role:'equipment_unit_price',unit:'per_item',detail:'每場次／單'+e.unit+'；數量請核對原表單'},ids(e.evidence),'receipt_rental_menu');
+  if(receipt.equipment.length)addWarning(context,'registration_marks_missing','warning',ids(receipt.equipment.flatMap(e=>e.evidence)));
+  return {schemaVersion:1,disposition:'single_candidate',readiness:determineReadiness('single_candidate',[event]),events:[event],evidence:context.evidence,warnings:context.warnings,ignoreSpans:context.ignoreSpans,sensitiveSpans:context.sensitiveSpans};
+};
+
 const parseValidated = (request: ParseMarketTextRequest): ParsedMarketDraft => {
   const context: ParserContext = {
     inputText: request.inputText,
@@ -2472,6 +2493,8 @@ const parseValidated = (request: ParseMarketTextRequest): ParsedMarketDraft => {
     sensitiveSpans: [],
   };
   recordAdministrativeAndSensitiveSpans(context);
+  const receipt=readNamedSessionReceipt(context.lines);
+  if(receipt)return parseGoogleFormsReceipt(context,receipt);
 
   if (classifyDocument(request.inputText, context) !== 'candidate_document') {
     return {
@@ -2536,9 +2559,11 @@ const parseValidated = (request: ParseMarketTextRequest): ParsedMarketDraft => {
 
 export const parseMarketText = (request: ParseMarketTextRequest): ParseMarketTextResponse => {
   if (Array.from(request.inputText.trim()).length === 0) return { ok: false, error: { code: 'empty_input' } };
-  if (Array.from(request.inputText).length > MAX_INPUT_CODE_POINTS) return { ok: false, error: { code: 'input_too_long' } };
+  const length=Array.from(request.inputText).length;
+  if(length>60_000)return {ok:false,error:{code:'input_too_long'}};
   if (!isValidDateKey(request.referenceDate)) return { ok: false, error: { code: 'invalid_reference_date' } };
   try {
+    if(length>MAX_INPUT_CODE_POINTS&&!readNamedSessionReceipt(splitSourceLines(request.inputText)))return {ok:false,error:{code:'input_too_long'}};
     return { ok: true, draft: parseValidated(request) };
   } catch {
     return { ok: false, error: { code: 'internal_error' } };
