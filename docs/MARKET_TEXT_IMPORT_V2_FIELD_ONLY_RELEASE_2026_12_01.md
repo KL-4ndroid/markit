@@ -14,3 +14,6 @@ Phase 6C-3、6C-4、6D、6E、6F 及結構化設備正式寫入、成本統一�
 ## 合併前修正
 - CI 46484711834：ESLint、完整執行測試、Windows Mobile、Hex 均通過；Web TypeScript TS2352，測試 fixture 缺少必填 startDate、endDate、registrationFee。補齊真實表單預設值，使用明確 MarketCreatedPayload 型別，不使用雙重斷言或放寬型別檢查。Vercel Preview 回報失敗，但無法直接取得其日誌；新提交待完整 CI 與 Preview。
 - 使用者要求合併 main；僅 PR #10，保留原 feature flags，PR #9 仍暫停。人工表單驗收尚未執行，不把合併視為已完成正式開放驗收。
+
+## 人工驗收 A 修正（2026-12-01）
+使用者回報原文的 `攤位費：NT$ 1,600／全檔期`、`保證金：NT$ 500`、`椅子租金：NT$ 100／全檔期` 未辨識。原因是原 generic parser 大多依賴後綴「元」、前置幣別攤費 fallback 不接受全檔期、通用設備租金僅供選擇。新增窄範圍明確標籤 + TWD 前綴 + 完整檔期總額（保證金例外），只適用具有明確名稱／日期／地點及單一 eligible date set 的活動事實表；拒絕重複同類、選項、未確認、帳單與引文，不修改原文。套用時仍核對日期範圍、TWD 及既有表單勾選。新增原文端到端純函式回歸與負例，CI 待驗證。維持 PR #9 暫停，不改資料架構、權限、財務、同步或功能開關。

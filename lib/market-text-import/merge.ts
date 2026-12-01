@@ -90,11 +90,11 @@ export function buildMarketTextImportPatch(
     if (!candidate || !isEligibleSelection(candidate, selection)) continue;
     const value = selectedValue(candidate, selection);
     let applied = false;
-    if(candidate.reasonCode==='selected_registration_fee'||candidate.reasonCode==='selected_registration_equipment'){
+    if(candidate.reasonCode==='selected_registration_fee'||candidate.reasonCode==='selected_registration_equipment'||candidate.reasonCode==='explicit_labelled_event_fee'){
       const eligibleDates=event.candidates.filter(c=>c.field==='dates'&&c.applyPolicy==='eligible');
       const sourceDates=eligibleDates.length===1?readDates(eligibleDates[0].value):null;
       if(!sourceDates||!effectiveDates||!isRecord(value)||!Array.isArray(value.coversDates)||!equalDates(value.coversDates,sourceDates)||!equalDates(value.coversDates,effectiveDates))continue;
-      if(candidate.reasonCode==='selected_registration_fee'&&(value.currency!=='TWD'||value.unit!=='per_event'))continue;
+      if((candidate.reasonCode==='selected_registration_fee'||candidate.reasonCode==='explicit_labelled_event_fee')&&(value.currency!=='TWD'||value.unit!=='per_event'))continue;
     }
 
     if ((candidate.field === 'name' || candidate.field === 'location') && typeof value === 'string') {
