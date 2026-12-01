@@ -44,9 +44,9 @@ const WARNING_LABELS: Record<string, string> = {
   conditional_schedule_unsupported: '日期相依或條件式時間無法安全填入單一欄位。',
   date_range_confirmation_required: '日期範圍較長，套用前請再次確認。',
   currency_unknown: '幣別無法確認，因此金額不會直接套用。',
-  fee_date_mapping_unknown: '費用與日期的對應不明，金額不會直接套用。',
+  fee_date_mapping_unknown: '費用、參加日期或報名明細尚未確認，請核對後填寫。',
   private_content_detected: '原文可能包含私人資訊；系統只在此裝置分析。',
-  unsupported_field: '這項資訊會保留供人工確認，不會直接填入欄位。',
+  unsupported_field: '部分資訊需要你核對原文後處理，不會自動填入。',
 };
 
 const localReferenceDate = (): string => {
@@ -119,7 +119,7 @@ function CandidateReviewCard({
           <p className="text-sm font-semibold text-foreground">
             {FIELD_LABELS[candidate.field] ?? '提醒'}
           </p>
-          <p className="mt-1 text-xs text-muted-foreground">{STATUS_LABELS[candidate.status]}</p>
+          <p className="mt-1 text-xs text-muted-foreground">{candidate.field==='notes'&&candidate.applyPolicy==='never'&&candidate.status==='unsupported'?'僅供參考，請核對原文':STATUS_LABELS[candidate.status]}</p>
         </div>
         {candidate.applyPolicy === 'requires_extra_confirmation' ? (
         <p className="mt-2 text-xs leading-5 text-muted-foreground">這些日期是可參加的場次，尚未確認實際出席日期，請手動選擇。</p>
@@ -536,7 +536,7 @@ export function MarketTextImportPanel({
                       <div className="min-w-0 flex-1">
                         <p className="font-medium text-foreground">{fee.label}</p>
                         {fee.unitPrice!==undefined&&fee.unit!=='per_event'?<p className="text-xs leading-5 text-muted-foreground">NT$ {fee.unitPrice.toLocaleString('zh-TW')}{fee.quantity?' × '+fee.quantity+' 件':''}{fee.days?' × '+fee.days+' 天':''}</p>:null}
-                        {registrationPreview.totalStatus==='matched'||fee.total===undefined?<p className="text-xs leading-5 text-muted-foreground">{fee.disposition==='可於下方選擇帶入'?'可在下方勾選帶入':'請確認後自行填寫'}</p>:null}
+                        {registrationPreview.totalStatus==='matched'||fee.total===undefined||!fee.field?<p className="text-xs leading-5 text-muted-foreground">{fee.disposition}</p>:null}
                       </div>
                       <span className="shrink-0 tabular-nums">{fee.total===undefined?'未確認':'NT$ '+fee.total.toLocaleString('zh-TW')}</span>
                     </div>

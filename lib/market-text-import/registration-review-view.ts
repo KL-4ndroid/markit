@@ -48,7 +48,7 @@ export function buildRegistrationPreview(selection:RegistrationSelectionReview,l
     const fields=item==='table'?['tableRental','tableFree']:item==='chair'?['chairRental','chairFree']:item==='umbrella'?['umbrellaRental','umbrellaFree']:[];
     const canApply=supported.has(item)&&candidates.some(c=>fields.includes(c.field));
     return {item,label,state,answer:item==='stall_type'&&!conflict&&answer.answer&&allowedStalls.has(answer.answer)?answer.answer:undefined,
-      disposition:canApply?'可於下方選擇帶入':answer.state==='not_selected'&&!conflict?'保留原設定':supported.has(item)?'待確認／不自動帶入':'僅供確認，尚無完整匯入欄位'};
+      disposition:canApply?'可在下方勾選帶入':answer.state==='not_selected'&&!conflict?'保留原設定':supported.has(item)?'請確認後手動填寫':'目前沒有對應的填寫欄位'};
   });
   const fees=ledger.fees.map(f=>({
     field:f.field,
@@ -57,14 +57,14 @@ export function buildRegistrationPreview(selection:RegistrationSelectionReview,l
     item:f.item,label:f.field?IMPORT_FIELD_LABELS[f.field]:itemLabels[f.item]??'其他費用',
     total:f.calculation?.total,quantity:f.calculation&&(f.calculation.unit==='per_item'||f.calculation.unit==='per_item_day')?f.calculation.quantity:undefined,
     days:f.calculation&&(f.calculation.unit==='per_day'||f.calculation.unit==='per_item_day')?f.calculation.days:undefined,
-    disposition:f.field&&candidates.some(c=>c.field===f.field&&c.reasonCode==='selected_registration_fee')?'可於下方選擇帶入':'待確認／不自動帶入',
+    disposition:!f.field?'目前沒有對應的填寫欄位':candidates.some(c=>c.field===f.field&&c.reasonCode==='selected_registration_fee')?'可在下方勾選帶入':'請確認後手動填寫',
   }));
   const calculatedTotal=ledger.calculatedTotal;
   const difference=calculatedTotal!==undefined&&ledger.declaredTotal!==undefined?Math.abs(calculatedTotal-ledger.declaredTotal):undefined;
   const mismatch=ledger.totalStatus==='review'&&difference!==undefined&&difference>0;
   const heading=ledger.totalStatus==='matched'?'費用加總相符':mismatch?'費用金額不一致':ledger.totalStatus==='absent'?'原文未提供應繳總額':'費用尚無法核對';
   const explanation=ledger.totalStatus==='matched'?'明細與原文應繳金額相符。下方可勾選能帶入的欄位，其他費用仍需自行確認。':mismatch?'系統已辨識費用明細，但加總與原文應繳金額不同。為避免記錄錯誤，本次不帶入費用欄位。':ledger.totalStatus==='absent'?'原文缺少應繳總額，無法確認所有費用是否正確。本次不帶入這些費用。':'部分金額、數量、場次或報名選項無法確認，暫時不能可靠地核對費用。本次不帶入這些費用。';
-  const pendingFields=fees.flatMap(f=>f.field&&f.disposition!=='可於下方選擇帶入'?[f.field]:[]);
+  const pendingFields=fees.flatMap(f=>f.field&&f.disposition!=='可在下方勾選帶入'?[f.field]:[]);
   return {status:statusLabels[selection.status],rows,fees,hasLedger:ledger.hasLedger,totalStatus:ledger.totalStatus,declaredTotal:ledger.declaredTotal,calculatedTotal,difference,mismatch,heading,explanation,pendingFields,missingMarks:selection.missingMarks};
 }
 
