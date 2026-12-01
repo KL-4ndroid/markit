@@ -12,8 +12,8 @@ Status vocabulary: Pending, In Progress, Implemented, Testing, Verified, Blocked
 | A00-08 | In Progress | engineering threat review + data boundaries and negative test cases documented; security acceptance not run | V0.0 exit |
 | A01-01 | Verified | synthetic shell build + HTTP denial smoke passed c4f058b run 46645704082; visual browser and dedicated deployment pending | build/HTTP only |
 | A01-02 | In Progress | synthetic identity/session policy model; real principal store, invite, MFA and revocation not implemented | A00-03, environment, threat review |
-| A01-03 | In Progress | synthetic read-only RBAC and exact-scope contract plus matrix tests; no runtime guard, CSRF or API | A01-02 |
-| A01-04 | Testing | disposable PostgreSQL storage, receipt and audit atomicity fixtures; runtime audit not connected | local CI only |
+| A01-03 | In Progress | policy matrix verified at 64814e4; unmounted request boundary + DTO, quota/audit adapter contracts testing; no real runtime API | A01-02 |
+| A01-04 | Testing | serial SQL verified at f055e2a run 46647205962; concurrent DB and read-audit contract testing; no runtime audit | local CI only |
 | A02-01 | Pending | minimal member / owner read model and data masking | A01 |
 | A02-02 | Pending | truthful overview, pagination, freshness, read-only API | A02-01 |
 | ADMIN-PRICE-01 | Pending | new-customer version and schedule, no old renewal changes | A01 |
@@ -43,3 +43,5 @@ A01-01 synthetic slice is now implemented, not runtime verified. V0.0 overall re
 Candidate branch codex/admin-policy-foundation is stacked on c4f058b so the A01-01 CI remains independent. No production integration; CI pending. See ADMIN_A01_POLICY_FOUNDATION.md. A00-04/07/08 remain open.
 
 Storage rehearsal candidate on codex/admin-storage-rehearsal; independent CI with no remote DB or provider secrets. Await exact run result. A01-02 and 03 remain in progress; live gates unchanged.
+
+Stacked request boundary candidate: codex/admin-request-boundary. Keep PR #16 independent until full inherited CI completes. No real data or deployment gate waived.

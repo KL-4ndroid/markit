@@ -37,3 +37,4 @@ jobs:
           test "$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$name")" = none
           docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d admin_fixture_db < apps/admin/contracts/sql/fixture-schema.sql
           docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d admin_fixture_db < apps/admin/contracts/sql/fixture-test.sql
+          python3 apps/admin/contracts/sql/concurrent-rehearsal.py "$name"
