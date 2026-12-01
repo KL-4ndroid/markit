@@ -13,3 +13,6 @@ A01-01 can only be accepted as isolated shell when build and synthetic boundary 
 
 ## Synthetic slice update
 A01-01 local-only visual shell implemented as a separate design-preview route, unavailable in production, with no real data or account controls. Public root displays unavailable state. CI adds production HTTP smoke for unauthenticated requests and fabricated fixture role inputs. This is not authentication/RBAC implementation or production acceptance. A01-02 onward remains gated.
+
+## A01-02/03 synthetic policy candidate
+A pure, non-runtime read-policy contract and matrix tests now exercise the proposed identity, session, role and explicit exact-scope grant rules. It accepts only a future verified server adapter snapshot, not caller-supplied metadata. It is not connected to an API, UI, cookies, database or identity provider. Every mutation, bulk export and private business-data capability is absent from the allowlist. See ADMIN_A01_POLICY_FOUNDATION.md for limits and acceptance. No real-data gate waived.

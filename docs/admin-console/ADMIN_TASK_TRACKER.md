@@ -11,8 +11,8 @@ Status vocabulary: Pending, In Progress, Implemented, Testing, Verified, Blocked
 | A00-07 | In Progress | governance inventory and proposed settings documented; master default, main unprotected, rulesets empty; no settings change | owner approval / apply and readback |
 | A00-08 | In Progress | engineering threat review + data boundaries and negative test cases documented; security acceptance not run | V0.0 exit |
 | A01-01 | Testing | synthetic-only local design shell + unavailable root + production denial smoke; dedicated deployment pending | A00-06; no live data |
-| A01-02 | Pending | admin principal store, invite/bootstrap, MFA, session revoke | A00-03, threat review |
-| A01-03 | Pending | server RBAC, CSRF, rate limit, sanitized errors | A01-02 |
+| A01-02 | In Progress | synthetic identity/session policy model; real principal store, invite, MFA and revocation not implemented | A00-03, environment, threat review |
+| A01-03 | In Progress | synthetic read-only RBAC and exact-scope contract plus matrix tests; no runtime guard, CSRF or API | A01-02 |
 | A01-04 | Pending | audit + idempotency + atomic action receipts; synthetic tests | A01-03 |
 | A02-01 | Pending | minimal member / owner read model and data masking | A01 |
 | A02-02 | Pending | truthful overview, pagination, freshness, read-only API | A02-01 |
@@ -39,3 +39,5 @@ Status vocabulary: Pending, In Progress, Implemented, Testing, Verified, Blocked
 Next: resolve V0.0 exit conditions in ADMIN_V0_0_EXIT_REVIEW.md. A00-06 is verified on exact corrected SHA; new docs commit does not change runtime. Do not start live V0.1 or claim formal exit. A01 implementation sequence is prepared; synthetic-only work may be separately approved under the master plan. No settings mutations in this batch.
 
 A01-01 synthetic slice is now implemented, not runtime verified. V0.0 overall remains open; A01-02/03/04 live integration not started. No credentials, provider deployment or database writes. Re-run complete CI on this commit.
+
+Candidate branch codex/admin-policy-foundation is stacked on c4f058b so the A01-01 CI remains independent. No production integration; CI pending. See ADMIN_A01_POLICY_FOUNDATION.md. A00-04/07/08 remain open.

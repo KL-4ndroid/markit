@@ -15,3 +15,6 @@ Corrected SHA 738b5cb passed all three CI jobs in run 46642277776; Vercel root-a
 
 ## A01-01 synthetic-only candidate
 Local-only design preview, unavailable public landing and production HTTP denial smoke added. See ADMIN_A01_01_SHELL.md. A00-04/07/08 still open; no live V0.1 integration. Do not deploy the fixture or introduce a preview override. CI evidence for this exact candidate pending.
+
+## Next stacked candidate
+codex/admin-policy-foundation adds a non-runtime read-policy contract and synthetic tests on c4f058b; PR #14 remains independently testable. No actual authentication, API, production data or provider configuration. Verify the policy CI and A01-01 HTTP smoke independently, then review both before integration. A00-04/07/08 still open.
