@@ -30,7 +30,7 @@ export function readNamedSessionReceipt(lines:SourceLine[]){
   if(!time||!place)return null;
   const clock=time.value.match(/^活動時間\s*:\s*(\d{2}:\d{2})\s*-\s*(\d{2}:\d{2})\s*\/\s*活動最後一日\s*-\s*(\d{2}:\d{2})止$/);
   const venue=place.value.match(/^活動地點\s*:\s*(.{2,60}?)\s+([^\s/]+區[^/]*)\s*\/\s*([^\s/]+區[^/]*)$/);
-  if(!clock||!venue||!clock.slice(1).every(structuredClock)||!validNoticeHours(clock[1],clock[2])||!validNoticeHours(clock[1],clock[3]))return null;
+  if(!clock||!venue||!clock.slice(1).every(value=>structuredClock(value))||!validNoticeHours(clock[1],clock[2])||!validNoticeHours(clock[1],clock[3]))return null;
   const section=(key:RegExp)=>{
     const found=rows.filter(r=>key.test(heading(r.value)));
     if(found.length!==1)return null;
@@ -51,13 +51,27 @@ export function readNamedSessionReceipt(lines:SourceLine[]){
     const h=priceRows.filter(r=>r.value.startsWith('【'+z.zone+'】')&&/手作攤位/.test(r.value));
     if(h.length!==1)return [];
     const i=priceRows.indexOf(h[0]);
-    const p=priceRows.slice(i+1,i+8).filter(r=>/^活動參與費用\s*:/.test(r.value));
+    const next=priceRows.findIndex((r,j)=>j>i&&/^【[^】]+】/.test(r.value));
+    const p=priceRows.slice(i+1,Math.min(i+8,next<0?priceRows.length:next)).filter(r=>/^活動參與費用\s*:/.test(r.value));
     if(p.length!==1)return [];
     const v=p[0].value.match(/^活動參與費用\s*:\s*([\d,]+)元\s*\/日\s*[,，]\s*保證金\s*:\s*([\d,]+)元$/);
     if(!v)return [];
     const daily=readUnsignedAmount(v[1]),deposit=readUnsignedAmount(v[2]);
     return daily===null||deposit===null||!Number.isSafeInteger(daily*dates.length)?[]:[{zone:z.zone,daily,deposit,total:daily*dates.length,evidence:[h[0].line,p[0].line]}];
   });
+  // Only suggest a branch if exactly one standalone zone heading and its
+  // repeated price agree with the public price table. Never auto-select it.
+  const branchRows=rows.filter(r=>r.line.index>zs.head.line.index&&r.line.index<ds.head.line.index);
+  const branches=branchRows.flatMap(r=>{
+    if(!/^#{2,6}\s/.test(r.value))return [];
+    const zone=zones.find(z=>heading(r.value).startsWith(z.zone+'_')&&/手作攤位/.test(r.value));
+    return zone?[{r,zone}]:[];
+  });
+  const branch=branches.length===1?branches[0]:undefined;
+  const branchPrice=branch?prices.find(p=>p.zone===branch.zone.zone):undefined;
+  const repeatedPrice=branchRows.filter(r=>/^報名費用\s*:/.test(r.value));
+  const repeated=repeatedPrice.length===1?repeatedPrice[0].value.match(/^報名費用\s*:\s*([\d,]+)元\s*\/日\s*[,，]\s*保證金\s*:\s*([\d,]+)元$/):null;
+  const suggestedZone=zm.length===0&&branch&&branchPrice&&repeated&&readUnsignedAmount(repeated[1])===branchPrice.daily&&readUnsignedAmount(repeated[2])===branchPrice.deposit?branch.zone.zone:undefined;
   const es=section(/^〄\s*設備租借費用\s*:?$/);
   const equipment=es?([
     ['umbrellaRental','遮陽傘','支'],['tableRental','長桌','張'],['chairRental','折疊椅','張']
@@ -68,5 +82,15 @@ export function readNamedSessionReceipt(lines:SourceLine[]){
     const v=p[0].value.match(/^[^\d]+([\d,]+)元/),amount=v?readUnsignedAmount(v[1]):null;
     return amount===null?[]:[{field,amount,unit,evidence:[p[0].line,per[0].line]}];
   }):[];
-  return {name:parts[0]+'｜'+parts[1],title:title.line,head:row.line,dates,selected,dateEvidence:[ds.head.line,...(selected?[dm[0].line]:[])],place:place.line,location:venue[1].trim()+(selectedZone?' '+selectedZone.detail:''),zoneEvidence:[zs.head.line,...(selectedZone?[zm[0].line]:[])],selectedZone:selectedZone?.zone,time:time.line,start:clock[1],entries:dates.map((date,i)=>({date,start:clock[1],end:i===dates.length-1?clock[3]:clock[2]})),prices,equipment,ack:ack[0].line};
+  const grid=es?.body.map(r=>r.value).filter(v=>v.startsWith('|')&&v.endsWith('|')).map(v=>v.slice(1,-1).split('|').map(c=>c.trim()))??[];
+  const headers=grid.filter(c=>c.length>=3&&c[0]===''&&c[1]===''&&c.slice(2).every(x=>/^\d$/.test(x)));
+  const quantityOptions=headers.length===1&&headers[0][2]==='0'&&headers[0].slice(2).every((x,i)=>Number(x)===i)?headers[0].slice(2).map(Number):[];
+  const quantityHints=equipment.flatMap(e=>{
+    const label=e.field==='umbrellaRental'?'遮陽傘':e.field==='tableRental'?'長桌':'折疊椅';
+    const found=grid.filter(c=>c[0]===label&&c.length===quantityOptions.length+2&&c[1]==='');
+    if(!quantityOptions.length||found.length!==1)return [];
+    const selected=found[0].slice(2).flatMap((c,i)=>/^(?:✓|☑|✅)$/.test(c)?[quantityOptions[i]]:[]);
+    return selected.length===1&&found[0].slice(2).every(c=>c===''||/^(?:✓|☑|✅)$/.test(c))?[{field:e.field,quantity:selected[0]}]:[];
+  });
+  return {zones,commonVenue:venue[1].trim(),suggestedZone,quantityOptions,quantityHints,name:parts[0]+'｜'+parts[1],title:title.line,head:row.line,dates,selected,dateEvidence:[ds.head.line,...(selected?[dm[0].line]:[])],place:place.line,location:venue[1].trim()+(selectedZone?' '+selectedZone.detail:''),zoneEvidence:[zs.head.line,...(selectedZone?[zm[0].line]:[])],selectedZone:selectedZone?.zone,time:time.line,start:clock[1],entries:dates.map((date,i)=>({date,start:clock[1],end:i===dates.length-1?clock[3]:clock[2]})),prices,equipment,ack:ack[0].line};
 }

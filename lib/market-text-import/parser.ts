@@ -2561,9 +2561,9 @@ export const parseMarketText = (request: ParseMarketTextRequest): ParseMarketTex
   if (Array.from(request.inputText.trim()).length === 0) return { ok: false, error: { code: 'empty_input' } };
   const length=Array.from(request.inputText).length;
   if(length>60_000)return {ok:false,error:{code:'input_too_long'}};
-  if(length>MAX_INPUT_CODE_POINTS&&!readNamedSessionReceipt(splitSourceLines(request.inputText)))return {ok:false,error:{code:'input_too_long'}};
   if (!isValidDateKey(request.referenceDate)) return { ok: false, error: { code: 'invalid_reference_date' } };
   try {
+    if(length>MAX_INPUT_CODE_POINTS&&!readNamedSessionReceipt(splitSourceLines(request.inputText)))return {ok:false,error:{code:'input_too_long'}};
     return { ok: true, draft: parseValidated(request) };
   } catch {
     return { ok: false, error: { code: 'internal_error' } };
