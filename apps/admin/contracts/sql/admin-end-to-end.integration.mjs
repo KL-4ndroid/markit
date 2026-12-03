@@ -15,9 +15,11 @@ import {createFixtureAuthQuota} from '../postgres-auth-quota.mjs';
 import {createFixtureLogoutReserve} from '../postgres-logout-reserve.mjs';
 import {createAuthTransport} from '../auth-transport.mjs';
 import {createFixtureOverviewEndpoint} from '../fixture-overview-endpoint.mjs';
+import {createFixtureReadQuota} from '../postgres-read-quota.mjs';
+import {createFixtureIngressAdmission,createFixtureAdmittedOverview} from '../fixture-ingress-admission.mjs';
 const socket=process.argv[2];assert.ok(socket&&/^\/tmp\/stallight-admin-socket-[A-Za-z0-9]+$/.test(socket));
 const pool=new pg.Pool({host:socket,port:5432,user:'postgres',database:'admin_fixture_db',max:6,connectionTimeoutMillis:5000,statement_timeout:10000});
-const roles=new Set(['fixture_lifecycle_writer','fixture_access_reader','fixture_access_cleanup','fixture_login_store','fixture_rbac_reader','fixture_activity_writer','fixture_quota_store','fixture_logout_lookup']);
+const roles=new Set(['fixture_lifecycle_writer','fixture_access_reader','fixture_access_cleanup','fixture_login_store','fixture_rbac_reader','fixture_activity_writer','fixture_quota_store','fixture_logout_lookup','fixture_read_quota']);
 const tx=(role,serial=true)=>async work=>{
  assert.ok(role===null||roles.has(role));const c=await pool.connect();
  try{await c.query(serial?'BEGIN ISOLATION LEVEL SERIALIZABLE':'BEGIN');if(role)await c.query('SET LOCAL ROLE '+role);
@@ -66,18 +68,21 @@ const envelope=createAccessEnvelope({keys:new Map([['fixture',Buffer.alloc(32,7)
 const access=createFixtureAccessLifecycle({transaction:tx('fixture_lifecycle_writer'),readQuery:query('fixture_access_reader'),cleanupQuery:query('fixture_access_cleanup'),envelope,verifyAccess:identity.verifyMfaSession,now:Date.now});
 const lifecycle=createFixtureSessionLifecycle({query:query('fixture_lifecycle_writer'),verifyIdentity:async p=>identity.verifyMfaSession(p.providerSession.accessToken,p.identity.providerSessionId),now:Date.now});
 const quota=createFixtureAuthQuota(query('fixture_quota_store',false));
-const reserve=createFixtureLogoutReserve({admit:async()=>true,query:query('fixture_logout_lookup'),takeQuota:quota});
+const readQuota=createFixtureReadQuota(query('fixture_read_quota',false));
+// Synthetic server provenance only. Never infer from a client-supplied header.
+const trusted=new WeakSet(),verifyIngress=async r=>trusted.has(r);
+const reserve=createFixtureLogoutReserve({admit:createFixtureIngressAdmission({verifyIngress,takeQuota:readQuota.takeLogoutLookup}),query:query('fixture_logout_lookup'),takeQuota:quota});
 const auth=createAuthTransport({origin,flow,takeQuota:quota,issueSession:access.issueSession,endSession:lifecycle.endSession,reserveLogout:reserve,now:Date.now});
 const read=createFixtureRbacReader({query:query('fixture_rbac_reader'),now:Date.now});
 const activity=createFixtureOverviewActivity({query:query('fixture_activity_writer'),now:Date.now});
 const data={registeredAccounts:2,activeOwners:1,paidSubscriptions:0,monthlyRecurringTwd:0};
 let reads=0,readHook=async()=>{};
-const overview=createFixtureOverviewEndpoint({origin,verifyCurrent:access.verifyCurrent,loadGrants:read,
- recordActivity:activity,consumeQuota:async()=>true,readOverview:async()=>{reads++;await readHook();return {...data,privateFixture:'not disclosed'};},now:Date.now});
+const rawOverview=createFixtureOverviewEndpoint({origin,verifyCurrent:access.verifyCurrent,loadGrants:read,
+ recordActivity:activity,consumeQuota:readQuota.takeOverview,readOverview:async()=>{reads++;await readHook();return {...data,privateFixture:'not disclosed'};},now:Date.now});
+const overview=createFixtureAdmittedOverview({origin,admit:createFixtureIngressAdmission({verifyIngress,takeQuota:readQuota.takeReadIngress}),overview:rawOverview});
 const pendingName='__Host-stallight-admin-pending',sessionName='__Host-stallight-admin-session';
-const call=(input,cookie='')=>auth(new Request(origin+'/api/admin/v1/auth',{method:'POST',
- headers:{origin,'x-stallight-admin-request':'1','content-type':'application/json',cookie},body:JSON.stringify(input)}));
-const get=(cookie='',extra={})=>overview(new Request(origin+'/api/admin/v1/overview',{headers:{cookie,...extra}}));
+const call=(input,cookie='')=>{const r=new Request(origin+'/api/admin/v1/auth',{method:'POST',headers:{origin,'x-stallight-admin-request':'1','content-type':'application/json',cookie},body:JSON.stringify(input)});trusted.add(r);return auth(r);};
+const get=(cookie='',extra={})=>{const r=new Request(origin+'/api/admin/v1/overview',{headers:{cookie,...extra}});trusted.add(r);return overview(r);};
 function cookieFrom(r,name){
  const value=r.headers.getSetCookie().find(x=>x.startsWith(name+'='));
  assert.ok(value);assert.match(value,/Path=\/; Secure; HttpOnly; SameSite=Strict/);
@@ -105,11 +110,21 @@ try{
  await owner("INSERT INTO admin_fixture.admin_role_assignments(id,principal_id,role_name) VALUES($1,$2,'ops')",[A,P]);
  await owner("INSERT INTO admin_fixture.admin_scope_grants(id,assignment_id,role_name,capability,scope_kind,scope_id) VALUES($1,$2,'ops','overview.read','platform','')",[G,A]);
  await owner('UPDATE admin_fixture.auth_quota_buckets SET used=0,window_started_at=NULL');
+ await owner('UPDATE admin_fixture.read_quota_buckets SET used=0,window_started_at=NULL');
+ assert.equal((await overview(new Request(origin+'/api/admin/v1/overview',{headers:{'x-trusted-ingress':'true'}}))).status,429);
+ assert.equal(liveChecks,0);
  assert.equal((await get()).status,403);assert.equal((await get('',{authorization:'Bearer fixture-product'})).status,403);
  const first=await login();assert.equal((await state(first.cookie)).has_envelope,true);
  const before=liveChecks;const response=await get(first.cookie);assert.equal(response.status,200);assert.deepEqual(await response.json(),{data});
  assert.equal(liveChecks-before,3);assert.equal(await audit(),1);assert.equal(reads,1);
  assert.equal((await get(first.cookie+'; '+first.cookie)).status,403);assert.equal(reads,1);
+ await owner("UPDATE admin_fixture.read_quota_buckets SET used=max_hits,window_started_at=clock_timestamp() WHERE bucket='overview'");
+ assert.equal((await get(first.cookie)).status,429);assert.equal(reads,1);assert.equal(await audit(),1);
+ await owner("UPDATE admin_fixture.read_quota_buckets SET used=0,window_started_at=NULL WHERE bucket='overview'");
+ await owner("UPDATE admin_fixture.read_quota_buckets SET used=max_hits,window_started_at=clock_timestamp() WHERE bucket='read_ingress'");
+ const checksBefore=liveChecks;assert.equal((await get(first.cookie)).status,429);assert.equal(liveChecks,checksBefore);assert.equal(reads,1);
+ await owner("UPDATE admin_fixture.read_quota_buckets SET used=0,window_started_at=NULL WHERE bucket='read_ingress'");
+ console.log('PASS HTTP read ingress denied before provider; overview quota denied before aggregate/audit');
  // Revocation during business read must prevent both disclosure and audit.
  readHook=async()=>{first.provider.active=false;};
  assert.equal((await get(first.cookie)).status,403);assert.equal(await audit(),1);

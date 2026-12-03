@@ -37,3 +37,6 @@ ad2665e accepted in runs 47027144195 / 47027144182. Candidate adds bounded body 
 
 ## Network and DB resource bounds candidate
 81a87e4 accepted in runs 47033854622 / 47033854673. New unmounted fetch cancellation/response size contract and disposable PG17 pool/statement/lock deadline rehearsal. See ADMIN_A01_NETWORK_DB_BOUNDS.md. SDK staging, distributed ingress and read quota, production ACL and deployment remain open. Exact CI required.
+
+## Trusted admission and read quota candidate
+8f09333 accepted at 47036075095 / 47036075099. Separate fixed three-counter read/lookup quota, trusted synthetic admission and expanded HTTP integration. See ADMIN_A01_INGRESS_READ_QUOTA.md. Real edge and provider, actual staging and deployment gates remain open. Exact CI required.
