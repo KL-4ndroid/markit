@@ -4,7 +4,7 @@ import { createReadBoundary } from './read-boundary.mjs';
 const ORIGIN='https://admin.example.invalid', PATH='/api/admin/v1/overview', NOW=1_800_000_000_000;
 const valid = overrides => ({identityKind:'platform_admin',audience:'stallight-admin',
   principalState:'active',sessionState:'active',assurance:'aal2',principalId:'synthetic-admin',
-  sessionPrincipalId:'synthetic-admin',issuedAtMs:NOW-60000,lastSeenAtMs:NOW-1000,
+  sessionPrincipalId:'synthetic-admin',sessionBinding:'a'.repeat(64),issuedAtMs:NOW-60000,lastSeenAtMs:NOW-1000,
   checkedAtMs:NOW,expiresAtMs:NOW+60000,roles:['ops'],
   grants:[{capability:'overview.read',scope:{kind:'platform'}}],...overrides});
 const source = {registeredAccounts:null,activeOwners:0,paidSubscriptions:null,monthlyRecurringTwd:null,
@@ -27,7 +27,7 @@ test('authorized read returns only allowlisted DTO and writes minimal audit befo
   assert.equal(res.headers.get('cache-control'),'no-store');
   const {extraPrivateField: _ignored,...expected}=source;
   assert.deepEqual(await res.json(),{data:expected});
-  assert.deepEqual(calls,['identity','quota','read','identity','audit']);
+  assert.deepEqual(calls,['identity','quota','read','identity','audit','identity']);
 });
 for(const [name,req,status] of [
   ['wrong host',request({},'https://app.example.invalid'+PATH),404],
@@ -44,6 +44,7 @@ for(const [name,req,status] of [
 });
 for(const [name,snapshot] of [
   ['anonymous',null],['owner role',valid({roles:['owner']})],['revoked',valid({sessionState:'revoked'})],
+  ['missing session binding',valid({sessionBinding:undefined})],['malformed session binding',valid({sessionBinding:'invalid'})],
   ['no MFA',valid({assurance:'aal1'})],['no grant',valid({grants:[]})],
   ['wrong audience',valid({audience:'stallight-app'})],
 ]) test('identity denial: '+name,async()=>{
@@ -72,6 +73,8 @@ for(const [label,second] of [
   ['revoked',valid({sessionState:'revoked'})],
   ['different actor',valid({principalId:'other',sessionPrincipalId:'other'})],
   ['grant withdrawn',valid({grants:[]})],
+  ['same actor different session',valid({sessionBinding:'b'.repeat(64)})],
+  ['same actor changed issuance',valid({issuedAtMs:NOW-50000})],
 ]) test('recheck before disclosure: '+label,async()=>{
   let count=0;
   const {handle,calls}=harness({resolveIdentity:async()=>++count===1?valid():second});
@@ -80,7 +83,29 @@ for(const [label,second] of [
 });
 test('one request never authorizes a later request',async()=>{
   let count=0;
-  const {handle}=harness({resolveIdentity:async()=>++count<=2?valid():null});
+  const {handle}=harness({resolveIdentity:async()=>++count<=3?valid():null});
   assert.equal((await handle(request())).status,200);
   assert.equal((await handle(request())).status,403);
+});
+
+for(const [label,third] of [
+  ['revocation during audit',valid({sessionState:'revoked'})],
+  ['grant withdrawal during audit',valid({grants:[]})],
+  ['session substitution during audit',valid({sessionBinding:'b'.repeat(64)})],
+  ['missing identity during audit',null],
+]) test('final disclosure check: '+label,async()=>{
+  let count=0,audit=0;
+  const {handle}=harness({resolveIdentity:async()=>++count<=2?valid():third,
+    appendAudit:async()=>{audit++;return true;}});
+  const res=await handle(request());
+  assert.equal(res.status,403);assert.deepEqual(await res.json(),{error:'forbidden'});
+  assert.equal(count,3);assert.equal(audit,1);
+});
+test('internal session binding never appears in response or audit',async()=>{
+  let event;
+  const {handle}=harness({appendAudit:async input=>{event=input;return true;}});
+  const res=await handle(request());
+  assert.equal(res.status,200);
+  assert.ok(!JSON.stringify(event).includes('a'.repeat(64)));
+  assert.ok(!(await res.text()).includes('a'.repeat(64)));
 });

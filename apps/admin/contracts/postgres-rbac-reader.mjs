@@ -72,6 +72,8 @@ export function createFixtureRbacReader({query,now}) {
       if(new Set(grants.map(g=>JSON.stringify([g.capability,g.scope.kind,g.scope.id??null]))).size!==grants.length) return null;
       const snapshot={identityKind:'platform_admin',audience:'stallight-admin',principalState:'active',sessionState:'active',
         assurance:'aal2',principalId:r.principal_id,sessionPrincipalId:r.principal_id,
+        // Domain-separated internal comparison reference; never an auth credential.
+        sessionBinding:createHash('sha256').update('stallight-admin-read-binding:v1:').update(sessionHandle).digest('hex'),
         issuedAtMs:ms(r.issued_at),lastSeenAtMs:ms(r.last_seen_at),checkedAtMs:ms(r.checked_at),expiresAtMs:ms(r.expires_at),roles,grants};
       if(snapshot.expiresAtMs>identity.expiresAtMs||grants.some(g=>!evaluateReadPolicy(snapshot,g,finish).allowed)) return null;
       return Object.freeze({...snapshot,roles:Object.freeze(roles),grants:Object.freeze(grants.map(g=>Object.freeze({...g,scope:Object.freeze(g.scope)})))});

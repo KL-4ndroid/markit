@@ -4,6 +4,8 @@ import { evaluateReadPolicy } from './read-policy.mjs';
 const PATH = '/api/admin/v1/overview';
 const CAPABILITY = 'overview.read';
 const SCOPE = Object.freeze({kind:'platform'});
+// Internal non-credential reference supplied by the trusted resolver only.
+const validBinding = value => typeof value === 'string' && /^[0-9a-f]{64}$/.test(value);
 const FIELDS = ['registeredAccounts','activeOwners','paidSubscriptions','monthlyRecurringTwd'];
 const json = (status, value) => new Response(JSON.stringify(value), {
   status, headers: {'Content-Type':'application/json; charset=utf-8',
@@ -44,21 +46,29 @@ export function createReadBoundary({ origin, resolveIdentity, consumeQuota, read
       if((headerOrigin !== null && headerOrigin !== origin) ||
           (fetchSite !== null && !['same-origin','none'].includes(fetchSite))) return err(403,'forbidden');
       const snapshot = await resolveIdentity(request);
-      if(!snapshot || !evaluateReadPolicy(snapshot,{capability:CAPABILITY,scope:SCOPE},now()).allowed)
+      if(!snapshot || !validBinding(snapshot.sessionBinding) || !evaluateReadPolicy(snapshot,{capability:CAPABILITY,scope:SCOPE},now()).allowed)
         return err(403,'forbidden');
       const actor = snapshot.principalId;
+      const binding = snapshot.sessionBinding;
+      const issued = snapshot.issuedAtMs;
+      const stillAuthorized = candidate => candidate && candidate.principalId === actor &&
+        candidate.sessionBinding === binding && candidate.issuedAtMs === issued &&
+        evaluateReadPolicy(candidate,{capability:CAPABILITY,scope:SCOPE},now()).allowed;
       const quota = await consumeQuota({principalId:actor,capability:CAPABILITY});
       if(quota === false) return err(429,'rate_limited');
       if(quota !== true) return err(503,'unavailable');
       const data = projectOverview(await readOverview());
       // Re-resolve current identity before disclosure, no cross-request cache.
       const current = await resolveIdentity(request);
-      if(!current || current.principalId !== actor ||
-          !evaluateReadPolicy(current,{capability:CAPABILITY,scope:SCOPE},now()).allowed)
+      if(!stillAuthorized(current))
         return err(403,'forbidden');
       const written = await appendAudit({principalId:actor,capability:CAPABILITY,
         scopeKind:'platform',outcome:'authorized_read',occurredAtMs:now()});
       if(written !== true) return err(503,'unavailable');
+      // The audit records authorization at its write point, not delivery.
+      // Revocation or session substitution during audit must prevent disclosure.
+      // A residual race after this check still requires a production review.
+      if(!stillAuthorized(await resolveIdentity(request))) return err(403,'forbidden');
       return json(200,{data});
     } catch {
       // Never disclose provider errors or request payloads.

@@ -11,9 +11,9 @@ Status vocabulary: Pending, In Progress, Implemented, Testing, Verified, Blocked
 | A00-07 | Verified | `main` classic branch protection applied and independently read back on 2026-12-02. See ADMIN_V0_0_EXIT_REVIEW.md for exact settings and scope | configuration readback |
 | A00-08 | In Progress | engineering threat review + data boundaries and negative test cases documented; security acceptance not run | V0.0 exit |
 | A01-01 | Verified | synthetic shell build + HTTP denial smoke passed c4f058b run 46645704082; local desktop Chrome render and keyboard skip link verified at f1e2e31. Hosted deployment and broader viewport checks pending | build, HTTP and desktop keyboard |
-| A01-02 | In Progress | provider identity/MFA contracts and disposable PostgreSQL 17 pending/session storage passed CI at f1e2e31. Login UI, HTTP/CSRF/cookies, live provider session checks and persistent grants are pending | A00-03, environment, threat review |
-| A01-03 | In Progress | verified policy model; mounted overview route wired to disabled server-only ports, standalone smoke passed 08a1a85 | A01-02 |
-| A01-04 | In Progress | serial and concurrent SQL verified at 984c8bb run 46648030029; actual audit adapter not wired | local CI only |
+| A01-02 | In Progress | isolated five-slice login/transport/quota/RBAC/lifecycle accepted at 975ea4f; live provider verification, idle touch and hosted UI checks remain open | A00-03, environment, threat review |
+| A01-03 | In Progress | persistent grant checks accepted at 975ea4f; same-session and post-audit disclosure rechecks candidate pending exact CI; runtime ports remain disabled | A01-02 |
+| A01-04 | In Progress | lifecycle transaction audit accepted at 975ea4f; durable read audit and runtime adapter not wired | disposable CI only |
 | A02-01 | Pending | minimal member / owner read model and data masking | A01 |
 | A02-02 | Pending | truthful overview, pagination, freshness, read-only API | A02-01 |
 | ADMIN-PRICE-01 | Pending | new-customer version and schedule, no old renewal changes | A01 |

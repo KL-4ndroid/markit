@@ -27,7 +27,9 @@ test('query binds only opaque digest and trusted provider identity; projected sn
     assert.match(sql,/a\.id=g\.assignment_id/);assert.match(sql,/p\.state='active'/);
     return {rowCount:1,rows:[fixture({providerToken:'never-return'})]};
   }});
-  assert.equal(queries,1); assert.equal(snapshot.principalId,P); assert.equal(allow(snapshot),true);
+  assert.equal(queries,1); assert.equal(snapshot.principalId,P);
+  assert.equal(snapshot.sessionBinding,createHash('sha256').update('stallight-admin-read-binding:v1:').update(H).digest('hex'));
+  assert.notEqual(snapshot.sessionBinding,createHash('sha256').update(H).digest('hex')); assert.equal(allow(snapshot),true);
   assert.equal(allow(snapshot,member),true);
   assert.equal(allow(snapshot,{...member,scope:{kind:'account',id:'fixture-b'}}),false);
   assert.ok(!JSON.stringify(snapshot).includes('never-return'));assert.ok(!JSON.stringify(snapshot).includes(H));
