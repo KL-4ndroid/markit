@@ -229,7 +229,7 @@ BEGIN
    RAISE EXCEPTION 'Schema privilege drift: %',r.rolname;
   END IF;
   -- The isolated owner/executor roles explicitly remove global default PUBLIC EXECUTE.
-  IF (SELECT count(*) FROM pg_default_acl d WHERE d.defaclrole=r.oid) <> CASE WHEN r.isolated THEN 1 ELSE 0 END THEN
+  IF (SELECT count(*) FROM pg_default_acl d WHERE d.defaclrole=r.oid) <> (CASE WHEN r.isolated THEN 1 ELSE 0 END) THEN
    RAISE EXCEPTION 'Default ACL inventory drift: %',r.rolname;
   END IF;
   IF r.isolated AND NOT EXISTS(SELECT 1 FROM pg_default_acl d WHERE d.defaclrole=r.oid AND d.defaclnamespace=0 AND d.defaclobjtype='f'
