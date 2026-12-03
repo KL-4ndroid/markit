@@ -96,7 +96,7 @@ try{
   const sessions=createFixtureSessionStore(queryFor('fixture_session_store'));
   assert.equal(await sessions.issue({}),null);
   const wrong=proof();wrong.identity.assurance='aal1';assert.equal(await sessions.issue(wrong),null);
-  const expired=proof();expired.identity.expiresAtMs=Date.now()-1;assert.equal(await sessions.issue(expired),null);
+  const expiredProof=proof();expiredProof.identity.expiresAtMs=Date.now()-1;assert.equal(await sessions.issue(expiredProof),null);
   await pool.query("UPDATE admin_fixture.principals SET state='inactive' WHERE id=$1",[OTHER]);
   const inactive=proof();inactive.identity.userId=OTHER;assert.equal(await sessions.issue(inactive),null);
   const session=await sessions.issue(proof());assert.ok(session);
