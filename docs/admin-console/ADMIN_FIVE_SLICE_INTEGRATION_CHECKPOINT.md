@@ -34,3 +34,6 @@ f744569 passed 47022688303 and 47022688434. Candidate adds atomic envelope/sessi
 
 ## Request resource protection candidate
 ad2665e accepted in runs 47027144195 / 47027144182. Candidate adds bounded body read, abort checkpoints, header bound and unmounted local capacity gate. See ADMIN_A01_RESOURCE_PROTECTION.md. Actual provider/DB cancellation, trusted distributed admission and deployment gates remain open. Exact CI required.
+
+## Network and DB resource bounds candidate
+81a87e4 accepted in runs 47033854622 / 47033854673. New unmounted fetch cancellation/response size contract and disposable PG17 pool/statement/lock deadline rehearsal. See ADMIN_A01_NETWORK_DB_BOUNDS.md. SDK staging, distributed ingress and read quota, production ACL and deployment remain open. Exact CI required.
