@@ -52,3 +52,6 @@ Exact dbfc981 accepted 47073382239 / 47073382282. Codex ACL report STG-02 partia
 
 ## S0-02A-R2b1 fixed logout / lifecycle audit candidate
 d691296 passed 47161072973 / 47161072847. Fixed logout, trigger-only audit, separate audit owner/executors and direct mutation denial candidate. Issuance/envelope insertion remains R2b2. See ADMIN_S0_02A_R2B1_LOGOUT.md. Exact CI pending.
+
+## S0-02A-R2b2 issue / envelope candidate
+db74dfe accepted at 47162903831 / 47162903919. Fixed issue/attach operations, transaction-bound sealed envelope, deferred constraint and separate envelope ownership, denial and rollback tests. No production. See ADMIN_S0_02A_R2B2_ISSUE.md. Exact CI pending.

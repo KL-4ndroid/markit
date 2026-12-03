@@ -2,6 +2,9 @@
 -- Not a migration, production authorization API or credential store.
 BEGIN;
 CREATE ROLE fixture_lifecycle_writer NOLOGIN;
+CREATE ROLE fixture_lifecycle_issue_executor NOLOGIN NOINHERIT NOBYPASSRLS;
+GRANT USAGE ON SCHEMA admin_fixture TO fixture_lifecycle_issue_executor;
+ALTER DEFAULT PRIVILEGES FOR ROLE fixture_lifecycle_issue_executor REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 CREATE ROLE fixture_lifecycle_revoke_executor NOLOGIN NOINHERIT NOBYPASSRLS;
 CREATE ROLE fixture_lifecycle_audit_executor NOLOGIN NOINHERIT NOBYPASSRLS;
 CREATE ROLE fixture_lifecycle_audit_owner NOLOGIN NOINHERIT NOBYPASSRLS;
@@ -13,6 +16,10 @@ ALTER DEFAULT PRIVILEGES FOR ROLE fixture_lifecycle_audit_owner REVOKE EXECUTE O
 -- Older fixture rows retain NULL. Newly managed rows get an independent audit
 -- identifier. One managed issue per provider session, including revoked rows.
 ALTER TABLE admin_fixture.admin_session_handles ADD COLUMN lifecycle_id uuid UNIQUE;
+-- Bind the second issuance step to the same top-level database transaction.
+ALTER TABLE admin_fixture.admin_session_handles ADD COLUMN issue_transaction xid8;
+ALTER TABLE admin_fixture.admin_session_handles ADD CONSTRAINT fixture_issue_transaction_binding
+ CHECK ((lifecycle_id IS NULL)=(issue_transaction IS NULL));
 CREATE UNIQUE INDEX lifecycle_provider_once ON admin_fixture.admin_session_handles(provider_session_id)
   WHERE lifecycle_id IS NOT NULL;
 CREATE TABLE admin_fixture.admin_lifecycle_audit (
@@ -32,17 +39,50 @@ GRANT INSERT ON admin_fixture.admin_lifecycle_audit TO fixture_lifecycle_audit_e
 
 -- Keep this rehearsal role separate from the existing pending-token reader and
 -- grant administrator. It cannot read encrypted pending payload columns.
-CREATE POLICY lifecycle_principal_read ON admin_fixture.principals FOR SELECT TO fixture_lifecycle_writer USING(true);
-CREATE POLICY lifecycle_link_read ON admin_fixture.admin_identity_links FOR SELECT TO fixture_lifecycle_writer USING(true);
-CREATE POLICY lifecycle_assignment_read ON admin_fixture.admin_role_assignments FOR SELECT TO fixture_lifecycle_writer USING(true);
-CREATE POLICY lifecycle_grant_read ON admin_fixture.admin_scope_grants FOR SELECT TO fixture_lifecycle_writer USING(true);
-CREATE POLICY lifecycle_catalog_read ON admin_fixture.admin_role_capabilities FOR SELECT TO fixture_lifecycle_writer USING(true);
+CREATE POLICY lifecycle_principal_read ON admin_fixture.principals FOR SELECT TO fixture_lifecycle_issue_executor USING(true);
+CREATE POLICY lifecycle_link_read ON admin_fixture.admin_identity_links FOR SELECT TO fixture_lifecycle_issue_executor USING(true);
+CREATE POLICY lifecycle_assignment_read ON admin_fixture.admin_role_assignments FOR SELECT TO fixture_lifecycle_issue_executor USING(true);
+CREATE POLICY lifecycle_grant_read ON admin_fixture.admin_scope_grants FOR SELECT TO fixture_lifecycle_issue_executor USING(true);
+CREATE POLICY lifecycle_catalog_read ON admin_fixture.admin_role_capabilities FOR SELECT TO fixture_lifecycle_issue_executor USING(true);
 GRANT SELECT ON admin_fixture.principals, admin_fixture.admin_identity_links,
   admin_fixture.admin_role_assignments, admin_fixture.admin_scope_grants,
-  admin_fixture.admin_role_capabilities TO fixture_lifecycle_writer;
-CREATE POLICY lifecycle_session_read ON admin_fixture.admin_session_handles FOR SELECT TO fixture_lifecycle_writer USING(lifecycle_id IS NOT NULL);
-CREATE POLICY lifecycle_session_insert ON admin_fixture.admin_session_handles FOR INSERT TO fixture_lifecycle_writer WITH CHECK(lifecycle_id IS NOT NULL AND revoked_at IS NULL);
-GRANT SELECT, INSERT ON admin_fixture.admin_session_handles TO fixture_lifecycle_writer;
+  admin_fixture.admin_role_capabilities TO fixture_lifecycle_issue_executor;
+CREATE POLICY lifecycle_session_read ON admin_fixture.admin_session_handles FOR SELECT TO fixture_lifecycle_issue_executor USING(lifecycle_id IS NOT NULL);
+CREATE POLICY lifecycle_session_insert ON admin_fixture.admin_session_handles FOR INSERT TO fixture_lifecycle_issue_executor WITH CHECK(lifecycle_id IS NOT NULL AND revoked_at IS NULL);
+GRANT SELECT(lifecycle_id,expires_at,issued_at), INSERT(handle_digest,principal_id,provider_session_id,issued_at,last_seen_at,expires_at,lifecycle_id,issue_transaction)
+ ON admin_fixture.admin_session_handles TO fixture_lifecycle_issue_executor;
+
+-- Fixed issuance. Only the enrolled binding and a current explicit grant
+-- can create a managed session. The caller's provider proof is independently
+-- verified by the trusted adapter; this fixture does not authenticate it.
+CREATE FUNCTION admin_fixture.issue_fixture_lifecycle(p_digest text,p_user uuid,p_provider uuid,p_exp_ms bigint,p_id uuid)
+RETURNS TABLE(lifecycle_id uuid,expires_at timestamptz,issued_at timestamptz)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $issue$
+BEGIN
+ IF current_setting('transaction_isolation') <> 'serializable' THEN
+   RAISE EXCEPTION 'fixture issue requires serializable transaction' USING ERRCODE='25000';
+ END IF;
+ IF p_digest IS NULL OR p_digest !~ '^[0-9a-f]{64}$' OR p_user IS NULL OR p_provider IS NULL OR p_id IS NULL
+   OR p_exp_ms IS NULL OR p_exp_ms<0 OR p_exp_ms>253402300799999 THEN RETURN; END IF;
+ RETURN QUERY
+ INSERT INTO admin_fixture.admin_session_handles AS target
+   (handle_digest,principal_id,provider_session_id,issued_at,last_seen_at,expires_at,lifecycle_id,issue_transaction)
+ SELECT p_digest,p.id,p_provider,statement_timestamp(),statement_timestamp(),
+   LEAST(statement_timestamp()+interval '8 hours',to_timestamp(p_exp_ms::double precision/1000)),p_id,pg_current_xact_id()
+ FROM admin_fixture.principals p JOIN admin_fixture.admin_identity_links l ON l.principal_id=p.id
+ WHERE l.provider_user_id=p_user AND p.state='active' AND l.revoked_at IS NULL AND l.linked_at<=statement_timestamp()
+   AND to_timestamp(p_exp_ms::double precision/1000)>statement_timestamp()
+   AND EXISTS (SELECT 1 FROM admin_fixture.admin_role_assignments a
+     JOIN admin_fixture.admin_scope_grants g ON g.assignment_id=a.id AND g.role_name=a.role_name
+     JOIN admin_fixture.admin_role_capabilities c ON c.role_name=g.role_name AND c.capability=g.capability AND c.scope_kind=g.scope_kind
+     WHERE a.principal_id=p.id AND a.revoked_at IS NULL AND a.granted_at<=statement_timestamp()
+       AND g.revoked_at IS NULL AND g.granted_at<=statement_timestamp())
+ ON CONFLICT DO NOTHING RETURNING target.lifecycle_id,target.expires_at,target.issued_at;
+END;
+$issue$;
+ALTER FUNCTION admin_fixture.issue_fixture_lifecycle(text,uuid,uuid,bigint,uuid) OWNER TO fixture_lifecycle_issue_executor;
+REVOKE ALL ON FUNCTION admin_fixture.issue_fixture_lifecycle(text,uuid,uuid,bigint,uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION admin_fixture.issue_fixture_lifecycle(text,uuid,uuid,bigint,uuid) TO fixture_lifecycle_writer;
 CREATE POLICY lifecycle_revoke_read ON admin_fixture.admin_session_handles FOR SELECT TO fixture_lifecycle_revoke_executor USING(lifecycle_id IS NOT NULL);
 CREATE POLICY lifecycle_session_update ON admin_fixture.admin_session_handles FOR UPDATE TO fixture_lifecycle_revoke_executor USING(lifecycle_id IS NOT NULL) WITH CHECK(lifecycle_id IS NOT NULL);
 GRANT SELECT(handle_digest,lifecycle_id,revoked_at), UPDATE(revoked_at) ON admin_fixture.admin_session_handles TO fixture_lifecycle_revoke_executor;
@@ -85,6 +125,7 @@ CREATE FUNCTION admin_fixture.guard_lifecycle_session() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,admin_fixture AS $$
 BEGIN
   IF NEW.lifecycle_id IS DISTINCT FROM OLD.lifecycle_id OR
+     NEW.issue_transaction IS DISTINCT FROM OLD.issue_transaction OR
      NEW.handle_digest IS DISTINCT FROM OLD.handle_digest OR
      NEW.principal_id IS DISTINCT FROM OLD.principal_id OR
      NEW.provider_session_id IS DISTINCT FROM OLD.provider_session_id OR

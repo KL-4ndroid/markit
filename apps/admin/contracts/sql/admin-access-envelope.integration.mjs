@@ -38,10 +38,37 @@ try{
  const stored=(await owner('SELECT e.* FROM admin_fixture.admin_access_envelopes e JOIN admin_fixture.admin_session_handles s ON s.lifecycle_id=e.lifecycle_id WHERE s.provider_session_id=$1',[id(505)])).rows[0];
  assert.ok(!JSON.stringify(stored).includes(p.providerSession.accessToken)&&!JSON.stringify(stored).includes(p.providerSession.refreshToken));
  assert.equal(await api.issueSession(p),null);
+ // A prior committed lifecycle (even one without an envelope from the
+ // historical rehearsal) cannot acquire a credential in a later transaction.
+ const old=(await owner('SELECT lifecycle_id FROM admin_fixture.admin_session_handles WHERE lifecycle_id IS NOT NULL AND issue_transaction<>pg_current_xact_id() AND revoked_at IS NULL LIMIT 1')).rows[0];
+ assert.ok(old);
+ const attachSql='SELECT * FROM admin_fixture.attach_fixture_envelope($1,$2,$3,$4,$5,$6)';
+ const fields=[old.lifecycle_id,1,'fixture','n'.repeat(16),'fixture','t'.repeat(22)];
+ assert.equal((await writer(attachSql,fields)).rowCount,0);
+ assert.equal((await writer(attachSql,[stored.lifecycle_id,1,'fixture','n'.repeat(16),'fixture','t'.repeat(22)])).rowCount,0);
+ await assert.rejects(writer('INSERT INTO admin_fixture.admin_access_envelopes(lifecycle_id) VALUES($1)',[stored.lifecycle_id]),{code:'42501'});
+ await assert.rejects(writer('SELECT lifecycle_id FROM admin_fixture.admin_access_envelopes'),{code:'42501'});
+ for(const role of ['fixture_access_reader','fixture_access_cleanup','fixture_product_user'])
+  await assert.rejects(query(role)(attachSql,fields),{code:'42501'});
+ const boundary=(await owner(`SELECT
+  has_table_privilege('fixture_lifecycle_writer','admin_fixture.admin_session_handles','INSERT,SELECT,UPDATE,DELETE') AS session_access,
+  has_any_column_privilege('fixture_lifecycle_writer','admin_fixture.admin_access_envelopes','SELECT,INSERT,UPDATE') AS envelope_access,
+  pg_has_role('fixture_lifecycle_writer','fixture_lifecycle_issue_executor','MEMBER') AS issue_member,
+  pg_has_role('fixture_lifecycle_writer','fixture_envelope_issue_executor','MEMBER') AS envelope_member,
+  pg_has_role('fixture_lifecycle_writer','fixture_envelope_owner','MEMBER') AS owner_member`)).rows[0];
+ assert.ok(Object.values(boundary).every(v=>v===false));
+ assert.deepEqual((await owner("SELECT pg_get_userbyid(relowner) AS owner,relrowsecurity AS rls,relforcerowsecurity AS forced FROM pg_class WHERE oid='admin_fixture.admin_access_envelopes'::regclass")).rows[0],{owner:'fixture_envelope_owner',rls:true,forced:true});
+ for(const [signature,executor] of [['admin_fixture.issue_fixture_lifecycle(text,uuid,uuid,bigint,uuid)','fixture_lifecycle_issue_executor'],['admin_fixture.attach_fixture_envelope(uuid,integer,text,text,text,text)','fixture_envelope_issue_executor'],['admin_fixture.require_access_envelope()','fixture_envelope_issue_executor']]){
+  const meta=(await owner(`SELECT pg_get_userbyid(p.proowner) AS owner,p.prosecdef AS definer,p.proconfig AS config,
+   EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE') AS public_execute
+   FROM pg_proc p WHERE p.oid=$1::regprocedure`,[signature])).rows[0];
+  assert.deepEqual(meta,{owner:executor,definer:true,config:['search_path=pg_catalog, pg_temp'],public_execute:false});
+ }
+ console.log('PASS execute-only issue and envelope attach, same transaction binding, no direct caller ACL, nonowner executors and forced RLS');
  const bare=register(506);assert.equal(await lifecycle.issueSession(bare),null);assert.equal(await sessions(506),0);assert.deepEqual(await audit(506),[]);
- await owner('REVOKE INSERT ON admin_fixture.admin_access_envelopes FROM fixture_lifecycle_writer');
+ await owner('REVOKE INSERT ON admin_fixture.admin_access_envelopes FROM fixture_envelope_issue_executor');
  try{assert.equal(await api.issueSession(register(507)),null);assert.equal(await sessions(507),0);assert.deepEqual(await audit(507),[]);}
- finally{await owner('GRANT INSERT ON admin_fixture.admin_access_envelopes TO fixture_lifecycle_writer');}
+ finally{await owner('GRANT INSERT ON admin_fixture.admin_access_envelopes TO fixture_envelope_issue_executor');}
  console.log('PASS atomic session/envelope/audit issue, missing envelope constraint and insert failure rollback');
  await assert.rejects(writer('DELETE FROM admin_fixture.admin_access_envelopes WHERE lifecycle_id IS NOT NULL'),{code:'42501'});
  assert.equal(await count(505),1);assert.ok(await api.verifyCurrent(issued.handle));

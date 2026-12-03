@@ -34,6 +34,17 @@ try{
   await owner("INSERT INTO admin_fixture.admin_role_assignments(id,principal_id,role_name) VALUES($1,$2,'ops')",[A,P]);
   assert.equal(await api.issueSession(proof()),null);
   await owner("INSERT INTO admin_fixture.admin_scope_grants(id,assignment_id,role_name,capability,scope_kind,scope_id) VALUES($1,$2,'ops','overview.read','platform','')",[G,A]);
+  const issueSql='SELECT * FROM admin_fixture.issue_fixture_lifecycle($1,$2,$3,$4,$5)';
+  const args=[hash(H),U,id(299),Date.now()+600000,id(298)];
+  for(const [index,bad] of [[0,null],[0,'invalid'],[1,null],[2,null],[3,null],[3,0],[3,253402300800000],[4,null],[1,id(297)]]){
+    const invalid=[...args];invalid[index]=bad;
+    assert.equal((await writer(issueSql,invalid)).rowCount,0);
+  }
+  await assert.rejects(writer('INSERT INTO admin_fixture.admin_session_handles(handle_digest) VALUES($1)',[hash(H)]),{code:'42501'});
+  await assert.rejects(writer('SELECT * FROM admin_fixture.admin_session_handles'),{code:'42501'});
+  await assert.rejects(writer('SELECT * FROM admin_fixture.admin_scope_grants'),{code:'42501'});
+  for(const role of ['fixture_rbac_reader','fixture_product_user','fixture_login_store','fixture_session_store'])
+    await assert.rejects(queryFor(a,role)(issueSql,args),{code:'42501'});
   const results=await Promise.all(Array.from({length:8},(_,i)=>(i%2?api:api2).issueSession(proof())));
   assert.equal(results.filter(Boolean).length,1,'one issue per provider session, even across pools');
   const first=results.find(Boolean);assert.ok(first);assert.equal((await active(first.handle)).principalId,P);

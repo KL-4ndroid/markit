@@ -11,7 +11,7 @@ const H='a'.repeat(43),P='b'.repeat(43);
 function fixture(extra={}){
   const calls=[];
   const ports={now:()=>NOW,verifyIdentity:async p=>{calls.push(['verify',p]);return identity();},
-    query:async(sql,values)=>{calls.push(['query',sql,values]);return sql.startsWith('INSERT')?{rowCount:1,rows:[{lifecycle_id:values[4],expires_at:new Date(values[3])}]}:{rowCount:1,rows:[{revoked:1,discarded:1}]};},...extra};
+    query:async(sql,values)=>{calls.push(['query',sql,values]);return sql.includes('admin_fixture.issue_fixture_lifecycle(')?{rowCount:1,rows:[{lifecycle_id:values[4],expires_at:new Date(values[3])}]}:{rowCount:1,rows:[{revoked:1,discarded:1}]};},...extra};
   return {calls,api:createFixtureSessionLifecycle(ports)};
 }
 test('mapped issuance rechecks independently and passes only hashed handle, identity binding and expiry',async()=>{
@@ -19,7 +19,7 @@ test('mapped issuance rechecks independently and passes only hashed handle, iden
   assert.ok(issued);assert.equal(issued.expiresAtMs,NOW+600000);assert.match(issued.handle,/^[A-Za-z0-9_-]{43}$/);
   assert.deepEqual(h.calls.map(x=>x[0]),['verify','query']);
   const [,sql,values]=h.calls[1];assert.deepEqual(values.slice(0,4),[hash(issued.handle),U,S,NOW+600000]);
-  assert.match(sql,/JOIN admin_fixture\.admin_identity_links/);assert.match(sql,/admin_scope_grants/);
+  assert.equal(sql,'SELECT lifecycle_id,expires_at,issued_at FROM admin_fixture.issue_fixture_lifecycle($1::text,$2::uuid,$3::uuid,$4::bigint,$5::uuid)');
   assert.doesNotMatch(JSON.stringify(values),/fixture-private/);assert.ok(!values.includes(issued.handle));
 });
 for(const [label,p] of [['missing proof',null],['wrong status',proof({status:'denied'})],['aal1',proof({identity:identity({assurance:'aal1'})})],['no TOTP',proof({identity:identity({verifiedTotp:false})})],['expired',proof({identity:identity({expiresAtMs:NOW})})],['invalid subject',proof({identity:identity({userId:'not-a-uuid'})})],['invalid session',proof({identity:identity({providerSessionId:'not-a-uuid'})})]])test('deny '+label,async()=>{const h=fixture();assert.equal(await h.api.issueSession(p),null);assert.equal(h.calls.length,0);});

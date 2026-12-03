@@ -10,9 +10,7 @@ const handle=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{43}$/.test(x);
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const one=x=>x?.rowCount===1&&Array.isArray(x.rows)&&x.rows.length===1;
 const valid=(p,n)=>uuid(p?.userId)&&uuid(p.providerSessionId)&&p.assurance==='aal2'&&p.verifiedTotp===true&&time(p.expiresAtMs)&&p.expiresAtMs>n;
-const INSERT=`INSERT INTO admin_fixture.admin_access_envelopes(lifecycle_id,expires_at,version,key_id,nonce,ciphertext,tag)
- SELECT lifecycle_id,expires_at,$2,$3,$4,$5,$6 FROM admin_fixture.admin_session_handles
- WHERE lifecycle_id=$1 AND revoked_at IS NULL RETURNING lifecycle_id`;
+const INSERT='SELECT lifecycle_id FROM admin_fixture.attach_fixture_envelope($1::uuid,$2::integer,$3::text,$4::text,$5::text,$6::text)';
 const LOAD=`SELECT s.lifecycle_id,s.issued_at,s.expires_at,s.provider_session_id,l.provider_user_id,
  e.version,e.key_id,e.nonce,e.ciphertext,e.tag
  FROM admin_fixture.admin_session_handles s
@@ -36,7 +34,7 @@ export function createFixtureAccessLifecycle({transaction,readQuery,cleanupQuery
     const expiry=Math.min(current.expiresAtMs,proof.identity.expiresAtMs,checked+28800000);
     const secret=randomBytes(32).toString('base64url'),id=randomUUID(),digest=hash(secret);
     const issued=await transaction(async query=>{
-      const r=await query(FIXTURE_ISSUE+' ,issued_at',[digest,current.userId,current.providerSessionId,expiry,id]);
+      const r=await query(FIXTURE_ISSUE,[digest,current.userId,current.providerSessionId,expiry,id]);
       if(!one(r)||r.rows[0].lifecycle_id!==id)throw Error('Fixture issue denied');
       const binding={lifecycleId:id,handleDigest:digest,userId:current.userId,providerSessionId:current.providerSessionId,
         issuedAtMs:ms(r.rows[0].issued_at),expiresAtMs:ms(r.rows[0].expires_at)};

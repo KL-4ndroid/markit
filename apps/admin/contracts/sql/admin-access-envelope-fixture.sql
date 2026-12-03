@@ -2,6 +2,11 @@
 BEGIN;
 CREATE ROLE fixture_access_reader NOLOGIN;
 CREATE ROLE fixture_access_cleanup NOLOGIN;
+CREATE ROLE fixture_envelope_issue_executor NOLOGIN NOINHERIT NOBYPASSRLS;
+CREATE ROLE fixture_envelope_owner NOLOGIN NOINHERIT NOBYPASSRLS;
+GRANT USAGE ON SCHEMA admin_fixture TO fixture_envelope_issue_executor,fixture_envelope_owner;
+ALTER DEFAULT PRIVILEGES FOR ROLE fixture_envelope_issue_executor REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+ALTER DEFAULT PRIVILEGES FOR ROLE fixture_envelope_owner REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 GRANT USAGE ON SCHEMA admin_fixture TO fixture_access_reader,fixture_access_cleanup;
 CREATE TABLE admin_fixture.admin_access_envelopes (
   lifecycle_id uuid PRIMARY KEY REFERENCES admin_fixture.admin_session_handles(lifecycle_id),
@@ -13,30 +18,66 @@ CREATE TABLE admin_fixture.admin_access_envelopes (
   tag text NOT NULL CHECK(tag ~ '^[A-Za-z0-9_-]{22}$')
 );
 CREATE INDEX access_envelope_expiry ON admin_fixture.admin_access_envelopes(expires_at,lifecycle_id);
+ALTER TABLE admin_fixture.admin_access_envelopes OWNER TO fixture_envelope_owner;
 ALTER TABLE admin_fixture.admin_access_envelopes ENABLE ROW LEVEL SECURITY;
+ALTER TABLE admin_fixture.admin_access_envelopes FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON admin_fixture.admin_access_envelopes FROM PUBLIC;
--- The legacy issue writer may append, but not delete or read ciphertext.
--- The fixed logout executor can delete the matching envelope through the
--- existing invoker trigger. Deferred issue constraint observes only lifecycle_id.
-CREATE POLICY access_writer_insert ON admin_fixture.admin_access_envelopes FOR INSERT TO fixture_lifecycle_writer
+-- The caller has no direct envelope or session DML. The nonowner execution
+-- role observes only binding columns and can insert, never read ciphertext.
+CREATE POLICY envelope_issue_session_read ON admin_fixture.admin_session_handles FOR SELECT TO fixture_envelope_issue_executor
+ USING(lifecycle_id IS NOT NULL);
+GRANT SELECT(lifecycle_id,expires_at,revoked_at,issue_transaction) ON admin_fixture.admin_session_handles TO fixture_envelope_issue_executor;
+CREATE POLICY access_writer_insert ON admin_fixture.admin_access_envelopes FOR INSERT TO fixture_envelope_issue_executor
  WITH CHECK(EXISTS(SELECT 1 FROM admin_fixture.admin_session_handles s
    WHERE s.lifecycle_id=admin_access_envelopes.lifecycle_id AND s.revoked_at IS NULL
+     AND s.issue_transaction=pg_current_xact_id()
      AND s.expires_at=admin_access_envelopes.expires_at AND s.expires_at>clock_timestamp()));
-CREATE POLICY access_writer_find ON admin_fixture.admin_access_envelopes FOR SELECT TO fixture_lifecycle_writer USING(true);
+CREATE POLICY access_writer_find ON admin_fixture.admin_access_envelopes FOR SELECT TO fixture_envelope_issue_executor USING(true);
 CREATE POLICY access_revoke_find ON admin_fixture.admin_access_envelopes FOR SELECT TO fixture_lifecycle_revoke_executor USING(true);
 CREATE POLICY access_revoke_delete ON admin_fixture.admin_access_envelopes FOR DELETE TO fixture_lifecycle_revoke_executor USING(true);
-GRANT INSERT ON admin_fixture.admin_access_envelopes TO fixture_lifecycle_writer;
-GRANT SELECT(lifecycle_id) ON admin_fixture.admin_access_envelopes TO fixture_lifecycle_writer;
+GRANT INSERT ON admin_fixture.admin_access_envelopes TO fixture_envelope_issue_executor;
+GRANT SELECT(lifecycle_id,expires_at) ON admin_fixture.admin_access_envelopes TO fixture_envelope_issue_executor;
 GRANT SELECT(lifecycle_id),DELETE ON admin_fixture.admin_access_envelopes TO fixture_lifecycle_revoke_executor;
 
-CREATE FUNCTION admin_fixture.require_access_envelope() RETURNS trigger
-LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,admin_fixture AS $$
+CREATE FUNCTION admin_fixture.attach_fixture_envelope(p_id uuid,p_version integer,p_key text,p_nonce text,p_ciphertext text,p_tag text)
+RETURNS TABLE(lifecycle_id uuid)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $attach$
 BEGIN
- IF NEW.lifecycle_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM admin_fixture.admin_access_envelopes e WHERE e.lifecycle_id=NEW.lifecycle_id) THEN
+ IF current_setting('transaction_isolation') <> 'serializable' THEN
+   RAISE EXCEPTION 'fixture attach requires serializable transaction' USING ERRCODE='25000';
+ END IF;
+ IF p_id IS NULL OR p_version IS DISTINCT FROM 1 OR p_key IS NULL OR p_key !~ '^[A-Za-z0-9_-]{1,40}$'
+   OR p_nonce IS NULL OR p_nonce !~ '^[A-Za-z0-9_-]{16}$'
+   OR p_ciphertext IS NULL OR length(p_ciphertext) NOT BETWEEN 2 AND 21846 OR p_ciphertext !~ '^[A-Za-z0-9_-]+$'
+   OR p_tag IS NULL OR p_tag !~ '^[A-Za-z0-9_-]{22}$' THEN RETURN; END IF;
+ RETURN QUERY
+ INSERT INTO admin_fixture.admin_access_envelopes AS target(lifecycle_id,expires_at,version,key_id,nonce,ciphertext,tag)
+ SELECT s.lifecycle_id,s.expires_at,p_version,p_key,p_nonce,p_ciphertext,p_tag
+ FROM admin_fixture.admin_session_handles s
+ WHERE s.lifecycle_id=p_id AND s.revoked_at IS NULL AND s.expires_at>clock_timestamp()
+   AND s.issue_transaction=pg_current_xact_id()
+ ON CONFLICT DO NOTHING RETURNING target.lifecycle_id;
+END;
+$attach$;
+ALTER FUNCTION admin_fixture.attach_fixture_envelope(uuid,integer,text,text,text,text) OWNER TO fixture_envelope_issue_executor;
+REVOKE ALL ON FUNCTION admin_fixture.attach_fixture_envelope(uuid,integer,text,text,text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION admin_fixture.attach_fixture_envelope(uuid,integer,text,text,text,text) TO fixture_lifecycle_writer;
+
+-- Deferred trigger remains effective at COMMIT when the caller no longer
+-- has direct envelope SELECT. The nonowner executor can see only ID/expiry.
+CREATE FUNCTION admin_fixture.require_access_envelope() RETURNS trigger
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+BEGIN
+ IF TG_RELID <> 'admin_fixture.admin_session_handles'::regclass OR TG_WHEN <> 'AFTER' OR TG_LEVEL <> 'ROW' OR TG_OP <> 'INSERT' THEN
+   RAISE EXCEPTION 'unexpected fixture envelope trigger' USING ERRCODE='25000';
+ END IF;
+ IF NEW.lifecycle_id IS NOT NULL AND NOT EXISTS(SELECT 1 FROM admin_fixture.admin_access_envelopes e
+    WHERE e.lifecycle_id=NEW.lifecycle_id AND e.expires_at=NEW.expires_at) THEN
    RAISE EXCEPTION 'missing fixture access envelope' USING ERRCODE='23514';
  END IF;
  RETURN NEW;
 END; $$;
+ALTER FUNCTION admin_fixture.require_access_envelope() OWNER TO fixture_envelope_issue_executor;
 REVOKE ALL ON FUNCTION admin_fixture.require_access_envelope() FROM PUBLIC;
 CREATE CONSTRAINT TRIGGER access_envelope_required AFTER INSERT ON admin_fixture.admin_session_handles
  DEFERRABLE INITIALLY DEFERRED FOR EACH ROW EXECUTE FUNCTION admin_fixture.require_access_envelope();

@@ -6,19 +6,7 @@ const handle=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{43}$/.test(x);
 const time=x=>Number.isSafeInteger(x)&&x>=0;
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const verified=(x,now)=>uuid(x?.userId)&&uuid(x.providerSessionId)&&x.assurance==='aal2'&&x.verifiedTotp===true&&time(x.expiresAtMs)&&x.expiresAtMs>now;
-export const FIXTURE_ISSUE=`INSERT INTO admin_fixture.admin_session_handles
-  (handle_digest,principal_id,provider_session_id,issued_at,last_seen_at,expires_at,lifecycle_id)
-SELECT $1,p.id,$3,statement_timestamp(),statement_timestamp(),
-  LEAST(statement_timestamp()+interval '8 hours',to_timestamp($4::double precision/1000)),$5
-FROM admin_fixture.principals p JOIN admin_fixture.admin_identity_links l ON l.principal_id=p.id
-WHERE l.provider_user_id=$2 AND p.state='active' AND l.revoked_at IS NULL AND l.linked_at<=statement_timestamp()
-  AND to_timestamp($4::double precision/1000)>statement_timestamp()
-  AND EXISTS (SELECT 1 FROM admin_fixture.admin_role_assignments a
-    JOIN admin_fixture.admin_scope_grants g ON g.assignment_id=a.id AND g.role_name=a.role_name
-    JOIN admin_fixture.admin_role_capabilities c ON c.role_name=g.role_name AND c.capability=g.capability AND c.scope_kind=g.scope_kind
-    WHERE a.principal_id=p.id AND a.revoked_at IS NULL AND a.granted_at<=statement_timestamp()
-      AND g.revoked_at IS NULL AND g.granted_at<=statement_timestamp())
-ON CONFLICT DO NOTHING RETURNING lifecycle_id,expires_at`;
+export const FIXTURE_ISSUE='SELECT lifecycle_id,expires_at,issued_at FROM admin_fixture.issue_fixture_lifecycle($1::text,$2::uuid,$3::uuid,$4::bigint,$5::uuid)';
 const END='SELECT revoked,discarded FROM admin_fixture.end_fixture_lifecycle($1::text,$2::text)';
 const one=r=>r?.rowCount===1&&Array.isArray(r.rows)&&r.rows.length===1;
 export function createFixtureSessionLifecycle({query,verifyIdentity,now}) {
