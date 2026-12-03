@@ -4,5 +4,10 @@
       "path": "/api/cron/sales-photo-evidence-expiration",
       "schedule": "0 3 * * *"
     }
-  ]
+  ],
+  "git": {
+    "deploymentEnabled": {
+      "codex/admin-v0-1-integration": false
+    }
+  }
 }
