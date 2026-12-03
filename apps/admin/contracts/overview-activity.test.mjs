@@ -40,3 +40,9 @@ test('database failure denies without retry',async()=>{
   let attempts=0;const record=createFixtureOverviewActivity({now:()=>NOW,query:async()=>{attempts++;throw Error('fixture');}});
   assert.equal(await record(input),false);assert.equal(attempts,1);
 });
+
+test('null and nonobject activity input deny without throwing or querying',async()=>{
+ let calls=0;const record=createFixtureOverviewActivity({now:()=>NOW,query:async()=>{calls++;}});
+ for(const input of [null,undefined,false,1,'invalid'])assert.equal(await record(input),false);
+ assert.equal(calls,0);
+});

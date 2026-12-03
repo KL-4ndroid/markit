@@ -11,8 +11,10 @@ const capability={capability:'overview.read',scope:{kind:'platform'}};
 // against a cached provider proof or permission snapshot.
 export function createFixtureOverviewActivity({query,now}) {
   if(typeof query!=='function'||typeof now!=='function')throw Error('Activity store unavailable');
-  return async function record({sessionHandle,identity,snapshot}={}) {
+  return async function record(input) {
     try {
+      if(!input||typeof input!=='object')return false;
+      const {sessionHandle,identity,snapshot}=input;
       const checked=now();
       if(!time(checked)||typeof sessionHandle!=='string'||!/^[A-Za-z0-9_-]{43}$/.test(sessionHandle)||
         !uuid(identity?.userId)||!uuid(identity?.providerSessionId)||identity.assurance!=='aal2'||

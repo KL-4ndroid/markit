@@ -46,3 +46,6 @@ ad2665e accepted in runs 47027144195 / 47027144182. Candidate adds bounded body 
 
 ## S0-02A-R1 quota permission candidate
 Exact dbfc981 accepted 47073382239 / 47073382282. Codex ACL report STG-02 partial. Candidate restricts two quota callers to fixed operations with distinct owners/executors and forced RLS; actual PG catalog/negative/rollback tests added. Other ACL gaps remain. See ADMIN_S0_02A_R1_QUOTA.md. Exact CI pending.
+
+## S0-02A-R2a overview activity candidate
+3a92c0f passed 47156216741 / 47156216764; quota boundary accepted. Candidate confines overview activity to fixed operation and separate audit ownership, adds direct-call validation and ACL/rollback tests. Lifecycle issue/revoke remains R2b. See ADMIN_S0_02A_R2A_ACTIVITY.md. Exact CI pending.

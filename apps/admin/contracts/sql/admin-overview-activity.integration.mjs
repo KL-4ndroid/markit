@@ -44,14 +44,24 @@ try{
     appendAudit:async(_event,snapshot)=>record({sessionHandle:handle,identity:identity(),snapshot})});
   const response=await api(new Request(origin+'/api/admin/v1/overview'));
   assert.equal(response.status,200);assert.equal(await count(),2);
+  const snapshot=await resolve(),callSql='SELECT admin_fixture.record_overview_activity($1,$2,$3,$4,$5,$6,$7) AS recorded';
+  const parameters=[digest,P,U,S,snapshot.issuedAtMs,identity().expiresAtMs,id(306)];
+  const beforeInvalid=await row();
+  for(const [index,bad] of [[0,null],[0,'bad'],[1,null],[2,null],[3,null],[4,null],[4,-1],[5,null],[5,253402300800000],[6,null],[2,id(399)]]){
+    const args=[...parameters];args[index]=bad;
+    assert.equal((await activityQuery(callSql,args)).rows[0].recorded,false);
+  }
+  assert.equal(await count(),2);
+  assert.equal((await row()).last_seen_at.getTime(),beforeInvalid.last_seen_at.getTime());
+  console.log('PASS direct malformed or mismatched activity operation denied without touch/audit');
   const prior=await row();
-  await owner('REVOKE INSERT ON admin_fixture.admin_read_audit FROM fixture_activity_writer');
+  await owner('REVOKE INSERT ON admin_fixture.admin_read_audit FROM fixture_activity_executor');
   try{
     await wait();assert.equal(await record(await input()),false);
     assert.equal((await row()).last_seen_at.getTime(),prior.last_seen_at.getTime());assert.equal(await count(),2);
     assert.equal((await api(new Request(origin+'/api/admin/v1/overview'))).status,503);
     assert.equal((await row()).last_seen_at.getTime(),prior.last_seen_at.getTime());
-  }finally{await owner('GRANT INSERT ON admin_fixture.admin_read_audit TO fixture_activity_writer');}
+  }finally{await owner('GRANT INSERT ON admin_fixture.admin_read_audit TO fixture_activity_executor');}
   const stale=await input();
   await owner('UPDATE admin_fixture.admin_scope_grants SET revoked_at=statement_timestamp() WHERE id=$1',[G]);
   assert.equal(await record(stale),false);assert.equal(await count(),2);
@@ -61,8 +71,26 @@ try{
   const events=(await owner('SELECT * FROM admin_fixture.admin_read_audit WHERE principal_id=$1',[P])).rows;
   assert.equal(events.length,2);assert.ok(events.every(e=>e.capability==='overview.read'&&e.outcome==='authorized_read'));
   assert.ok(!JSON.stringify(events).includes(handle)&&!JSON.stringify(events).includes(digest)&&!JSON.stringify(events).includes(U));
-  for(const sql of ['SELECT * FROM admin_fixture.admin_read_audit','DELETE FROM admin_fixture.admin_read_audit','UPDATE admin_fixture.admin_read_audit SET outcome=\'authorized_read\'','UPDATE admin_fixture.admin_session_handles SET revoked_at=NULL','SELECT * FROM admin_fixture.pending_logins'])
+  for(const sql of ['SELECT * FROM admin_fixture.admin_session_handles','SELECT * FROM admin_fixture.admin_scope_grants','UPDATE admin_fixture.admin_session_handles SET last_seen_at=clock_timestamp()',"INSERT INTO admin_fixture.admin_read_audit(event_id,lifecycle_id,principal_id,capability,scope_kind,outcome,occurred_at) VALUES(NULL,NULL,NULL,'overview.read','platform','authorized_read',clock_timestamp())",'SELECT * FROM admin_fixture.admin_read_audit','DELETE FROM admin_fixture.admin_read_audit','UPDATE admin_fixture.admin_read_audit SET outcome=\'authorized_read\'','UPDATE admin_fixture.admin_session_handles SET revoked_at=NULL','SELECT * FROM admin_fixture.pending_logins'])
     await assert.rejects(activityQuery(sql),{code:'42501'});
   await assert.rejects(queryFor('fixture_product_user')('SELECT * FROM admin_fixture.admin_read_audit'),{code:'42501'});
-  console.log('PASS append-only activity audit, no credential fields, fixture role isolation');
+  const signature='admin_fixture.record_overview_activity(text,uuid,uuid,uuid,bigint,bigint,uuid)';
+  const meta=(await owner(`SELECT pg_get_userbyid(p.proowner) AS owner,p.prosecdef AS definer,p.proconfig AS config,
+    EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE') AS public_execute
+    FROM pg_proc p WHERE p.oid=$1::regprocedure`,[signature])).rows[0];
+  assert.deepEqual(meta,{owner:'fixture_activity_executor',definer:true,config:['search_path=pg_catalog, pg_temp'],public_execute:false});
+  assert.deepEqual((await owner("SELECT pg_get_userbyid(relowner) AS owner,relrowsecurity AS rls,relforcerowsecurity AS forced FROM pg_class WHERE oid='admin_fixture.admin_read_audit'::regclass")).rows[0],{owner:'fixture_read_audit_owner',rls:true,forced:true});
+  const rolesResult=await owner("SELECT rolname,rolcanlogin,rolsuper,rolbypassrls,rolcreaterole,rolcreatedb,rolreplication FROM pg_roles WHERE rolname IN ('fixture_activity_writer','fixture_activity_executor','fixture_read_audit_owner')");
+  assert.equal(rolesResult.rowCount,3);
+  for(const {rolname,...flags} of rolesResult.rows)assert.ok(Object.values(flags).every(v=>v===false),rolname);
+  const boundary=(await owner(`SELECT pg_has_role('fixture_activity_writer','fixture_activity_executor','MEMBER') AS executor_member,
+    pg_has_role('fixture_activity_writer','fixture_read_audit_owner','MEMBER') AS owner_member,
+    has_any_column_privilege('fixture_activity_writer','admin_fixture.admin_session_handles','SELECT,UPDATE,INSERT,REFERENCES') AS session_columns,
+    has_table_privilege('fixture_activity_writer','admin_fixture.admin_read_audit','SELECT,INSERT,UPDATE,DELETE,TRUNCATE') AS audit_access,
+    has_schema_privilege('fixture_activity_writer','admin_fixture','CREATE') AS schema_create`)).rows[0];
+  assert.ok(Object.values(boundary).every(v=>v===false));
+  await assert.rejects(queryFor('fixture_product_user')(callSql,parameters),{code:'42501'});
+  await assert.rejects(queryFor('fixture_lifecycle_writer')(callSql,parameters),{code:'42501'});
+  await assert.rejects(queryFor('fixture_rbac_reader')(callSql,parameters),{code:'42501'});
+  console.log('PASS append-only activity audit, fixed operation caller, forced RLS, nonowner executor and cross-role isolation');
 }finally{await pool.end();}
