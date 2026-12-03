@@ -15,16 +15,19 @@ CREATE TABLE admin_fixture.admin_access_envelopes (
 CREATE INDEX access_envelope_expiry ON admin_fixture.admin_access_envelopes(expires_at,lifecycle_id);
 ALTER TABLE admin_fixture.admin_access_envelopes ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON admin_fixture.admin_access_envelopes FROM PUBLIC;
--- Existing trusted lifecycle fixture writer can append and delete, but cannot
--- read encrypted bytes. Deferred issue constraint observes only lifecycle_id.
+-- The legacy issue writer may append, but not delete or read ciphertext.
+-- The fixed logout executor can delete the matching envelope through the
+-- existing invoker trigger. Deferred issue constraint observes only lifecycle_id.
 CREATE POLICY access_writer_insert ON admin_fixture.admin_access_envelopes FOR INSERT TO fixture_lifecycle_writer
  WITH CHECK(EXISTS(SELECT 1 FROM admin_fixture.admin_session_handles s
    WHERE s.lifecycle_id=admin_access_envelopes.lifecycle_id AND s.revoked_at IS NULL
      AND s.expires_at=admin_access_envelopes.expires_at AND s.expires_at>clock_timestamp()));
 CREATE POLICY access_writer_find ON admin_fixture.admin_access_envelopes FOR SELECT TO fixture_lifecycle_writer USING(true);
-CREATE POLICY access_writer_delete ON admin_fixture.admin_access_envelopes FOR DELETE TO fixture_lifecycle_writer USING(true);
-GRANT INSERT,DELETE ON admin_fixture.admin_access_envelopes TO fixture_lifecycle_writer;
+CREATE POLICY access_revoke_find ON admin_fixture.admin_access_envelopes FOR SELECT TO fixture_lifecycle_revoke_executor USING(true);
+CREATE POLICY access_revoke_delete ON admin_fixture.admin_access_envelopes FOR DELETE TO fixture_lifecycle_revoke_executor USING(true);
+GRANT INSERT ON admin_fixture.admin_access_envelopes TO fixture_lifecycle_writer;
 GRANT SELECT(lifecycle_id) ON admin_fixture.admin_access_envelopes TO fixture_lifecycle_writer;
+GRANT SELECT(lifecycle_id),DELETE ON admin_fixture.admin_access_envelopes TO fixture_lifecycle_revoke_executor;
 
 CREATE FUNCTION admin_fixture.require_access_envelope() RETURNS trigger
 LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,admin_fixture AS $$

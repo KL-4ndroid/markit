@@ -43,9 +43,11 @@ try{
  try{assert.equal(await api.issueSession(register(507)),null);assert.equal(await sessions(507),0);assert.deepEqual(await audit(507),[]);}
  finally{await owner('GRANT INSERT ON admin_fixture.admin_access_envelopes TO fixture_lifecycle_writer');}
  console.log('PASS atomic session/envelope/audit issue, missing envelope constraint and insert failure rollback');
- await owner('REVOKE DELETE ON admin_fixture.admin_access_envelopes FROM fixture_lifecycle_writer');
+ await assert.rejects(writer('DELETE FROM admin_fixture.admin_access_envelopes WHERE lifecycle_id IS NOT NULL'),{code:'42501'});
+ assert.equal(await count(505),1);assert.ok(await api.verifyCurrent(issued.handle));
+ await owner('REVOKE DELETE ON admin_fixture.admin_access_envelopes FROM fixture_lifecycle_revoke_executor');
  try{assert.equal(await lifecycle.endSession({sessionHandle:issued.handle,pendingHandle:null}),false);assert.equal(await count(505),1);assert.deepEqual(await audit(505),['issued']);assert.ok(await api.verifyCurrent(issued.handle));}
- finally{await owner('GRANT DELETE ON admin_fixture.admin_access_envelopes TO fixture_lifecycle_writer');}
+ finally{await owner('GRANT DELETE ON admin_fixture.admin_access_envelopes TO fixture_lifecycle_revoke_executor');}
  assert.equal(await lifecycle.endSession({sessionHandle:issued.handle,pendingHandle:null}),true);assert.equal(await count(505),0);assert.deepEqual(await audit(505),['issued','revoked']);assert.equal(await api.verifyCurrent(issued.handle),null);
  const concurrent=register(508);
  const outcomes=await Promise.all(Array.from({length:6},()=>api.issueSession(concurrent)));assert.equal(outcomes.filter(Boolean).length,1);assert.equal(await count(508),1);

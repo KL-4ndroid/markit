@@ -54,9 +54,9 @@ try{
   await owner("UPDATE admin_fixture.auth_quota_buckets SET used=max_hits,window_started_at=clock_timestamp() WHERE bucket='logout_reserve'");
   const denied=await endpoint(req(third));assert.equal(denied.status,429);assert.equal(denied.headers.get('set-cookie'),null);assert.equal(await revoked(third),null);
   await owner("UPDATE admin_fixture.auth_quota_buckets SET used=0,window_started_at=NULL WHERE bucket='logout_reserve'");
-  await owner('REVOKE INSERT ON admin_fixture.admin_lifecycle_audit FROM fixture_lifecycle_writer');
+  await owner('REVOKE INSERT ON admin_fixture.admin_lifecycle_audit FROM fixture_lifecycle_audit_executor');
   try{const fail=await endpoint(req(third));assert.equal(fail.status,503);assert.equal(fail.headers.get('set-cookie'),null);assert.equal(await revoked(third),null);}
-  finally{await owner('GRANT INSERT ON admin_fixture.admin_lifecycle_audit TO fixture_lifecycle_writer');}
+  finally{await owner('GRANT INSERT ON admin_fixture.admin_lifecycle_audit TO fixture_lifecycle_audit_executor');}
   for(const sql of ['SELECT ciphertext FROM admin_fixture.pending_logins','SELECT provider_session_id FROM admin_fixture.admin_session_handles',
     'UPDATE admin_fixture.admin_session_handles SET revoked_at=clock_timestamp()','SELECT * FROM admin_fixture.auth_quota_buckets'])
     await assert.rejects(lookup(sql),{code:'42501'});

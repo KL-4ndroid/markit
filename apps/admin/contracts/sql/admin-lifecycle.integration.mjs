@@ -42,7 +42,22 @@ try{
   // Force audit INSERT failure. Both issue and revoke must roll back, including
   // pending discard. Restore the fixture privilege in finally.
   await owner(`INSERT INTO admin_fixture.pending_logins(handle_digest,expires_at_ms,nonce,ciphertext,tag) VALUES($1,$2,$3,$4,$5)`,[hash(H),Date.now()+300000,'n'.repeat(16),'fixture','t'.repeat(22)]);
-  await owner('REVOKE INSERT ON admin_fixture.admin_lifecycle_audit FROM fixture_lifecycle_writer');
+  // Direct SQL callers cannot mutate state on malformed handles.
+  assert.equal((await writer('SELECT * FROM admin_fixture.end_fixture_lifecycle($1,$2)',[hash(first.handle),'invalid'])).rowCount,0);
+  assert.equal((await writer('SELECT * FROM admin_fixture.end_fixture_lifecycle($1,$2)',['invalid',hash(H)])).rowCount,0);
+  assert.ok(await active(first.handle));
+  assert.equal((await owner('SELECT count(*)::int AS n FROM admin_fixture.pending_logins WHERE handle_digest=$1',[hash(H)])).rows[0].n,1);
+  const lifecycleId=(await owner('SELECT lifecycle_id FROM admin_fixture.admin_session_handles WHERE handle_digest=$1',[hash(first.handle)])).rows[0].lifecycle_id;
+  await assert.rejects(writer("INSERT INTO admin_fixture.admin_lifecycle_audit VALUES($1,$2,'revoked',clock_timestamp())",[lifecycleId,P]),{code:'42501'});
+  await assert.rejects(writer('UPDATE admin_fixture.admin_session_handles SET revoked_at=clock_timestamp() WHERE handle_digest=$1',[hash(first.handle)]),{code:'42501'});
+  await assert.rejects(writer('DELETE FROM admin_fixture.pending_logins WHERE handle_digest=$1',[hash(H)]),{code:'42501'});
+  const wrongIsolation=await a.connect();
+  try{
+    await wrongIsolation.query('BEGIN');await wrongIsolation.query('SET LOCAL ROLE fixture_lifecycle_writer');
+    await assert.rejects(wrongIsolation.query('SELECT * FROM admin_fixture.end_fixture_lifecycle($1,$2)',[hash(first.handle),hash(H)]),{code:'25000'});
+  }finally{await wrongIsolation.query('ROLLBACK');wrongIsolation.release();}
+  assert.ok(await active(first.handle));
+  await owner('REVOKE INSERT ON admin_fixture.admin_lifecycle_audit FROM fixture_lifecycle_audit_executor');
   try{
     assert.equal(await api.issueSession(proof(id(206))),null);
     assert.equal((await owner('SELECT count(*)::int AS n FROM admin_fixture.admin_session_handles WHERE provider_session_id=$1',[id(206)])).rows[0].n,0);
@@ -50,7 +65,7 @@ try{
     assert.ok(await active(first.handle));
     assert.equal((await owner('SELECT count(*)::int AS n FROM admin_fixture.pending_logins WHERE handle_digest=$1',[hash(H)])).rows[0].n,1);
     assert.deepEqual(await audit(first.handle),['issued']);
-  }finally{await owner('GRANT INSERT ON admin_fixture.admin_lifecycle_audit TO fixture_lifecycle_writer');}
+  }finally{await owner('GRANT INSERT ON admin_fixture.admin_lifecycle_audit TO fixture_lifecycle_audit_executor');}
   // Real transport uses the committed lifecycle and synthetic identity/quota
   // ports. This is not mounted and no real credentials are submitted.
   const endpoint=createAuthTransport({origin:'https://admin.example.invalid',now:Date.now,
@@ -94,5 +109,26 @@ try{
   for(const sql of ['SELECT * FROM admin_fixture.pending_logins','SELECT * FROM admin_fixture.admin_lifecycle_audit','UPDATE admin_fixture.admin_role_assignments SET revoked_at=NULL','DELETE FROM admin_fixture.admin_session_handles','UPDATE admin_fixture.principals SET state=\'active\''])await assert.rejects(writer(sql),{code:'42501'});
   await assert.rejects(queryFor(a,'fixture_session_store')('UPDATE admin_fixture.admin_session_handles SET revoked_at=NULL'),{code:'42501'});
   await assert.rejects(queryFor(a,'fixture_product_user')('SELECT * FROM admin_fixture.admin_lifecycle_audit'),{code:'42501'});
-  console.log('PASS lifecycle role isolation and append-only audit privileges');
+  for(const role of ['fixture_rbac_reader','fixture_product_user','fixture_login_store','fixture_session_store']){
+    await assert.rejects(queryFor(a,role)('SELECT * FROM admin_fixture.end_fixture_lifecycle(NULL,NULL)'),{code:'42501'});
+  }
+  const boundary=(await owner(`SELECT
+    pg_has_role('fixture_lifecycle_writer','fixture_lifecycle_revoke_executor','MEMBER') AS revoke_member,
+    pg_has_role('fixture_lifecycle_writer','fixture_lifecycle_audit_executor','MEMBER') AS audit_member,
+    pg_has_role('fixture_lifecycle_writer','fixture_lifecycle_audit_owner','MEMBER') AS owner_member,
+    has_column_privilege('fixture_lifecycle_writer','admin_fixture.admin_session_handles','revoked_at','UPDATE') AS direct_revoke,
+    has_table_privilege('fixture_lifecycle_writer','admin_fixture.pending_logins','DELETE') AS direct_discard,
+    has_table_privilege('fixture_lifecycle_writer','admin_fixture.admin_lifecycle_audit','INSERT') AS direct_audit,
+    has_schema_privilege('fixture_lifecycle_writer','admin_fixture','CREATE') AS schema_create`)).rows[0];
+  assert.ok(Object.values(boundary).every(v=>v===false));
+  assert.deepEqual((await owner("SELECT pg_get_userbyid(relowner) AS owner,relrowsecurity AS rls,relforcerowsecurity AS forced FROM pg_class WHERE oid='admin_fixture.admin_lifecycle_audit'::regclass")).rows[0],{owner:'fixture_lifecycle_audit_owner',rls:true,forced:true});
+  for(const [signature,executor] of [['admin_fixture.end_fixture_lifecycle(text,text)','fixture_lifecycle_revoke_executor'],['admin_fixture.append_lifecycle_audit()','fixture_lifecycle_audit_executor']]){
+    const meta=(await owner(`SELECT pg_get_userbyid(p.proowner) AS owner,p.prosecdef AS definer,p.proconfig AS config,
+      EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE') AS public_execute
+      FROM pg_proc p WHERE p.oid=$1::regprocedure`,[signature])).rows[0];
+    assert.deepEqual(meta,{owner:executor,definer:true,config:['search_path=pg_catalog, pg_temp'],public_execute:false});
+  }
+  const roleFlags=await owner("SELECT rolcanlogin,rolsuper,rolbypassrls,rolcreaterole,rolcreatedb,rolreplication FROM pg_roles WHERE rolname IN ('fixture_lifecycle_revoke_executor','fixture_lifecycle_audit_executor','fixture_lifecycle_audit_owner')");
+  assert.equal(roleFlags.rowCount,3);assert.ok(roleFlags.rows.every(row=>Object.values(row).every(v=>v===false)));
+  console.log('PASS lifecycle fixed logout, direct revoke/discard/audit denial, forced RLS, nonowner executors and cross-role isolation');
 }finally{await Promise.all([a.end(),b.end()]);}

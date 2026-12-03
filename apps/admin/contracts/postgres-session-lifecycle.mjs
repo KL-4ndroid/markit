@@ -19,13 +19,7 @@ WHERE l.provider_user_id=$2 AND p.state='active' AND l.revoked_at IS NULL AND l.
     WHERE a.principal_id=p.id AND a.revoked_at IS NULL AND a.granted_at<=statement_timestamp()
       AND g.revoked_at IS NULL AND g.granted_at<=statement_timestamp())
 ON CONFLICT DO NOTHING RETURNING lifecycle_id,expires_at`;
-const END=`WITH revoked AS (
-  UPDATE admin_fixture.admin_session_handles SET revoked_at=clock_timestamp()
-  WHERE handle_digest=$1 AND lifecycle_id IS NOT NULL AND revoked_at IS NULL RETURNING 1
-), discarded AS (
-  DELETE FROM admin_fixture.pending_logins WHERE handle_digest=$2 RETURNING 1
-)
-SELECT (SELECT count(*)::int FROM revoked) AS revoked,(SELECT count(*)::int FROM discarded) AS discarded`;
+const END='SELECT revoked,discarded FROM admin_fixture.end_fixture_lifecycle($1::text,$2::text)';
 const one=r=>r?.rowCount===1&&Array.isArray(r.rows)&&r.rows.length===1;
 export function createFixtureSessionLifecycle({query,verifyIdentity,now}) {
   if([query,verifyIdentity,now].some(f=>typeof f!=='function'))throw Error('Session lifecycle unavailable');

@@ -49,3 +49,6 @@ Exact dbfc981 accepted 47073382239 / 47073382282. Codex ACL report STG-02 partia
 
 ## S0-02A-R2a overview activity candidate
 3a92c0f passed 47156216741 / 47156216764; quota boundary accepted. Candidate confines overview activity to fixed operation and separate audit ownership, adds direct-call validation and ACL/rollback tests. Lifecycle issue/revoke remains R2b. See ADMIN_S0_02A_R2A_ACTIVITY.md. Exact CI pending.
+
+## S0-02A-R2b1 fixed logout / lifecycle audit candidate
+d691296 passed 47161072973 / 47161072847. Fixed logout, trigger-only audit, separate audit owner/executors and direct mutation denial candidate. Issuance/envelope insertion remains R2b2. See ADMIN_S0_02A_R2B1_LOGOUT.md. Exact CI pending.

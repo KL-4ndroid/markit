@@ -2,7 +2,13 @@
 -- Not a migration, production authorization API or credential store.
 BEGIN;
 CREATE ROLE fixture_lifecycle_writer NOLOGIN;
-GRANT USAGE ON SCHEMA admin_fixture TO fixture_lifecycle_writer;
+CREATE ROLE fixture_lifecycle_revoke_executor NOLOGIN NOINHERIT NOBYPASSRLS;
+CREATE ROLE fixture_lifecycle_audit_executor NOLOGIN NOINHERIT NOBYPASSRLS;
+CREATE ROLE fixture_lifecycle_audit_owner NOLOGIN NOINHERIT NOBYPASSRLS;
+GRANT USAGE ON SCHEMA admin_fixture TO fixture_lifecycle_writer,fixture_lifecycle_revoke_executor,fixture_lifecycle_audit_executor,fixture_lifecycle_audit_owner;
+ALTER DEFAULT PRIVILEGES FOR ROLE fixture_lifecycle_revoke_executor REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+ALTER DEFAULT PRIVILEGES FOR ROLE fixture_lifecycle_audit_executor REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+ALTER DEFAULT PRIVILEGES FOR ROLE fixture_lifecycle_audit_owner REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 
 -- Older fixture rows retain NULL. Newly managed rows get an independent audit
 -- identifier. One managed issue per provider session, including revoked rows.
@@ -16,10 +22,13 @@ CREATE TABLE admin_fixture.admin_lifecycle_audit (
   occurred_at timestamptz NOT NULL,
   PRIMARY KEY(lifecycle_id,event_kind)
 );
+ALTER TABLE admin_fixture.admin_lifecycle_audit OWNER TO fixture_lifecycle_audit_owner;
 ALTER TABLE admin_fixture.admin_lifecycle_audit ENABLE ROW LEVEL SECURITY;
+ALTER TABLE admin_fixture.admin_lifecycle_audit FORCE ROW LEVEL SECURITY;
+REVOKE ALL ON admin_fixture.admin_lifecycle_audit FROM PUBLIC;
 CREATE POLICY lifecycle_audit_append ON admin_fixture.admin_lifecycle_audit
-  FOR INSERT TO fixture_lifecycle_writer WITH CHECK(true);
-GRANT INSERT ON admin_fixture.admin_lifecycle_audit TO fixture_lifecycle_writer;
+  FOR INSERT TO fixture_lifecycle_audit_executor WITH CHECK(true);
+GRANT INSERT ON admin_fixture.admin_lifecycle_audit TO fixture_lifecycle_audit_executor;
 
 -- Keep this rehearsal role separate from the existing pending-token reader and
 -- grant administrator. It cannot read encrypted pending payload columns.
@@ -33,12 +42,38 @@ GRANT SELECT ON admin_fixture.principals, admin_fixture.admin_identity_links,
   admin_fixture.admin_role_capabilities TO fixture_lifecycle_writer;
 CREATE POLICY lifecycle_session_read ON admin_fixture.admin_session_handles FOR SELECT TO fixture_lifecycle_writer USING(lifecycle_id IS NOT NULL);
 CREATE POLICY lifecycle_session_insert ON admin_fixture.admin_session_handles FOR INSERT TO fixture_lifecycle_writer WITH CHECK(lifecycle_id IS NOT NULL AND revoked_at IS NULL);
-CREATE POLICY lifecycle_session_update ON admin_fixture.admin_session_handles FOR UPDATE TO fixture_lifecycle_writer USING(lifecycle_id IS NOT NULL) WITH CHECK(lifecycle_id IS NOT NULL);
 GRANT SELECT, INSERT ON admin_fixture.admin_session_handles TO fixture_lifecycle_writer;
-GRANT UPDATE(revoked_at) ON admin_fixture.admin_session_handles TO fixture_lifecycle_writer;
-CREATE POLICY lifecycle_pending_find ON admin_fixture.pending_logins FOR SELECT TO fixture_lifecycle_writer USING(true);
-CREATE POLICY lifecycle_pending_discard ON admin_fixture.pending_logins FOR DELETE TO fixture_lifecycle_writer USING(true);
-GRANT SELECT(handle_digest), DELETE ON admin_fixture.pending_logins TO fixture_lifecycle_writer;
+CREATE POLICY lifecycle_revoke_read ON admin_fixture.admin_session_handles FOR SELECT TO fixture_lifecycle_revoke_executor USING(lifecycle_id IS NOT NULL);
+CREATE POLICY lifecycle_session_update ON admin_fixture.admin_session_handles FOR UPDATE TO fixture_lifecycle_revoke_executor USING(lifecycle_id IS NOT NULL) WITH CHECK(lifecycle_id IS NOT NULL);
+GRANT SELECT(handle_digest,lifecycle_id,revoked_at), UPDATE(revoked_at) ON admin_fixture.admin_session_handles TO fixture_lifecycle_revoke_executor;
+CREATE POLICY lifecycle_pending_find ON admin_fixture.pending_logins FOR SELECT TO fixture_lifecycle_revoke_executor USING(true);
+CREATE POLICY lifecycle_pending_discard ON admin_fixture.pending_logins FOR DELETE TO fixture_lifecycle_revoke_executor USING(true);
+GRANT SELECT(handle_digest), DELETE ON admin_fixture.pending_logins TO fixture_lifecycle_revoke_executor;
+
+-- Fixed disposable logout operation. The caller cannot run its underlying DML.
+-- Null means no local handle; invalid non-null input returns no row.
+CREATE FUNCTION admin_fixture.end_fixture_lifecycle(p_session_digest text,p_pending_digest text)
+RETURNS TABLE(revoked integer,discarded integer)
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $logout$
+BEGIN
+  IF current_setting('transaction_isolation') <> 'serializable' THEN
+    RAISE EXCEPTION 'fixture logout requires serializable transaction' USING ERRCODE='25000';
+  END IF;
+  IF (p_session_digest IS NOT NULL AND p_session_digest !~ '^[0-9a-f]{64}$') OR
+     (p_pending_digest IS NOT NULL AND p_pending_digest !~ '^[0-9a-f]{64}$') THEN RETURN; END IF;
+  RETURN QUERY
+    WITH revoked_rows AS (
+      UPDATE admin_fixture.admin_session_handles SET revoked_at=clock_timestamp()
+      WHERE handle_digest=p_session_digest AND lifecycle_id IS NOT NULL AND revoked_at IS NULL RETURNING 1
+    ), discarded_rows AS (
+      DELETE FROM admin_fixture.pending_logins WHERE handle_digest=p_pending_digest RETURNING 1
+    )
+    SELECT (SELECT count(*)::int FROM revoked_rows),(SELECT count(*)::int FROM discarded_rows);
+END;
+$logout$;
+ALTER FUNCTION admin_fixture.end_fixture_lifecycle(text,text) OWNER TO fixture_lifecycle_revoke_executor;
+REVOKE ALL ON FUNCTION admin_fixture.end_fixture_lifecycle(text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION admin_fixture.end_fixture_lifecycle(text,text) TO fixture_lifecycle_writer;
 
 -- The old session role belongs to an earlier rehearsal; once the new lifecycle
 -- is installed it must not issue or change managed sessions. No production
@@ -64,11 +99,15 @@ REVOKE ALL ON FUNCTION admin_fixture.guard_lifecycle_session() FROM PUBLIC;
 CREATE TRIGGER lifecycle_guard BEFORE UPDATE ON admin_fixture.admin_session_handles
   FOR EACH ROW EXECUTE FUNCTION admin_fixture.guard_lifecycle_session();
 
--- Trigger execution is invoker-only. Failure to append the audit rolls back the
--- session mutation. Only non-secret internal IDs and timestamps are recorded.
+-- Dedicated insert-only trigger executor, not the session writer or table owner.
+-- A failure to append rolls back the mutation. No direct caller audit INSERT.
 CREATE FUNCTION admin_fixture.append_lifecycle_audit() RETURNS trigger
-LANGUAGE plpgsql SECURITY INVOKER SET search_path=pg_catalog,admin_fixture AS $$
+LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
 BEGIN
+  IF TG_RELID <> 'admin_fixture.admin_session_handles'::regclass OR TG_WHEN <> 'AFTER' OR TG_LEVEL <> 'ROW'
+    OR TG_OP NOT IN ('INSERT','UPDATE') THEN
+    RAISE EXCEPTION 'unexpected fixture audit trigger' USING ERRCODE='25000';
+  END IF;
   IF NEW.lifecycle_id IS NULL THEN RETURN NEW; END IF;
   IF current_setting('transaction_isolation') <> 'serializable' THEN
     RAISE EXCEPTION 'fixture lifecycle requires serializable transaction' USING ERRCODE='25000';
@@ -80,6 +119,7 @@ BEGIN
   END IF;
   RETURN NEW;
 END; $$;
+ALTER FUNCTION admin_fixture.append_lifecycle_audit() OWNER TO fixture_lifecycle_audit_executor;
 REVOKE ALL ON FUNCTION admin_fixture.append_lifecycle_audit() FROM PUBLIC;
 CREATE TRIGGER lifecycle_audit AFTER INSERT OR UPDATE OF revoked_at ON admin_fixture.admin_session_handles
   FOR EACH ROW EXECUTE FUNCTION admin_fixture.append_lifecycle_audit();
