@@ -25,3 +25,6 @@ Exact 7c61130cfe9ca6e73bf7fa6286f7ca98d2183805 passed Web/mobile/hex 47014109030
 
 ## Provider credential lifecycle candidate
 68de5bd PostgreSQL run 47022126144 passed including reserved logout and failure rollback; Web run 47022126381 must pass before branch advance. New isolated access-only envelope contract and pre-runtime review document. No persistent envelope adapter, actual provider connection or mounted runtime; new CI required. See ADMIN_A01_PROVIDER_CREDENTIAL_LIFECYCLE.md.
+
+## Access lifecycle candidate
+f744569 passed 47022688303 and 47022688434. Candidate adds atomic envelope/session/audit persistence, revoke deletion and bounded expiry cleanup in disposable fixture only. See ADMIN_A01_ACCESS_LIFECYCLE.md. Exact new CI pending; no production change.

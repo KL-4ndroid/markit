@@ -6,7 +6,7 @@ const handle=x=>typeof x==='string'&&/^[A-Za-z0-9_-]{43}$/.test(x);
 const time=x=>Number.isSafeInteger(x)&&x>=0;
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const verified=(x,now)=>uuid(x?.userId)&&uuid(x.providerSessionId)&&x.assurance==='aal2'&&x.verifiedTotp===true&&time(x.expiresAtMs)&&x.expiresAtMs>now;
-const ISSUE=`INSERT INTO admin_fixture.admin_session_handles
+export const FIXTURE_ISSUE=`INSERT INTO admin_fixture.admin_session_handles
   (handle_digest,principal_id,provider_session_id,issued_at,last_seen_at,expires_at,lifecycle_id)
 SELECT $1,p.id,$3,statement_timestamp(),statement_timestamp(),
   LEAST(statement_timestamp()+interval '8 hours',to_timestamp($4::double precision/1000)),$5
@@ -42,7 +42,7 @@ export function createFixtureSessionLifecycle({query,verifyIdentity,now}) {
           current.userId!==proof.identity.userId||current.providerSessionId!==proof.identity.providerSessionId)return null;
         const expires=Math.min(current.expiresAtMs,proof.identity.expiresAtMs,checked+28800000);
         const secret=randomBytes(32).toString('base64url'),id=randomUUID();
-        const result=await query(ISSUE,[hash(secret),current.userId,current.providerSessionId,expires,id]);
+        const result=await query(FIXTURE_ISSUE,[hash(secret),current.userId,current.providerSessionId,expires,id]);
         const end=now(),row=result?.rows?.[0],expiry=row?.expires_at instanceof Date?row.expires_at.getTime():NaN;
         if(!one(result)||row.lifecycle_id!==id||!time(end)||end<checked||!time(expiry)||expiry<=end||expiry>expires)return null;
         return {handle:secret,expiresAtMs:expiry};
