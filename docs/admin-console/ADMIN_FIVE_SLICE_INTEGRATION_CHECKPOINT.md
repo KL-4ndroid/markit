@@ -43,3 +43,6 @@ ad2665e accepted in runs 47027144195 / 47027144182. Candidate adds bounded body 
 
 ## Staging acceptance review candidate
 413afb7 passed Web 47037677840 and PG17 47037677889. New candidate independently tests PG17 idle-in-transaction and total transaction termination, rollback and recovery. ADMIN_A01_STAGING_ACCEPTANCE.md records proposed least-privilege matrix, S0/S1/S2 gates, STG-01..10, stop/rollback and unresolved provider/legacy risks. No actual cloud review or deployment, no production privileges. Exact CI pending.
+
+## S0-02A-R1 quota permission candidate
+Exact dbfc981 accepted 47073382239 / 47073382282. Codex ACL report STG-02 partial. Candidate restricts two quota callers to fixed operations with distinct owners/executors and forced RLS; actual PG catalog/negative/rollback tests added. Other ACL gaps remain. See ADMIN_S0_02A_R1_QUOTA.md. Exact CI pending.

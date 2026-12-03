@@ -66,9 +66,12 @@ try {
 
   for (const role of ['fixture_product_user', 'fixture_login_store', 'fixture_session_store']) {
     await assert.rejects(queryFor(poolA, role)('SELECT * FROM admin_fixture.auth_quota_buckets', []), { code: '42501' });
+    await assert.rejects(queryFor(poolA, role)("SELECT admin_fixture.consume_auth_quota('password')", []), { code: '42501' });
   }
   const quotaQuery = queryFor(poolA, 'fixture_quota_store');
   for (const sql of [
+    'SELECT * FROM admin_fixture.auth_quota_buckets',
+    'UPDATE admin_fixture.auth_quota_buckets SET used=0,window_started_at=NULL',
     "UPDATE admin_fixture.auth_quota_buckets SET max_hits=100 WHERE bucket='password'",
     "UPDATE admin_fixture.auth_quota_buckets SET window_seconds=1 WHERE bucket='password'",
     "DELETE FROM admin_fixture.auth_quota_buckets WHERE bucket='password'",
@@ -79,7 +82,9 @@ try {
   ]) await assert.rejects(quotaQuery(sql, []), { code: '42501' });
   await assert.rejects(owner("INSERT INTO admin_fixture.auth_quota_buckets VALUES ('extra',60,60,NULL,0)"), { code: '23514' });
   assert.equal((await owner('SELECT count(*)::int AS n FROM admin_fixture.auth_quota_buckets')).rows[0].n, 5);
-  console.log('PASS fixed cardinality, RLS and separate limited fixture role');
+  assert.equal((await quotaQuery("SELECT admin_fixture.consume_auth_quota('extra') AS allowed",[])).rows[0].allowed,null);
+  assert.equal((await quotaQuery('SELECT admin_fixture.consume_auth_quota(NULL) AS allowed',[])).rows[0].allowed,null);
+  console.log('PASS fixed cardinality, RLS and execute-only auth quota caller');
 
   // Deterministic first-window race: the waiter starts its SQL while the
   // bucket is locked and empty. The holder initializes it only AFTER the

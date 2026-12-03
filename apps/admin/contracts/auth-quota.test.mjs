@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import { createFixtureAuthQuota } from './postgres-auth-quota.mjs';
 import { createAuthTransport } from './auth-transport.mjs';
 
@@ -113,10 +114,12 @@ test('logout scope is distinct; ingress exhaustion still rejects logout', async 
   assert.equal((await denied.handler(request({ action: 'logout' }))).status, 429); assert.deepEqual(denied.calls, []);
 });
 
-test('quota SQL takes row lock before one database clock observation', async () => {
+test('quota adapter calls only the fixed operation, whose SQL locks before observing time', async () => {
   let statement;
   const take = createFixtureAuthQuota(async sql => { statement = sql; return result(true); });
   assert.equal(await take({ kind: 'ingress' }), true);
+  assert.equal(statement,'SELECT admin_fixture.consume_auth_quota($1::text) AS allowed');
+  statement=readFileSync(new URL('./sql/auth-quota-fixture.sql',import.meta.url),'utf8');
   assert.match(statement, /WITH locked AS MATERIALIZED \([\s\S]*?FOR UPDATE\s*\), timed AS MATERIALIZED \([\s\S]*?clock_timestamp\(\) AS observed_at FROM locked/);
   assert.equal((statement.match(/clock_timestamp\(\)/g) ?? []).length, 1);
   assert.doesNotMatch(statement, /statement_timestamp\(\)/);

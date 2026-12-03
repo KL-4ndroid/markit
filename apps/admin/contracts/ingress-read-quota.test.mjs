@@ -5,7 +5,7 @@ import {createFixtureIngressAdmission,createFixtureAdmittedOverview} from './fix
 const origin='https://admin.example.invalid',url=origin+'/api/admin/v1/overview',P='00000000-0000-4000-8000-000000000701';
 const row=allowed=>({rowCount:1,rows:[{allowed}]});
 test('three fixed counters; principal is validated but never reaches SQL',async()=>{
- const args=[];const q=createFixtureReadQuota(async(sql,values)=>{args.push(values);assert.match(sql,/FOR UPDATE/);assert.match(sql,/clock_timestamp\(\)/);return row(true);});
+ const args=[];const q=createFixtureReadQuota(async(sql,values)=>{args.push(values);assert.equal(sql,'SELECT admin_fixture.consume_read_quota($1::text) AS allowed');return row(true);});
  assert.equal(await q.takeReadIngress(),true);assert.equal(await q.takeOverview({principalId:P,capability:'overview.read'}),true);
  assert.equal(await q.takeLogoutLookup(),true);assert.deepEqual(args,[['read_ingress'],['overview'],['logout_lookup']]);
 });

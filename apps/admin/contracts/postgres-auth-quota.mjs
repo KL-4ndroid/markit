@@ -16,43 +16,9 @@ function bucketFor(scope) {
   }
 }
 
-// Only a trusted role-bound query port can execute this fixed statement. The
-// database owns time and policy. Lock the current row before observing time:
-// statement_timestamp() predates lock waits and can falsely deny a contender
-// whose statement began before another transaction initialized the window.
-// Separate materialized steps ensure one database clock observation per lock.
-// No request headers, identifiers, passwords, codes or handles enter SQL.
-const CONSUME = `WITH locked AS MATERIALIZED (
-  SELECT bucket, window_started_at, window_seconds, used, max_hits
-  FROM admin_fixture.auth_quota_buckets
-  WHERE bucket = $1
-  FOR UPDATE
-), timed AS MATERIALIZED (
-  SELECT locked.*, clock_timestamp() AS observed_at FROM locked
-), consumed AS (
-  UPDATE admin_fixture.auth_quota_buckets AS target
-  SET window_started_at = CASE
-        WHEN timed.window_started_at IS NULL OR
-          timed.observed_at >= timed.window_started_at + timed.window_seconds * interval '1 second'
-        THEN timed.observed_at ELSE timed.window_started_at END,
-      used = CASE
-        WHEN timed.window_started_at IS NULL OR
-          timed.observed_at >= timed.window_started_at + timed.window_seconds * interval '1 second'
-        THEN 1 ELSE timed.used + 1 END
-  FROM timed
-  WHERE target.bucket = timed.bucket AND (
-    timed.window_started_at IS NULL OR (
-      timed.observed_at >= timed.window_started_at AND (
-        timed.observed_at >= timed.window_started_at + timed.window_seconds * interval '1 second'
-        OR timed.used < timed.max_hits
-      )
-    )
-  )
-  RETURNING 1
-)
-SELECT CASE WHEN EXISTS (SELECT 1 FROM consumed) THEN true
-  WHEN EXISTS (SELECT 1 FROM locked) THEN false
-  ELSE NULL END AS allowed`;
+// Only the fixed database operation is executable by the fixture caller.
+// The SQL body in the fixture owns policy, time and locking.
+const CONSUME = 'SELECT admin_fixture.consume_auth_quota($1::text) AS allowed';
 
 // true=consumed, false=limited, null=unavailable. No permissive fallback.
 // Caller must await committed query success before proceeding to Auth.
