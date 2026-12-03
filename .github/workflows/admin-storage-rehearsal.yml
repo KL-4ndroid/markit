@@ -49,3 +49,9 @@ jobs:
           python3 apps/admin/contracts/sql/concurrent-rehearsal.py "$name"
           docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d admin_fixture_db < apps/admin/contracts/sql/session-storage-fixture.sql
           node apps/admin/contracts/sql/session-storage.integration.mjs "$socket"
+          docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d admin_fixture_db < apps/admin/contracts/sql/auth-quota-fixture.sql
+          node apps/admin/contracts/sql/auth-quota.integration.mjs "$socket"
+          docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d admin_fixture_db < apps/admin/contracts/sql/admin-rbac-fixture.sql
+          node apps/admin/contracts/sql/admin-rbac.integration.mjs "$socket"
+          docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d admin_fixture_db < apps/admin/contracts/sql/admin-lifecycle-fixture.sql
+          node apps/admin/contracts/sql/admin-lifecycle.integration.mjs "$socket"

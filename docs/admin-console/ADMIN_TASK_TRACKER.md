@@ -5,13 +5,13 @@ Status vocabulary: Pending, In Progress, Implemented, Testing, Verified, Blocked
 | A00-01 | Verified | explicit main SHA and CI jobs; see baseline | source only |
 | A00-02 | Verified | product, pricing, billing, role, sync, deletion and observability source crosswalk | source only |
 | A00-03 | Verified | bounded production catalog/ACL/RLS and absent migration ledger readback; legacy advisor findings tracked in ADMIN_V0_0_EXIT_REVIEW.md | catalog baseline only; real-data gate remains |
-| A00-04 | In Progress | owner selected dedicated Vercel project; stallight-admin created, protection all, zero deployments/env; repo link, billing and actual build/DB isolation pending | DEPLOY-LIVE |
+| A00-04 | In Progress | `stallight-admin` project settings verified in dashboard, all deployments protected, Git disconnected, zero deployments and environment variables. Team is Hobby. Commercial plan and cost approval, safe deployment target, hosted build and synthetic Auth/DB isolation are pending | DEPLOY-LIVE |
 | A00-05 | Verified | security model, roadmap, test gates and handoff docs | review |
 | A00-06 | Verified | corrected SHA 738b5cb, run 46642277776 all three jobs and artifact checks passed | build-level only |
-| A00-07 | In Progress | owner approved branch protection; connected GitHub tools lack rule-write capability; apply via owner settings and verify readback | apply and readback |
+| A00-07 | Verified | `main` classic branch protection applied and independently read back on 2026-12-02. See ADMIN_V0_0_EXIT_REVIEW.md for exact settings and scope | configuration readback |
 | A00-08 | In Progress | engineering threat review + data boundaries and negative test cases documented; security acceptance not run | V0.0 exit |
-| A01-01 | Verified | synthetic shell build + HTTP denial smoke passed c4f058b run 46645704082; visual browser and dedicated deployment pending | build/HTTP only |
-| A01-02 | In Progress | existing-account and MFA CI passed 69794e8; disposable PostgreSQL pending/session storage passed f57536c; HTTP integration pending; PostgreSQL 17 parity rehearsal testing; real provider session and grants not wired | A00-03, environment, threat review |
+| A01-01 | Verified | synthetic shell build + HTTP denial smoke passed c4f058b run 46645704082; local desktop Chrome render and keyboard skip link verified at f1e2e31. Hosted deployment and broader viewport checks pending | build, HTTP and desktop keyboard |
+| A01-02 | In Progress | provider identity/MFA contracts and disposable PostgreSQL 17 pending/session storage passed CI at f1e2e31. Login UI, HTTP/CSRF/cookies, live provider session checks and persistent grants are pending | A00-03, environment, threat review |
 | A01-03 | In Progress | verified policy model; mounted overview route wired to disabled server-only ports, standalone smoke passed 08a1a85 | A01-02 |
 | A01-04 | In Progress | serial and concurrent SQL verified at 984c8bb run 46648030029; actual audit adapter not wired | local CI only |
 | A02-01 | Pending | minimal member / owner read model and data masking | A01 |
@@ -36,6 +36,8 @@ Status vocabulary: Pending, In Progress, Implemented, Testing, Verified, Blocked
 | A09-01 | Pending | attribution, campaign drafts and referral controls | A05, PRICE |
 | A09-02 | Pending | regression, security, staged rollback and incident drill | release gates |
 | A10-01 | Pending | release each approved module independently | release gates |
+## Earlier checkpoint notes
+
 Next: resolve V0.0 exit conditions in ADMIN_V0_0_EXIT_REVIEW.md. A00-06 is verified on exact corrected SHA; new docs commit does not change runtime. Do not start live V0.1 or claim formal exit. A01 implementation sequence is prepared; synthetic-only work may be separately approved under the master plan. No settings mutations in this batch.
 
 A01-01 synthetic slice is now implemented, not runtime verified. V0.0 overall remains open; A01-02/03/04 live integration not started. No credentials, provider deployment or database writes. Re-run complete CI on this commit.
@@ -55,3 +57,7 @@ Identity baseline ec5af9d passed runs 46650484683 / 46650484748. MFA and pending
 MFA handoff baseline 69794e8 passed runs 46651922604 / 46651922985. New persistent session adapter candidate uses the disposable database only, actual pg integration CI pending. No real login route, production migration, role grant or deployment. A00-04/07/08 remain open.
 
 Owner decisions recorded in ADMIN_DEPLOYMENT_DECISION_2026_12_01.md. Exact f57536c CI 46653164925 and 46653165010 passed. Previous auth HTTP candidate was not committed. Dedicated project exists without deployment or secrets. Same Supabase with private schema selected; no production SQL. CI fixture major 17 candidate pending. A00-04/07/08 remain open.
+
+## 2026-12-02 handoff status
+
+V0.0 remains open. A00-07 is verified by GitHub configuration readback. A00-04 and A00-08 remain in progress. PR #18 at `f1e2e314598d3c13f2caabba40a4902f956f4f8b` passed [Web launch quality gates](https://github.com/KL-4ndroid/markit/actions/runs/46655417603) and [Admin storage rehearsal](https://github.com/KL-4ndroid/markit/actions/runs/46655417694), including the PostgreSQL 17 fixture. The next code slice is the development-only synthetic login and MFA UI, followed by keyboard testing and the login HTTP boundary. Hosted Preview requires a commercial-use plan with an approved cost boundary and safe targeting. Provider isolation and security review remain release gates. Earlier entries record their status at the time.

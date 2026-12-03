@@ -1,5 +1,9 @@
 # V0.0 exit review — 2026-12-01
-Status: OPEN. Build isolation accepted, production security/environment approval not complete. Main 8cfba5226b51776f0e292df9d9e3f24571c33d44; validated executable candidate 738b5cb164ade938e4350a123ba43dcb81aa1309. PR #14 draft. No production writes, no secrets, no customer data.
+Status: OPEN as of 2026-12-02. Build isolation and GitHub governance verified. See the latest readback below for the current integration baseline and remaining environment and security gates.
+
+## 2026-12-01 historical review
+
+At this review, main was 8cfba5226b51776f0e292df9d9e3f24571c33d44, validated executable candidate was 738b5cb164ade938e4350a123ba43dcb81aa1309, and PR #14 was draft.
 ## Gate register
 | Gate | Evidence | Residual / stop condition |
 |---|---|---|
@@ -34,3 +38,18 @@ Unified standalone packaging and HTTP smoke at 08a1a85 passed; dedicated cloud i
 
 ## Owner decisions and partial environment setup (2026-12-01)
 Owner approved distinct Vercel project, shared existing production Supabase with private admin schema, main protection as proposed, free-first and prior confirmation for any new fee. Created empty stallight-admin project; all-deployment protection and Node 24 confirmed, zero deployments and zero environment variables. Build/root settings submitted but tool response does not expose them for readback; Git link not established. Billing plan/usage unavailable from current connector; no upgrade or deploy. Current GitHub connector supports no rule writes: owner approval recorded, application/readback pending. Main unprotected, rulesets empty. Read-only production PostgreSQL 17.11 preflight: 40 public tables all RLS; proposed schema/role families absent, fixture schema absent, migration ledger absent. CI candidate now uses PostgreSQL 17 rather than 16; no production changes. See ADMIN_DEPLOYMENT_DECISION_2026_12_01.md. V0.0 remains open.
+
+## 2026-12-02 exit gate readback
+
+| Gate | Status | Evidence and remaining acceptance |
+|---|---|---|
+| A00-03 DB-LIVE | Verified (catalog baseline) | `market-pulse-collab` reports PostgreSQL 17.11 (170011), RLS enabled on all 40 public tables, zero expected Admin/fixture schemas and roles, and no `supabase_migrations.schema_migrations`. Hosted provider testing, exact role and ACL preflight for the reviewed SQL, Data API exposure checks, forward recovery planning and release approval remain open. |
+| A00-04 DEPLOY-LIVE | In Progress | Existing `stallight-admin` project on the expected team. Framework Next.js, Node 24.x, root `apps/admin`, outside-root files enabled, install `cd ../.. && npm ci --no-audit --no-fund`, build `node ../../node_modules/next/dist/bin/next build --webpack`. Preview Branch Tracking and Auto-Assign Custom Production Domains are off. Vercel Authentication covers all deployments. No Git repository, domains, deployments, project environment variables or hidden production environment variables were reported. |
+| A00-07 GOVERNANCE | Verified (configuration) | One classic rule on `main`, active per `protected=true`, with no repository rulesets. PR required with zero approving reviews, no CODEOWNERS or last-push approval requirement, up-to-date branch and resolved conversations required. Admins enforced, no PR bypass allowances, force pushes and deletions disabled. Required GitHub Actions checks (app ID 15368) are `Lint, tests, and production build`, `Windows mobile preparation`, and `Hex token budget`. No push-rejection drill was performed. |
+| A00-08 SECURITY | In Progress | Design and executable synthetic checks available. Reviewer acceptance, hosted Auth, current grant and revocation behavior, durable audit/rate limiting, runtime least privilege and legacy advisory disposition remain open. |
+
+`main` was still `8cfba5226b51776f0e292df9d9e3f24571c33d44` (tree `55d041d523d02e3df1fce9d4ee383ac64fc8687f`). Default branch is `master`. [PR #18](https://github.com/KL-4ndroid/markit/pull/18) remained open and draft at `f1e2e314598d3c13f2caabba40a4902f956f4f8b`. All three [Web launch quality gates](https://github.com/KL-4ndroid/markit/actions/runs/46655417603) jobs and the [Admin storage rehearsal](https://github.com/KL-4ndroid/markit/actions/runs/46655417694) passed. The path-filtered PostgreSQL job remains required evidence for Admin review and outside the global branch rule.
+
+The billing dashboard showed Hobby. Hobby is limited to personal or noncommercial use. Vercel lists Pro at US$20/month for one deploying seat with US$20 monthly usage credit and possible on-demand charges. The team was left on its existing plan. A safe Git-link configuration still needs proof that initial and subsequent pushes cannot trigger unintended deployments. The repository-root `vercel.json` contains a product cron. Vercel documents configuration at the project root and the dashboard points to `apps/admin`. Verify effective cron and route isolation in the first hosted build. CI Standalone verifies repository-external Node startup. Vercel's managed Next.js packaging still requires a hosted check. [Team billing](https://vercel.com/masons-projects-1db534c5/~/settings/billing) · [Vercel terms](https://vercel.com/legal/terms) · [Pro pricing](https://vercel.com/docs/plans/pro-plan) · [Vercel project configuration](https://vercel.com/docs/project-configuration/vercel-json)
+
+Supabase Security Advisor returned 5 security-definer views, 9 anon-executable and 51 authenticated-executable security-definer function findings, 3 mutable search paths, 1 leaked-password protection finding and 13 informational RLS-enabled/no-policy entries. Continue the existing SRA reviews and assess applicability before granting Admin access. [Database linter](https://supabase.com/docs/guides/database/database-linter) · [Password security](https://supabase.com/docs/guides/auth/password-security#password-strength-and-leaked-password-protection)

@@ -1,0 +1,9 @@
+# Five-slice admin integration checkpoint
+
+Status: Testing. No release, cloud deployment, migration or production account changes.
+
+Parent branch baseline: b06b6f6eb84fec6f2508eebf4150bbbf745af518. Previous exact accepted source baseline f1e2e314598d3c13f2caabba40a4902f956f4f8b; main remains 8cfba5226b51776f0e292df9d9e3f24571c33d44 and protected. Root vercel.json keeps the existing cron and disables Git automatic deployments only for codex/admin-v0-1-integration. Guard commit produced zero matching Vercel deployments at readback. Dedicated admin project remains disconnected; Hobby commercial-use/approval gate unchanged. Do not merge main or promote.
+
+Imported 31 files from STALLIGHT_ADMIN_LOGIN_FIVE_SLICES.patch: 29 exact postimage hashes, two unique context applications to full original lint workflow and README (the patch reconstructed only those baseline portions). Codex's three documentation postimages match f9f0f83 exactly (f914aed0403334584d0e60c66be8d8200f16f7d9, eb6436cdecd71f54612b2cc719de54b87177e82c, c8a4b92332c28531e4fa972a8d95c28f00319eca). This preserves file content, not the original local commit object.
+
+New candidate includes design-only login UI, disabled auth transport, fixed-quota, persistent RBAC, lifecycle/audit fixture and integration tests. Node 22.16 local subset: 144/144 added contract cases passed; scanner self-test passed. Full Node 24 repository build, Windows, PostgreSQL 17 actual concurrency, standalone runtime, browser keyboard and narrow viewport remain to be verified. Existing CI results belong to earlier SHA; do not extrapolate. A00-07 verified by Codex; A00-04/08 and A01-02/03/04 remain open. No live identity, provider or data ports enabled. Before next implementation, verify exact new CI runs and correct failures; no release before all applicable gates.
