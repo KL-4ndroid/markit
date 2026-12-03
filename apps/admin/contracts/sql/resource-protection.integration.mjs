@@ -37,4 +37,38 @@ try{
  await assert.rejects(run(q=>q('SELECT * FROM admin_fixture.admin_access_envelopes')),{code:'42501'});
  assert.equal(await value(2),0);
  console.log('PASS fixture timeout worker isolated from credential table');
+ // A second connection observes the first backend disappear before releasing
+ // the blocked JS callback. This is actual server termination, not a JS race.
+ const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+ const backendExists=async pid=>(await run(q=>q('SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE pid=$1) AS present',[pid]))).rows[0].present;
+ const idleReady=deferred(),idleRelease=deferred();
+ const idle=run(async q=>{
+  await q('UPDATE admin_fixture.resource_probe SET value=111 WHERE id=2');
+  const r=await q('SELECT pg_backend_pid() AS pid');idleReady.resolve(r.rows[0].pid);
+  await idleRelease.promise;
+  await q('SELECT 1');
+ });
+ const idleResult=assert.rejects(idle,{code:'25P03'});
+ try{
+  const pid=await idleReady.promise;
+  const deadline=Date.now()+8000;
+  while(await backendExists(pid)){
+   if(Date.now()>=deadline)throw Error('Idle backend was not terminated');
+   await sleep(100);
+  }
+  assert.equal(await value(2),0);
+ }finally{idleRelease.resolve();await idleResult;}
+ assert.equal(await value(2),0);
+ console.log('PASS idle-in-transaction server termination 25P03, rollback and pool recovery');
+ // Active short statements avoid the 1s statement and 3s idle limits;
+ // their combined duration must hit the 5s total transaction limit.
+ let activePid,steps=0;
+ await assert.rejects(run(async q=>{
+  await q('UPDATE admin_fixture.resource_probe SET value=222 WHERE id=2');
+  activePid=(await q('SELECT pg_backend_pid() AS pid')).rows[0].pid;
+  for(let i=0;i<45;i++){await q('SELECT pg_sleep(0.2)');steps++;}
+ }),{code:'25P04'});
+ assert.ok(steps>=5&&steps<45);assert.equal(await backendExists(activePid),false);
+ assert.equal(await value(2),0);
+ console.log('PASS total transaction server termination 25P04, rollback and pool recovery');
 }finally{await pool.close();}

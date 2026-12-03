@@ -40,3 +40,6 @@ ad2665e accepted in runs 47027144195 / 47027144182. Candidate adds bounded body 
 
 ## Trusted admission and read quota candidate
 8f09333 accepted at 47036075095 / 47036075099. Separate fixed three-counter read/lookup quota, trusted synthetic admission and expanded HTTP integration. See ADMIN_A01_INGRESS_READ_QUOTA.md. Real edge and provider, actual staging and deployment gates remain open. Exact CI required.
+
+## Staging acceptance review candidate
+413afb7 passed Web 47037677840 and PG17 47037677889. New candidate independently tests PG17 idle-in-transaction and total transaction termination, rollback and recovery. ADMIN_A01_STAGING_ACCEPTANCE.md records proposed least-privilege matrix, S0/S1/S2 gates, STG-01..10, stop/rollback and unresolved provider/legacy risks. No actual cloud review or deployment, no production privileges. Exact CI pending.
