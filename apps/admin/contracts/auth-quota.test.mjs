@@ -111,3 +111,14 @@ test('logout scope is distinct; ingress exhaustion still rejects logout', async 
   const denied = transport(createFixtureAuthQuota(async () => result(false)));
   assert.equal((await denied.handler(request({ action: 'logout' }))).status, 429); assert.deepEqual(denied.calls, []);
 });
+
+test('quota SQL takes row lock before one database clock observation', async () => {
+  let statement;
+  const take = createFixtureAuthQuota(async sql => { statement = sql; return result(true); });
+  assert.equal(await take({ kind: 'ingress' }), true);
+  assert.match(statement, /WITH locked AS MATERIALIZED \([\s\S]*?FOR UPDATE\s*\), timed AS MATERIALIZED \([\s\S]*?clock_timestamp\(\) AS observed_at FROM locked/);
+  assert.equal((statement.match(/clock_timestamp\(\)/g) ?? []).length, 1);
+  assert.doesNotMatch(statement, /statement_timestamp\(\)/);
+  assert.match(statement, /timed\.observed_at >= timed\.window_started_at/);
+  assert.match(statement, /timed\.used < timed\.max_hits/);
+});

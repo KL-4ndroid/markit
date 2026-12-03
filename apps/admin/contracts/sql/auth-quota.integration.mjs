@@ -81,6 +81,41 @@ try {
   assert.equal((await owner('SELECT count(*)::int AS n FROM admin_fixture.auth_quota_buckets')).rows[0].n, 4);
   console.log('PASS fixed cardinality, RLS and separate limited fixture role');
 
+  // Deterministic first-window race: the waiter starts its SQL while the
+  // bucket is locked and empty. The holder initializes it only AFTER the
+  // waiter is observed blocked. The waiter must use time after the lock,
+  // rather than its earlier statement start, and consume the second hit.
+  await reset('ingress');
+  const holder = await poolA.connect(), waiter = await poolB.connect();
+  let pending;
+  try {
+    await holder.query('BEGIN');
+    await holder.query("SELECT bucket FROM admin_fixture.auth_quota_buckets WHERE bucket='ingress' FOR UPDATE");
+    await waiter.query('BEGIN');
+    await waiter.query('SET LOCAL ROLE fixture_quota_store');
+    const pid = (await waiter.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;
+    const waitingQuota = createFixtureAuthQuota((sql, values) => waiter.query(sql, values));
+    pending = waitingQuota({ kind: 'ingress' });
+    let observed = false;
+    for (let i = 0; i < 100; i++) {
+      const result = await owner('SELECT cardinality(pg_blocking_pids($1)) > 0 AS blocked', [pid]);
+      if (result.rows[0].blocked) { observed = true; break; }
+      await new Promise(resolve => setTimeout(resolve, 20));
+    }
+    assert.equal(observed, true, 'Expected actual blocked quota statement');
+    await holder.query("UPDATE admin_fixture.auth_quota_buckets SET window_started_at=clock_timestamp(), used=1 WHERE bucket='ingress'");
+    await holder.query('COMMIT');
+    assert.equal(await pending, true, 'An earlier statement must consume after the first window commits');
+    await waiter.query('COMMIT');
+    assert.equal((await row('ingress')).used, 2);
+    console.log('PASS observed lock wait, post-lock clock and first-window initialization');
+  } finally {
+    await holder.query('ROLLBACK');
+    if (pending) await pending;
+    await waiter.query('ROLLBACK');
+    holder.release(); waiter.release();
+  }
+
   // HTTP transport invokes the actual committed database quota before an
   // injected synthetic provider. No provider network or real credential.
   await reset('ingress'); await reset('password');
