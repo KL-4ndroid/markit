@@ -61,3 +61,7 @@ Owner decisions recorded in ADMIN_DEPLOYMENT_DECISION_2026_12_01.md. Exact f5753
 ## 2026-12-02 handoff status
 
 V0.0 remains open. A00-07 is verified by GitHub configuration readback. A00-04 and A00-08 remain in progress. PR #18 at `f1e2e314598d3c13f2caabba40a4902f956f4f8b` passed [Web launch quality gates](https://github.com/KL-4ndroid/markit/actions/runs/46655417603) and [Admin storage rehearsal](https://github.com/KL-4ndroid/markit/actions/runs/46655417694), including the PostgreSQL 17 fixture. The next code slice is the development-only synthetic login and MFA UI, followed by keyboard testing and the login HTTP boundary. Hosted Preview requires a commercial-use plan with an approved cost boundary and safe targeting. Provider isolation and security review remain release gates. Earlier entries record their status at the time.
+
+## 2026-12-04 S0-02A checkpoint
+
+R3b2 accepted at `2e21c415452749382d578e56dbb7e445c02c1808` (Web 47189829255 and PG17 47189829260 passed); duplicate binding repaired without weakening tests. R4a final ACL matrix candidate added; exact CI pending. Known legacy grants and ownership gaps tracked in ADMIN_S0_02A_R4A_ACL.md. STG-02 PARTIAL; no production wiring or release.
