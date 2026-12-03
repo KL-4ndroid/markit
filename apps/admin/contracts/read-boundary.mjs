@@ -63,7 +63,7 @@ export function createReadBoundary({ origin, resolveIdentity, consumeQuota, read
       if(!stillAuthorized(current))
         return err(403,'forbidden');
       const written = await appendAudit({principalId:actor,capability:CAPABILITY,
-        scopeKind:'platform',outcome:'authorized_read',occurredAtMs:now()});
+        scopeKind:'platform',outcome:'authorized_read',occurredAtMs:now()},current);
       if(written !== true) return err(503,'unavailable');
       // The audit records authorization at its write point, not delivery.
       // Revocation or session substitution during audit must prevent disclosure.

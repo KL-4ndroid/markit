@@ -13,7 +13,7 @@ Status vocabulary: Pending, In Progress, Implemented, Testing, Verified, Blocked
 | A01-01 | Verified | synthetic shell build + HTTP denial smoke passed c4f058b run 46645704082; local desktop Chrome render and keyboard skip link verified at f1e2e31. Hosted deployment and broader viewport checks pending | build, HTTP and desktop keyboard |
 | A01-02 | In Progress | isolated five-slice login/transport/quota/RBAC/lifecycle accepted at 975ea4f; live provider verification, idle touch and hosted UI checks remain open | A00-03, environment, threat review |
 | A01-03 | In Progress | persistent grant checks accepted at 975ea4f; same-session and post-audit disclosure rechecks candidate pending exact CI; runtime ports remain disabled | A01-02 |
-| A01-04 | In Progress | lifecycle transaction audit accepted at 975ea4f; durable read audit and runtime adapter not wired | disposable CI only |
+| A01-04 | In Progress | lifecycle transaction audit accepted at 975ea4f; isolated durable read audit/idle touch candidate pending CI; runtime adapter not wired | disposable CI only |
 | A02-01 | Pending | minimal member / owner read model and data masking | A01 |
 | A02-02 | Pending | truthful overview, pagination, freshness, read-only API | A02-01 |
 | ADMIN-PRICE-01 | Pending | new-customer version and schedule, no old renewal changes | A01 |

@@ -55,3 +55,5 @@ jobs:
           node apps/admin/contracts/sql/admin-rbac.integration.mjs "$socket"
           docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d admin_fixture_db < apps/admin/contracts/sql/admin-lifecycle-fixture.sql
           node apps/admin/contracts/sql/admin-lifecycle.integration.mjs "$socket"
+          docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d admin_fixture_db < apps/admin/contracts/sql/admin-overview-activity-fixture.sql
+          node apps/admin/contracts/sql/admin-overview-activity.integration.mjs "$socket"
