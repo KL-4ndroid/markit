@@ -1,5 +1,6 @@
 // Disposable CI only, after all preceding fixture rehearsals.
 import assert from 'node:assert/strict';
+import {createHash} from 'node:crypto';
 import pg from 'pg';
 import {createAccessEnvelope} from '../access-envelope.mjs';
 import {createFixtureAccessLifecycle} from '../postgres-access-lifecycle.mjs';
@@ -38,6 +39,34 @@ try{
  const stored=(await owner('SELECT e.* FROM admin_fixture.admin_access_envelopes e JOIN admin_fixture.admin_session_handles s ON s.lifecycle_id=e.lifecycle_id WHERE s.provider_session_id=$1',[id(505)])).rows[0];
  assert.ok(!JSON.stringify(stored).includes(p.providerSession.accessToken)&&!JSON.stringify(stored).includes(p.providerSession.refreshToken));
  assert.equal(await api.issueSession(p),null);
+ const loadSql='SELECT * FROM admin_fixture.load_fixture_envelope($1)';
+ const cleanSql='SELECT admin_fixture.cleanup_fixture_envelopes() AS removed';
+ const digest=createHash('sha256').update(issued.handle).digest('hex');
+ const exact=await reader(loadSql,[digest]);assert.equal(exact.rowCount,1);
+ assert.equal(exact.rows[0].lifecycle_id,stored.lifecycle_id);
+ assert.deepEqual(Object.keys(exact.rows[0]).sort(),['lifecycle_id','issued_at','expires_at','provider_session_id','provider_user_id','version','key_id','nonce','ciphertext','tag'].sort());
+ for(const bad of [null,'','invalid','0'.repeat(64),issued.handle])
+  assert.equal((await reader(loadSql,[bad])).rowCount,0);
+ for(const q of [reader,cleanup]){
+  for(const sql of ['SELECT * FROM admin_fixture.admin_access_envelopes','SELECT lifecycle_id FROM admin_fixture.admin_access_envelopes',
+   'SELECT * FROM admin_fixture.admin_session_handles','DELETE FROM admin_fixture.admin_access_envelopes','UPDATE admin_fixture.admin_access_envelopes SET version=1'])
+   await assert.rejects(q(sql),{code:'42501'});
+ }
+ for(const q of [writer,cleanup,query('fixture_product_user')])await assert.rejects(q(loadSql,[digest]),{code:'42501'});
+ for(const q of [writer,reader,query('fixture_product_user')])await assert.rejects(q(cleanSql),{code:'42501'});
+ for(const [caller,executor,signature] of [['fixture_access_reader','fixture_access_read_executor','admin_fixture.load_fixture_envelope(text)'],['fixture_access_cleanup','fixture_access_cleanup_executor','admin_fixture.cleanup_fixture_envelopes()']]){
+  const meta=(await owner(`SELECT pg_get_userbyid(p.proowner) AS owner,p.prosecdef AS definer,p.proconfig AS config,
+   has_function_privilege($2,p.oid,'EXECUTE') AS allowed,
+   EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE') AS public_execute
+   FROM pg_proc p WHERE p.oid=$1::regprocedure`,[signature,caller])).rows[0];
+  assert.deepEqual(meta,{owner:executor,definer:true,config:['search_path=pg_catalog, pg_temp'],allowed:true,public_execute:false});
+  const grants=(await owner(`SELECT pg_has_role($1,$2,'MEMBER') AS member,
+   has_any_column_privilege($1,'admin_fixture.admin_access_envelopes','SELECT,INSERT,UPDATE,REFERENCES') AS columns,
+   has_table_privilege($1,'admin_fixture.admin_access_envelopes','DELETE,TRUNCATE') AS writes,
+   has_schema_privilege($1,'admin_fixture','CREATE') AS schema_create`,[caller,executor])).rows[0];
+  assert.ok(Object.values(grants).every(v=>v===false));
+ }
+ console.log('PASS exact envelope lookup, no direct scan or delete, cross-role denial and fixed operation metadata');
  // A prior committed lifecycle (even one without an envelope from the
  // historical rehearsal) cannot acquire a credential in a later transaction.
  const old=(await owner('SELECT lifecycle_id FROM admin_fixture.admin_session_handles WHERE lifecycle_id IS NOT NULL AND issue_transaction<>pg_current_xact_id() AND revoked_at IS NULL LIMIT 1')).rows[0];
@@ -84,6 +113,23 @@ try{
  await new Promise(r=>setTimeout(r,Math.max(0,short.expiresAtMs-Date.now()+50)));
  assert.equal(await api.verifyCurrent(short.handle),null);assert.equal(await api.cleanupExpired(),1);assert.equal(await count(509),0);
  const link=await api.issueSession(register(510));assert.ok(link);
+ // Owner-only synthetic expired rows for the actual database batch boundary.
+ await owner(`WITH seeded AS (
+  INSERT INTO admin_fixture.admin_session_handles(handle_digest,principal_id,provider_session_id,issued_at,last_seen_at,expires_at,lifecycle_id,issue_transaction)
+  SELECT repeat(md5('fixture-r3a-batch-'||n::text),2),$1,gen_random_uuid(),statement_timestamp()-interval '2 minutes',statement_timestamp()-interval '2 minutes',statement_timestamp()-interval '1 minute',gen_random_uuid(),pg_current_xact_id()
+  FROM generate_series(1,101) n RETURNING lifecycle_id,expires_at
+ ) INSERT INTO admin_fixture.admin_access_envelopes(lifecycle_id,expires_at,version,key_id,nonce,ciphertext,tag)
+ SELECT lifecycle_id,expires_at,1,'fixture',repeat('n',16),'fixture',repeat('t',22) FROM seeded`,[P]);
+ const expired=async()=>(await owner('SELECT count(*)::int AS n FROM admin_fixture.admin_access_envelopes WHERE expires_at<=statement_timestamp()')).rows[0].n;
+ assert.equal(await expired(),101);
+ const c=await pool.connect();
+ try{await c.query('BEGIN ISOLATION LEVEL SERIALIZABLE');await c.query('SET LOCAL ROLE fixture_access_cleanup');
+  assert.equal((await c.query(cleanSql)).rows[0].removed,100);await c.query('ROLLBACK');
+ }finally{c.release();}
+ assert.equal(await expired(),101);assert.equal(await api.cleanupExpired(),100);assert.equal(await expired(),1);
+ assert.equal(await api.cleanupExpired(),1);assert.equal(await api.cleanupExpired(),0);
+ assert.equal(await expired(),0);assert.equal(await count(510),1);assert.ok(await api.verifyCurrent(link.handle));
+ console.log('PASS actual 101 expired rows, database cap 100, cleanup rollback and active envelope preserved');
  await owner('UPDATE admin_fixture.admin_identity_links SET revoked_at=clock_timestamp() WHERE principal_id=$1',[P]);assert.equal(await count(510),0);assert.equal(await api.verifyCurrent(link.handle),null);
  for(const q of [writer,cleanup])await assert.rejects(q('SELECT ciphertext FROM admin_fixture.admin_access_envelopes'),{code:'42501'});
  await assert.rejects(reader('DELETE FROM admin_fixture.admin_access_envelopes'),{code:'42501'});

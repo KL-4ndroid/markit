@@ -55,3 +55,6 @@ d691296 passed 47161072973 / 47161072847. Fixed logout, trigger-only audit, sepa
 
 ## S0-02A-R2b2 issue / envelope candidate
 db74dfe accepted at 47162903831 / 47162903919. Fixed issue/attach operations, transaction-bound sealed envelope, deferred constraint and separate envelope ownership, denial and rollback tests. No production. See ADMIN_S0_02A_R2B2_ISSUE.md. Exact CI pending.
+
+## S0-02A-R3a envelope read / cleanup candidate
+ac728f9 accepted at 47164690678 / 47164690744. Fixed exact envelope lookup and database-bounded expiry cleanup, separate executors, real 101-row rollback/cap and ACL tests. See ADMIN_S0_02A_R3A_ENVELOPE.md. Exact CI pending.

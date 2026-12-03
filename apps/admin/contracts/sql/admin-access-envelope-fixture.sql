@@ -2,6 +2,11 @@
 BEGIN;
 CREATE ROLE fixture_access_reader NOLOGIN;
 CREATE ROLE fixture_access_cleanup NOLOGIN;
+CREATE ROLE fixture_access_read_executor NOLOGIN NOINHERIT NOBYPASSRLS;
+CREATE ROLE fixture_access_cleanup_executor NOLOGIN NOINHERIT NOBYPASSRLS;
+GRANT USAGE ON SCHEMA admin_fixture TO fixture_access_read_executor,fixture_access_cleanup_executor;
+ALTER DEFAULT PRIVILEGES FOR ROLE fixture_access_read_executor REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
+ALTER DEFAULT PRIVILEGES FOR ROLE fixture_access_cleanup_executor REVOKE EXECUTE ON FUNCTIONS FROM PUBLIC;
 CREATE ROLE fixture_envelope_issue_executor NOLOGIN NOINHERIT NOBYPASSRLS;
 CREATE ROLE fixture_envelope_owner NOLOGIN NOINHERIT NOBYPASSRLS;
 GRANT USAGE ON SCHEMA admin_fixture TO fixture_envelope_issue_executor,fixture_envelope_owner;
@@ -96,26 +101,58 @@ CREATE TRIGGER access_envelope_revoke AFTER UPDATE OF revoked_at ON admin_fixtur
 
 -- Reader sees active, nonexpired local bindings only. Current provider and RBAC
 -- checks are separate; this is not a product authorization role.
-CREATE POLICY access_reader_session ON admin_fixture.admin_session_handles FOR SELECT TO fixture_access_reader
+CREATE POLICY access_reader_session ON admin_fixture.admin_session_handles FOR SELECT TO fixture_access_read_executor
  USING(lifecycle_id IS NOT NULL AND revoked_at IS NULL AND expires_at>statement_timestamp()
    AND last_seen_at>statement_timestamp()-interval '30 minutes' AND last_seen_at<=statement_timestamp());
-CREATE POLICY access_reader_principal ON admin_fixture.principals FOR SELECT TO fixture_access_reader USING(state='active');
-CREATE POLICY access_reader_link ON admin_fixture.admin_identity_links FOR SELECT TO fixture_access_reader
+CREATE POLICY access_reader_principal ON admin_fixture.principals FOR SELECT TO fixture_access_read_executor USING(state='active');
+CREATE POLICY access_reader_link ON admin_fixture.admin_identity_links FOR SELECT TO fixture_access_read_executor
  USING(revoked_at IS NULL AND linked_at<=statement_timestamp());
-GRANT SELECT(handle_digest,lifecycle_id,principal_id,provider_session_id,issued_at,expires_at) ON admin_fixture.admin_session_handles TO fixture_access_reader;
-GRANT SELECT(id) ON admin_fixture.principals TO fixture_access_reader;
-GRANT SELECT(principal_id,provider_user_id) ON admin_fixture.admin_identity_links TO fixture_access_reader;
-CREATE POLICY access_reader_envelope ON admin_fixture.admin_access_envelopes FOR SELECT TO fixture_access_reader
+GRANT SELECT(handle_digest,lifecycle_id,principal_id,provider_session_id,issued_at,expires_at) ON admin_fixture.admin_session_handles TO fixture_access_read_executor;
+GRANT SELECT(id) ON admin_fixture.principals TO fixture_access_read_executor;
+GRANT SELECT(principal_id,provider_user_id) ON admin_fixture.admin_identity_links TO fixture_access_read_executor;
+CREATE POLICY access_reader_envelope ON admin_fixture.admin_access_envelopes FOR SELECT TO fixture_access_read_executor
  USING(expires_at>statement_timestamp() AND EXISTS(
    SELECT 1 FROM admin_fixture.admin_session_handles s
    JOIN admin_fixture.principals p ON p.id=s.principal_id
    JOIN admin_fixture.admin_identity_links l ON l.principal_id=p.id
    WHERE s.lifecycle_id=admin_access_envelopes.lifecycle_id AND s.expires_at=admin_access_envelopes.expires_at));
-GRANT SELECT ON admin_fixture.admin_access_envelopes TO fixture_access_reader;
+GRANT SELECT ON admin_fixture.admin_access_envelopes TO fixture_access_read_executor;
 
-CREATE POLICY access_cleanup_find ON admin_fixture.admin_access_envelopes FOR SELECT TO fixture_access_cleanup
+CREATE POLICY access_cleanup_find ON admin_fixture.admin_access_envelopes FOR SELECT TO fixture_access_cleanup_executor
  USING(expires_at<=statement_timestamp());
-CREATE POLICY access_cleanup_delete ON admin_fixture.admin_access_envelopes FOR DELETE TO fixture_access_cleanup
+CREATE POLICY access_cleanup_delete ON admin_fixture.admin_access_envelopes FOR DELETE TO fixture_access_cleanup_executor
  USING(expires_at<=statement_timestamp());
-GRANT SELECT(lifecycle_id,expires_at),DELETE ON admin_fixture.admin_access_envelopes TO fixture_access_cleanup;
+GRANT SELECT(lifecycle_id,expires_at),DELETE ON admin_fixture.admin_access_envelopes TO fixture_access_cleanup_executor;
+-- Fixed exact lookup. No direct reader table/column privileges.
+CREATE FUNCTION admin_fixture.load_fixture_envelope(p_digest text)
+RETURNS TABLE(lifecycle_id uuid,issued_at timestamptz,expires_at timestamptz,provider_session_id uuid,
+ provider_user_id uuid,version integer,key_id text,nonce text,ciphertext text,tag text)
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $load$
+ SELECT s.lifecycle_id,s.issued_at,s.expires_at,s.provider_session_id,l.provider_user_id,
+  e.version,e.key_id,e.nonce,e.ciphertext,e.tag
+ FROM admin_fixture.admin_session_handles s
+ JOIN admin_fixture.principals p ON p.id=s.principal_id
+ JOIN admin_fixture.admin_identity_links l ON l.principal_id=p.id
+ JOIN admin_fixture.admin_access_envelopes e ON e.lifecycle_id=s.lifecycle_id AND e.expires_at=s.expires_at
+ WHERE p_digest ~ '^[0-9a-f]{64}$' AND s.handle_digest=p_digest;
+$load$;
+ALTER FUNCTION admin_fixture.load_fixture_envelope(text) OWNER TO fixture_access_read_executor;
+REVOKE ALL ON FUNCTION admin_fixture.load_fixture_envelope(text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION admin_fixture.load_fixture_envelope(text) TO fixture_access_reader;
+
+-- Fixed batch cap is in the database, not caller-controlled. Return only count.
+CREATE FUNCTION admin_fixture.cleanup_fixture_envelopes()
+RETURNS integer LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $clean$
+ WITH removed AS (
+  DELETE FROM admin_fixture.admin_access_envelopes
+  WHERE lifecycle_id IN (
+   SELECT lifecycle_id FROM admin_fixture.admin_access_envelopes
+   WHERE expires_at<=statement_timestamp() ORDER BY expires_at,lifecycle_id LIMIT 100
+  ) AND expires_at<=statement_timestamp()
+  RETURNING 1
+ ) SELECT count(*)::int FROM removed;
+$clean$;
+ALTER FUNCTION admin_fixture.cleanup_fixture_envelopes() OWNER TO fixture_access_cleanup_executor;
+REVOKE ALL ON FUNCTION admin_fixture.cleanup_fixture_envelopes() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION admin_fixture.cleanup_fixture_envelopes() TO fixture_access_cleanup;
 COMMIT;

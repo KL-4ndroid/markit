@@ -11,16 +11,8 @@ const hash=x=>createHash('sha256').update(x).digest('hex');
 const one=x=>x?.rowCount===1&&Array.isArray(x.rows)&&x.rows.length===1;
 const valid=(p,n)=>uuid(p?.userId)&&uuid(p.providerSessionId)&&p.assurance==='aal2'&&p.verifiedTotp===true&&time(p.expiresAtMs)&&p.expiresAtMs>n;
 const INSERT='SELECT lifecycle_id FROM admin_fixture.attach_fixture_envelope($1::uuid,$2::integer,$3::text,$4::text,$5::text,$6::text)';
-const LOAD=`SELECT s.lifecycle_id,s.issued_at,s.expires_at,s.provider_session_id,l.provider_user_id,
- e.version,e.key_id,e.nonce,e.ciphertext,e.tag
- FROM admin_fixture.admin_session_handles s
- JOIN admin_fixture.principals p ON p.id=s.principal_id
- JOIN admin_fixture.admin_identity_links l ON l.principal_id=p.id
- JOIN admin_fixture.admin_access_envelopes e ON e.lifecycle_id=s.lifecycle_id AND e.expires_at=s.expires_at
- WHERE s.handle_digest=$1`;
-const CLEAN=`DELETE FROM admin_fixture.admin_access_envelopes WHERE lifecycle_id IN (
- SELECT lifecycle_id FROM admin_fixture.admin_access_envelopes WHERE expires_at<=statement_timestamp()
- ORDER BY expires_at,lifecycle_id LIMIT 100)`;
+const LOAD='SELECT * FROM admin_fixture.load_fixture_envelope($1::text)';
+const CLEAN='SELECT admin_fixture.cleanup_fixture_envelopes() AS removed';
 export function createFixtureAccessLifecycle({transaction,readQuery,cleanupQuery,envelope,verifyAccess,now}) {
  if([transaction,readQuery,cleanupQuery,envelope?.seal,envelope?.open,verifyAccess,now].some(f=>typeof f!=='function'))throw Error('Access lifecycle unavailable');
  return Object.freeze({
@@ -70,7 +62,7 @@ export function createFixtureAccessLifecycle({transaction,readQuery,cleanupQuery
    }catch{return null;}
   },
   async cleanupExpired() {
-   try {const r=await cleanupQuery(CLEAN,[]);return Number.isInteger(r?.rowCount)&&r.rowCount>=0&&r.rowCount<=100?r.rowCount:null;}
+   try {const r=await cleanupQuery(CLEAN,[]),n=r?.rows?.[0]?.removed;return one(r)&&Number.isInteger(n)&&n>=0&&n<=100?n:null;}
    catch{return null;}
   }
  });
