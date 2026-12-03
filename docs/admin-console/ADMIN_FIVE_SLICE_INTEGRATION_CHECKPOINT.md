@@ -22,3 +22,6 @@ Exact 7c61130cfe9ca6e73bf7fa6286f7ca98d2183805 passed Web/mobile/hex 47014109030
 
 ## Logout reserve candidate
 0557b54 accepted at 47017780048 and 47017779929. Add optional isolated fallback for exact logout only on ordinary quota 429, not 503. Existing login limits unchanged; independent fixed fifth bucket 5/min, trusted bounded ingress gate and actionable handle lookup before reserve; local durable revoke/audit before cookie clear. Fixture edge admission synthetic, no live route enabled. Separate reserve quota and revocation transactions leave a bounded replay/concurrency/availability gap; real edge/body timeouts, pool isolation and production ACL review remain gates. See ADMIN_A01_LOGOUT_RESERVE.md. Exact CI pending.
+
+## Provider credential lifecycle candidate
+68de5bd PostgreSQL run 47022126144 passed including reserved logout and failure rollback; Web run 47022126381 must pass before branch advance. New isolated access-only envelope contract and pre-runtime review document. No persistent envelope adapter, actual provider connection or mounted runtime; new CI required. See ADMIN_A01_PROVIDER_CREDENTIAL_LIFECYCLE.md.
