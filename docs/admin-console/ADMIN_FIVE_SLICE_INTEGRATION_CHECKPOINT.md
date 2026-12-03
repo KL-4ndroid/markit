@@ -58,3 +58,6 @@ db74dfe accepted at 47162903831 / 47162903919. Fixed issue/attach operations, tr
 
 ## S0-02A-R3a envelope read / cleanup candidate
 ac728f9 accepted at 47164690678 / 47164690744. Fixed exact envelope lookup and database-bounded expiry cleanup, separate executors, real 101-row rollback/cap and ACL tests. See ADMIN_S0_02A_R3A_ENVELOPE.md. Exact CI pending.
+
+## S0-02A-R3b1 RBAC / logout lookup candidate
+58098f1 accepted at 47175840113 / 47175840134. Fixed RBAC projection and reserve boolean lookup, no direct caller scans, separate executors and RBAC table owner, actual ACL and malformed input tests. Pending storage remains R3b2. See ADMIN_S0_02A_R3B1_READ.md. Exact CI pending.

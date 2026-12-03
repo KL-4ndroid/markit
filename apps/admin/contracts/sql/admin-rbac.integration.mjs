@@ -73,6 +73,31 @@ try{
   await assert.rejects(grant(id(113),A,'ops','overview.read','platform','all'),{code:'23514'});
   await assert.rejects(grant(id(113),A,'ops','overview.read','platform',''),{code:'23505'});
   const q=queryFor(a,'fixture_rbac_reader');
+  const call='SELECT * FROM admin_fixture.load_fixture_rbac($1,$2,$3,$4)';
+  const args=[hash(H),U,S,Date.now()+600000];
+  const exact=await q(call,args);assert.equal(exact.rowCount,1);assert.equal(exact.rows[0].principal_id,P);
+  assert.deepEqual(Object.keys(exact.rows[0]).sort(),['principal_id','provider_user_id','provider_session_id','issued_at','last_seen_at','checked_at','expires_at','roles','grants'].sort());
+  for(const [index,bad] of [[0,null],[0,'invalid'],[0,hash(H2)],[1,null],[1,OTHER],[2,null],[2,id(199)],[3,null],[3,0],[3,'9223372036854775807']]){
+    const invalid=[...args];invalid[index]=bad;assert.equal((await q(call,invalid)).rowCount,0);
+  }
+  for(const role of ['fixture_product_user','fixture_login_store','fixture_session_store','fixture_quota_store'])
+    await assert.rejects(queryFor(a,role)(call,args),{code:'42501'});
+  for(const table of [...tables,'principals','admin_session_handles']){
+    await assert.rejects(q('SELECT * FROM admin_fixture.'+table),{code:'42501'});
+    const grants=(await owner("SELECT has_any_column_privilege('fixture_rbac_reader',$1,'SELECT,INSERT,UPDATE,REFERENCES') AS columns,has_table_privilege('fixture_rbac_reader',$1,'DELETE,TRUNCATE') AS writes",['admin_fixture.'+table])).rows[0];
+    assert.ok(Object.values(grants).every(v=>v===false));
+  }
+  for(const table of tables){
+    const meta=(await owner('SELECT pg_get_userbyid(relowner) AS owner,relrowsecurity AS rls,relforcerowsecurity AS forced FROM pg_class WHERE oid=$1::regclass',['admin_fixture.'+table])).rows[0];
+    assert.deepEqual(meta,{owner:'fixture_rbac_owner',rls:true,forced:true});
+  }
+  const meta=(await owner(`SELECT pg_get_userbyid(p.proowner) AS owner,p.prosecdef AS definer,p.proconfig AS config,
+   EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE') AS public_execute
+   FROM pg_proc p WHERE p.oid='admin_fixture.load_fixture_rbac(text,uuid,uuid,bigint)'::regprocedure`)).rows[0];
+  assert.deepEqual(meta,{owner:'fixture_rbac_read_executor',definer:true,config:['search_path=pg_catalog, pg_temp'],public_execute:false});
+  const boundary=(await owner("SELECT pg_has_role('fixture_rbac_reader','fixture_rbac_read_executor','MEMBER') AS executor_member,pg_has_role('fixture_rbac_reader','fixture_rbac_owner','MEMBER') AS owner_member,has_schema_privilege('fixture_rbac_reader','admin_fixture','CREATE') AS schema_create")).rows[0];
+  assert.ok(Object.values(boundary).every(v=>v===false));
+  console.log('PASS fixed RBAC projection, direct scan denial, exact binding, distinct owner and cross-role operation denial');
   for(const sql of [
     "UPDATE admin_fixture.admin_identity_links SET revoked_at=NULL",
     "UPDATE admin_fixture.admin_role_assignments SET revoked_at=NULL",

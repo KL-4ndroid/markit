@@ -34,6 +34,27 @@ try{
   await owner("INSERT INTO admin_fixture.admin_role_assignments(id,principal_id,role_name) VALUES($1,$2,'ops')",[A,P]);
   await owner("INSERT INTO admin_fixture.admin_scope_grants(id,assignment_id,role_name,capability,scope_kind,scope_id) VALUES($1,$2,'ops','overview.read','platform','')",[G,A]);
   const first=await issue(405),second=await issue(406);
+  const checkSql='SELECT admin_fixture.lookup_fixture_logout($1,$2) AS actionable';
+  const check=async(a,b)=>(await lookup(checkSql,[a,b])).rows[0].actionable;
+  assert.equal(await check(hash(first),null),true);assert.equal(await check(null,null),false);
+  assert.equal(await check('0'.repeat(64),null),false);assert.equal(await check(hash(first),'invalid'),null);
+  assert.equal(await check('invalid',null),null);
+  await owner('INSERT INTO admin_fixture.pending_logins(handle_digest,expires_at_ms,nonce,ciphertext,tag) VALUES($1,$2,$3,$4,$5)',[hash(H),Date.now()-1000,'n'.repeat(16),'fixture','t'.repeat(22)]);
+  assert.equal(await check(null,hash(H)),false);
+  await owner('UPDATE admin_fixture.pending_logins SET expires_at_ms=$2 WHERE handle_digest=$1',[hash(H),Date.now()+300000]);
+  assert.equal(await check(null,hash(H)),true);
+  await owner('DELETE FROM admin_fixture.pending_logins WHERE handle_digest=$1',[hash(H)]);
+  for(const role of ['fixture_lifecycle_writer','fixture_quota_store','fixture_product_user'])
+    await assert.rejects(queryFor(role)(checkSql,[hash(first),null]),{code:'42501'});
+  for(const sql of ['SELECT handle_digest FROM admin_fixture.admin_session_handles','SELECT handle_digest,expires_at_ms FROM admin_fixture.pending_logins'])
+    await assert.rejects(lookup(sql),{code:'42501'});
+  const meta=(await owner(`SELECT pg_get_userbyid(p.proowner) AS owner,p.prosecdef AS definer,p.proconfig AS config,
+   EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE') AS public_execute
+   FROM pg_proc p WHERE p.oid='admin_fixture.lookup_fixture_logout(text,text)'::regprocedure`)).rows[0];
+  assert.deepEqual(meta,{owner:'fixture_logout_lookup_executor',definer:true,config:['search_path=pg_catalog, pg_temp'],public_execute:false});
+  const grants=(await owner("SELECT pg_has_role('fixture_logout_lookup','fixture_logout_lookup_executor','MEMBER') AS member,has_any_column_privilege('fixture_logout_lookup','admin_fixture.admin_session_handles','SELECT,INSERT,UPDATE,REFERENCES') AS session_cols,has_any_column_privilege('fixture_logout_lookup','admin_fixture.pending_logins','SELECT,INSERT,UPDATE,REFERENCES') AS pending_cols,has_schema_privilege('fixture_logout_lookup','admin_fixture','CREATE') AS schema_create")).rows[0];
+  assert.ok(Object.values(grants).every(v=>v===false));
+  console.log('PASS fixed boolean logout lookup, no direct digest scans, malformed and expired pending denial, cross-role isolation');
   await owner("UPDATE admin_fixture.auth_quota_buckets SET used=max_hits,window_started_at=clock_timestamp() WHERE bucket IN ('ingress','logout')");
   await owner("UPDATE admin_fixture.auth_quota_buckets SET used=0,window_started_at=NULL WHERE bucket='logout_reserve'");
   const reserve=createFixtureLogoutReserve({admit:async()=>true,query:lookup,takeQuota:quota});

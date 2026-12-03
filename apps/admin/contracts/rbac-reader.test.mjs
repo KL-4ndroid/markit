@@ -22,6 +22,8 @@ test('query binds only opaque digest and trusted provider identity; projected sn
     queries++;
     assert.deepEqual(args,[createHash('sha256').update(H).digest('hex'),U,S,identity.expiresAtMs]);
     assert.ok(!sql.includes(H)&&!args.includes(H));
+    assert.equal(sql,'SELECT * FROM admin_fixture.load_fixture_rbac($1::text,$2::uuid,$3::uuid,$4::bigint)');
+    sql=readFileSync(new URL('./sql/admin-rbac-fixture.sql',import.meta.url),'utf8');
     assert.match(sql,/s\.handle_digest=\$1 AND l\.provider_user_id=\$2 AND s\.provider_session_id=\$3/);
     assert.match(sql,/a\.revoked_at IS NULL/);assert.match(sql,/g\.revoked_at IS NULL/);
     assert.match(sql,/a\.id=g\.assignment_id/);assert.match(sql,/p\.state='active'/);

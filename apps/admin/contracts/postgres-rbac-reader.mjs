@@ -13,38 +13,7 @@ const exact = (x, keys) => object(x) && Object.keys(x).length === keys.length &&
 // One SQL statement: identity binding, session state, roles and grants all read
 // under a single snapshot. Current committed revocations are visible on the
 // next query. This does not lock a subsequent business read or audit transaction.
-const LOAD = `WITH eligible AS (
-  SELECT p.id AS principal_id, l.provider_user_id, s.provider_session_id,
-    s.issued_at, s.last_seen_at, statement_timestamp() AS checked_at,
-    LEAST(s.expires_at,to_timestamp($4::double precision/1000)) AS expires_at
-  FROM admin_fixture.admin_session_handles s
-  JOIN admin_fixture.principals p ON p.id=s.principal_id
-  JOIN admin_fixture.admin_identity_links l ON l.principal_id=p.id
-  WHERE s.handle_digest=$1 AND l.provider_user_id=$2 AND s.provider_session_id=$3
-    AND p.state='active' AND l.revoked_at IS NULL AND l.linked_at<=statement_timestamp()
-    AND s.revoked_at IS NULL AND s.expires_at>statement_timestamp()
-    AND s.last_seen_at>statement_timestamp()-interval '30 minutes'
-    AND s.last_seen_at<=statement_timestamp()
-    AND to_timestamp($4::double precision/1000)>statement_timestamp()
-), current_roles AS (
-  SELECT a.id,a.role_name FROM admin_fixture.admin_role_assignments a
-  JOIN eligible e ON e.principal_id=a.principal_id
-  WHERE a.revoked_at IS NULL AND a.granted_at<=statement_timestamp()
-), current_grants AS (
-  SELECT DISTINCT g.capability, g.scope_kind, g.scope_id
-  FROM admin_fixture.admin_scope_grants g
-  JOIN current_roles a ON a.id=g.assignment_id AND a.role_name=g.role_name
-  JOIN admin_fixture.admin_role_capabilities c ON c.role_name=g.role_name
-    AND c.capability=g.capability AND c.scope_kind=g.scope_kind
-  WHERE g.revoked_at IS NULL AND g.granted_at<=statement_timestamp()
-)
-SELECT e.*,
-  COALESCE((SELECT jsonb_agg(role_name ORDER BY role_name) FROM current_roles),'[]'::jsonb) AS roles,
-  COALESCE((SELECT jsonb_agg(jsonb_build_object('capability',capability,'scope',
-    CASE WHEN scope_kind='platform' THEN jsonb_build_object('kind',scope_kind)
-    ELSE jsonb_build_object('kind',scope_kind,'id',scope_id) END)
-    ORDER BY capability,scope_kind,scope_id) FROM current_grants),'[]'::jsonb) AS grants
-FROM eligible e`;
+const LOAD = 'SELECT * FROM admin_fixture.load_fixture_rbac($1::text,$2::uuid,$3::uuid,$4::bigint)';
 
 export function createFixtureRbacReader({query,now}) {
   if(typeof query!=='function'||typeof now!=='function') throw Error('RBAC reader unavailable');

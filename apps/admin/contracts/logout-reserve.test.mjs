@@ -12,7 +12,7 @@ const req=(action='logout',headers={},extra={})=>new Request(origin+'/api/admin/
 function harness({ingress=false,logout=true,admitted=true,actionable=true,reserved=true,ended=true,port=true}={}){
   const calls=[];
   const reserve=createFixtureLogoutReserve({admit:async()=>{calls.push('admit');return admitted;},
-    query:async(sql,values)=>{calls.push('lookup');assert.deepEqual(values,[hash(S),null]);assert.ok(!sql.includes(S));return {rowCount:1,rows:[{actionable}]};},
+    query:async(sql,values)=>{calls.push('lookup');assert.equal(sql,'SELECT admin_fixture.lookup_fixture_logout($1::text,$2::text) AS actionable');assert.deepEqual(values,[hash(S),null]);assert.ok(!sql.includes(S));return {rowCount:1,rows:[{actionable}]};},
     takeQuota:async({kind})=>{calls.push(kind);return reserved;}});
   const handler=createAuthTransport({origin,now:Date.now,
     flow:{begin:async()=>{calls.push('begin');return null;},prepare:async()=>{calls.push('prepare');return null;},complete:async()=>{calls.push('complete');return null;}},
@@ -61,4 +61,9 @@ test('pending-only cancellation checks hashed handle',async()=>{
     assert.deepEqual(values,[null,hash(P)]);return {rowCount:1,rows:[{actionable:true}]};
   },takeQuota:async()=>true});
   assert.equal(await reserve({request:{},sessionHandle:null,pendingHandle:P}),true);
+});
+
+test('invalid reserve input denies without admission or query',async()=>{
+ const reserve=createFixtureLogoutReserve({admit:async()=>assert.fail('admission'),query:async()=>assert.fail('query'),takeQuota:async()=>assert.fail('quota')});
+ for(const input of [null,undefined,{},false,1,'invalid'])assert.equal(await reserve(input),false);
 });
