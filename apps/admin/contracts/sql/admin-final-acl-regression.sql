@@ -278,7 +278,7 @@ BEGIN
   END LOOP;
  END LOOP;
  -- Catch stale allowlist column entries even when an old grant was removed.
- IF EXISTS(SELECT 1 FROM expected_column_acl e WHERE NOT EXISTS(SELECT 1 FROM pg_class c JOIN pg_attribute a ON a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped WHERE c.relnamespace=ns AND c.relname=e.table_name AND a.attname=e.column_name)) THEN
+ IF EXISTS(SELECT 1 FROM expected_column_acl e WHERE NOT EXISTS(SELECT 1 FROM pg_class c JOIN pg_attribute catalog_attr ON catalog_attr.attrelid=c.oid AND catalog_attr.attnum>0 AND NOT catalog_attr.attisdropped WHERE c.relnamespace=ns AND c.relname=e.table_name AND catalog_attr.attname=e.column_name)) THEN
   RAISE EXCEPTION 'Stale column allowlist';
  END IF;
  RAISE NOTICE 'PASS final fixture matrix: % roles, % tables, % functions; % table, % column, % function privilege decisions', (SELECT count(*) FROM expected_roles),(SELECT count(*) FROM expected_tables),(SELECT count(*) FROM expected_functions),table_checks,column_checks,function_checks;
