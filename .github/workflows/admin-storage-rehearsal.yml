@@ -61,3 +61,4 @@ jobs:
           node apps/admin/contracts/sql/logout-reserve.integration.mjs "$socket"
           docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d admin_fixture_db < apps/admin/contracts/sql/admin-access-envelope-fixture.sql
           node apps/admin/contracts/sql/admin-access-envelope.integration.mjs "$socket"
+          node apps/admin/contracts/sql/admin-end-to-end.integration.mjs "$socket"

@@ -28,3 +28,6 @@ Exact 7c61130cfe9ca6e73bf7fa6286f7ca98d2183805 passed Web/mobile/hex 47014109030
 
 ## Access lifecycle candidate
 f744569 passed 47022688303 and 47022688434. Candidate adds atomic envelope/session/audit persistence, revoke deletion and bounded expiry cleanup in disposable fixture only. See ADMIN_A01_ACCESS_LIFECYCLE.md. Exact new CI pending; no production change.
+
+## Isolated end-to-end candidate
+9fd55e3 accepted in runs 47024750618 / 47024750858. New request-scoped resolver and real disposable PG17 synthetic SDK-shaped HTTP integration candidate; see ADMIN_A01_END_TO_END.md. No mounted provider/data ports, no real provider or browser; exact CI required.
