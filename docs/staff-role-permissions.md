@@ -405,3 +405,17 @@ operator 可新增互動紀錄
 * 員工端可見資料
 * 員工端可操作功能
 * owner-only 權限
+
+
+## Proposed Phase 6 structured equipment boundary (design only)
+
+This entry documents the proposed boundary, not a permission change. For the MVP, the new full equipmentDetails/equipment_details snapshot, custom add-ons, stall choice, and structured amounts are owner-only for read/write. Viewer/operator/manager keep existing behavior, including the existing legacy rental visibility exception in PermissionGate and 042/053 migrations; no new staff capability or amount exposure. Before implementation, require whole-field exclusion (both aliases) from staff server views, nested events, local cache/replay, snapshots/exports and downgraded/revoked-role cleanup; reject non-owner writes and direct-table bypass. New nonfinancial staff equipment checklist projection would require a separate reviewed contract. See docs/MARKET_EQUIPMENT_DETAILS_V1_ARCHITECTURE_2026_11_30.md. No executable permission/sync change in this design commit.
+
+
+### Phase 6B isolated draft lab
+
+The existing market-text-import-lab route now includes a synthetic equipment editor after the existing fresh-authorization and owner guards, with the existing TEST_TOOLS_ENABLED layout boundary. No real market data is passed to the component, no persistence or staff capability is added. It is not a new authorization mechanism for future stored equipment details. The existing role matrix and server policies remain unchanged.
+
+### Phase 6B-3 parser-to-draft preview
+
+The same gated owner lab may explicitly copy selected, reviewed parser equipment rows into a separate memory-only draft. Fixed labels and validated amounts only; no raw evidence, free-form answers, real Market input, persistence, staff access or new permission. Editing or reanalyzing source clears the imported preview. No full-market payable amount is presented in this mode. Browser and authorization transition acceptance deferred; no production activation.

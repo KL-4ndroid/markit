@@ -1,0 +1,18 @@
+# Phase 6C-1 — local event contract, CAS and replay (2026-12-01)
+
+Baseline 0a4b07c: [CI 46469532169](https://github.com/KL-4ndroid/markit/actions/runs/46469532169) succeeded; Vercel Preview success. User deferred manual acceptance and requested next development slice.
+
+## Implemented in this slice
+
+Pure development-only equipment replacement command, authoritative projection and receipt contract. Initial legacy conversion uses null base and reviewed legacy basis fingerprint; structured revisions begin at 1 and advance exactly once per accepted full-snapshot replacement. Owner/market scope and deletion checked against trusted caller, strict command shape and snapshot validation, exact date-set precondition, no automatic rebase or fallback from invalid version. Exact retry returns original accepted revision; same ID with differing content rejects. Pending preview classification never mutates confirmed projection. Replay by authoritative acceptance order, not device clocks. Explicit empty V1 is distinct from absent legacy snapshot. Test vectors include two-device divergent edits, stale revision, changed legacy basis/dates, duplicate delivery, actor/market mismatch, deletion, invalid payload, overflow and JSON round trip. CI pending for new slice.
+
+## Decisions and remaining boundaries
+
+- Scope/actor/legacy fingerprint and receipt history are trusted adapter inputs; pure module is not a permission mechanism or database transaction. Receipt key is canonical JSON, not a cryptographic hash; it includes private snapshot values, so must stay owner-only. Durable globally unique ID/receipt lookup, atomic storage and retention still require adapter review. No automatic conflict resolution. If current structured snapshot is invalid against changed dates, fail closed and require separate recovery flow.
+- Current app audit: types/db.ts MarketUpdatedPayload uses unrestricted Partial Market; lib/db/events.ts market_updated validation currently checks object shape; lib/data-mappers.ts generic mapping and row spreading; Dexie v12 already stores objects and export includes markets/events. Do not add equipment fields to live Market or generic update until projection, owner/staff sanitization and restore gates are designed together.
+- 6C-2: isolated disposable Dexie adapter with atomic command/receipt/projection transaction, scope binding, duplicate lookup and recovery. 6C-3: durable pending queue, explicit conflict review/rebase with new IDs, interruption/restart and two-device tests. 6C-4: backup/restore, tombstone/account switch and old-client/date/recurrence compatibility. Then 6D staged server contract, not production.
+- No actual Dexie schema, Market type, registered event, sync, permissions, cloud, main merge or production write change. No platform APIs, dependencies, or native changes. Manual browser acceptance deferred, release gates unchanged.
+
+## Build repair — 2026-12-01
+
+Baseline 766c5ee CI [46474676962](https://github.com/KL-4ndroid/markit/actions/runs/46474676962): ESLint, complete runtime test manifest (including equipment CAS/replay), Windows mobile preparation and hex budget passed. Production Web compilation succeeded; TypeScript failed with TS2367 at tests/market-equipment-event-contract.test.ts:35 because assert.equal already narrows status to duplicate before a redundant comparison with rejected. Remove redundant guards after assertion narrowing, retaining all original assertions. No runtime logic or config change. Vercel reported failure; its direct deployment logs were unavailable (404), so identical Vercel root cause remains inferred from GitHub build evidence, not independently verified. New CI/Preview pending at repair commit. Do not advance Phase 6C-2 until automated gates pass.

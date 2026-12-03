@@ -1,4 +1,4 @@
-import { getMarketBoothFee } from '@/lib/markets/market-booth-fee';
+import { readLegacyMarketFixedCost } from '@/lib/markets/legacy-market-fixed-cost';
 import type { Market } from '@/types/db';
 
 function amount(value: number | null | undefined): number {
@@ -6,16 +6,7 @@ function amount(value: number | null | undefined): number {
 }
 
 export function calculateTrackedMarketFixedCost(market: Market): number {
-  const tableRental = market.tableFree ? 0 : amount(market.tableRental);
-  const chairRental = market.chairFree ? 0 : amount(market.chairRental);
-  const umbrellaRental = market.umbrellaFree ? 0 : amount(market.umbrellaRental);
-  const tableclothRental = market.tableclothFree ? 0 : amount(market.tableclothRental);
-
-  return getMarketBoothFee(market)
-    + tableRental
-    + chairRental
-    + umbrellaRental
-    + tableclothRental;
+  return readLegacyMarketFixedCost(market,'tracked').fixedCost;
 }
 
 export function calculateEstimatedMarketNetProfit(market: Market): number {
