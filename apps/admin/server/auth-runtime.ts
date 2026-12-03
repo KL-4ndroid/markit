@@ -5,5 +5,5 @@ import { createAuthTransport } from '../contracts/auth-transport.mjs';
 // No request, environment toggle or synthetic provider enables this route.
 export const handleAuth = createAuthTransport({
   origin: '', flow: undefined, takeQuota: undefined,
-  issueSession: undefined, endSession: undefined, now: undefined,
+  issueSession: undefined, endSession: undefined, now: undefined, reserveLogout: undefined,
 });

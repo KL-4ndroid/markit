@@ -35,7 +35,7 @@ const run = async (kind, count, expected) => {
   assert.equal(decisions.filter(x => x === false).length, count - expected);
 };
 try {
-  assert.equal((await owner('SELECT count(*)::int AS n FROM admin_fixture.auth_quota_buckets')).rows[0].n, 4);
+  assert.equal((await owner('SELECT count(*)::int AS n FROM admin_fixture.auth_quota_buckets')).rows[0].n, 5);
   assert.equal((await owner("SELECT relrowsecurity FROM pg_class WHERE oid='admin_fixture.auth_quota_buckets'::regclass")).rows[0].relrowsecurity, true);
   assert.deepEqual((await owner("SELECT rolcanlogin, rolbypassrls, rolsuper FROM pg_roles WHERE rolname='fixture_quota_store'")).rows[0], { rolcanlogin: false, rolbypassrls: false, rolsuper: false });
   await run('account', 24, 5);
@@ -78,7 +78,7 @@ try {
     'SELECT * FROM admin_fixture.admin_session_handles',
   ]) await assert.rejects(quotaQuery(sql, []), { code: '42501' });
   await assert.rejects(owner("INSERT INTO admin_fixture.auth_quota_buckets VALUES ('extra',60,60,NULL,0)"), { code: '23514' });
-  assert.equal((await owner('SELECT count(*)::int AS n FROM admin_fixture.auth_quota_buckets')).rows[0].n, 4);
+  assert.equal((await owner('SELECT count(*)::int AS n FROM admin_fixture.auth_quota_buckets')).rows[0].n, 5);
   console.log('PASS fixed cardinality, RLS and separate limited fixture role');
 
   // Deterministic first-window race: the waiter starts its SQL while the

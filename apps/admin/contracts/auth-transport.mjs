@@ -66,12 +66,25 @@ function validInput(input) {
 // - issueSession: verify current provider/principal/grants, atomically issue
 //   session + audit. The proof remains internal. Return null on denial.
 // - endSession: durable admin-only revoke/discard + audit; idempotent.
+// - reserveLogout: optional, trusted bounded admission + actionable handle
+//   lookup + separate committed quota. Never supplied by request data.
 // None of these ports are provided by the deployed route in this batch.
-export function createAuthTransport({ origin, flow, takeQuota, issueSession, endSession, now }) {
-  const configured = validOrigin(origin) && ['begin', 'prepare', 'complete'].every(k => typeof flow?.[k] === 'function') && [takeQuota, issueSession, endSession, now].every(f => typeof f === 'function');
+export function createAuthTransport({ origin, flow, takeQuota, issueSession, endSession, now, reserveLogout = undefined }) {
+  const configured = validOrigin(origin) && ['begin', 'prepare', 'complete'].every(k => typeof flow?.[k] === 'function') && [takeQuota, issueSession, endSession, now].every(f => typeof f === 'function') &&
+    (reserveLogout === undefined || typeof reserveLogout === 'function');
   async function quota(request, scope) {
     const result = await takeQuota({ request, ...scope });
     return result === true ? null : result === false ? reject(429, 'rate_limited') : unavailable();
+  }
+  async function finishLogout(sessionHandle, pendingHandle) {
+    if (await endSession({ sessionHandle, pendingHandle }) !== true) return unavailable();
+    return reply(200, { status: 'signed_out' }, [clear(pendingName), clear(sessionName)]);
+  }
+  async function reserved(request, sessionHandle, pendingHandle, limited) {
+    if (limited.status !== 429 || !reserveLogout || (!sessionHandle && !pendingHandle)) return limited;
+    const decision = await reserveLogout({ request, sessionHandle, pendingHandle });
+    if (decision === true) return finishLogout(sessionHandle, pendingHandle);
+    return decision === false ? limited : unavailable();
   }
   return async request => {
     if (!configured) return unavailable();
@@ -87,17 +100,24 @@ export function createAuthTransport({ origin, flow, takeQuota, issueSession, end
       const session = parseCookie(request.headers.get('cookie'), sessionName);
       if (!pending || !session) return reject(403, 'forbidden');
       const firstLimit = await quota(request, { kind: 'ingress' });
-      if (firstLimit) return firstLimit;
+      if (firstLimit) {
+        // A candidate request still passes the existing body/schema checks.
+        // Never reserve on DB failure or for begin/prepare/complete.
+        if (firstLimit.status !== 429 || !reserveLogout || (!session.value && !pending.value)) return firstLimit;
+        const candidate = await readJson(request);
+        if (!validInput(candidate) || candidate.action !== 'logout') return firstLimit;
+        return await reserved(request, session.value, pending.value, firstLimit);
+      }
       const input = await readJson(request);
       if (!validInput(input)) return reject(400, 'invalid_request');
       const scope = input.action === 'begin' ? { kind: 'account', key: digest(input.email.toLowerCase()) } :
         input.action === 'logout' ? { kind: 'logout' } : { kind: 'pending', key: pending.value ? digest(pending.value) : null };
       const secondLimit = await quota(request, scope);
-      if (secondLimit) return secondLimit;
-      if (input.action === 'logout') {
-        if (await endSession({ sessionHandle: session.value, pendingHandle: pending.value }) !== true) return unavailable();
-        return reply(200, { status: 'signed_out' }, [clear(pendingName), clear(sessionName)]);
+      if (secondLimit) {
+        if (input.action === 'logout') return await reserved(request, session.value, pending.value, secondLimit);
+        return secondLimit;
       }
+      if (input.action === 'logout') return await finishLogout(session.value, pending.value);
       if (session.value) return reject(409, 'sign_out_first');
       if (input.action === 'begin') {
         if (pending.value && await endSession({ sessionHandle: null, pendingHandle: pending.value }) !== true) return unavailable();

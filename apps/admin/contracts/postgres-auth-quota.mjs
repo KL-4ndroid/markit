@@ -10,6 +10,8 @@ function bucketFor(scope) {
     case 'account': return digest(scope.key) ? 'password' : null;
     case 'pending': return scope.key === null || digest(scope.key) ? 'mfa' : null;
     case 'logout': return scope.key === undefined ? 'logout' : null;
+    // Server-only admission result, never a browser action.
+    case 'logout_reserve': return scope.key === undefined ? 'logout_reserve' : null;
     default: return null;
   }
 }

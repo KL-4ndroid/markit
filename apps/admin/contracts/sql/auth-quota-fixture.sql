@@ -1,5 +1,5 @@
 -- DISPOSABLE POSTGRESQL 17 CI ONLY. Never a hosted Supabase migration.
--- Four preseeded global/single-enrolled-admin counters; no user identifiers.
+-- Five preseeded global/single-enrolled-admin counters; no user identifiers.
 BEGIN;
 CREATE ROLE fixture_quota_store NOLOGIN;
 GRANT USAGE ON SCHEMA admin_fixture TO fixture_quota_store;
@@ -10,14 +10,14 @@ CREATE TABLE admin_fixture.auth_quota_buckets (
   window_started_at timestamptz,
   used integer NOT NULL DEFAULT 0,
   CHECK ((bucket, window_seconds, max_hits) IN (
-    ('ingress',60,60), ('password',600,5), ('mfa',600,15), ('logout',60,15)
+    ('ingress',60,60), ('password',600,5), ('mfa',600,15), ('logout',60,15), ('logout_reserve',60,5)
   )),
   CHECK (used BETWEEN 0 AND max_hits),
   CHECK ((window_started_at IS NULL) = (used = 0)),
   CHECK (window_started_at IS NULL OR isfinite(window_started_at))
 );
 INSERT INTO admin_fixture.auth_quota_buckets(bucket, window_seconds, max_hits) VALUES
-  ('ingress',60,60), ('password',600,5), ('mfa',600,15), ('logout',60,15);
+  ('ingress',60,60), ('password',600,5), ('mfa',600,15), ('logout',60,15), ('logout_reserve',60,5);
 ALTER TABLE admin_fixture.auth_quota_buckets ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON admin_fixture.auth_quota_buckets FROM PUBLIC;
 CREATE POLICY quota_fixture_select ON admin_fixture.auth_quota_buckets

@@ -19,3 +19,6 @@ Candidate adds isolated read audit + idle touch in one SERIALIZABLE transaction,
 
 ## Accepted overview activity and provider evidence candidate
 Exact 7c61130cfe9ca6e73bf7fa6286f7ca98d2183805 passed Web/mobile/hex 47014109030 and PostgreSQL 47014109039, including overview idle touch, audit rollback, grant revocation and append-only isolation. New provider evidence contract candidate adds elapsed/freshness/expiry checks and synthetic read/audit revocation tests. See ADMIN_A01_CURRENT_PROVIDER_EVIDENCE.md. Live port, logout reserve, hosted tests and provider credential lifecycle remain open. No cloud or production change.
+
+## Logout reserve candidate
+0557b54 accepted at 47017780048 and 47017779929. Add optional isolated fallback for exact logout only on ordinary quota 429, not 503. Existing login limits unchanged; independent fixed fifth bucket 5/min, trusted bounded ingress gate and actionable handle lookup before reserve; local durable revoke/audit before cookie clear. Fixture edge admission synthetic, no live route enabled. Separate reserve quota and revocation transactions leave a bounded replay/concurrency/availability gap; real edge/body timeouts, pool isolation and production ACL review remain gates. See ADMIN_A01_LOGOUT_RESERVE.md. Exact CI pending.

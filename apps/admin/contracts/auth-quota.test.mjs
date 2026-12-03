@@ -48,12 +48,13 @@ test('fixed buckets; all account and pending identifiers are discarded before SQ
     [{ kind: 'pending', key: hash(3) }, 'mfa'],
     [{ kind: 'pending', key: null }, 'mfa'],
     [{ kind: 'logout' }, 'logout'],
+    [{ kind: 'logout_reserve' }, 'logout_reserve'],
   ]) {
     assert.equal(await take({ ...scope, request: unreadableRequest }), true);
     assert.deepEqual(calls.at(-1).args, [expected]);
   }
   assert.equal(new Set(calls.map(x => x.sql)).size, 1);
-  assert.equal(new Set(calls.map(x => x.args[0])).size, 4);
+  assert.equal(new Set(calls.map(x => x.args[0])).size, 5);
   assert.doesNotMatch(JSON.stringify(calls), new RegExp(hash(1)));
 });
 for (const [label, scope] of [
