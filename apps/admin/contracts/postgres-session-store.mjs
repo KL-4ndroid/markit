@@ -11,24 +11,23 @@ export function createFixturePendingStore(query) {
   return Object.freeze({
     async insert(id,row){
       if(!hash(id)||!ms(row?.expiresAtMs))return false;
-      const r=await query(`INSERT INTO admin_fixture.pending_logins
-        (handle_digest,expires_at_ms,nonce,ciphertext,tag)
-        VALUES ($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING`,
+      const r=await query('SELECT admin_fixture.insert_fixture_pending($1::text,$2::bigint,$3::text,$4::text,$5::text) AS inserted',
         [id,row.expiresAtMs,row.nonce,row.ciphertext,row.tag]);
-      return r.rowCount===1;
+      return r?.rowCount===1&&r.rows?.length===1&&r.rows[0]?.inserted===true;
     },
     async take(id){
       if(!hash(id))return null;
       // Atomic destructive read: concurrent transactions cannot both get a row.
-      const r=await query(`DELETE FROM admin_fixture.pending_logins WHERE handle_digest=$1
-        RETURNING expires_at_ms,nonce,ciphertext,tag`,[id]);
-      const row=r.rows[0];
-      return r.rowCount===1?{expiresAtMs:Number(row.expires_at_ms),nonce:row.nonce,ciphertext:row.ciphertext,tag:row.tag}:null;
+      const r=await query('SELECT * FROM admin_fixture.take_fixture_pending($1::text)',[id]);
+      if(r?.rowCount!==1||r.rows?.length!==1)return null;
+      const row=r.rows[0],expiresAtMs=Number(row?.expires_at_ms);
+      return ms(expiresAtMs)&&typeof row.nonce==='string'&&typeof row.ciphertext==='string'&&typeof row.tag==='string'
+        ?{expiresAtMs,nonce:row.nonce,ciphertext:row.ciphertext,tag:row.tag}:null;
     },
     async cleanupExpired(){
-      const r=await query(`DELETE FROM admin_fixture.pending_logins
-        WHERE expires_at_ms<=floor(extract(epoch FROM statement_timestamp())*1000)`,[]);
-      return r.rowCount;
+      const r=await query('SELECT admin_fixture.cleanup_fixture_pending() AS removed',[]);
+      const n=r?.rows?.[0]?.removed;
+      return r?.rowCount===1&&r.rows?.length===1&&Number.isInteger(n)&&n>=0&&n<=100?n:null;
     }
   });
 }

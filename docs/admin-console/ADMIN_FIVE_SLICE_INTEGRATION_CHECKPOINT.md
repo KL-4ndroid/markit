@@ -61,3 +61,6 @@ ac728f9 accepted at 47164690678 / 47164690744. Fixed exact envelope lookup and d
 
 ## S0-02A-R3b1 RBAC / logout lookup candidate
 58098f1 accepted at 47175840113 / 47175840134. Fixed RBAC projection and reserve boolean lookup, no direct caller scans, separate executors and RBAC table owner, actual ACL and malformed input tests. Pending storage remains R3b2. See ADMIN_S0_02A_R3B1_READ.md. Exact CI pending.
+
+## S0-02A-R3b2 pending storage candidate
+9104327 PG17 47184173152 passed; Web 47184173127 separately checked before branch update. Fixed bounded insert/take/cleanup, forced RLS, distinct owner/executor and direct caller denial. See ADMIN_S0_02A_R3B2_PENDING.md. Exact new CI pending.

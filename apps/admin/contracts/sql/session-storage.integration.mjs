@@ -37,9 +37,59 @@ try{
   assert.equal(takes.filter(Boolean).length,1);
   assert.deepEqual(takes.find(Boolean).state,state);
   assert.equal(await vault.take(key),null);
-  await pending.insert('a'.repeat(64),{expiresAtMs:Date.now()-1000,nonce:'x'.repeat(16),ciphertext:'x',tag:'x'.repeat(22)});
-  assert.equal(await pending.cleanupExpired(),1);
+  const q=queryFor('fixture_login_store'), insertSql='SELECT admin_fixture.insert_fixture_pending($1,$2,$3,$4,$5) AS inserted',
+    takeSql='SELECT * FROM admin_fixture.take_fixture_pending($1)', cleanSql='SELECT admin_fixture.cleanup_fixture_pending() AS removed';
+  const args=['a'.repeat(64),Date.now()+60000,'x'.repeat(16),'x','x'.repeat(22)];
+  for(const [index,bad] of [[0,null],[0,'invalid'],[1,null],[1,Date.now()-1000],[1,Date.now()+301000],[2,null],[2,'invalid'],[3,null],[3,''],[3,'!'],[3,'x'.repeat(64001)],[4,null],[4,'invalid']]){
+    const values=[...args];values[index]=bad;
+    assert.equal((await q(insertSql,values)).rows[0].inserted,false);
+  }
+  assert.equal((await q(insertSql,args)).rows[0].inserted,true);
+  assert.equal((await q(insertSql,args)).rows[0].inserted,false);
+  for(const bad of [null,'invalid','0'.repeat(64)])assert.equal((await q(takeSql,[bad])).rowCount,0);
+  const direct=await q(takeSql,[args[0]]);assert.equal(direct.rowCount,1);
+  assert.deepEqual(Object.keys(direct.rows[0]).sort(),['expires_at_ms','nonce','ciphertext','tag'].sort());
+  assert.equal((await q(takeSql,[args[0]])).rowCount,0);
+  assert.equal(await pending.insert('a'.repeat(64),{expiresAtMs:Date.now()-1000,nonce:'x'.repeat(16),ciphertext:'x',tag:'x'.repeat(22)}),false);
+  // Expired synthetic fixtures seeded only by the disposable owner.
+  await pool.query("INSERT INTO admin_fixture.pending_logins VALUES ($1,$2,$3,$4,$5)",['a'.repeat(64),Date.now()-1000,'x'.repeat(16),'x','x'.repeat(22)]);
   assert.equal(await pending.take('a'.repeat(64)),null);
+  assert.equal((await pool.query("SELECT count(*)::int AS n FROM admin_fixture.pending_logins WHERE handle_digest=$1",['a'.repeat(64)])).rows[0].n,0);
+  const live=await vault.issue(state,Date.now()+60000);
+  await pool.query("INSERT INTO admin_fixture.pending_logins SELECT repeat(md5('pending-r3b2-'||n::text),2),$1,repeat('x',16),'x',repeat('x',22) FROM generate_series(1,101) n",[Date.now()-1000]);
+  const expired=async()=>(await pool.query("SELECT count(*)::int AS n FROM admin_fixture.pending_logins WHERE expires_at_ms<=floor(extract(epoch FROM statement_timestamp())*1000)")).rows[0].n;
+  assert.equal(await expired(),101);
+  const c=await pool.connect();
+  try{
+   await c.query('BEGIN');await c.query('SET LOCAL ROLE fixture_login_store');
+   assert.equal((await c.query(cleanSql)).rows[0].removed,100);
+   await c.query('ROLLBACK');
+  }finally{c.release();}
+  assert.equal(await expired(),101);
+  assert.equal(await pending.cleanupExpired(),100);assert.equal(await expired(),1);
+  assert.equal(await pending.cleanupExpired(),1);assert.equal(await pending.cleanupExpired(),0);
+  assert.deepEqual((await vault.take(live)).state,state);
+  for(const sql of ['SELECT * FROM admin_fixture.pending_logins','SELECT handle_digest FROM admin_fixture.pending_logins',
+    'DELETE FROM admin_fixture.pending_logins','UPDATE admin_fixture.pending_logins SET expires_at_ms=0',
+    "INSERT INTO admin_fixture.pending_logins VALUES ('invalid',0,'x','x','x')"])
+   await assert.rejects(q(sql),{code:'42501'});
+  for(const role of ['fixture_product_user','fixture_session_store']){
+   const other=queryFor(role);
+   await assert.rejects(other(insertSql,args),{code:'42501'});
+   await assert.rejects(other(takeSql,[args[0]]),{code:'42501'});
+   await assert.rejects(other(cleanSql),{code:'42501'});
+  }
+  const meta=(await pool.query("SELECT pg_get_userbyid(relowner) AS owner,relrowsecurity AS rls,relforcerowsecurity AS forced FROM pg_class WHERE oid='admin_fixture.pending_logins'::regclass")).rows[0];
+  assert.deepEqual(meta,{owner:'fixture_pending_owner',rls:true,forced:true});
+  const boundary=(await pool.query("SELECT pg_has_role('fixture_login_store','fixture_pending_executor','MEMBER') AS executor_member,pg_has_role('fixture_login_store','fixture_pending_owner','MEMBER') AS owner_member,has_any_column_privilege('fixture_login_store','admin_fixture.pending_logins','SELECT,INSERT,UPDATE,REFERENCES') AS columns,has_table_privilege('fixture_login_store','admin_fixture.pending_logins','DELETE,TRUNCATE') AS writes,has_schema_privilege('fixture_login_store','admin_fixture','CREATE') AS schema_create")).rows[0];
+  assert.ok(Object.values(boundary).every(v=>v===false));
+  for(const signature of ['admin_fixture.insert_fixture_pending(text,bigint,text,text,text)','admin_fixture.take_fixture_pending(text)','admin_fixture.cleanup_fixture_pending()']){
+   const f=(await pool.query(`SELECT pg_get_userbyid(p.proowner) AS owner,p.prosecdef AS definer,p.proconfig AS config,
+    EXISTS(SELECT 1 FROM aclexplode(coalesce(p.proacl,acldefault('f',p.proowner))) a WHERE a.grantee=0 AND a.privilege_type='EXECUTE') AS public_execute
+    FROM pg_proc p WHERE p.oid=$1::regprocedure`,[signature])).rows[0];
+   assert.deepEqual(f,{owner:'fixture_pending_executor',definer:true,config:['search_path=pg_catalog, pg_temp'],public_execute:false});
+  }
+  console.log('PASS fixed pending operations, direct scan/write denial, expired take denial, 101-row batch cap, rollback and active preservation');
   await assert.rejects(queryFor('fixture_product_user')('SELECT * FROM admin_fixture.pending_logins',[]),{code:'42501'});
   await assert.rejects(queryFor('fixture_session_store')('SELECT * FROM admin_fixture.pending_logins',[]),{code:'42501'});
   console.log('PASS durable encrypted pending store, 6 parallel consumers, cleanup and isolation');
