@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js';
 import { createProviderMfa } from '../contracts/provider-mfa.mjs';
 import { createProviderIdentity } from '../contracts/provider-identity.mjs';
 
-type LiveSession = { userId: string; providerSessionId: string; active: boolean; verifiedTotp: boolean };
+type LiveSession = { userId: string; providerSessionId: string; active: boolean; verifiedTotp: boolean; checkedAtMs: number };
 type IdentityConfig = {
   origin: string;
   publishableKey: string;

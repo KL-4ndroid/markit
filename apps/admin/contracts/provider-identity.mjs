@@ -4,6 +4,10 @@ const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-
 const email = value => typeof value === 'string' && value.length <= 254 && /^[^\s@]+@[^\s@]+$/.test(value);
 const token = value => typeof value === 'string' && value.length > 0 && value.length <= 16384;
 const deny = () => ({ status: 'denied' });
+// Candidate elapsed-time budget, not a network cancellation or retry policy.
+export const PROVIDER_CHECK_BUDGET_MS = 10_000;
+const validTime = value => Number.isSafeInteger(value) && value >= 0;
+const within = (start, end) => validTime(start) && validTime(end) && end >= start && end - start <= PROVIDER_CHECK_BUDGET_MS;
 function validOrigin(value) {
   try { const u = new URL(value); return u.protocol === 'https:' && u.origin === value; }
   catch { return false; }
@@ -14,11 +18,15 @@ export function createProviderIdentity({ origin, enrolledEmail, enrolledUserId, 
   const normalizedEmail = configured ? enrolledEmail.toLowerCase() : '';
   async function verify(auth, accessToken) {
     if (!configured || !token(accessToken)) return null;
+    const start = now();
+    if (!validTime(start)) return null;
     // Use SDK-verified claims AND current Auth user, never unverified JWT decoding.
     const [claimsResult,userResult] = await Promise.all([auth.getClaims(accessToken),auth.getUser(accessToken)]);
     const claims = claimsResult?.data?.claims;
     const user = userResult?.data?.user;
-    const nowSeconds = Math.floor(now()/1000);
+    const claimsChecked = now();
+    if (!within(start, claimsChecked)) return null;
+    const nowSeconds = Math.floor(claimsChecked/1000);
     if (claimsResult?.error || userResult?.error || !claims || !user ||
         !Number.isSafeInteger(nowSeconds) || nowSeconds < 0 ||
         claims.iss !== origin+'/auth/v1' || claims.aud !== 'authenticated' ||
@@ -28,12 +36,19 @@ export function createProviderIdentity({ origin, enrolledEmail, enrolledUserId, 
         !user.email_confirmed_at || !uuid(claims.session_id) ||
         !Number.isSafeInteger(claims.exp) || claims.exp <= nowSeconds ||
         !Number.isSafeInteger(claims.iat) || claims.iat > nowSeconds || claims.iat < 0 ||
+        claims.iat >= claims.exp || !Number.isSafeInteger(claims.exp*1000) ||
         !['aal1','aal2'].includes(claims.aal)) return null;
     // This port must check the actual provider session and current factor state.
     // Missing/error/ambiguous results deny; no JWT-only authorization.
     const live = await checkLiveSession({userId:user.id,providerSessionId:claims.session_id});
-    if (!live || live.active !== true || live.userId !== user.id ||
-        live.providerSessionId !== claims.session_id) return null;
+    const finish = now();
+    // A current server-side observation must be obtained during this check.
+    // Reject stale/ambiguous evidence and expiry while waiting for the port.
+    if (!within(start, finish) || finish < claimsChecked || claims.exp*1000 <= finish ||
+        !live || live.active !== true || live.userId !== user.id ||
+        live.providerSessionId !== claims.session_id ||
+        typeof live.verifiedTotp !== 'boolean' || !validTime(live.checkedAtMs) ||
+        live.checkedAtMs < claimsChecked || live.checkedAtMs > finish) return null;
     return { userId:user.id, providerSessionId:claims.session_id, assurance:claims.aal,
       expiresAtMs:claims.exp*1000, verifiedTotp:live.verifiedTotp === true };
   }

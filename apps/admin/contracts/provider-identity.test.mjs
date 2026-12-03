@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createProviderIdentity } from './provider-identity.mjs';
+import { createProviderIdentity, PROVIDER_CHECK_BUDGET_MS } from './provider-identity.mjs';
+import { createReadBoundary } from './read-boundary.mjs';
 const USER='00000000-0000-4000-8000-000000000001';
 const SESSION='00000000-0000-4000-8000-000000000002';
 const OTHER='00000000-0000-4000-8000-000000000003';
@@ -10,7 +11,7 @@ const NOW=1800000000000;
 const claims={iss:ORIGIN+'/auth/v1',aud:'authenticated',role:'authenticated',sub:USER,
   session_id:SESSION,exp:NOW/1000+300,iat:NOW/1000-1,aal:'aal2'};
 const user={id:USER,email:EMAIL,email_confirmed_at:'2026-01-01T00:00:00Z'};
-const live={userId:USER,providerSessionId:SESSION,active:true,verifiedTotp:true};
+const live={userId:USER,providerSessionId:SESSION,active:true,verifiedTotp:true,checkedAtMs:NOW};
 function fixture(options={}) {
   const calls=[];
   const auth={
@@ -76,4 +77,60 @@ for(const [label,options] of [
 test('password provider failures are generic',async()=>{
   const {model}=fixture({auth:{signInWithPassword:async()=>({error:{message:'private fixture'}})}});
   assert.deepEqual(await model.beginPasswordLogin({email:EMAIL,password:'fixture-password'}),{status:'denied'});
+});
+
+for(const [label, overrides] of [
+  ['missing observation time',{checkedAtMs:undefined}],
+  ['stale observation',{checkedAtMs:NOW-1}],
+  ['future observation',{checkedAtMs:NOW+1}],
+  ['invalid observation',{checkedAtMs:NaN}],
+  ['ambiguous factor state',{verifiedTotp:'true'}],
+]) test('reject '+label,async()=>{
+  const {model}=fixture({config:{checkLiveSession:async()=>({...live,...overrides})}});
+  assert.equal(await model.verifyMfaSession('fixture-access',SESSION),null);
+});
+test('token expiring during live lookup is denied',async()=>{
+  let clock=NOW;
+  const {model}=fixture({auth:{getClaims:async()=>({data:{claims:{...claims,exp:NOW/1000+1}}})},
+    config:{now:()=>clock,checkLiveSession:async()=>{clock+=1000;return {...live,checkedAtMs:clock};}}});
+  assert.equal(await model.verifyMfaSession('fixture-access',SESSION),null);
+});
+test('slow SDK verification does not invoke live port',async()=>{
+  let clock=NOW,liveCalls=0;
+  const {model}=fixture({auth:{getClaims:async()=>{clock+=PROVIDER_CHECK_BUDGET_MS+1;return {data:{claims}};}},
+    config:{now:()=>clock,checkLiveSession:async()=>{liveCalls++;return {...live,checkedAtMs:clock};}}});
+  assert.equal(await model.verifyMfaSession('fixture-access',SESSION),null);assert.equal(liveCalls,0);
+});
+test('slow live lookup is denied even with active evidence',async()=>{
+  let clock=NOW;
+  const {model}=fixture({config:{now:()=>clock,checkLiveSession:async()=>{clock+=PROVIDER_CHECK_BUDGET_MS+1;return {...live,checkedAtMs:clock};}}});
+  assert.equal(await model.verifyMfaSession('fixture-access',SESSION),null);
+});
+test('clock regression during live lookup is denied',async()=>{
+  let clock=NOW;
+  const {model}=fixture({config:{now:()=>clock,checkLiveSession:async()=>{clock--;return {...live,checkedAtMs:clock};}}});
+  assert.equal(await model.verifyMfaSession('fixture-access',SESSION),null);
+});
+test('fresh live observations can reach inclusive budget boundary',async()=>{
+  let clock=NOW;
+  const {model}=fixture({config:{now:()=>clock,checkLiveSession:async()=>{clock+=PROVIDER_CHECK_BUDGET_MS;return {...live,checkedAtMs:clock};}}});
+  assert.ok(await model.verifyMfaSession('fixture-access',SESSION));
+});
+for(const [label,phase] of [['revoked during read','read'],['revoked during audit','audit']]) test('overview denies '+label,async()=>{
+  let active=true,liveCalls=0,audits=0;
+  const {model}=fixture({config:{checkLiveSession:async()=>{liveCalls++;return {...live,active};}}});
+  const resolve=async()=>{
+    const proof=await model.verifyMfaSession('fixture-access',SESSION);
+    if(!proof)return null;
+    return {identityKind:'platform_admin',audience:'stallight-admin',principalState:'active',sessionState:'active',
+      assurance:proof.assurance,principalId:OTHER,sessionPrincipalId:OTHER,sessionBinding:'a'.repeat(64),
+      issuedAtMs:NOW-60000,lastSeenAtMs:NOW-1000,checkedAtMs:NOW,expiresAtMs:proof.expiresAtMs,
+      roles:['ops'],grants:[{capability:'overview.read',scope:{kind:'platform'}}]};
+  };
+  const handle=createReadBoundary({origin:ORIGIN,now:()=>NOW,resolveIdentity:resolve,consumeQuota:async()=>true,
+    readOverview:async()=>{if(phase==='read')active=false;return {registeredAccounts:1,activeOwners:1,paidSubscriptions:0,monthlyRecurringTwd:0};},
+    appendAudit:async()=>{audits++;if(phase==='audit')active=false;return true;}});
+  const response=await handle(new Request(ORIGIN+'/api/admin/v1/overview'));
+  assert.equal(response.status,403);assert.deepEqual(await response.json(),{error:'forbidden'});
+  assert.equal(liveCalls,phase==='read'?2:3);assert.equal(audits,phase==='read'?0:1);
 });

@@ -16,3 +16,6 @@ Exact SHA `975ea4f0050d49f350e79a6b578da6f38aee5c15` passed [Web/mobile/hex](htt
 
 ## Overview activity candidate
 Candidate adds isolated read audit + idle touch in one SERIALIZABLE transaction, exact overview grant recheck and minimal audit. No mounted provider/data ports. See ADMIN_A01_OVERVIEW_ACTIVITY.md. New CI required; previous cbcfbdb storage run 47013517191 passed, Web run 47013517192 checked before ref update.
+
+## Accepted overview activity and provider evidence candidate
+Exact 7c61130cfe9ca6e73bf7fa6286f7ca98d2183805 passed Web/mobile/hex 47014109030 and PostgreSQL 47014109039, including overview idle touch, audit rollback, grant revocation and append-only isolation. New provider evidence contract candidate adds elapsed/freshness/expiry checks and synthetic read/audit revocation tests. See ADMIN_A01_CURRENT_PROVIDER_EVIDENCE.md. Live port, logout reserve, hosted tests and provider credential lifecycle remain open. No cloud or production change.
