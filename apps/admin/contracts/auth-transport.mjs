@@ -6,6 +6,8 @@ const route = '/api/admin/v1/auth';
 const pendingName = '__Host-stallight-admin-pending';
 const sessionName = '__Host-stallight-admin-session';
 const bodyLimit = 4096;
+const cookieLimit = 8192;
+export const DEFAULT_BODY_TIMEOUT_MS = 2000;
 const isHandle = value => typeof value === 'string' && /^[A-Za-z0-9_-]{43}$/.test(value);
 const digest = value => createHash('sha256').update(value).digest('hex');
 const cookie = (name, value, age) => `${name}=${value}; Path=/; Secure; HttpOnly; SameSite=Strict; Max-Age=${age}`;
@@ -28,25 +30,44 @@ function parseCookie(header, name) {
   const value = values[0].slice(name.length + 1);
   return isHandle(value) ? { value } : null;
 }
-async function readJson(request) {
+async function readJson(request, timeoutMs) {
   const declared = request.headers.get('content-length');
   if (declared !== null && (!/^\d+$/.test(declared) || Number(declared) > bodyLimit)) return null;
-  if (!request.body) return null;
+  if (!request.body || request.signal.aborted) return null;
   const reader = request.body.getReader();
-  const chunks = []; let size = 0;
+  const chunks = []; let size = 0, stopped = false;
+  let finish;
+  const interrupted = new Promise(resolve => { finish = resolve; });
+  const stop = () => {
+    if (stopped) return;
+    stopped = true;
+    finish(null);
+    // Never wait for a remote/custom stream's cancellation acknowledgement.
+    try { void reader.cancel().catch(() => {}); } catch { /* fail closed */ }
+  };
+  const timer = setTimeout(stop, timeoutMs);
+  request.signal.addEventListener('abort', stop, { once: true });
   try {
+    if (request.signal.aborted) stop();
     for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      size += value.byteLength;
-      if (size > bodyLimit) { await reader.cancel(); return null; }
-      chunks.push(value);
+      const part = await Promise.race([reader.read(), interrupted]);
+      if (stopped || !part) return null;
+      if (part.done) break;
+      size += part.value.byteLength;
+      if (size > bodyLimit) { stop(); return null; }
+      chunks.push(part.value);
     }
+    if (stopped || request.signal.aborted) return null;
     const bytes = new Uint8Array(size); let offset = 0;
     for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
     const parsed = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
     return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : null;
-  } catch { return null; } finally { reader.releaseLock(); }
+  } catch { stop(); return null; }
+  finally {
+    clearTimeout(timer);
+    request.signal.removeEventListener('abort', stop);
+    reader.releaseLock();
+  }
 }
 const exact = (value, keys) => Object.keys(value).length === keys.length && keys.every(k => Object.hasOwn(value, k));
 function validInput(input) {
@@ -69,9 +90,10 @@ function validInput(input) {
 // - reserveLogout: optional, trusted bounded admission + actionable handle
 //   lookup + separate committed quota. Never supplied by request data.
 // None of these ports are provided by the deployed route in this batch.
-export function createAuthTransport({ origin, flow, takeQuota, issueSession, endSession, now, reserveLogout = undefined }) {
+export function createAuthTransport({ origin, flow, takeQuota, issueSession, endSession, now, reserveLogout = undefined, bodyTimeoutMs = DEFAULT_BODY_TIMEOUT_MS }) {
   const configured = validOrigin(origin) && ['begin', 'prepare', 'complete'].every(k => typeof flow?.[k] === 'function') && [takeQuota, issueSession, endSession, now].every(f => typeof f === 'function') &&
-    (reserveLogout === undefined || typeof reserveLogout === 'function');
+    (reserveLogout === undefined || typeof reserveLogout === 'function') &&
+    Number.isSafeInteger(bodyTimeoutMs) && bodyTimeoutMs >= 1 && bodyTimeoutMs <= 5000;
   async function quota(request, scope) {
     const result = await takeQuota({ request, ...scope });
     return result === true ? null : result === false ? reject(429, 'rate_limited') : unavailable();
@@ -83,6 +105,7 @@ export function createAuthTransport({ origin, flow, takeQuota, issueSession, end
   async function reserved(request, sessionHandle, pendingHandle, limited) {
     if (limited.status !== 429 || !reserveLogout || (!sessionHandle && !pendingHandle)) return limited;
     const decision = await reserveLogout({ request, sessionHandle, pendingHandle });
+    if (request.signal.aborted) return unavailable();
     if (decision === true) return finishLogout(sessionHandle, pendingHandle);
     return decision === false ? limited : unavailable();
   }
@@ -96,23 +119,30 @@ export function createAuthTransport({ origin, flow, takeQuota, issueSession, end
       const site = request.headers.get('sec-fetch-site');
       if (request.headers.get('origin') !== origin || request.headers.get('x-stallight-admin-request') !== '1' || (site !== null && site !== 'same-origin')) return reject(403, 'forbidden');
       if (!/^application\/json(?:\s*;\s*charset=utf-8)?$/i.test(request.headers.get('content-type') ?? '')) return reject(415, 'unsupported_media_type');
-      const pending = parseCookie(request.headers.get('cookie'), pendingName);
-      const session = parseCookie(request.headers.get('cookie'), sessionName);
+      const rawCookie = request.headers.get('cookie');
+      if ((rawCookie?.length ?? 0) > cookieLimit) return reject(403, 'forbidden');
+      if (request.signal.aborted) return unavailable();
+      const pending = parseCookie(rawCookie, pendingName);
+      const session = parseCookie(rawCookie, sessionName);
       if (!pending || !session) return reject(403, 'forbidden');
       const firstLimit = await quota(request, { kind: 'ingress' });
+      if (request.signal.aborted) return unavailable();
       if (firstLimit) {
         // A candidate request still passes the existing body/schema checks.
         // Never reserve on DB failure or for begin/prepare/complete.
         if (firstLimit.status !== 429 || !reserveLogout || (!session.value && !pending.value)) return firstLimit;
-        const candidate = await readJson(request);
+        const candidate = await readJson(request, bodyTimeoutMs);
+        if (request.signal.aborted) return unavailable();
         if (!validInput(candidate) || candidate.action !== 'logout') return firstLimit;
         return await reserved(request, session.value, pending.value, firstLimit);
       }
-      const input = await readJson(request);
+      const input = await readJson(request, bodyTimeoutMs);
+      if (request.signal.aborted) return unavailable();
       if (!validInput(input)) return reject(400, 'invalid_request');
       const scope = input.action === 'begin' ? { kind: 'account', key: digest(input.email.toLowerCase()) } :
         input.action === 'logout' ? { kind: 'logout' } : { kind: 'pending', key: pending.value ? digest(pending.value) : null };
       const secondLimit = await quota(request, scope);
+      if (request.signal.aborted) return unavailable();
       if (secondLimit) {
         if (input.action === 'logout') return await reserved(request, session.value, pending.value, secondLimit);
         return secondLimit;
@@ -121,13 +151,16 @@ export function createAuthTransport({ origin, flow, takeQuota, issueSession, end
       if (session.value) return reject(409, 'sign_out_first');
       if (input.action === 'begin') {
         if (pending.value && await endSession({ sessionHandle: null, pendingHandle: pending.value }) !== true) return unavailable();
+        if (request.signal.aborted) return unavailable();
         const result = await flow.begin({ email: input.email, password: input.password });
+        if (request.signal.aborted) return unavailable();
         if (!['mfa_required', 'mfa_enrollment_required'].includes(result?.status) || !isHandle(result.handle)) return reject(403, 'denied', [clear(pendingName)]);
         return reply(200, { status: result.status }, [cookie(pendingName, result.handle, 300)]);
       }
       if (!pending.value) return reject(403, 'denied');
       if (input.action === 'prepare') {
         const result = await flow.prepare(pending.value, input.confirmEnrollment);
+        if (request.signal.aborted) return unavailable();
         if (!['confirm_enrollment', 'challenge_required'].includes(result?.status) || !isHandle(result.handle) || result.handle === pending.value) return reject(403, 'denied', [clear(pendingName)]);
         const dto = { status: result.status };
         if (result.enrollmentSecret !== undefined) {
@@ -139,8 +172,10 @@ export function createAuthTransport({ origin, flow, takeQuota, issueSession, end
         return reply(200, dto, [cookie(pendingName, result.handle, 300)]);
       }
       const proof = await flow.complete(pending.value, input.code);
+      if (request.signal.aborted) return unavailable();
       if (proof?.status !== 'verified_internal' || proof.identity?.assurance !== 'aal2' || proof.identity.verifiedTotp !== true) return reject(403, 'denied', [clear(pendingName)]);
       const issued = await issueSession(proof);
+      if (request.signal.aborted) return unavailable();
       const current = now();
       const age = Math.floor((issued?.expiresAtMs - current) / 1000);
       if (!isHandle(issued?.handle) || !Number.isSafeInteger(current) || current < 0 || !Number.isSafeInteger(issued.expiresAtMs) || !Number.isSafeInteger(age) || age < 1 || age > 28800 || issued.handle === pending.value) return reject(403, 'denied', [clear(pendingName)]);

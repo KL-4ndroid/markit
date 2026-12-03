@@ -133,3 +133,49 @@ test('internal errors never disclose provider details', async () => {
   const h = fixture(); const handler = createAuthTransport({ ...h.ports, flow: { ...h.ports.flow, begin: async () => { throw Error('fixture private provider detail'); } } });
   const r = await handler(request()); assert.equal(r.status, 503); assert.deepEqual(await r.json(), { error: 'unavailable' }); assert.equal(r.headers.get('cache-control'), 'no-store');
 });
+
+function streamRequest(stream,{signal,cookie}={}){
+  return new Request(URL,{method:'POST',duplex:'half',
+    headers:{origin:ORIGIN,'x-stallight-admin-request':'1','content-type':'application/json',...(cookie?{cookie}:{})},
+    body:stream,signal});
+}
+test('body deadline cancels stalled stream without waiting for cancellation', {timeout:1000}, async()=>{
+  let cancelled=0;
+  const stream=new ReadableStream({start(c){c.enqueue(new TextEncoder().encode('{'));},cancel(){cancelled++;return new Promise(()=>{});}});
+  const h=fixture({bodyTimeoutMs:25});const r=await h.handle(streamRequest(stream));
+  assert.equal(r.status,400);assert.equal(cancelled,1);assert.deepEqual(names(h.calls),['quota']);assert.equal(r.headers.get('set-cookie'),null);
+});
+test('complete valid JSON arriving before deadline works',async()=>{
+  const stream=new ReadableStream({start(c){c.enqueue(new TextEncoder().encode(JSON.stringify(begin)));c.close();}});
+  const h=fixture({bodyTimeoutMs:1000});assert.equal((await h.handle(streamRequest(stream))).status,200);
+  assert.deepEqual(names(h.calls),['quota','quota','begin']);
+});
+test('stalled reserved logout never reaches admission or revoke',{timeout:1000},async()=>{
+  let cancelled=0,admitted=0;
+  const stream=new ReadableStream({cancel(){cancelled++;}});
+  const h=fixture({bodyTimeoutMs:25,takeQuota:async()=>false,reserveLogout:async()=>{admitted++;return true;}});
+  const r=await h.handle(streamRequest(stream,{cookie:session}));assert.equal(r.status,429);
+  assert.equal(cancelled,1);assert.equal(admitted,0);assert.deepEqual(h.calls,[]);
+});
+test('request abort during body read cancels and never reaches provider',{timeout:1000},async()=>{
+  const controller=new AbortController();let cancelled=0;
+  const stream=new ReadableStream({pull(){controller.abort();},cancel(){cancelled++;}});
+  const h=fixture({bodyTimeoutMs:500});const r=await h.handle(streamRequest(stream,{signal:controller.signal}));
+  assert.equal(r.status,503);assert.ok(!names(h.calls).includes('begin'));assert.equal(r.headers.get('set-cookie'),null);
+  // The stream may abort before the handler acquires its reader.
+  assert.ok(cancelled<=1);
+});
+test('oversized cookie is rejected before quota',async()=>{
+ const h=fixture();assert.equal((await h.handle(request(begin,{headers:{cookie:'x='+ 'x'.repeat(8192)}}))).status,403);
+ assert.deepEqual(h.calls,[]);
+});
+test('invalid timeout configuration remains unavailable',async()=>{
+ for(const value of [0,5001,NaN,'25']){const h=fixture({bodyTimeoutMs:value});assert.equal((await h.handle(request())).status,503);assert.deepEqual(h.calls,[]);}
+});
+test('abort after successful MFA never starts session issue',async()=>{
+ const controller=new AbortController(),h=fixture();
+ const handler=createAuthTransport({...h.ports,flow:{...h.ports.flow,complete:async()=>{controller.abort();return proof;}}});
+ const req=new Request(URL,{method:'POST',signal:controller.signal,
+ headers:{origin:ORIGIN,'x-stallight-admin-request':'1','content-type':'application/json',cookie:pending},body:JSON.stringify(complete)});
+ const r=await handler(req);assert.equal(r.status,503);assert.ok(!names(h.calls).includes('issue'));assert.equal(r.headers.get('set-cookie'),null);
+});

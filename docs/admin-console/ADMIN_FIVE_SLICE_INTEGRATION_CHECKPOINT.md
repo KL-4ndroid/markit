@@ -31,3 +31,6 @@ f744569 passed 47022688303 and 47022688434. Candidate adds atomic envelope/sessi
 
 ## Isolated end-to-end candidate
 9fd55e3 accepted in runs 47024750618 / 47024750858. New request-scoped resolver and real disposable PG17 synthetic SDK-shaped HTTP integration candidate; see ADMIN_A01_END_TO_END.md. No mounted provider/data ports, no real provider or browser; exact CI required.
+
+## Request resource protection candidate
+ad2665e accepted in runs 47027144195 / 47027144182. Candidate adds bounded body read, abort checkpoints, header bound and unmounted local capacity gate. See ADMIN_A01_RESOURCE_PROTECTION.md. Actual provider/DB cancellation, trusted distributed admission and deployment gates remain open. Exact CI required.
