@@ -41,6 +41,18 @@ try{
  // the blocked JS callback. This is actual server termination, not a JS race.
  const sleep=ms=>new Promise(resolve=>setTimeout(resolve,ms));
  const backendExists=async pid=>(await run(q=>q('SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE pid=$1) AS present',[pid]))).rows[0].present;
+ const waitForBackendExit=async pid=>{
+  const deadline=performance.now()+8000;
+  while(await backendExists(pid)){
+   assert.ok(performance.now()<deadline,'Backend was not terminated');
+   await sleep(100);
+  }
+ };
+ const verifyRecovery=async pid=>{
+  const recovered=(await run(q=>q('SELECT pg_backend_pid() AS pid, value FROM admin_fixture.resource_probe WHERE id=2'))).rows[0];
+  assert.notEqual(recovered.pid,pid);
+  assert.equal(recovered.value,0);
+ };
  const idleReady=deferred(),idleRelease=deferred();
  const idle=run(async q=>{
   await q('UPDATE admin_fixture.resource_probe SET value=111 WHERE id=2');
@@ -48,17 +60,15 @@ try{
   await idleRelease.promise;
   await q('SELECT 1');
  });
- const idleResult=assert.rejects(idle,{code:'25P03'});
+ const idleResult=idle.then(()=>null,error=>error);
  try{
-  const pid=await idleReady.promise;
-  const deadline=Date.now()+8000;
-  while(await backendExists(pid)){
-   if(Date.now()>=deadline)throw Error('Idle backend was not terminated');
-   await sleep(100);
-  }
-  assert.equal(await value(2),0);
- }finally{idleRelease.resolve();await idleResult;}
- assert.equal(await value(2),0);
+  const pid=await Promise.race([idleReady.promise,idleResult.then(error=>{
+   throw error??Error('Idle transaction ended before readiness');
+  })]);
+  await waitForBackendExit(pid);
+ }finally{idleRelease.resolve();}
+ assert.equal((await idleResult)?.code,'25P03');
+ await verifyRecovery(await idleReady.promise);
  console.log('PASS idle-in-transaction server termination 25P03, rollback and pool recovery');
  // Active short statements avoid the 1s statement and 3s idle limits;
  // their combined duration must hit the 5s total transaction limit.
@@ -68,7 +78,21 @@ try{
   activePid=(await q('SELECT pg_backend_pid() AS pid')).rows[0].pid;
   for(let i=0;i<45;i++){await q('SELECT pg_sleep(0.2)');steps++;}
  }),{code:'25P04'});
- assert.ok(steps>=5&&steps<45);assert.equal(await backendExists(activePid),false);
- assert.equal(await value(2),0);
+ assert.ok(steps>=5&&steps<45);
+ await waitForBackendExit(activePid);
+ await verifyRecovery(activePid);
  console.log('PASS total transaction server termination 25P04, rollback and pool recovery');
+ // Explicit termination must retain its own SQLSTATE and roll back the write.
+ let terminatedPid;
+ await assert.rejects(run(async q=>{
+  await q('UPDATE admin_fixture.resource_probe SET value=333 WHERE id=2');
+  terminatedPid=(await q('SELECT pg_backend_pid() AS pid')).rows[0].pid;
+  // Only the disposable fixture's postgres login can terminate its backend.
+  await q('RESET ROLE');
+  await q('SELECT pg_terminate_backend(pg_backend_pid())');
+  await q('SELECT pg_sleep(0.2)');
+ }),{code:'57P01'});
+ await waitForBackendExit(terminatedPid);
+ await verifyRecovery(terminatedPid);
+ console.log('PASS explicit termination reports 57P01 and cannot satisfy either timeout assertion');
 }finally{await pool.close();}

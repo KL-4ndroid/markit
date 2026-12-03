@@ -14,7 +14,11 @@ export function createFixtureResourcePool(socket){
   async transaction(work){
    if(typeof work!=='function')throw Error('Fixture transaction unavailable');
    const c=await pool.connect();let broken=false,open=true,terminalError;
-   const onError=error=>{broken=true;terminalError=error;};c.on('error',onError);
+   const onError=error=>{
+    broken=true;
+    // pg can report a server FATAL followed by a generic socket-close error.
+    if(!terminalError||(error.severity==='FATAL'&&terminalError.severity!=='FATAL'))terminalError=error;
+   };c.on('error',onError);
    try{
     await c.query('BEGIN');
     await c.query('SET LOCAL ROLE fixture_resource_worker');
@@ -31,7 +35,8 @@ export function createFixtureResourcePool(socket){
    }catch(e){
     open=false;
     if(!broken)try{await c.query('ROLLBACK');}catch{broken=true;}
-    throw terminalError??e;
+    // With an active query, pg delivers the backend error to that query.
+    throw e?.severity==='FATAL'?e:terminalError??e;
    }finally{open=false;c.removeListener('error',onError);c.release(broken);}
   },
   close:()=>pool.end()
