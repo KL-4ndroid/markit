@@ -2,6 +2,7 @@ import 'server-only';
 import { createClient } from '@supabase/supabase-js';
 import { createProviderMfa } from '../contracts/provider-mfa.mjs';
 import { createProviderIdentity } from '../contracts/provider-identity.mjs';
+import { createBoundedProviderFetch } from '../contracts/bounded-provider-fetch.mjs';
 
 type LiveSession = {
   userId: string;
@@ -26,8 +27,10 @@ type IdentityConfig = {
 // Never accept service_role keys or reuse the product app's client/storage.
 export function makeSupabaseAdminIdentity(config: IdentityConfig) {
   if (!config.publishableKey.startsWith('sb_publishable_')) throw new Error('Admin identity unavailable');
+  const fetchProvider = createBoundedProviderFetch({ origin: config.origin });
   const createAuth = () => createClient(config.origin, config.publishableKey, {
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
+    global: { fetch: fetchProvider },
   }).auth;
   const identity = createProviderIdentity({
     origin: config.origin,
