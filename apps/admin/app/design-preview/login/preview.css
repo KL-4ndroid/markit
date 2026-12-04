@@ -1,0 +1,22 @@
+.login-demo-page { min-height: 100vh; padding: clamp(14px, 4vw, 32px); }
+.login-demo { width: min(100%, 480px); min-width: 0; }
+.login-demo-brand { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.login-demo h1 { margin: 5px 0 12px; }
+.login-demo-notice { border: 1px solid var(--line); background: var(--notice); padding: 12px; border-radius: 10px; font-size: .85rem; }
+.login-demo-stack { display: grid; gap: 14px; margin: 22px 0; min-width: 0; }
+.login-demo-stack .muted { margin: 0; }
+.login-demo-options { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.login-demo button { font: inherit; min-height: 44px; padding: 10px 12px; border-radius: 9px; border: 1px solid var(--line); background: var(--paper); color: var(--ink); cursor: pointer; overflow-wrap: anywhere; }
+.login-demo button[aria-pressed='true'] { border-color: var(--accent); background: var(--soft); color: var(--accent); font-weight: 650; }
+.login-demo .login-demo-primary { background: var(--accent); color: var(--paper); border-color: var(--accent); font-weight: 650; width: 100%; }
+.login-demo .login-demo-secondary { width: 100%; color: var(--accent); }
+.login-demo-fields { display: grid; gap: 12px; margin: 0; }
+.login-demo-fields dt { font-size: .83rem; font-weight: 650; margin-bottom: 5px; }
+.login-demo-fields dd { margin: 0; border: 1px solid var(--line); padding: 12px; border-radius: 9px; background: var(--canvas); overflow-wrap: anywhere; }
+.login-demo-placeholder { border: 1px dashed var(--accent); border-radius: 12px; padding: 28px 12px; text-align: center; background: var(--canvas); }
+.login-demo-placeholder small { color: var(--muted); }
+.login-demo-code { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 6px; }
+.login-demo-code span { border: 1px solid var(--line); border-radius: 8px; background: var(--canvas); padding: 10px 0; text-align: center; font-size: 1.25rem; }
+.login-demo-reset { margin-bottom: 14px; }
+.login-demo-footer { margin-top: 18px; }
+@media (max-width: 350px) { .login-demo-options { grid-template-columns: 1fr; } }

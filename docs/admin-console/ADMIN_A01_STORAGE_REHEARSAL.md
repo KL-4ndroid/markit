@@ -1,0 +1,12 @@
+# A01-02 / A01-04 disposable storage rehearsal
+Status: Testing. Parent 64814e4d4ac6f0ca19f484b73e27e576b559cf2a. No remote SQL, real users, provider secrets, migration history changes, or production deployment.
+## Actual candidate
+Independent GitHub Actions job starts PostgreSQL 16 with no container network or published ports. Only synthetic tables, roles and records in admin_fixture_db; automatic container disposal. Schema lives under contracts/sql, never supabase/migrations. PostgreSQL major version is a fixture choice, not a claim of parity with Supabase production.
+Five fixture tables: principal, session, action receipt, effect, audit. All have RLS; public/product fixture roles lack schema and table access; read and action worker roles distinct and NOLOGIN. The transaction function is SECURITY INVOKER, not a production API. The worker role intentionally has narrow direct insert privileges for fixture testing; this design must NOT be copied into a production exposed role. No production auth, real grant adapter, identity verification, CSRF or login.
+## Evidence required
+Actual DB asserts: role ACLs, RLS enabled, direct product read denial, reader cannot mutate or read audit, function privilege isolation, session duration and principal FK, identical retry no duplicate effect/audit, conflicting payload rejected, independent actor namespace, no receipt update/audit delete for worker, audit sink failure rolls back all new rows. Test uses serial replay; concurrent retry, provider auth, grant scope and audit retention remain unverified. All operations are harmless synthetic writes inside CI, not remote.
+## Next gate
+Read actual run logs and complete inherited Web/mobile CI. Integrate only after PR #14 and #15 verification; A00-04 cloud isolation, A00-07 owner-approved governance, A00-08 runtime security acceptance remain open. Local test environment does not establish actual Vercel/Supabase resource isolation. No migration or activation authorized.
+
+## Accepted serial evidence
+Exact SHA f055e2a88049855b5f71f42b3f66e481cdb1bdb1, run 46647205962, job 142641490323: complete PostgreSQL fixture succeeded. This verifies serial tests only. New concurrent candidate checks actual lock contention via pg_blocking_pids, identical retry, conflicting payload, and rollback takeover with one receipt/effect/audit per key. It remains pending CI on the new candidate; not production evidence.

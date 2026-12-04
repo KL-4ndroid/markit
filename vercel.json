@@ -7,7 +7,9 @@
   ],
   "git": {
     "deploymentEnabled": {
-      "codex/admin-entry-release": false
+      "codex/admin-entry-release": false,
+      "codex/admin-v0-1-integration": false,
+      "codex/admin-mvp-permissions": false
     }
   }
 }

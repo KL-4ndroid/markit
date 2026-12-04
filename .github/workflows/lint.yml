@@ -90,13 +90,13 @@ jobs:
         run: npm.cmd run build:mobile:api
 
       - name: Verify asset and server boundaries
-        run: |
-          npm.cmd run verify:mobile
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          if ((Test-Path out/admin) -or (Test-Path out/admin.html)) { throw 'Web-only admin entry exported to mobile' }
+        run: npm.cmd run verify:mobile
 
       - name: Verify static routes
         run: npm.cmd run smoke:mobile
+
+      - name: Verify admin isolation in mobile output
+        run: node scripts/verify-admin-isolation.mjs mobile
 
       - name: Verify tracked source files remain unchanged
         run: |
@@ -152,14 +152,37 @@ jobs:
       - name: Run complete test manifest
         run: npm test
 
-      - name: Test the closed Admin entry
-        run: node --import tsx --test tests/product-admin-entry.test.ts
+      - name: Test synthetic admin read policy contract
+        run: node --test apps/admin/contracts/read-policy.test.mjs apps/admin/contracts/read-boundary.test.mjs apps/admin/contracts/provider-identity.test.mjs apps/admin/contracts/login-mfa.test.mjs apps/admin/contracts/login-preview.test.mjs apps/admin/contracts/auth-transport.test.mjs apps/admin/contracts/auth-quota.test.mjs apps/admin/contracts/rbac-reader.test.mjs apps/admin/contracts/session-lifecycle.test.mjs apps/admin/contracts/overview-activity.test.mjs apps/admin/contracts/logout-reserve.test.mjs apps/admin/contracts/access-envelope.test.mjs apps/admin/contracts/access-lifecycle.test.mjs apps/admin/contracts/fixture-overview-endpoint.test.mjs apps/admin/contracts/fixture-capacity-gate.test.mjs apps/admin/contracts/bounded-provider-fetch.test.mjs apps/admin/contracts/ingress-read-quota.test.mjs
+      - name: Test Admin member access contract
+        run: node --import tsx --test apps/admin/contracts/member-access-read.test.ts apps/admin/contracts/member-entitlement-intent.test.ts apps/admin/contracts/member-entitlement-confirmation.test.ts tests/product-admin-entry.test.ts
+
+      - name: Test Admin provider session observation contract
+        run: node --test apps/admin/contracts/provider-session-observer.test.mjs
+
+      - name: Test Admin login client contract
+        run: node --import tsx --test apps/admin/contracts/admin-auth-client.test.ts
 
       - name: Build production Web application without deployment secrets
         run: npm run build
 
-      - name: Smoke the closed Admin entry
-        run: node scripts/smoke-product-admin-entry.mjs
+      - name: Verify admin isolation scanner and Web output
+        run: |
+          node scripts/verify-admin-isolation.mjs self-test
+          node scripts/verify-admin-isolation.mjs web
+          node scripts/smoke-product-admin-entry.mjs
+
+      - name: Build isolated admin fixture from existing lockfile
+        working-directory: apps/admin
+        run: node ../../node_modules/next/dist/bin/next build --webpack
+
+      - name: Verify independent admin and retained Web artifacts
+        run: |
+          node scripts/verify-admin-isolation.mjs admin
+          node scripts/verify-admin-isolation.mjs web
+
+      - name: Smoke standalone admin runtime outside repository
+        run: node scripts/smoke-admin-unavailable.mjs
 
       - name: Verify tests and build did not modify tracked files
         run: |

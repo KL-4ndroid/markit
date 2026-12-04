@@ -1,0 +1,13 @@
+# V0.1 unified integration candidate
+Status: Testing. Main baseline 8cfba5226b51776f0e292df9d9e3f24571c33d44; parent 984c8bb57ce415507b15e94d6f98bda9268e1b71. Single direct draft against main includes all prior commits by ancestry, not production merge. Earlier stacked drafts retained until combined review.
+## Evidence
+A00-06 corrected CI 46642277776; UI HTTP run 46645704082; policy run 46646463139; serial SQL 46647205962 and inherited Web/mobile 46647205746; concurrent SQL 46648030029 success. Prior request boundary full CI 46648029962 was still running at preparation; exact integration CI required.
+## Actual integration
+- Next standalone output with repository tracing root but app-local Webpack. Copy only standalone output and admin static assets to an OS temporary directory outside repository; no root dependency resolution or deployment credentials intentionally inherited. Inspect symlinks, environment filenames and fixture source filenames; start app-specific server.js on loopback; verify CSS, root, preview 404, probe, unavailable overview, POST rejection, member 404. Cleanup on completion. This is a packaging check, not a complete secrets scan or cloud hosting acceptance.
+- /api/admin/v1/overview is a mounted route. Server-only wiring calls the already tested boundary with no accepted adapters, so it cannot authorize or read any real data; no runtime environment or request flag activates it. This is real HTTP denial wiring, not production identity/positive authorization. Extend root Web/mobile route checks to reject admin API.
+- No change to user-facing business logic, native packaging configuration, subscription/sync/deletion gates, or root dependencies.
+## Exit conditions
+Unified PR CI includes root Web/mobile, synthetic policies, PostgreSQL serial + observed contention, standalone smoke. Do not mark full V0.1 complete: browser UX, actual isolated cloud resources, separate admin provider identity/MFA/session revocation, persistent scoped grants, durable audit/quota/data adapters and production security review remain. No new paid project, credentials, remote migration or production activation. Governance requires owner acceptance. After acceptance of this integration, select dedicated staging identity/data environment and complete provider adapter integration; do not use existing product Preview as staging.
+
+## Accepted unified baseline
+Exact SHA 08a1a85988a7adb55cb417ec7c8185c7b6cb1ce9: Web/mobile/standalone run 46648886136 and PostgreSQL run 46648886236 passed. New identity candidate changes require fresh CI. No cloud deployment or production activation.

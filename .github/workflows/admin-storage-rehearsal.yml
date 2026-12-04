@@ -1,0 +1,70 @@
+name: Admin storage rehearsal
+on:
+  pull_request:
+    paths:
+      - 'apps/admin/**'
+      - '.github/workflows/admin-storage-rehearsal.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  rehearsal:
+    name: Disposable admin PostgreSQL rehearsal
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: 'npm'
+      - name: Install locked dependencies for PostgreSQL adapter integration
+        run: npm ci --no-audit --no-fund
+      - name: Run synthetic schema and transaction tests in an isolated container
+        shell: bash
+        run: |
+          set -euo pipefail
+          name="admin-fixture-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          docker pull postgres:17
+          socket="$(mktemp -d /tmp/stallight-admin-socket-XXXXXXXX)"
+          chmod 0777 "$socket"
+          trap 'docker rm -f "$name" >/dev/null 2>&1 || true; sudo rm -rf -- "$socket"' EXIT
+          docker run --rm --detach --network none --name "$name" \
+            -e POSTGRES_PASSWORD=fixture-only-no-live-credential \
+            -e POSTGRES_DB=admin_fixture_db \
+            --mount "type=bind,source=$socket,target=/var/run/postgresql" postgres:17
+          ready=0
+          for i in $(seq 1 60); do
+            if docker exec "$name" pg_isready -h 127.0.0.1 -U postgres -d admin_fixture_db >/dev/null 2>&1; then
+              ready=1; break
+            fi
+            sleep 1
+          done
+          test "$ready" = 1
+          test "$(docker inspect -f '{{.HostConfig.NetworkMode}}' "$name")" = none
+          docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d admin_fixture_db < apps/admin/contracts/sql/fixture-schema.sql
+          docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d admin_fixture_db < apps/admin/contracts/sql/fixture-test.sql
+          python3 apps/admin/contracts/sql/concurrent-rehearsal.py "$name"
+          docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d admin_fixture_db < apps/admin/contracts/sql/session-storage-fixture.sql
+          node apps/admin/contracts/sql/session-storage.integration.mjs "$socket"
+          docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d admin_fixture_db < apps/admin/contracts/sql/auth-quota-fixture.sql
+          node apps/admin/contracts/sql/auth-quota.integration.mjs "$socket"
+          docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d admin_fixture_db < apps/admin/contracts/sql/admin-rbac-fixture.sql
+          node apps/admin/contracts/sql/admin-rbac.integration.mjs "$socket"
+          docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d admin_fixture_db < apps/admin/contracts/sql/admin-lifecycle-fixture.sql
+          node apps/admin/contracts/sql/admin-lifecycle.integration.mjs "$socket"
+          docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d admin_fixture_db < apps/admin/contracts/sql/admin-overview-activity-fixture.sql
+          node apps/admin/contracts/sql/admin-overview-activity.integration.mjs "$socket"
+          docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d admin_fixture_db < apps/admin/contracts/sql/logout-reserve-fixture.sql
+          node apps/admin/contracts/sql/logout-reserve.integration.mjs "$socket"
+          docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d admin_fixture_db < apps/admin/contracts/sql/admin-access-envelope-fixture.sql
+          node apps/admin/contracts/sql/admin-access-envelope.integration.mjs "$socket"
+          docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d admin_fixture_db < apps/admin/contracts/sql/read-quota-fixture.sql
+          node apps/admin/contracts/sql/read-quota.integration.mjs "$socket"
+          node apps/admin/contracts/sql/admin-end-to-end.integration.mjs "$socket"
+          docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d admin_fixture_db < apps/admin/contracts/sql/resource-protection-fixture.sql
+          node apps/admin/contracts/sql/resource-protection.integration.mjs "$socket"
+          docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d admin_fixture_db < apps/admin/contracts/sql/admin-retire-legacy-roles.sql
+          docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d admin_fixture_db < apps/admin/contracts/sql/admin-final-acl-regression.sql
