@@ -1,11 +1,26 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { startMemberRehearsal } from './member-mvp.mts';
+import { resolveServerAccountCapabilities } from '../../../lib/subscription/account-capability-server';
 
 test('loopback browser forms operate on isolated PostgreSQL and reject unauthorized requests', { timeout: 60000 }, async () => {
   const app = await startMemberRehearsal(3103);
   const accountA = '00000000-0000-4000-8000-000000000101';
   const accountB = '00000000-0000-4000-8000-000000000102';
+  const expiredAccount = '00000000-0000-4000-8000-000000000103';
+  const productStatus = async (ownerId: string) => {
+    const { rows: [row] } = await app.pool.query('SELECT * FROM mvp_rehearsal.read_target($1,$2)', ['local-fixture', ownerId]);
+    assert.ok(row);
+    const account = row.plan_code === null ? null : {
+      ownerId: row.owner_id, planCode: row.plan_code, planSource: row.plan_source,
+      billingStatus: row.billing_status, entitlementStatus: row.entitlement_status,
+      entitlementEndsAt: row.entitlement_ends_at?.toISOString() ?? null, updatedAt: row.updated_at.toISOString(),
+    };
+    const result = await resolveServerAccountCapabilities({ ownerId, actorId: ownerId,
+      nowMs: Date.now(), repository: { readForActor: async () => ({ access: 'allowed', account }) } });
+    assert.equal(result.outcome, 'available');
+    return result.response.status;
+  };
   try {
     const visitor = await fetch(app.origin);
     assert.match(await visitor.text(), /進入本機後台/);
@@ -36,15 +51,20 @@ test('loopback browser forms operate on isolated PostgreSQL and reject unauthori
       return ref;
     };
     await expect(await post('search', { account: accountA }), 200, /id="effective-plan">Free/);
+    assert.equal(await productStatus(accountA), 'default_free');
+    assert.equal(await productStatus(expiredAccount), 'admin_inactive');
     await expect(await post('preview', { intent: 'pro', days: '31', reason: 'support_resolution' }), 400, /授予期限須為 1 至 30 天/);
     const grant = await preview('pro');
-    const granted = await expect(await post('confirm', { preview: grant }), 200, /id="effective-plan">Pro/);
+    const [first, second] = await Promise.all([post('confirm', { preview: grant }), post('confirm', { preview: grant })]);
+    const granted = await expect(first, 200, /id="effective-plan">Pro/);
+    const replay = await expect(second, 200, /id="effective-plan">Pro/);
+    assert.equal(await productStatus(accountA), 'admin_enabled');
     const { rows: [stored] } = await app.pool.query('SELECT * FROM mvp_rehearsal.read_target($1,$2)', ['local-fixture', accountA]);
     const remaining = stored.entitlement_ends_at.getTime() - Date.now();
     assert.ok(remaining <= 3 * 86400000 && remaining > 3 * 86400000 - 30_000);
-    const replay = await expect(await post('confirm', { preview: grant }), 200, /id="effective-plan">Pro/);
     assert.equal(replay.match(/本次回條 ([a-f0-9-]+)/)?.[1], granted.match(/本次回條 ([a-f0-9-]+)/)?.[1]);
     await expect(await post('confirm', { preview: await preview('revoke') }), 200, /id="effective-plan">Free/);
+    assert.equal(await productStatus(accountA), 'admin_inactive');
     const events = await app.pool.query('SELECT * FROM mvp_rehearsal.recent_events($1,$2)', ['local-fixture', accountA]);
     assert.deepEqual(events.rows.map(row => [row.action, row.before_plan, row.after_plan]), [
       ['revoke', 'pro', 'free'], ['grant', 'free', 'pro'],

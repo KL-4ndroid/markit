@@ -160,10 +160,13 @@ ALTER FUNCTION mvp_rehearsal.recent_events(text,uuid) OWNER TO mvp_executor;
 ALTER FUNCTION mvp_rehearsal.apply_change(text,uuid,text,text,timestamptz,text,timestamptz,text,uuid,uuid) OWNER TO mvp_executor;
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA mvp_rehearsal FROM PUBLIC;
 GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA mvp_rehearsal TO mvp_browser;
-INSERT INTO public.profiles(id) VALUES ('00000000-0000-4000-8000-000000000101'),('00000000-0000-4000-8000-000000000102');
+INSERT INTO public.profiles(id) VALUES ('00000000-0000-4000-8000-000000000101'),('00000000-0000-4000-8000-000000000102'),
+  ('00000000-0000-4000-8000-000000000103');
 INSERT INTO mvp_rehearsal.targets VALUES ('00000000-0000-4000-8000-000000000101',true,false),
-  ('00000000-0000-4000-8000-000000000102',true,true);
+  ('00000000-0000-4000-8000-000000000102',true,true),
+  ('00000000-0000-4000-8000-000000000103',true,false);
 INSERT INTO mvp_rehearsal.grants SELECT 'local-fixture', t.account_id,a FROM mvp_rehearsal.targets t CROSS JOIN unnest(ARRAY['grant','revoke']) a;
 INSERT INTO public.subscription_accounts(owner_id,plan_code,plan_source,entitlement_ends_at) VALUES
-  ('00000000-0000-4000-8000-000000000102','team','admin',clock_timestamp()+interval '10 days');
+  ('00000000-0000-4000-8000-000000000102','team','admin',clock_timestamp()+interval '10 days'),
+  ('00000000-0000-4000-8000-000000000103','pro','admin',clock_timestamp()-interval '1 day');
 COMMIT;
