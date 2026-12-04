@@ -39,6 +39,8 @@ Git deployment configuration excludes both the integration branch and this candi
 
 ## Permission MVP 交易演練
 
+正式 Session 資料庫候選使用固定私有函式與參數化的 subject/session UUID。查無資料、資料重複、觀察無法比對或未知有效政策均拒絕。正式唯讀查核顯示現有連線不是 Auth 擁有者且無法代授 Auth schema USAGE。隔離用 Auth RLS 變更不能直接套用。正式核准前需確立供應商支援的窄讀路徑和有效政策來源。正式連線預計使用伺服器限定的資料庫連線資訊、獨立 pending 加密金鑰及已審查的 Supabase origin 與 publishable key。不得以 catalog 檢查帳號作為 runtime 連線。
+
 ### 正式安裝與停用順序
 
 先驗收正式 Auth 政策來源、同源瀏覽器與真實獨立資料庫登入，再凍結正式 SQL 及回復 SQL 的 SHA-256。正式安裝先建立不暴露的私有 schema、角色與固定操作，保持 Web 關閉。安裝後讀回有效 ACL、Data API 拒絕及公開產品權限，才提出首位管理員綁定與啟用批准。發布後由本人完成首次 MFA，先驗收登入與退出，再對核准目標驗收寫入。
