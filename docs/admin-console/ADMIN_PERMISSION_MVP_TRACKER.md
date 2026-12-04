@@ -37,4 +37,8 @@ Git deployment configuration excludes both the integration branch and this candi
 
 登入表單候選已接上固定 same-origin JSON client。未 hydration 時表單仍使用 POST，避免密碼或動態碼進入網址。頁面拒絕流程外的回應與任何 provider token。手動 TOTP 設定金鑰僅在使用者確認首次綁定後顯示。目前未掛載於正式或預覽路由。既有 MFA adapter 已在隔離真實 SDK 驗證密碼、首次綁定同意、挑戰、OTP 與當前 AAL2/TOTP 綁定。固定本地 600 秒 JWT 設定的測試通過。90 秒設定下，短 JWT 進入 SDK 的續期邊界時該流程拒絕；正式 JWT TTL 和續期行為仍待核對，不因此修改產品 Auth 設定。
 
+## Permission MVP 交易演練
+
+以 `6ead16dae9e3605014864792432d1aa213a9f88c` 為基準保存 loopback 交易驗收。使用 `node --import tsx --test apps/admin/rehearsal/member-mvp.test.mts` 驗收。Docker 專用的隔離 PostgreSQL 17 讀回授予期限，交易將權益與稽核回條一併寫入。無資料列時使用 insert-only，碰到另一來源已建立的資料列直接回報衝突。已有資料列則在鎖定後比對版本與來源再更新。合成期限為 1 至 30 天，正式期限仍待核准。演練使用本機合成身分，正式登入、正式會員資料源與寫入執行環境仍待接線。
+
 Permission distribution document updated: yes. The staff permissions document describes the separation of platform grants and product roles. The subscription index links the new contracts. There is no browser or native runtime change in this batch.
