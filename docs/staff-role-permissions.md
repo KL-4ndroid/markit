@@ -1,5 +1,9 @@
 # Staff Role Permissions
 
+## 2026-12-04 Platform Admin Member Diagnostics
+
+The Admin Console's member diagnostic contract uses a platform-admin session and an explicit `member.read_minimal` grant for the exact account. A staff lookup also requires that capability on the resolved owner account before the plan can be read. The product roles `owner`, `manager`, `operator`, and `viewer` convey no platform-admin authority. The member diagnosis reports the relationship and plan without changing staff roles or the existing account capability resolver. The contract is pending runtime integration.
+
 ## 2026-08-14 Recurring Operations Permission Boundary
 
 | Role | Read Venue/Schedule management | Write Venue/Schedule | Operate an already materialized Market |

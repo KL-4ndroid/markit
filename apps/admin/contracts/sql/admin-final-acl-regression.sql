@@ -1,4 +1,4 @@
--- S0-02A-R4a: reviewed expected final ACL, not generated from live grants.
+-- Reviewed expected final ACL after the R4b legacy role retirement.
 -- Run only after all earlier disposable fixture integration tests.
 BEGIN;
 DO $guard$
@@ -13,12 +13,12 @@ CREATE TEMP TABLE expected_roles (name text PRIMARY KEY, schema_usage boolean NO
 INSERT INTO expected_roles VALUES
   ('fixture_public', false, false),
   ('fixture_product_user', false, false),
-  ('fixture_admin_reader', true, false),
-  ('fixture_action_worker', true, false),
+  ('fixture_admin_reader', false, false),
+  ('fixture_action_worker', false, false),
   ('fixture_login_store', true, false),
   ('fixture_pending_executor', true, true),
   ('fixture_pending_owner', true, true),
-  ('fixture_session_store', true, false),
+  ('fixture_session_store', false, false),
   ('fixture_quota_store', true, false),
   ('fixture_auth_quota_owner', true, true),
   ('fixture_auth_quota_executor', true, true),
@@ -44,7 +44,7 @@ INSERT INTO expected_roles VALUES
   ('fixture_read_quota', true, false),
   ('fixture_read_quota_owner', true, true),
   ('fixture_read_quota_executor', true, true),
-  ('fixture_resource_worker', true, false);
+  ('fixture_resource_worker', false, false);
 CREATE TEMP TABLE expected_tables (name text PRIMARY KEY, owner_name text NOT NULL, forced boolean NOT NULL);
 INSERT INTO expected_tables VALUES
   ('principals', 'postgres', false),
@@ -66,7 +66,7 @@ INSERT INTO expected_tables VALUES
   ('resource_probe', 'postgres', false);
 CREATE TEMP TABLE expected_functions (signature text PRIMARY KEY, owner_name text NOT NULL, definer boolean NOT NULL, caller text);
 INSERT INTO expected_functions VALUES
-  ('admin_fixture.record_fixture_action(uuid,uuid,text)', 'postgres', false, 'fixture_action_worker'),
+  ('admin_fixture.record_fixture_action(uuid,uuid,text)', 'postgres', false, NULL),
   ('admin_fixture.insert_fixture_pending(text,bigint,text,text,text)', 'fixture_pending_executor', true, 'fixture_login_store'),
   ('admin_fixture.take_fixture_pending(text)', 'fixture_pending_executor', true, 'fixture_login_store'),
   ('admin_fixture.cleanup_fixture_pending()', 'fixture_pending_executor', true, 'fixture_login_store'),
@@ -88,17 +88,9 @@ INSERT INTO expected_functions VALUES
   ('admin_fixture.consume_read_quota(text)', 'fixture_read_quota_executor', true, 'fixture_read_quota');
 CREATE TEMP TABLE expected_table_acl (role_name text, table_name text, privilege text, PRIMARY KEY(role_name,table_name,privilege));
 INSERT INTO expected_table_acl VALUES
-  ('fixture_admin_reader', 'principals', 'SELECT'),
-  ('fixture_admin_reader', 'sessions', 'SELECT'),
-  ('fixture_action_worker', 'action_receipts', 'SELECT'),
-  ('fixture_action_worker', 'action_receipts', 'INSERT'),
-  ('fixture_action_worker', 'fixture_effects', 'INSERT'),
-  ('fixture_action_worker', 'audit_events', 'INSERT'),
   ('fixture_pending_executor', 'pending_logins', 'SELECT'),
   ('fixture_pending_executor', 'pending_logins', 'INSERT'),
   ('fixture_pending_executor', 'pending_logins', 'DELETE'),
-  ('fixture_session_store', 'principals', 'SELECT'),
-  ('fixture_session_store', 'admin_session_handles', 'SELECT'),
   ('fixture_auth_quota_executor', 'auth_quota_buckets', 'SELECT'),
   ('fixture_lifecycle_audit_executor', 'admin_lifecycle_audit', 'INSERT'),
   ('fixture_lifecycle_issue_executor', 'principals', 'SELECT'),
@@ -118,8 +110,7 @@ INSERT INTO expected_table_acl VALUES
   ('fixture_lifecycle_revoke_executor', 'admin_access_envelopes', 'DELETE'),
   ('fixture_access_read_executor', 'admin_access_envelopes', 'SELECT'),
   ('fixture_access_cleanup_executor', 'admin_access_envelopes', 'DELETE'),
-  ('fixture_read_quota_executor', 'read_quota_buckets', 'SELECT'),
-  ('fixture_resource_worker', 'resource_probe', 'SELECT');
+  ('fixture_read_quota_executor', 'read_quota_buckets', 'SELECT');
 CREATE TEMP TABLE expected_column_acl (role_name text, table_name text, column_name text, privilege text, PRIMARY KEY(role_name,table_name,column_name,privilege));
 INSERT INTO expected_column_acl VALUES
   ('fixture_auth_quota_executor', 'auth_quota_buckets', 'window_started_at', 'UPDATE'),
@@ -193,8 +184,7 @@ INSERT INTO expected_column_acl VALUES
   ('fixture_access_cleanup_executor', 'admin_access_envelopes', 'lifecycle_id', 'SELECT'),
   ('fixture_access_cleanup_executor', 'admin_access_envelopes', 'expires_at', 'SELECT'),
   ('fixture_read_quota_executor', 'read_quota_buckets', 'window_started_at', 'UPDATE'),
-  ('fixture_read_quota_executor', 'read_quota_buckets', 'used', 'UPDATE'),
-  ('fixture_resource_worker', 'resource_probe', 'value', 'UPDATE');
+  ('fixture_read_quota_executor', 'read_quota_buckets', 'used', 'UPDATE');
 DO $matrix$
 DECLARE r record; t record; f record; a record; p text; wanted boolean;
   table_checks int:=0; column_checks int:=0; function_checks int:=0; ns oid;

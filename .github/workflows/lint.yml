@@ -154,6 +154,8 @@ jobs:
 
       - name: Test synthetic admin read policy contract
         run: node --test apps/admin/contracts/read-policy.test.mjs apps/admin/contracts/read-boundary.test.mjs apps/admin/contracts/provider-identity.test.mjs apps/admin/contracts/login-mfa.test.mjs apps/admin/contracts/login-preview.test.mjs apps/admin/contracts/auth-transport.test.mjs apps/admin/contracts/auth-quota.test.mjs apps/admin/contracts/rbac-reader.test.mjs apps/admin/contracts/session-lifecycle.test.mjs apps/admin/contracts/overview-activity.test.mjs apps/admin/contracts/logout-reserve.test.mjs apps/admin/contracts/access-envelope.test.mjs apps/admin/contracts/access-lifecycle.test.mjs apps/admin/contracts/fixture-overview-endpoint.test.mjs apps/admin/contracts/fixture-capacity-gate.test.mjs apps/admin/contracts/bounded-provider-fetch.test.mjs apps/admin/contracts/ingress-read-quota.test.mjs
+      - name: Test Admin member access contract
+        run: node --import tsx --test apps/admin/contracts/member-access-read.test.ts apps/admin/contracts/member-entitlement-intent.test.ts
 
       - name: Build production Web application without deployment secrets
         run: npm run build

@@ -701,3 +701,6 @@ Supabase `onAuthStateChange`、`subscription.unsubscribe()` 與網路監聽的�
 2026-11-16 免費版的市集條件包含設備免費提供狀態、個別租金與主辦抽成比例，老闆可在新增／編輯市集填寫，並從「安排與準備」查看。固定成本、抽成金額及估計淨利仍屬輕量／高階版。權限讀取中可填基本條件，編輯只提交已變更的費用欄位。[市集欄位](../components/markets/MarketFormFields.tsx) · [免費版場次](../components/markets/FreeMarketWorkspace.tsx) · [費用更新](../lib/markets/market-form.ts) · [隔離權限驗證](../scripts/subscription-retention-sql-cases.mjs)
 
 2026-11-16 `test_prg` 清理候選：[部署與驗收步驟](subscription/ACCOUNT_DELETION_INTEGRATED_DELIVERY_PLAN_2026_11_02.md#可部署的-test_prg-清理候選)、[安裝／唯讀 SQL 產生器](../scripts/prepare-account-deletion-test-prg-preview.ts)、[單步操作入口](../scripts/account-deletion-test-prg-preview-tick.ts)。
+## 2026-12-04 Admin permission MVP candidate
+
+- [Member access contract](../apps/admin/contracts/member-access-read.ts) uses the existing subscription capability resolver for exact scoped Admin diagnostics. [Entitlement intent contract](../apps/admin/contracts/member-entitlement-intent.ts) proposes finite non-billing changes for preview. Runtime and durable writes are tracked in the [permission MVP tracker](admin-console/ADMIN_PERMISSION_MVP_TRACKER.md).
