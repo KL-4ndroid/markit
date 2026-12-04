@@ -21,7 +21,7 @@ GoTrue v2.199.0 將 `AllowLowAAL` 定義為可選的期間。若其值非零且�
 - [GoTrue 工作階段判定](https://github.com/supabase/auth/blob/v2.199.0/internal/models/sessions.go)
 - [Management API Auth 設定規格](https://supabase.com/docs/reference/api/v1-get-auth-service-config)
 
- 或 Management API 核對有效 JWT expiry、timebox、inactivity、single-session 及低 AAL 政策。管理 API 回傳可能含敏感設定，只取必要欄位。後台 runtime 需有可信政策來源，未知時維持拒絕。
+1. 透過授權的 Dashboard 或 Management API 核對有效 JWT expiry、timebox、inactivity、single-session 及低 AAL 政策。管理 API 回傳可能含敏感設定，只取必要欄位。後台 runtime 需有可信政策來源，未知時維持拒絕。
 2. 完成其餘正式持久化 adapters、獨立連線、會員查詢／交易 ACL、同源瀏覽器驗收與發布審查。此 SQL 只處理 provider observer。
 3. 確認私有 schema 未列於 Data API、驗證實際 project ref，凍結核准的 SQL 與 checksum，再申請正式安裝。SQL 預設空白且無授權。安裝後先讀回 ACL，專用 LOGIN 僅繼承 observer 的操作權，不得切換成 owner，不使用 `postgres` 或 `service_role` 當 runtime。
 4. 確認指定既有 Auth UUID 後，在管理介面用參數化 SQL 寫入固定 subject，另以核准 grants 建立獨立 Admin principal。預設停用，完成核准才同意啟用。UUID、登入憑證和加密金鑰不入 repo。本人在正式頁完成首次 MFA。
