@@ -60,7 +60,9 @@ export function createFixtureAccessLifecycle({transaction,readQuery,cleanupQuery
     if(!time(end)||end<start||end>=binding.expiresAtMs||!valid(current,end)||
       current.userId!==binding.userId||current.providerSessionId!==binding.providerSessionId)return null;
     return {userId:current.userId,providerSessionId:current.providerSessionId,assurance:'aal2',verifiedTotp:true,
-      expiresAtMs:Math.min(current.expiresAtMs,binding.expiresAtMs)};
+      expiresAtMs:Math.min(current.expiresAtMs,binding.expiresAtMs),
+      ...(current.sessionTotpVerified === true && time(current.totpAtMs) &&
+        {sessionTotpVerified:true,totpAtMs:current.totpAtMs})};
    }catch{return null;}
   },
   async cleanupExpired() {

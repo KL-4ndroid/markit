@@ -1,13 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import { createServer as createHttpsServer, type ServerOptions } from 'node:https';
 import { pathToFileURL } from 'node:url';
+import { evaluateReadPolicy } from '../contracts/read-policy.mjs';
+import { hasRecentAdminWriteMfa } from '../contracts/admin-session-policy.mjs';
+import { readAdminAuthForm, renderAdminAuthForm } from './member-auth-form.mts';
 import { readMemberAccess } from '../contracts/member-access-read';
 import { previewMemberEntitlement, type EntitlementIntent } from '../contracts/member-entitlement-intent';
 import { openRehearsalDb } from './member-mvp-db.mts';
 
 const accounts = ['00000000-0000-4000-8000-000000000101', '00000000-0000-4000-8000-000000000102'];
 const actor = 'local-fixture';
+const accountPattern = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const maxGrantMs = 30 * 86400000;
 const baseCss = readFileSync(new URL('../app/admin.css', import.meta.url), 'utf8');
 const localCss = readFileSync(new URL('./member-mvp.css', import.meta.url), 'utf8');
@@ -21,6 +26,15 @@ const planName = (plan: unknown) => ({ free: 'Free', pro: 'Pro', team: 'Team' })
 const reasonName = (reason: string) => reason === 'support_resolution' ? '客服處理' : '核准例外';
 type Draft = { owner: string; version: string; intent: EntitlementIntent; reason: string; validUntil: number; key: string };
 type Session = { id: string; csrf: string; start: number; expires: number; query: string; hits: number; drafts: Map<string, Draft> };
+type LiveActor = {
+  snapshot: Parameters<typeof evaluateReadPolicy>[0];
+  identity: Parameters<typeof hasRecentAdminWriteMfa>[0];
+};
+type AuthRehearsal = {
+  tls: ServerOptions;
+  authenticate(handle: string): Promise<LiveActor | null>;
+  auth(request: Request): Promise<Response>;
+};
 
 function page(body: string, message = '') {
   return `<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
@@ -44,10 +58,11 @@ async function readForm(req: IncomingMessage) {
   return data;
 }
 
-export async function startMemberRehearsal(port = 3102) {
+export async function startMemberRehearsal(port = 3102, integrated?: AuthRehearsal) {
   const db = await openRehearsalDb();
   const host = `127.0.0.1:${port}`;
-  const origin = `http://${host}`;
+  const origin = `${integrated ? 'https' : 'http'}://${host}`;
+  const entry = integrated ? '/admin' : '/';
   const sessions = new Map<string, Session>();
   const login = '<section class="mvp-card"><h2>開始演練</h2><p>使用預設測試管理員與合成帳號。此頁不接受真實憑證。</p>' +
     '<form method="post"><button type="submit" name="action" value="login">進入本機後台</button></form></section>';
@@ -71,17 +86,23 @@ export async function startMemberRehearsal(port = 3102) {
   async function view(session: Session, status = '', draft?: { ref: string; data: Draft }, receipt?: string) {
     const form = (action: string, children: string) =>
       `<form method="post">${hidden('csrf', session.csrf)}${hidden('action', action)}${children}</form>`;
-    const search = form('search', `<label for="account">測試帳號</label>
-      <select id="account" name="account">${accounts.map((id, i) =>
-        `<option value="${id}"${session.query === id ? ' selected' : ''}>${i === 0 ? '範例帳號 A' : '範例帳號 B（Team 與有效員工）'}</option>`).join('')}</select>
-      <button type="submit">搜尋</button>`);
+    const accountControl = integrated
+      ? `<label for="account">會員帳號 UUID</label>
+      <input id="account" name="account" maxlength="36" autocomplete="off" value="${html(session.query)}" required>`
+      : `<label for="account">測試帳號</label><select id="account" name="account">${accounts.map((id, i) =>
+        `<option value="${id}"${session.query === id ? ' selected' : ''}>${i === 0 ? '範例帳號 A' : '範例帳號 B（Team 與有效員工）'}</option>`).join('')}</select>`;
+    const search = form('search', accountControl + '<button type="submit">搜尋</button>');
     let details = '';
-    if (session.query) {
-      const target = await lookup(session.query);
+    const accountId = session.query;
+    if (accountId) {
+      let target: Awaited<ReturnType<typeof lookup>> = null;
       const now = Date.now();
-      const diagnostic = await readMemberAccess({ accountId: session.query }, {
+      const diagnostic = await readMemberAccess({ accountId }, {
         now: Date.now,
-        currentIdentity: async () => sessions.get(session.id) === session && Date.now() < session.expires ? {
+        currentIdentity: async () => integrated
+          ? await integrated.authenticate(session.id).then(current => current &&
+              ({sessionRef: current.snapshot.sessionBinding, snapshot: current.snapshot}))
+          : sessions.get(session.id) === session && Date.now() < session.expires ? {
           sessionRef: session.id,
           snapshot: {
             identityKind: 'platform_admin', audience: 'stallight-admin', principalState: 'active', sessionState: 'active',
@@ -91,13 +112,21 @@ export async function startMemberRehearsal(port = 3102) {
           },
         } : null,
         consumeQuota: async () => 'allowed', // The loopback request cap is enforced before rendering.
-        lookup: async id => id === session.query && target ? { accountId: id, ownerId: id, relationship: 'owner' } : null,
+        lookup: async id => {
+          if (id !== accountId) return null;
+          target = await lookup(id);
+          return target ? {accountId:id, ownerId:id, relationship:'owner'} : null;
+        },
         readAccount: async () => target?.account ?? null,
-        appendAudit: async () => {}, // The persistent audit in this rehearsal covers mutations.
+        appendAudit: async event => {
+          if (integrated) {
+            await db.pool.query('SELECT mvp_rehearsal.record_lookup($1,$2,$3)', [actor, event.accountId, event.outcome]);
+          }
+        },
       });
       if (diagnostic.outcome === 'found') {
         const { member } = diagnostic;
-        const { rows } = await db.pool.query('SELECT * FROM mvp_rehearsal.recent_events($1,$2)', [actor, session.query]);
+        const { rows } = await db.pool.query('SELECT * FROM mvp_rehearsal.recent_events($1,$2)', [actor, accountId]);
         const buttons = form('preview', `<label for="intent">權益操作</label><select id="intent" name="intent">
           <option value="pro">授予 Pro</option><option value="team">授予 Team</option>
           <option value="revoke">撤銷管理員授予的權益</option></select>
@@ -126,7 +155,8 @@ export async function startMemberRehearsal(port = 3102) {
       <section class="mvp-card"><h2>搜尋會員</h2>${search}</section>${details}`, status);
   }
 
-  const server = createServer({ requestTimeout: 8000, headersTimeout: 4000 }, async (req, res) => {
+  const options = { requestTimeout: 15_000, headersTimeout: 4000 };
+  const handle = async (req: IncomingMessage, res: ServerResponse) => {
     res.setHeader('Cache-Control', 'no-store');
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Content-Security-Policy', "default-src 'none'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
@@ -136,16 +166,51 @@ export async function startMemberRehearsal(port = 3102) {
         res.writeHead(200, { 'Content-Type': 'text/css; charset=utf-8' });
         return res.end(baseCss + localCss);
       }
-      if (req.url !== '/') return send(res, 404, page(''));
-      const id = (req.headers.cookie ?? '').match(/(?:^|; )stallight_rehearsal=([a-f0-9-]{36})(?:;|$)/)?.[1];
+      if (req.url !== entry) return send(res, 404, page(''));
+      const rawCookie = req.headers.cookie ?? '';
+      if (rawCookie.length > 8192) return send(res, 403, page(''));
+      const candidateHandles = rawCookie.split(';').map(value => value.trim())
+        .filter(value => value.startsWith('__Host-stallight-admin-session='));
+      const candidate = candidateHandles.length === 1
+        ? candidateHandles[0].slice('__Host-stallight-admin-session='.length) : '';
+      const id = integrated ? (/^[A-Za-z0-9_-]{43}$/.test(candidate) ? candidate : undefined)
+        : rawCookie.match(/(?:^|; )stallight_rehearsal=([a-f0-9-]{36})(?:;|$)/)?.[1];
       const now = Date.now();
       for (const [key, value] of sessions) if (value.expires <= now) sessions.delete(key);
-      const session = id ? sessions.get(id) : undefined;
-      if (req.method === 'GET') return send(res, 200, session ? await view(session) : page(login));
-      if (req.method !== 'POST' || req.headers.origin !== origin) return send(res, 403, page('', '請從本機頁面操作。'));
+      const active = integrated && id ? await integrated.authenticate(id) : null;
+      if (integrated && id && active && !sessions.has(id) && sessions.size < 10) {
+        sessions.set(id, { id, csrf: randomUUID(), start: active.snapshot.issuedAtMs,
+          expires: active.snapshot.expiresAtMs, hits: 0, query: '', drafts: new Map() });
+      }
+      const session = id && (!integrated || active) ? sessions.get(id) : undefined;
+      const signIn = integrated ? renderAdminAuthForm('password') : login;
+      if (req.method === 'GET') return send(res, 200, session ? await view(session) : page(signIn));
+      if (req.method !== 'POST' || req.headers.origin !== origin ||
+          (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin')) {
+        return send(res, 403, page('', '請從本機頁面操作。'));
+      }
       const form = await readForm(req);
       const action = form?.get('action');
-      if (action === 'login' && form?.size === 1 && !session) {
+      if (integrated && form) {
+        const input = readAdminAuthForm(form);
+        if (input) {
+          const reply = await integrated.auth(new Request(origin + '/api/admin/v1/auth', {
+            method: 'POST', headers: {origin, cookie: rawCookie, 'content-type': 'application/json',
+              'x-stallight-admin-request': '1'}, body: JSON.stringify(input),
+          }));
+          res.setHeader('Set-Cookie', reply.headers.getSetCookie());
+          const result = await reply.json();
+          if (result.status === 'signed_in' || result.status === 'signed_out') {
+            if (result.status === 'signed_out' && id) sessions.delete(id);
+            res.writeHead(303, { Location: entry });
+            return res.end();
+          }
+          const next = reply.ok ? result.status : 'password';
+          return send(res, reply.status, page(renderAdminAuthForm(next, result.enrollmentSecret),
+            reply.ok ? '' : '無法完成驗證，請重新登入。'));
+        }
+      }
+      if (!integrated && action === 'login' && form?.size === 1 && !session) {
         if (sessions.size >= 10) return send(res, 429, page(login, '演練登入數已達上限。'));
         const next = { id: randomUUID(), csrf: randomUUID(), start: now, expires: now + 30 * 60000, hits: 0, query: '', drafts: new Map() };
         sessions.set(next.id, next);
@@ -153,16 +218,32 @@ export async function startMemberRehearsal(port = 3102) {
         res.writeHead(303, { Location: '/' });
         return res.end();
       }
-      if (!session || !form || form.get('csrf') !== session.csrf) return send(res, 403, page(login, '請重新開始演練。'));
+      if (!session || !form || form.get('csrf') !== session.csrf) return send(res, 403, page(signIn, '請重新開始演練。'));
       if (action === 'logout' && form.size === 2) {
+        if (integrated) {
+          const reply = await integrated.auth(new Request(origin + '/api/admin/v1/auth', {
+            method: 'POST', headers: {origin, cookie: rawCookie, 'content-type': 'application/json',
+              'x-stallight-admin-request': '1'}, body: JSON.stringify({action:'logout'}),
+          }));
+          if (!reply.ok) return send(res, reply.status, page('', '無法完成登出。'));
+          res.setHeader('Set-Cookie', reply.headers.getSetCookie());
+        } else {
+          res.setHeader('Set-Cookie', cookie('', 0));
+        }
         sessions.delete(session.id);
-        res.setHeader('Set-Cookie', cookie('', 0));
-        res.writeHead(303, { Location: '/' });
+        res.writeHead(303, { Location: entry });
         return res.end();
       }
+      const canRead = (current: LiveActor | null, account: string) => !!current &&
+        evaluateReadPolicy(current.snapshot, {capability:'member.read_minimal', scope:{kind:'account', id:account}}, Date.now()).allowed;
       if (++session.hits > 100) return send(res, 429, page('', '已達本次演練的操作上限。'));
-      if (action === 'search' && form.size === 3 && accounts.includes(form.get('account') ?? '')) {
-        session.query = form.get('account')!;
+      if (action === 'search' && form.size === 3) {
+        const target = form.get('account') ?? '';
+        if (!accountPattern.test(target) || (!integrated && !accounts.includes(target))) {
+          return send(res, 400, page('', '請輸入有效的會員帳號 UUID。'));
+        }
+        if (integrated && !canRead(active, target)) return send(res, 403, page('', '無法查詢此帳號。'));
+        session.query = target;
         session.drafts.clear();
         return send(res, 200, await view(session, '已更新權益資料。'));
       }
@@ -172,6 +253,7 @@ export async function startMemberRehearsal(port = 3102) {
         if ((selection !== 'team' && selection !== 'pro' && selection !== 'revoke') ||
             (reason !== 'support_resolution' && reason !== 'approved_exception')) return send(res, 400, page('', '操作內容不正確。'));
         const owner = session.query;
+        if (integrated && !canRead(active, owner)) return send(res, 403, page('', '無法查詢此帳號。'));
         const target = await lookup(owner);
         const days = form.get('days') ?? '';
         if (selection !== 'revoke' && !/^(?:[1-9]|[12][0-9]|30)$/.test(days)) return send(res, 400, page('', '授予期限須為 1 至 30 天。'));
@@ -196,6 +278,12 @@ export async function startMemberRehearsal(port = 3102) {
         if (!draft || draft.owner !== session.query || draft.validUntil <= now) {
           return send(res, 409, await view(session, '預覽已失效，請重新預覽。'));
         }
+        if (integrated) {
+          const current = await integrated.authenticate(session.id);
+          if (!current || !canRead(current, draft.owner) || !hasRecentAdminWriteMfa(current.identity, Date.now())) {
+            return send(res, 403, page('', '目前無法授權變更，請重新登入並完成雙重驗證。'));
+          }
+        }
         const { intent } = draft;
         const { rows: [result] } = await db.pool.query(
           'SELECT * FROM mvp_rehearsal.apply_change($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',
@@ -209,7 +297,8 @@ export async function startMemberRehearsal(port = 3102) {
     } catch {
       return send(res, 503, page('', '目前無法確認操作結果。請回到管理頁重新查詢。'));
     }
-  });
+  };
+  const server = integrated ? createHttpsServer({...options, ...integrated.tls}, handle) : createServer(options, handle);
   try {
     await new Promise<void>((resolve, reject) => {
       server.once('error', reject);

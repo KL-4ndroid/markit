@@ -155,6 +155,22 @@ BEGIN
 END;
 $$;
 
+CREATE TABLE mvp_rehearsal.lookup_audit (
+  actor text NOT NULL,
+  account_id uuid NOT NULL,
+  outcome text NOT NULL CHECK(outcome IN ('found','not_found')),
+  occurred_at timestamptz NOT NULL DEFAULT clock_timestamp()
+);
+ALTER TABLE mvp_rehearsal.lookup_audit OWNER TO mvp_data_owner;
+ALTER TABLE mvp_rehearsal.lookup_audit ENABLE ROW LEVEL SECURITY;
+ALTER TABLE mvp_rehearsal.lookup_audit FORCE ROW LEVEL SECURITY;
+CREATE POLICY mvp_lookup_audit_insert ON mvp_rehearsal.lookup_audit FOR INSERT TO mvp_executor WITH CHECK (true);
+GRANT INSERT(actor,account_id,outcome) ON mvp_rehearsal.lookup_audit TO mvp_executor;
+CREATE FUNCTION mvp_rehearsal.record_lookup(p_actor text,p_account uuid,p_outcome text)
+RETURNS void LANGUAGE sql SECURITY DEFINER SET search_path=pg_catalog,pg_temp AS $$
+  INSERT INTO mvp_rehearsal.lookup_audit(actor,account_id,outcome) VALUES(p_actor,p_account,p_outcome);
+$$;
+ALTER FUNCTION mvp_rehearsal.record_lookup(text,uuid,text) OWNER TO mvp_executor;
 ALTER FUNCTION mvp_rehearsal.read_target(text,uuid) OWNER TO mvp_executor;
 ALTER FUNCTION mvp_rehearsal.recent_events(text,uuid) OWNER TO mvp_executor;
 ALTER FUNCTION mvp_rehearsal.apply_change(text,uuid,text,text,timestamptz,text,timestamptz,text,uuid,uuid) OWNER TO mvp_executor;
