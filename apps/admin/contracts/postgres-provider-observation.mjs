@@ -20,6 +20,7 @@ export function createPostgresProviderObservation({ query, readPolicy, now }) {
         userId: row.user_id,
         providerSessionId: row.session_id,
         sessionAssurance: row.assurance,
+        hasVerifiedFactor: row.has_verified_factor,
         verifiedTotp: row.has_totp,
         sessionTotpVerified: row.bound_totp,
         createdAtMs: timestamp(row.created_at),

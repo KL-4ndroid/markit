@@ -80,7 +80,7 @@ export function createProviderIdentity({ origin, enrolledEmail, enrolledUserId, 
         if(result?.error || result?.data?.user?.id !== enrolledUserId ||
            !token(session?.access_token) || !token(session?.refresh_token)) return deny();
         const identity = await verify(auth,session.access_token);
-        if(!identity) return deny();
+        if(identity?.assurance !== 'aal1') return deny();
         return {status:identity.verifiedTotp?'mfa_required':'mfa_enrollment_required',
           identity, pendingProviderSession:{accessToken:session.access_token,refreshToken:session.refresh_token}};
       } catch { return deny(); }
@@ -90,7 +90,7 @@ export function createProviderIdentity({ origin, enrolledEmail, enrolledUserId, 
       if (!configured || !uuid(expectedProviderSessionId)) return null;
       try {
         const identity = await verify(createAuth(), accessToken);
-        return identity?.providerSessionId === expectedProviderSessionId ? identity : null;
+        return identity?.assurance === 'aal1' && identity.providerSessionId === expectedProviderSessionId ? identity : null;
       } catch { return null; }
     },
     // A provider AAL2 session is necessary, but NOT sufficient for admin access.

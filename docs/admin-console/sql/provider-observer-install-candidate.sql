@@ -22,14 +22,15 @@ REVOKE ALL ON stallight_admin_private.provider_observation_subject FROM PUBLIC, 
 
 CREATE FUNCTION stallight_admin_private.observe_provider_session(p_subject uuid, p_session uuid)
 RETURNS TABLE(user_id uuid, session_id uuid, assurance text, has_totp boolean, bound_totp boolean,
-              created_at timestamptz, refreshed_at timestamptz, not_after timestamptz)
+              created_at timestamptz, refreshed_at timestamptz, not_after timestamptz, has_verified_factor boolean)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $observe$
   SELECT s.user_id, s.id, COALESCE(s.aal::text, 'aal1'),
     EXISTS (SELECT 1 FROM auth.mfa_factors f WHERE f.user_id = s.user_id
       AND f.status = 'verified' AND f.factor_type = 'totp'),
     EXISTS (SELECT 1 FROM auth.mfa_factors f WHERE f.id = s.factor_id AND f.user_id = s.user_id
       AND f.status = 'verified' AND f.factor_type = 'totp'),
-    s.created_at, s.refreshed_at, s.not_after
+    s.created_at, s.refreshed_at, s.not_after,
+    EXISTS (SELECT 1 FROM auth.mfa_factors f WHERE f.user_id = s.user_id AND f.status = 'verified')
   FROM stallight_admin_private.provider_observation_subject configured
   JOIN auth.sessions s ON s.user_id = configured.subject_id
   WHERE configured.singleton AND configured.enabled

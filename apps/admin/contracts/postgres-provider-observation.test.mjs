@@ -5,7 +5,7 @@ import { createPostgresProviderObservation } from './postgres-provider-observati
 const input = { userId: '00000000-0000-4000-8000-000000000001', providerSessionId: '00000000-0000-4000-8000-000000000002' };
 const now = 1800000000000;
 const row = { user_id: input.userId, session_id: input.providerSessionId, assurance: 'aal2',
-  has_totp: true, bound_totp: true, created_at: new Date(now - 100), refreshed_at: null, not_after: null };
+  has_verified_factor: true, has_totp: true, bound_totp: true, created_at: new Date(now - 100), refreshed_at: null, not_after: null };
 const policy = { observedAtMs: now, singleSession: 'disabled', lowAal: 'disabled',
   timeboxMs: 'disabled', inactivityMs: 'disabled' };
 const make = (query, readPolicy = async () => policy) =>
