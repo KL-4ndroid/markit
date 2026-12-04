@@ -3,7 +3,17 @@ import { createClient } from '@supabase/supabase-js';
 import { createProviderMfa } from '../contracts/provider-mfa.mjs';
 import { createProviderIdentity } from '../contracts/provider-identity.mjs';
 
-type LiveSession = { userId: string; providerSessionId: string; active: boolean; verifiedTotp: boolean; checkedAtMs: number };
+type LiveSession = {
+  userId: string;
+  providerSessionId: string;
+  active: boolean;
+  sessionAssurance: 'aal1' | 'aal2';
+  /** The account has a verified TOTP for the pending login flow. */
+  verifiedTotp: boolean;
+  /** This specific current session is bound to a TOTP that remains verified. */
+  sessionTotpVerified: boolean;
+  checkedAtMs: number;
+};
 type IdentityConfig = {
   origin: string;
   publishableKey: string;

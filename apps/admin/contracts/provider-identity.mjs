@@ -54,10 +54,13 @@ export function createProviderIdentity({ origin, enrolledEmail, enrolledUserId, 
     if (!within(start, finish) || finish < claimsChecked || claims.exp*1000 <= finish ||
         !live || live.active !== true || live.userId !== user.id ||
         live.providerSessionId !== claims.session_id ||
-        typeof live.verifiedTotp !== 'boolean' || !validTime(live.checkedAtMs) ||
+        live.sessionAssurance !== claims.aal || typeof live.verifiedTotp !== 'boolean' ||
+        typeof live.sessionTotpVerified !== 'boolean' ||
+        (live.sessionTotpVerified && (!live.verifiedTotp || live.sessionAssurance !== 'aal2')) ||
+        !validTime(live.checkedAtMs) ||
         live.checkedAtMs < claimsChecked || live.checkedAtMs > finish) return null;
     return { userId:user.id, providerSessionId:claims.session_id, assurance:claims.aal,
-      expiresAtMs:claims.exp*1000, verifiedTotp:live.verifiedTotp === true };
+      expiresAtMs:claims.exp*1000, verifiedTotp:live.verifiedTotp, sessionTotpVerified:live.sessionTotpVerified };
   }
   return Object.freeze({
     // Internal only. Pending tokens must be stored server-side, never returned
@@ -93,7 +96,7 @@ export function createProviderIdentity({ origin, enrolledEmail, enrolledUserId, 
       if(!configured || !uuid(expectedProviderSessionId)) return null;
       try {
         const identity = await verify(createAuth(),accessToken);
-        if(!identity || identity.assurance !== 'aal2' || !identity.verifiedTotp ||
+        if(!identity || identity.assurance !== 'aal2' || !identity.sessionTotpVerified ||
             identity.providerSessionId !== expectedProviderSessionId) return null;
         return identity;
       } catch { return null; }

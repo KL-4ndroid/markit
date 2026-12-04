@@ -12,7 +12,8 @@ const claims={iss:ORIGIN+'/auth/v1',aud:'authenticated',role:'authenticated',sub
   session_id:SESSION,exp:NOW/1000+300,iat:NOW/1000-1,aal:'aal2',
   amr:[{method:'password',timestamp:NOW/1000-10},{method:'totp',timestamp:NOW/1000-2}]};
 const user={id:USER,email:EMAIL,email_confirmed_at:'2026-01-01T00:00:00Z'};
-const live={userId:USER,providerSessionId:SESSION,active:true,verifiedTotp:true,checkedAtMs:NOW};
+const live={userId:USER,providerSessionId:SESSION,active:true,sessionAssurance:'aal2',
+  verifiedTotp:true,sessionTotpVerified:true,checkedAtMs:NOW};
 function fixture(options={}) {
   const calls=[];
   const auth={
@@ -36,7 +37,7 @@ test('existing password delegated unchanged; never grants admin access',async()=
   assert.deepEqual(calls,['password','claims','user','live']);
 });
 test('no enrolled TOTP requires enrollment',async()=>{
-  const {model}=fixture({config:{checkLiveSession:async()=>({...live,verifiedTotp:false})}});
+  const {model}=fixture({config:{checkLiveSession:async()=>({...live,verifiedTotp:false,sessionTotpVerified:false})}});
   assert.equal((await model.beginPasswordLogin({email:EMAIL,password:'fixture-password'})).status,'mfa_enrollment_required');
   assert.equal(await model.verifyMfaSession('fixture-access',SESSION),null);
 });
@@ -55,9 +56,17 @@ test('MFA provider identity is verified, not a grant',async()=>{
 test('initial AAL1 password session can continue to MFA enrollment',async()=>{
   const {model}=fixture({
     auth:{getClaims:async()=>({data:{claims:{...claims,aal:'aal1',amr:[claims.amr[0]]}}})},
-    config:{checkLiveSession:async()=>({...live,verifiedTotp:false})},
+    config:{checkLiveSession:async()=>({...live,sessionAssurance:'aal1',verifiedTotp:false,sessionTotpVerified:false})},
   });
   assert.equal((await model.beginPasswordLogin({email:EMAIL,password:'fixture-password'})).status,'mfa_enrollment_required');
+});
+test('a different verified TOTP cannot authorize the current session',async()=>{
+  const {model}=fixture({config:{checkLiveSession:async()=>({...live,sessionTotpVerified:false})}});
+  assert.equal(await model.verifyMfaSession('fixture-access',SESSION),null);
+});
+test('an old AAL2 JWT is denied after the current provider session is downgraded',async()=>{
+  const {model}=fixture({config:{checkLiveSession:async()=>({...live,sessionAssurance:'aal1',sessionTotpVerified:false})}});
+  assert.equal(await model.verifyMfaSession('fixture-access',SESSION),null);
 });
 for(const [label,amr] of [
   ['missing AMR',undefined],
@@ -104,6 +113,7 @@ for(const [label, overrides] of [
   ['future observation',{checkedAtMs:NOW+1}],
   ['invalid observation',{checkedAtMs:NaN}],
   ['ambiguous factor state',{verifiedTotp:'true'}],
+  ['missing session factor evidence',{sessionTotpVerified:undefined}],
 ]) test('reject '+label,async()=>{
   const {model}=fixture({config:{checkLiveSession:async()=>({...live,...overrides})}});
   assert.equal(await model.verifyMfaSession('fixture-access',SESSION),null);

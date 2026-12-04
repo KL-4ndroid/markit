@@ -37,7 +37,7 @@ function createAuth(){
  return {
   signInWithPassword:async input=>{
    if(input.email!==email||input.password!=='fixture-password')return {error:{message:'denied'}};
-   const s={id:id(seq++),active:true,iat:Math.floor(Date.now()/1000),exp:Math.floor(Date.now()/1000)+600};
+   const s={id:id(seq++),active:true,aal:'aal1',factorId:null,iat:Math.floor(Date.now()/1000),exp:Math.floor(Date.now()/1000)+600};
    sessions.set(s.id,s);lastSession=s;
    const access='fixture-access-one-'+s.id,refresh='fixture-refresh-'+s.id;
    tokens.set(access,{s,aal:'aal1'});s.refresh=refresh;
@@ -59,6 +59,7 @@ function createAuth(){
    challenge:async input=>input.factorId===F?{data:{id:C}}:{error:{message:'denied'}},
    verify:async input=>{
     if(!restored||input.factorId!==F||input.challengeId!==C||input.code!=='012345')return {error:{message:'denied'}};
+    restored.aal='aal2';restored.factorId=F;
     const access='fixture-access-two-'+restored.id;tokens.set(access,{s:restored,aal:'aal2'});
     return {data:{access_token:access,refresh_token:restored.refresh}};
    }
@@ -67,7 +68,8 @@ function createAuth(){
 }
 const identity=createProviderIdentity({origin:providerOrigin,enrolledEmail:email,enrolledUserId:U,createAuth,now:Date.now,
  checkLiveSession:async({userId,providerSessionId})=>{liveChecks++;const s=sessions.get(providerSessionId);
-  return s?{userId,providerSessionId,active:s.active,verifiedTotp:true,checkedAtMs:Date.now()}:null;}});
+  return s?{userId,providerSessionId,active:s.active,sessionAssurance:s.aal,verifiedTotp:true,
+    sessionTotpVerified:s.factorId===F,checkedAtMs:Date.now()}:null;}});
 const mfa=createProviderMfa({createAuth,identity});
 const vault=createPendingLoginVault({key:Buffer.alloc(32,8),store:createFixturePendingStore(query('fixture_login_store')),now:Date.now});
 const flow=createPendingLoginFlow({identity,mfa,vault,now:Date.now});
