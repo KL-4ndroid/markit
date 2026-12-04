@@ -157,6 +157,9 @@ jobs:
       - name: Test Admin member access contract
         run: node --import tsx --test apps/admin/contracts/member-access-read.test.ts apps/admin/contracts/member-entitlement-intent.test.ts apps/admin/contracts/member-entitlement-confirmation.test.ts tests/product-admin-entry.test.ts
 
+      - name: Test Admin provider session observation contract
+        run: node --test apps/admin/contracts/provider-session-observer.test.mjs
+
       - name: Build production Web application without deployment secrets
         run: npm run build
 

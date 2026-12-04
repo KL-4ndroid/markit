@@ -33,4 +33,6 @@ Git deployment configuration excludes both the integration branch and this candi
 
 即時觀察現在分別要求帳號是否已有 TOTP，以及當前 session 是否仍綁定原本已驗證的 TOTP。當前 session 的 AAL 必須與已驗簽 claims 一致。隔離測試拒絕降級後的舊 AAL2 token 以及只剩另一個已驗證因素的情境。先前連線不包含目標專案，已使用列有目標的授權連線做唯讀 catalog 查核。正式 PostgreSQL 17.11 的 Auth catalog 有 session assurance、factor ID 與 factor 狀態欄位，Admin 私有 schema 尚未安裝。正式生效的 Auth 工作階段政策、授權後可用的最小權限查核介面及同源驗收仍待證明。
 
+隔離 PostgreSQL 17.12 / GoTrue 2.199.0 / Supabase JS 2.106.1 以可信本機 TLS、合成身分與專用受限 LOGIN 驗收。受限 LOGIN 不能直接讀取 Auth 表或切換角色，只能呼叫固定觀察介面。真實密碼和 TOTP 通過，移除綁定因素或登出後舊 token 拒絕，未知政策及其他 session ID 拒絕。候選觀察合約評估已知期限，並拒絕未知及未支援政策。此驗收的政策來自受控本機啟動設定。正式兩個 Auth 表都由 `supabase_auth_admin` 擁有且啟用 RLS，讀回無既有 policies。隔離觀察 SQL 使用本地專用 RLS policies，正式相容性與授權需審查，禁止直接套用 fixture。
+
 Permission distribution document updated: yes. The staff permissions document describes the separation of platform grants and product roles. The subscription index links the new contracts. There is no browser or native runtime change in this batch.
