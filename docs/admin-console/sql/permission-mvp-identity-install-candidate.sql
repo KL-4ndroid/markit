@@ -33,6 +33,7 @@ CREATE TABLE stallight_admin_private.permission_grants (
 CREATE TABLE stallight_admin_private.pending_auth (
   digest text PRIMARY KEY CHECK(digest ~ '^[a-f0-9]{64}$'),
   expires_at_ms bigint NOT NULL,
+  database_deadline timestamptz NOT NULL DEFAULT clock_timestamp()+interval '5 minutes',
   nonce text NOT NULL CHECK(nonce ~ '^[A-Za-z0-9_-]{16}$'),
   ciphertext text NOT NULL CHECK(length(ciphertext) BETWEEN 1 AND 65536 AND ciphertext ~ '^[A-Za-z0-9_-]+$'),
   tag text NOT NULL CHECK(tag ~ '^[A-Za-z0-9_-]{22}$')
@@ -112,9 +113,10 @@ DECLARE
   n bigint := floor(extract(epoch FROM clock_timestamp())*1000);
 BEGIN
   PERFORM pg_advisory_xact_lock(78261204, 1);
-  IF p_exp IS NULL OR p_exp<=n OR p_exp>n+300000 OR NOT EXISTS
+  IF p_exp IS NULL OR p_exp<=n OR p_exp>n+300250 OR NOT EXISTS
      (SELECT FROM stallight_admin_private.runtime_gate WHERE enabled) THEN RETURN false; END IF;
-  INSERT INTO stallight_admin_private.pending_auth VALUES (p_digest,p_exp,p_nonce,p_ciphertext,p_tag)
+  INSERT INTO stallight_admin_private.pending_auth(digest,expires_at_ms,nonce,ciphertext,tag)
+    VALUES (p_digest,p_exp,p_nonce,p_ciphertext,p_tag)
     ON CONFLICT DO NOTHING;
   RETURN FOUND;
 END
@@ -125,9 +127,10 @@ RETURNS TABLE(expires_at_ms bigint,nonce text,ciphertext text,tag text)
 LANGUAGE sql SECURITY DEFINER SET search_path = '' AS $fn$
   WITH taken AS (
     DELETE FROM stallight_admin_private.pending_auth p WHERE p.digest=p_digest
-    RETURNING p.expires_at_ms,p.nonce,p.ciphertext,p.tag
+    RETURNING p.expires_at_ms,p.nonce,p.ciphertext,p.tag,p.database_deadline
   )
-  SELECT t.* FROM taken t WHERE t.expires_at_ms>floor(extract(epoch FROM clock_timestamp())*1000)
+  SELECT t.expires_at_ms,t.nonce,t.ciphertext,t.tag FROM taken t
+    WHERE t.expires_at_ms>floor(extract(epoch FROM clock_timestamp())*1000) AND t.database_deadline>clock_timestamp()
     AND EXISTS (SELECT FROM stallight_admin_private.runtime_gate WHERE enabled);
 $fn$;
 
@@ -138,8 +141,8 @@ DECLARE
   n timestamptz := clock_timestamp();
 BEGIN
   PERFORM pg_advisory_xact_lock(78261204, 1);
-  IF p_issued IS NULL OR p_issued>n OR p_issued<n-interval '10 seconds' OR p_expires IS NULL
-     OR p_expires<=n OR p_expires>p_issued+interval '60 minutes' THEN RETURN false; END IF;
+  IF p_issued IS NULL OR p_issued>n+interval '250 milliseconds' OR p_issued<n-interval '10 seconds' OR p_expires IS NULL
+     OR p_expires<=n OR p_expires>n+interval '60 minutes' OR p_expires>p_issued+interval '60 minutes' THEN RETURN false; END IF;
   INSERT INTO stallight_admin_private.admin_sessions
     (id,principal_id,provider_session_id,digest,issued_at,last_seen_at,expires_at,key_id,nonce,ciphertext,tag)
   SELECT p_id,p.id,p_session,p_digest,p_issued,p_issued,p_expires,p_key,p_nonce,p_ciphertext,p_tag

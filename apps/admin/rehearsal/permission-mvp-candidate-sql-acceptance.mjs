@@ -2,11 +2,12 @@ import assert from 'node:assert/strict';
 import {randomBytes, randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import pg from 'pg';
+import { installProRehearsalCandidate, exerciseProRehearsal } from './permission-mvp-pro-sql-acceptance.mjs';
 
 const candidate = file => readFileSync(new URL(`../../../docs/admin-console/sql/${file}.sql`, import.meta.url), 'utf8');
 const ns = 'stallight_admin_private';
 
-export async function exerciseCandidateIdentitySql(owner, address) {
+export async function installPermissionMvpCandidateSql(owner, address) {
   assert.equal(address.host, '127.0.0.1:57322');
   assert.equal(address.pathname, '/postgres');
   const check = await owner.query("SELECT to_regnamespace('admin_fixture') AS fixture, to_regnamespace('stallight_admin_private') AS observer");
@@ -17,11 +18,15 @@ export async function exerciseCandidateIdentitySql(owner, address) {
   await owner.query(readFileSync(new URL('../../../supabase/migrations/063_add_subscription_accounts.sql', import.meta.url), 'utf8'));
   await owner.query(candidate('permission-mvp-identity-install-candidate'));
   await owner.query(candidate('permission-mvp-member-read-candidate'));
+  await installProRehearsalCandidate(owner);
+}
 
+export async function exerciseCandidateIdentitySql(owner, address) {
+  await installPermissionMvpCandidateSql(owner,address);
   const connections = [];
-  const connect = async role => {
-    assert.ok(['session','lookup','quota'].includes(role));
-    const user = `mvp_candidate_${role}`;
+  const connect = async (role, suffix = '') => {
+    assert.ok(['session','lookup','quota','pro'].includes(role));
+    const user = `mvp_candidate_${role}${suffix}`;
     const password = randomBytes(32).toString('hex');
     await owner.query(`CREATE ROLE ${user} LOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB PASSWORD '${password}';
       GRANT stallight_admin_${role}_api TO ${user} WITH INHERIT TRUE, SET FALSE, ADMIN FALSE;`);
@@ -35,6 +40,8 @@ export async function exerciseCandidateIdentitySql(owner, address) {
     const sessionDb = await connect('session');
     const lookupDb = await connect('lookup');
     const quotaDb = await connect('quota');
+    const writeDb = await connect('pro');
+    const concurrentDb = await connect('pro','_parallel');
     const call = (db,name,args) => db.query(`SELECT * FROM ${ns}.${name}(${args.map((_,i) => '$'+(i+1)).join(',')})`,args);
     const value = async (db,name,args) => (await call(db,name,args)).rows[0]?.[name];
     const handle = randomBytes(32).toString('hex');
@@ -75,13 +82,18 @@ export async function exerciseCandidateIdentitySql(owner, address) {
     const paid = await call(lookupDb,'read_exact_admin_member',[handle,verifiedSubject,providerSession,ownerId]);
     assert.equal(paid.rows[0]?.plan_code,'pro');
     assert.equal((await owner.query(`SELECT count(*)::int AS n FROM ${ns}.member_lookup_audit`)).rows[0].n,2);
+    const result = await exerciseProRehearsal({owner,writeDb,concurrentDb,call,value,handle,verifiedSubject,providerSession,principal});
     const readback = await owner.query(candidate('permission-mvp-readback-candidate'));
     assert.equal(readback[0].rows[0].enabled,true);
-    assert.ok(readback[1].rows.every(row => row.security_definer && !row.anon_execute && !row.authenticated_execute && !row.service_execute));
+    assert.ok(readback[1].rows.every(row => !row.anon_execute && !row.authenticated_execute && !row.service_execute && (!row.pro_execute || row.security_definer)));
     assert.ok(readback[2].rows.every(row => !row.rolcanlogin && !row.rolsuper && !row.rolbypassrls && !row.auth_usage &&
       !row.session_table_access && !row.grant_table_access && !row.product_plan_access));
+    assert.equal(readback[3].rows.length,3);
+    assert.ok(readback[3].rows.every(row => ['O','A'].includes(row.tgenabled)));
 
     await owner.query(candidate('permission-mvp-disable-candidate'));
+    assert.equal(await value(writeDb,'confirm_admin_pro',[handle,verifiedSubject,providerSession,result.preview,Date.now()]),null);
+    console.log('PASS Pro SQL: scopes, recent MFA, Team/override denial, deletion serialization, expiry, concurrency, receipts, rollback and stop');
     assert.equal((await call(sessionDb,'load_admin_session',[handle])).rowCount,0);
     assert.equal((await call(lookupDb,'read_exact_admin_member',[handle,verifiedSubject,providerSession,ownerId])).rowCount,0);
     assert.deepEqual((await owner.query(`SELECT event FROM ${ns}.admin_session_audit ORDER BY event`)).rows.map(row=>row.event),

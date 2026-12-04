@@ -705,4 +705,4 @@ Supabase `onAuthStateChange`、`subscription.unsubscribe()` 與網路監聽的�
 
 - [Member access contract](../apps/admin/contracts/member-access-read.ts) uses the existing subscription capability resolver for exact scoped Admin diagnostics. [Entitlement intent contract](../apps/admin/contracts/member-entitlement-intent.ts) proposes finite non-billing changes for preview. Runtime and durable writes are tracked in the [permission MVP tracker](admin-console/ADMIN_PERMISSION_MVP_TRACKER.md).
 - [Entitlement confirmation contract](../apps/admin/contracts/member-entitlement-confirmation.ts) binds an authorized preview and retries to a fixed transaction port. Storage and production wiring remain gated.
-- [Permission MVP installation review](admin-console/ADMIN_PERMISSION_MVP_RELEASE_REVIEW.md) records the isolated entitlement flow and the remaining product write fence. The hosted mutation adapter is disabled.
+- [Permission MVP installation review](admin-console/ADMIN_PERMISSION_MVP_RELEASE_REVIEW.md) records the isolated Free/Pro runtime, exact owner-scoped deletion fence, and SQL checksum and rollout review. Hosted Admin activation remains gated.

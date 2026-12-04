@@ -9,7 +9,8 @@ SELECT p.proname AS operation,pg_get_userbyid(p.proowner) AS definer,p.prosecdef
   has_function_privilege('service_role',p.oid,'EXECUTE') AS service_execute,
   has_function_privilege('stallight_admin_session_api',p.oid,'EXECUTE') AS session_execute,
   has_function_privilege('stallight_admin_quota_api',p.oid,'EXECUTE') AS quota_execute,
-  has_function_privilege('stallight_admin_lookup_api',p.oid,'EXECUTE') AS lookup_execute
+  has_function_privilege('stallight_admin_lookup_api',p.oid,'EXECUTE') AS lookup_execute,
+  has_function_privilege('stallight_admin_pro_api',p.oid,'EXECUTE') AS pro_execute
 FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace
 WHERE n.nspname='stallight_admin_private'
 ORDER BY operation;
@@ -20,5 +21,12 @@ SELECT r.rolname, r.rolcanlogin,r.rolsuper,r.rolbypassrls,r.rolcreaterole,r.rolc
   has_table_privilege(r.oid,'stallight_admin_private.permission_grants','SELECT,INSERT,UPDATE,DELETE') AS grant_table_access,
   has_column_privilege(r.oid,'public.subscription_accounts','plan_code','SELECT,INSERT,UPDATE') AS product_plan_access
 FROM pg_roles r
-WHERE r.rolname IN ('stallight_admin_session_api','stallight_admin_quota_api','stallight_admin_lookup_api','stallight_admin_observer')
+WHERE r.rolname IN ('stallight_admin_session_api','stallight_admin_quota_api','stallight_admin_lookup_api','stallight_admin_observer','stallight_admin_pro_api')
 ORDER BY r.rolname;
+
+SELECT n.nspname AS schema_name,c.relname AS table_name,t.tgname,t.tgenabled,
+  t.tgfoid::regprocedure AS trigger_operation
+FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace
+WHERE n.nspname='public' AND t.tgname IN ('stallight_admin_pro_deletion_fence',
+  'sync_team_plan_staff_suspension','sync_team_override_staff_suspension')
+ORDER BY t.tgname;

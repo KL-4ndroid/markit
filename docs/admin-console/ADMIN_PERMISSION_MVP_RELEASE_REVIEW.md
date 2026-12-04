@@ -1,58 +1,60 @@
-# Permission MVP 發布審查
+# Permission MVP 1.0 發布候選審查
 
-基準為 Draft PR #21。此輪交付隔離 Runtime 與部分正式 SQL 候選。這份審查仍有未完成項目，尚不能標記 RC1。
+Draft PR #21。本候選採 Free 與管理員授予的 Pro 之間切換。Team 查看仍可使用，Team 寫入排入 1.1，既有 Team 演練保留。
 
-## A 軌 · 隔離 Runtime
+## RC-01｜瀏覽器與 TLS
 
-合成帳號透過同一 HTTPS origin 的 `/admin` 帳密及 MFA 表單進入後台。表單經既有 Admin Auth transport、真實 Supabase SDK、固定私有查核與獨立、加密的持久 Session。每次取得工作階段時重新查核 provider 身分與因素，再讀目前儲存的精確帳號 grants。使用既有權益交易和產品權益判定。寫入前再重查當前 TOTP 綁定與五分鐘內的 MFA 證據。演練的表單狀態及預覽使用本機程序記憶體，會員資料和權益交易使用獨立 PostgreSQL。交易核心未修改。
+使用 Playwright 1.64.1 Chromium、GoTrue 2.199.0、PostgreSQL 17.12 與真實 SDK。新容器的未信任瀏覽器先證明會拒絕憑證，再把專用 CA 匯入另一個臨時瀏覽器信任庫。全程保持 HTTPS 錯誤檢查，只允許測試瀏覽器經容器內的 loopback TCP relay 連到本機測試網站。測試使用合成憑證，不改使用者的 Windows CA 信任庫。
 
-| 驗收 | 結果 |
-| --- | --- |
-| 同源 HTTPS 表單、真實密碼、首次 MFA、獨立持久 Session | 通過 |
-| 精確 UUID 查詢、CSRF、跨來源、範圍之外拒絕 | 通過 |
-| Free → Pro → Team → Free，期限預覽與回條 | 通過 |
-| 登出及以舊 Cookie 重放讀寫 | 通過 |
-| 產品端合約及一次性 PostgreSQL 的生效、到期、撤銷 | 通過 |
-| 實體瀏覽器以同一條真實登入路徑驗收 | 未完成。本次以 HTTP 測試驅動與瀏覽器相同的表單，驗證 HTTPS 和 Cookie 旗標。瀏覽器受信任的隔離 TLS 與鍵盤驗收仍待完成 |
+驗收範圍為同源 `/admin`、鍵盤登入與首次 TOTP、精確 UUID 查詢、預覽、Pro 授予與撤銷、稽核回條、Team 唯讀、登出與舊 Cookie 的讀寫拒絕。原 Team 寫入演練仍支援 Free → Pro → Team → Free。瀏覽器候選使用同一套正式候選 SQL、分開的專用 LOGIN 與持久預覽。產品部署入口維持 503。
 
-隔離 GoTrue 使用 2.199.0、PostgreSQL 17.12、鎖定的 Supabase SDK 與限定在本機的 CA。此組裝只存在於 rehearsal；產品和 Admin 的正式入口繼續封閉。
+## RC-02｜最小寫入
 
-## B 軌 · 正式 SQL 候選
+Free／Pro 限制使正式候選完全避開 Team 轉入、轉出、員工邀請與 Team 恢復規則的改寫。移轉 088 的原有 owner 鎖仍用於序列化方案與測試覆寫。候選拒絕既有 Team 列、任何有效測試覆寫、非 admin/free 來源及刪帳進行中的帳號。
 
-**只供審查，勿安裝到正式環境。** 預設 gate 關閉且無 principal、grants 或有效 Session。下列順序以一個乾淨私有 Schema、PostgreSQL 17、已核對目標 Project Ref 及沒有名稱衝突為前提。每個 SQL 檔在單一交易內進行。
+刪帳原有交易缺少共用鎖。候選新增狹窄 trigger，在刪帳請求加入或改變作用中帳號／狀態時，與 Pro 確認以相同的 owner 限定交易鎖序列化。只改排序，沒有改刪帳允許條件、狀態轉換或產品資料。Admin 遇到競爭就拒絕。對版本不同、已過期或授權已撤回的寫入同樣拒絕。先讀完整權益列，讓 RLS 的 UPDATE 政策不會把 Team 誤判成缺列。實際 INSERT/UPDATE 仍受獨立的 Pro-only RLS 和版本條件約束。
 
-1. 唯讀確認 `postgres` 具有 Auth 觀察器的精確欄位權限，確認 `public.profiles` 與 `public.subscription_accounts` 的 RLS，確認 Data API allowlist 未暴露私有 Schema，並驗證託管 postgres 有建立與指派 NOLOGIN executor 函式所有權的能力。
-2. 依序執行 observer、identity、member read 候選，維持 gate 關閉。之後讀回 ownership、執行權、登入成員資格及直接表存取拒絕。
-3. 建立專用非特權 LOGIN，分別僅繼承 observer、session、quota 或 lookup 所需群組。驗證 INHERIT TRUE、SET FALSE、ADMIN FALSE，且沒有額外 role memberships。證明實際 LOGIN 無法查詢 Auth、Session 或產品表。使用伺服器端 TLS 驗證專案與資料庫。
-4. 完整寫入包與 C 軌通過後才安排正式安裝審查。在正式後台尚未啟用時，核對本人既有 Auth UUID，建立獨立、預設停用的 principal，以及確切帳號的讀取、授予與撤銷 grants。首次 MFA 由本人完成。
-5. 緊急停用時先封閉入口，再執行停用 SQL。SQL 以同一把鎖序列化簽發與停用，關閉 gate、停用 principals 和觀察器、清除 pending、撤銷既有 Session 並留下稽核。保留已生效的產品權益。復原需重新查核政策與 ACL，撤銷過的 Session 保持無效，登入需要新 Session。
+持久預覽綁定 Admin Session、精確 owner、操作、原因、權益期限、版本與五分鐘確認期。確認需要相同的有效 Session、即時 provider/TOTP 證據及近期 MFA，再讀即時 grants。資料庫只接受五分鐘內的 MFA 時間，且由信任的伺服器 adapter 在查核後傳入。授予上限 30 天。效果與稽核回條同交易提交，並行僅成功一次，相同預覽重試可取回原回條。撤銷僅停用 admin Pro。
 
-| SQL 檔 | SHA-256 |
+隔離 SQL 驗收使用移轉 063、071、082 的有效方案函式及 088 的鎖和 trigger。與核心無關的原生產品物件使用最小 fixture。已測試實際受限 LOGIN、過期預覽、近期 MFA 拒絕、範圍授權撤回、Team／覆寫拒絕、產品刪帳 RPC 持鎖與提交後拒絕、兩條同時寫入及稽核失敗回滾。
+
+## RC-03｜安裝與權限讀回
+
+**正式安裝需要獨立許可。** PostgreSQL 17 前提。核對目標專案、無角色／Schema 碰撞、Auth 執行角色欄位權限、移轉 063／071／082／088 的實際版本、兩個 Team 觸發程序、RLS、Data API 未暴露私有 Schema，以及託管 postgres 可建立執行角色及指派函式所有權。任何不符即停止。
+
+1. 依下列順序執行 4 份安裝 SQL，每份都在交易內。安裝預設 gate 關閉，沒有 principal、grants 或管理員 Session。
+2. 執行 observer 與 MVP 讀回 SQL。比對函式 owner、`search_path`、RLS、執行與直接表 ACL，以及三個交易相關 trigger。建立專用 TLS LOGIN，分別只繼承一個 API 群組，使用 `INHERIT TRUE, SET FALSE, ADMIN FALSE`，再以實際登入驗證。
+3. 發布審查通過後，獨立核對既有 Auth UUID、建立預設停用 principal，給已核准的精確會員讀／寫 grants。資格與 scope 由 SQL 固定配置。完整同源 Web 接線、C 軌處理及正式啟用另受許可。首次 MFA 由本人操作，驗證後以核准合成目標確認查詢、寫入、稽核及登出。
+4. 緊急停用先使同源入口回到 503，執行完整停用 SQL。它關閉 gate、停用 principal 與 observer、清除待驗證登入、撤銷 Session 並保留稽核與既有權益。以舊 Cookie 驗證不可讀寫。
+5. 復原前比對 SQL 及 ACL、重新驗證 C 軌、輪換受影響的連線與加密金鑰。經許可才恢復 observer 執行權和核准 principal。撤銷 Session 永不復活，登入重新核發。若須撤掉刪帳序列化 trigger，先維持 gate 關閉且撤銷 Pro API 寫入執行權，待所有 Admin 寫入交易結束後另經 DB 變更批准。重新啟用前必須重新安裝並驗證 trigger。
+
+## SQL 指紋
+
+| SQL | SHA-256 |
 | --- | --- |
 | `provider-observer-install-candidate.sql` | `265d90e56b794e226972df7406c8ccf78d61e5305ed8c251278c5dd7c6a17a79` |
-| `permission-mvp-identity-install-candidate.sql` | `c8ee4cfa85bc1888cfb00145f6b0766f5d351b6a311bd5e43d439ba7dbc51c92` |
+| `permission-mvp-identity-install-candidate.sql` | `4b510db02c4c8545c13e81195c55a446df78c28acc8b9398879e0b082b6b95eb` |
 | `permission-mvp-member-read-candidate.sql` | `6090d954bfe9c807e8da99a4708c19226ad727511c2fb779a36afd00c964e11e` |
+| `permission-mvp-pro-write-candidate.sql` | `8956eedd6955b32f2fbd72c3b9e3415517cc038371f2c51f62ad04e2bc1528ee` |
 | `provider-observer-readback.sql` | `d33f08d36db2b4f29124042ebb159854a0b1549659042dfb3771c1f83fab5d80` |
-| `permission-mvp-readback-candidate.sql` | `d36681db00749f39a5fe3f71a53695c385b8b48268886ee0377ab4f84464ff3a` |
+| `permission-mvp-readback-candidate.sql` | `f455e9293a8e256372cebaa31c13ad7aee18c02e15d9000ba767b48636ec6ab9` |
 | `permission-mvp-disable-candidate.sql` | `57f91bdf63db0e672fbe21f2e31c0ad4b77028af451d1c65c12fe4424a2c6d12` |
 | `provider-observer-disable-candidate.sql` | `ff3cdd7474b18d6a098a78d8dc6b53a8a4022fdbdd4292a9ac5a8cb54938168f` |
 
-正式寫入還缺少資料庫內可驗證的持久預覽、近期 MFA、精確授予／撤銷權與產品寫入協調。演練的 `deletion_clear` 和 `active_staff` 固定值沒有正式等價來源。正式查詢沿用產品既有的權益讀取函式，保留移轉 082 的有效測試覆蓋優先順序。移轉 088 已讓 Team 復原與方案觸發程序共用每個 owner 的鎖，但現行邀請及刪帳請求未證明參與同一界線。產品刪帳請求刻意沒有使用者外鍵。既有員工邀請可先讀 Team 權益，再寫員工關係。因此只鎖定 `subscription_accounts` 或查一次刪帳／員工表，不能保證兩邊的交易互斥。需先驗證產品寫入路徑可共用的鎖或等效的原子交易界線，再准許候選寫入。正式 Session 的查核與已驗證身分綁定應由可信 Runtime 呼叫。既有產品計費、價格、角色及同步通路不在本輪變更範圍。
+## 正式環境設定候選
 
-### 環境變數候選
+變數名稱屬部署規格，正式入口與環境接線尚需發布許可。Auth 與資料庫連線驗證 TLS。Runtime 只讀伺服器變數，避免擴及產品或公開 bundle。
 
-下列名稱是部署規格草案，尚無正式 route 讀取。每個 DB 連線使用獨立 LOGIN 與 TLS 驗證，憑證維持伺服器專用。不得把管理 API、postgres 或 service role 當作 Runtime 憑證。
-
-| 環境變數 | 值及用途 |
+| 環境變數 | 用途 |
 | --- | --- |
-| `ADMIN_ORIGIN` | 核准 HTTPS origin，Cookie 及 CSRF 固定使用 |
-| `ADMIN_SUPABASE_ORIGIN` | 同一核准 project 的 HTTPS origin |
-| `ADMIN_SUPABASE_PUBLISHABLE_KEY` | 該 project 的 publishable key |
-| `ADMIN_ENROLLED_EMAIL`, `ADMIN_ENROLLED_USER_ID` | 指定既有 Auth 帳號的伺服器端身分，需另綁定有效 principal |
-| `ADMIN_OBSERVER_DATABASE_URL`, `ADMIN_SESSION_DATABASE_URL`, `ADMIN_QUOTA_DATABASE_URL`, `ADMIN_LOOKUP_DATABASE_URL` | 對應四個操作角色的專用連線 |
-| `ADMIN_PENDING_KEY`, `ADMIN_ACCESS_KEY`, `ADMIN_ACCESS_KEY_ID` | 分開產生的 32-byte 加密金鑰與 Access envelope 的金鑰版本 |
-| 正式政策來源 | 等待 C 軌。端點、身分與金鑰規格需依供應商證據定案 |
+| `ADMIN_ORIGIN` | 核准 HTTPS origin |
+| `ADMIN_SUPABASE_ORIGIN`, `ADMIN_SUPABASE_PUBLISHABLE_KEY` | 同一核准 project 的 Auth |
+| `ADMIN_ENROLLED_EMAIL`, `ADMIN_ENROLLED_USER_ID` | 已核對的既有 Auth 帳號，需有獨立 principal |
+| `ADMIN_OBSERVER_DATABASE_URL`, `ADMIN_SESSION_DATABASE_URL`, `ADMIN_QUOTA_DATABASE_URL` | 三個獨立 LOGIN，分別繼承 `stallight_admin_observer`、`stallight_admin_session_api`、`stallight_admin_quota_api` |
+| `ADMIN_LOOKUP_DATABASE_URL`, `ADMIN_PRO_DATABASE_URL` | 獨立 LOGIN，分別繼承 `stallight_admin_lookup_api`、`stallight_admin_pro_api` |
+| `ADMIN_PENDING_KEY`, `ADMIN_ACCESS_KEY`, `ADMIN_ACCESS_KEY_ID` | 獨立 32-byte pending/envelope key 與金鑰版本 |
+| 正式政策來源 | 依 C 軌官方答覆確定 |
 
-## C 軌 · 外部依賴
+## C 軌｜正式上線許可
 
-保留現有 fail-closed。Dashboard 既有讀回和本機 Docker 設定僅用於各自的觀察。正式 runtime 需 Supabase 提供可驗證的有效 Session 政策或非輪替即時判定。等待期間維持拒絕，無需修改產品登入政策或使用臨時固定快照。
+保留查核失敗即拒絕。容器啟動時的有效配置證據只適用隔離環境。正式 runtime 仍需要 Supabase 提供可信 Session 政策來源或非輪替的即時判定。正式資料庫、配置、管理員綁定及發布各自需要批准。
