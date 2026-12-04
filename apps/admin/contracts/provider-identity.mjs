@@ -8,11 +8,13 @@ const deny = () => ({ status: 'denied' });
 export const PROVIDER_CHECK_BUDGET_MS = 10_000;
 const validTime = value => Number.isSafeInteger(value) && value >= 0;
 const within = (start, end) => validTime(start) && validTime(end) && end >= start && end - start <= PROVIDER_CHECK_BUDGET_MS;
-function hasPasswordAndTotp(amr, nowSeconds) {
-  if (!Array.isArray(amr)) return false;
-  const hasMethod = method => amr.some(entry =>
-    entry?.method === method && validTime(entry.timestamp) && entry.timestamp <= nowSeconds);
-  return hasMethod('password') && hasMethod('totp');
+function passwordTotpTime(amr, nowSeconds) {
+  if (!Array.isArray(amr)) return null;
+  const validEntry = entry => validTime(entry?.timestamp) && entry.timestamp <= nowSeconds &&
+    validTime(entry.timestamp * 1000);
+  if (!amr.some(entry => entry?.method === 'password' && validEntry(entry))) return null;
+  return amr.reduce((latest, entry) => entry?.method === 'totp' && validEntry(entry) &&
+    (latest === null || entry.timestamp * 1000 > latest) ? entry.timestamp * 1000 : latest, null);
 }
 function validOrigin(value) {
   try { const u = new URL(value); return u.protocol === 'https:' && u.origin === value; }
@@ -33,6 +35,7 @@ export function createProviderIdentity({ origin, enrolledEmail, enrolledUserId, 
     const claimsChecked = now();
     if (!within(start, claimsChecked)) return null;
     const nowSeconds = Math.floor(claimsChecked/1000);
+    const totpAtMs = claims?.aal === 'aal2' ? passwordTotpTime(claims.amr, nowSeconds) : null;
     if (claimsResult?.error || userResult?.error || !claims || !user ||
         !Number.isSafeInteger(nowSeconds) || nowSeconds < 0 ||
         claims.iss !== origin+'/auth/v1' || claims.aud !== 'authenticated' ||
@@ -44,7 +47,7 @@ export function createProviderIdentity({ origin, enrolledEmail, enrolledUserId, 
         !Number.isSafeInteger(claims.iat) || claims.iat > nowSeconds || claims.iat < 0 ||
         claims.iat >= claims.exp || !Number.isSafeInteger(claims.exp*1000) ||
         !['aal1','aal2'].includes(claims.aal) ||
-        (claims.aal === 'aal2' && !hasPasswordAndTotp(claims.amr, nowSeconds))) return null;
+        (claims.aal === 'aal2' && totpAtMs === null)) return null;
     // This port must check the actual provider session and current factor state.
     // Missing/error/ambiguous results deny; no JWT-only authorization.
     const live = await checkLiveSession({userId:user.id,providerSessionId:claims.session_id});
@@ -60,7 +63,8 @@ export function createProviderIdentity({ origin, enrolledEmail, enrolledUserId, 
         !validTime(live.checkedAtMs) ||
         live.checkedAtMs < claimsChecked || live.checkedAtMs > finish) return null;
     return { userId:user.id, providerSessionId:claims.session_id, assurance:claims.aal,
-      expiresAtMs:claims.exp*1000, verifiedTotp:live.verifiedTotp, sessionTotpVerified:live.sessionTotpVerified };
+      expiresAtMs:claims.exp*1000, verifiedTotp:live.verifiedTotp, sessionTotpVerified:live.sessionTotpVerified,
+      totpAtMs:live.sessionTotpVerified ? totpAtMs : null };
   }
   return Object.freeze({
     // Internal only. Pending tokens must be stored server-side, never returned

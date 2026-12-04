@@ -51,6 +51,7 @@ test('MFA provider identity is verified, not a grant',async()=>{
   const result=await model.verifyMfaSession('fixture-access',SESSION);
   assert.equal(result.userId,USER);assert.equal(result.providerSessionId,SESSION);
   assert.equal(result.assurance,'aal2');assert.equal('roles' in result,false);
+  assert.equal(result.totpAtMs,NOW-2000);
   assert.equal(await model.verifyMfaSession('fixture-access',OTHER),null);
 });
 test('initial AAL1 password session can continue to MFA enrollment',async()=>{
