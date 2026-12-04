@@ -42,8 +42,9 @@ GRANT SELECT, INSERT ON stallight_admin_private.pro_previews, stallight_admin_pr
 
 GRANT SELECT(enabled) ON stallight_admin_private.runtime_gate TO stallight_admin_pro_executor;
 GRANT SELECT(id,provider_user_id,active), UPDATE(active) ON stallight_admin_private.admin_principals TO stallight_admin_pro_executor;
-GRANT SELECT, UPDATE(capability) ON stallight_admin_private.permission_grants TO stallight_admin_pro_executor;
-GRANT SELECT(id,digest,principal_id,provider_session_id,last_seen_at,expires_at,revoked_at), UPDATE(last_seen_at)
+GRANT SELECT, UPDATE(capability) ON stallight_admin_private.permission_grants,
+  stallight_admin_private.platform_member_grants TO stallight_admin_pro_executor;
+GRANT SELECT(id,digest,principal_id,provider_session_id,last_seen_at,expires_at,revoked_at,refresh_lease), UPDATE(last_seen_at)
   ON stallight_admin_private.admin_sessions TO stallight_admin_pro_executor;
 GRANT SELECT(id), UPDATE(id) ON public.profiles TO stallight_admin_pro_executor;
 CREATE POLICY stallight_admin_pro_read_profile ON public.profiles FOR SELECT TO stallight_admin_pro_executor USING (true);
@@ -117,6 +118,7 @@ CREATE FUNCTION stallight_admin_private.authorize_pro_write(p_digest text,p_subj
 RETURNS uuid LANGUAGE plpgsql SET search_path='' AS $fn$
 DECLARE
   session_id uuid;
+  principal uuid;
   n timestamptz := clock_timestamp();
   n_ms bigint := floor(extract(epoch FROM n)*1000);
 BEGIN
@@ -126,17 +128,25 @@ BEGIN
      OR NOT EXISTS (SELECT FROM stallight_admin_private.runtime_gate WHERE enabled) THEN
     RETURN NULL;
   END IF;
-  SELECT s.id INTO session_id FROM stallight_admin_private.admin_sessions s
+  SELECT s.id,p.id INTO session_id,principal FROM stallight_admin_private.admin_sessions s
     JOIN stallight_admin_private.admin_principals p ON p.id=s.principal_id AND p.active
-    JOIN stallight_admin_private.permission_grants m ON m.principal_id=p.id AND m.owner_id=p_owner
-      AND m.capability='member.read_minimal'
-    JOIN stallight_admin_private.permission_grants w ON w.principal_id=p.id AND w.owner_id=p_owner
-      AND w.capability='member.entitlement.' || p_action
   WHERE s.digest=p_digest AND s.provider_session_id=p_provider AND p.provider_user_id=p_subject
-    AND s.revoked_at IS NULL AND s.last_seen_at>n-interval '30 minutes'
+    AND s.revoked_at IS NULL AND s.refresh_lease IS NULL AND s.last_seen_at>n-interval '30 minutes'
     AND s.last_seen_at<=n AND s.expires_at>n
-  FOR UPDATE OF s NOWAIT FOR SHARE OF p,m,w NOWAIT;
-  RETURN session_id;
+  FOR UPDATE OF s NOWAIT FOR SHARE OF p NOWAIT;
+  IF NOT FOUND OR p_owner IS NULL THEN RETURN NULL; END IF;
+
+  PERFORM 1 FROM stallight_admin_private.platform_member_grants g
+  WHERE g.principal_id=principal AND g.capability='member.manage_platform'
+  FOR SHARE NOWAIT;
+  IF FOUND THEN RETURN session_id; END IF;
+
+  PERFORM 1 FROM stallight_admin_private.permission_grants m
+  JOIN stallight_admin_private.permission_grants w ON w.principal_id=m.principal_id AND w.owner_id=m.owner_id
+    AND w.capability='member.entitlement.' || p_action
+  WHERE m.principal_id=principal AND m.owner_id=p_owner AND m.capability='member.read_minimal'
+  FOR SHARE OF m,w NOWAIT;
+  RETURN CASE WHEN FOUND THEN session_id ELSE NULL END;
 END
 $fn$;
 REVOKE ALL ON FUNCTION stallight_admin_private.authorize_pro_write(text,uuid,uuid,uuid,text,bigint)
@@ -238,7 +248,8 @@ RETURNS TABLE(receipt uuid,action text,reason text,before_plan text,after_plan t
 LANGUAGE sql SECURITY DEFINER SET search_path='' AS $fn$
   WITH authorized AS MATERIALIZED (
     SELECT FROM stallight_admin_private.current_admin_grants(p_digest,p_subject,p_provider) g
-    WHERE g.owner_id=p_owner AND g.capability='member.read_minimal'
+    WHERE (g.owner_id=p_owner AND g.capability='member.read_minimal')
+       OR (g.owner_id IS NULL AND g.capability='member.manage_platform')
   )
   SELECT r.id,v.action,v.reason,r.before_plan,r.after_plan,r.committed_at
   FROM stallight_admin_private.pro_receipts r JOIN stallight_admin_private.pro_previews v ON v.id=r.preview_id

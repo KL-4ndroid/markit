@@ -19,10 +19,8 @@ export async function startPermissionMvpCandidate({owner,address,subject,identit
   await owner.query('INSERT INTO stallight_admin_private.admin_principals VALUES($1,$2,true)',[principal,subject]);
   for (const account of accounts) {
     await owner.query('INSERT INTO public.profiles VALUES($1)',[account]);
-    await owner.query("INSERT INTO stallight_admin_private.permission_grants VALUES($1,$2,'member.read_minimal')",[principal,account]);
   }
-  await owner.query(`INSERT INTO stallight_admin_private.permission_grants VALUES
-    ($1,$2,'member.entitlement.grant'),($1,$2,'member.entitlement.revoke')`,[principal,accounts[0]]);
+  await owner.query("INSERT INTO stallight_admin_private.platform_member_grants VALUES($1,'member.manage_platform')",[principal]);
   await owner.query("INSERT INTO public.subscription_accounts(owner_id,plan_code,plan_source) VALUES($1,'team','admin')",[accounts[1]]);
   await owner.query('UPDATE stallight_admin_private.runtime_gate SET enabled=true WHERE singleton');
   const pools = new Map();
@@ -50,7 +48,8 @@ export async function startPermissionMvpCandidate({owner,address,subject,identit
       if (lastSeen > now + 250) return null;
       const grants = current.rows.filter(row => row.capability==='member.read_minimal').map(row =>
         ({capability:row.capability,scope:{kind:'account',id:row.owner_id}}));
-      return {identity:current.identity,snapshot:{
+      return {identity:current.identity,platformMemberManagement:current.rows.some(row =>
+        row.owner_id===null && row.capability==='member.manage_platform'),snapshot:{
         identityKind:'platform_admin',audience:'stallight-admin',principalState:'active',sessionState:'active',
         assurance:'aal2', principalId:first.principal_id,sessionPrincipalId:first.principal_id,roles:['ops'],grants,
         sessionBinding:createHash('sha256').update('stallight-admin-read-binding:v1:').update(handle).digest('hex'),

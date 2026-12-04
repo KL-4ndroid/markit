@@ -50,3 +50,19 @@ export function createBoundedProviderFetch({origin,fetchImpl=fetch,timeoutMs=500
   }
  };
 }
+
+
+// The SDK may retry a network failure or a retryable upstream response. A
+// rotating refresh credential gets one actual transmission per client.
+export function oneShotProviderRefresh(fetchProvider) {
+  let sent = false;
+  return async (input,init) => {
+    const request = new Request(input,init);
+    const url = new URL(request.url);
+    if (url.pathname === '/auth/v1/token' && url.searchParams.get('grant_type') === 'refresh_token') {
+      if (sent) return Response.json({code:'refresh_not_retried',msg:'Refresh denied'}, {status:400});
+      sent = true;
+    }
+    return fetchProvider(request);
+  };
+}

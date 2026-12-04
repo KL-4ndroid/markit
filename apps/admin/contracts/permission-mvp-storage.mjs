@@ -1,6 +1,7 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createAccessEnvelope } from './access-envelope.mjs';
 import { createAdminAuthRuntime } from './admin-auth-runtime.mjs';
+import { createRefreshCredentialCodec, createRefreshSessionLifecycle } from './refresh-session-lifecycle.mjs';
 import { adminExpiry, hasRecentAdminWriteMfa } from './admin-session-policy.mjs';
 
 const prefix = 'stallight_admin_private.';
@@ -39,9 +40,18 @@ export function createPermissionMvpStorage({ origin, identity, mfa, pendingKey, 
       return row ? {expiresAtMs:Number(row.expires_at_ms),nonce:row.nonce,ciphertext:row.ciphertext,tag:row.tag} : null;
     },
   };
+  const refresh = typeof identity.refreshMfaSession === 'function' ? identity.refreshMfaSession : null;
+  const refreshCodec = refresh && createRefreshCredentialCodec({keys:accessKeys,activeKeyId,now});
+  const openRefreshed = refresh && createRefreshSessionLifecycle({now,refresh,codec:refreshCodec,
+    claim:async (key,lease) => one(await session('claim_admin_refresh',[key,lease])),
+    complete:async (key,lease,revision,sealed) =>
+      one(await session('complete_admin_refresh',[key,lease,revision,sealed.keyId,sealed.nonce,sealed.ciphertext,sealed.tag]))?.complete_admin_refresh,
+    revoke:key => session('end_admin_session',[key,null]),
+  });
   const live = async (secret) => {
     if (!handle(secret)) return null;
     const key = digest(secret);
+    if (openRefreshed) return openRefreshed(key);
     const row = one(await session('load_admin_session',[key]));
     if (!row) return null;
     const binding = {lifecycleId:row.id,handleDigest:key,userId:row.provider_user_id,
@@ -59,7 +69,8 @@ export function createPermissionMvpStorage({ origin, identity, mfa, pendingKey, 
     async issueSession(proof) {
       if (proof?.status !== 'verified_internal' || !proof.identity || typeof proof.providerSession?.accessToken !== 'string') return null;
       const token = proof.providerSession.accessToken;
-      const current = await identity.verifyMfaSession(token,proof.identity.providerSessionId);
+      const rotated = refresh ? await refresh(proof.providerSession.refreshToken,proof.identity.providerSessionId) : null;
+      const current = refresh ? rotated?.identity : await identity.verifyMfaSession(token,proof.identity.providerSessionId);
       const issuedAtMs = now();
       if (!current || current.userId !== proof.identity.userId || current.providerSessionId !== proof.identity.providerSessionId) return null;
       const expiresAtMs = adminExpiry(issuedAtMs,current.expiresAtMs,proof.identity.expiresAtMs);
@@ -67,10 +78,11 @@ export function createPermissionMvpStorage({ origin, identity, mfa, pendingKey, 
       const secret = randomBytes(32).toString('base64url');
       const binding = {lifecycleId:randomUUID(),handleDigest:digest(secret),userId:current.userId,
         providerSessionId:current.providerSessionId,issuedAtMs,expiresAtMs};
-      const sealed = envelope.seal({binding,accessToken:token,providerExpiresAtMs:current.expiresAtMs});
+      const sealed = refreshCodec ? refreshCodec.seal(binding,0,rotated.refreshToken)
+        : envelope.seal({binding,accessToken:token,providerExpiresAtMs:current.expiresAtMs});
       if (!sealed) return null;
       const wrote = one(await session('issue_admin_session',[binding.lifecycleId,binding.handleDigest,binding.userId,
-        binding.providerSessionId,new Date(issuedAtMs),new Date(expiresAtMs),sealed.keyId,sealed.nonce,sealed.ciphertext,sealed.tag]));
+        binding.providerSessionId,new Date(issuedAtMs),new Date(expiresAtMs),sealed.keyId,sealed.nonce,sealed.ciphertext,sealed.tag,Boolean(refresh)]));
       return wrote?.issue_admin_session === true && expiresAtMs > now() ? {handle:secret,expiresAtMs} : null;
     },
     async endSession({sessionHandle,pendingHandle}) {

@@ -19,6 +19,7 @@ SELECT r.rolname, r.rolcanlogin,r.rolsuper,r.rolbypassrls,r.rolcreaterole,r.rolc
   has_schema_privilege(r.oid,'auth','USAGE') AS auth_usage,
   has_table_privilege(r.oid,'stallight_admin_private.admin_sessions','SELECT,INSERT,UPDATE,DELETE') AS session_table_access,
   has_table_privilege(r.oid,'stallight_admin_private.permission_grants','SELECT,INSERT,UPDATE,DELETE') AS grant_table_access,
+  has_table_privilege(r.oid,'stallight_admin_private.platform_member_grants','SELECT,INSERT,UPDATE,DELETE') AS platform_grant_table_access,
   has_column_privilege(r.oid,'public.subscription_accounts','plan_code','SELECT,INSERT,UPDATE') AS product_plan_access
 FROM pg_roles r
 WHERE r.rolname IN ('stallight_admin_session_api','stallight_admin_quota_api','stallight_admin_lookup_api','stallight_admin_observer','stallight_admin_pro_api')

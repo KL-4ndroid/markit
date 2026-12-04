@@ -35,14 +35,16 @@ RETURNS TABLE(found boolean,plan_code text,plan_source text,billing_status text,
   entitlement_ends_at timestamptz,updated_at timestamptz)
 LANGUAGE sql SECURITY DEFINER SET search_path = '' AS $fn$
   WITH authorized AS MATERIALIZED (
-    SELECT g.principal_id
+    SELECT DISTINCT g.principal_id
     FROM stallight_admin_private.current_admin_grants(p_digest,p_subject,p_session) g
-    WHERE g.owner_id=p_owner AND g.capability='member.read_minimal'
+    WHERE (g.owner_id=p_owner AND g.capability='member.read_minimal')
+       OR (g.owner_id IS NULL AND g.capability='member.manage_platform')
   ), target AS MATERIALIZED (
-    SELECT g.principal_id,p.id IS NOT NULL AS found,a.plan_code,a.plan_source,a.billing_status,
+    SELECT DISTINCT g.principal_id,p.id IS NOT NULL AS found,a.plan_code,a.plan_source,a.billing_status,
       a.entitlement_status,a.entitlement_ends_at,a.updated_at
     FROM authorized g LEFT JOIN public.profiles p ON p.id=p_owner
     LEFT JOIN LATERAL public.read_subscription_account_for_actor(p.id,p.id) a ON a.access_allowed AND a.account_exists
+    WHERE p_owner IS NOT NULL
   ), audit AS (
     INSERT INTO stallight_admin_private.member_lookup_audit(principal_id,owner_id,outcome)
     SELECT t.principal_id,p_owner,CASE WHEN t.found THEN 'found' ELSE 'not_found' END FROM target t

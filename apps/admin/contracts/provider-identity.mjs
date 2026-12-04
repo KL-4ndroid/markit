@@ -20,7 +20,7 @@ function validOrigin(value) {
   try { const u = new URL(value); return u.protocol === 'https:' && u.origin === value; }
   catch { return false; }
 }
-export function createProviderIdentity({ origin, enrolledEmail, enrolledUserId, createAuth, now, checkLiveSession }) {
+export function createProviderIdentity({ origin, enrolledEmail, enrolledUserId, createAuth, now, checkLiveSession, refreshMode = false }) {
   const configured = validOrigin(origin) && email(enrolledEmail) && uuid(enrolledUserId) &&
     typeof createAuth === 'function' && typeof now === 'function' && typeof checkLiveSession === 'function';
   const normalizedEmail = configured ? enrolledEmail.toLowerCase() : '';
@@ -66,7 +66,24 @@ export function createProviderIdentity({ origin, enrolledEmail, enrolledUserId, 
       expiresAtMs:claims.exp*1000, verifiedTotp:live.verifiedTotp, sessionTotpVerified:live.sessionTotpVerified,
       totpAtMs:live.sessionTotpVerified ? totpAtMs : null };
   }
+  async function refresh(auth, refreshToken, expectedSession, assurance) {
+    if (!configured || !refreshMode || !token(refreshToken) || !uuid(expectedSession)) return null;
+    try {
+      const result = await auth.refreshSession({refresh_token:refreshToken});
+      const current = result?.data?.session;
+      if (result?.error || !token(current?.access_token) || !token(current?.refresh_token) ||
+          current.refresh_token === refreshToken) return null;
+      const identity = await verify(auth,current.access_token);
+      if (identity?.providerSessionId !== expectedSession || identity.assurance !== assurance ||
+          (assurance === 'aal2' && !identity.sessionTotpVerified)) return null;
+      return {identity,accessToken:current.access_token,refreshToken:current.refresh_token};
+    } catch { return null; }
+  }
   return Object.freeze({
+    ...(refreshMode && {
+      refreshMfaSession: (refreshToken, expectedSession) => refresh(createAuth(),refreshToken,expectedSession,'aal2'),
+      refreshPendingSession: (auth,refreshToken,expectedSession) => refresh(auth,refreshToken,expectedSession,'aal1'),
+    }),
     // Internal only. Pending tokens must be stored server-side, never returned
     // to browser JSON. A password check does not create an admin session.
     async beginPasswordLogin(input) {
@@ -81,8 +98,12 @@ export function createProviderIdentity({ origin, enrolledEmail, enrolledUserId, 
            !token(session?.access_token) || !token(session?.refresh_token)) return deny();
         const identity = await verify(auth,session.access_token);
         if(identity?.assurance !== 'aal1') return deny();
-        return {status:identity.verifiedTotp?'mfa_required':'mfa_enrollment_required',
-          identity, pendingProviderSession:{accessToken:session.access_token,refreshToken:session.refresh_token}};
+        const refreshed = refreshMode ? await refresh(auth,session.refresh_token,identity.providerSessionId,'aal1') : null;
+        if (refreshMode && !refreshed) return deny();
+        const current = refreshed?.identity ?? identity;
+        return {status:current.verifiedTotp?'mfa_required':'mfa_enrollment_required',
+          identity:current, pendingProviderSession:{accessToken:refreshed?.accessToken ?? session.access_token,
+            refreshToken:refreshed?.refreshToken ?? session.refresh_token}};
       } catch { return deny(); }
     },
     // Internal pending-login recheck; still not an admin authorization.

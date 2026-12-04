@@ -28,6 +28,7 @@ const reasonName = (reason: string) => reason === 'support_resolution' ? '客服
 type Draft = { owner: string; version: string; intent: EntitlementIntent; reason: string; validUntil: number; key: string };
 type Session = { id: string; csrf: string; start: number; expires: number; query: string; hits: number; drafts: Map<string, Draft> };
 type LiveActor = {
+  platformMemberManagement?: boolean;
   snapshot: Parameters<typeof evaluateReadPolicy>[0];
   identity: Parameters<typeof hasRecentAdminWriteMfa>[0];
 };
@@ -93,6 +94,10 @@ export async function startMemberRehearsal(port = 3102, integrated?: AuthRehears
     };
     return { row, account };
   };
+  const memberSnapshot = (current: LiveActor, account: string) => current.platformMemberManagement
+    ? {...current.snapshot, grants:[{capability:'member.read_minimal',scope:{kind:'account',id:account}}]}
+    : current.snapshot;
+
   async function view(session: Session, status = '', draft?: { ref: string; data: Draft }, receipt?: string) {
     const form = (action: string, children: string) =>
       `<form method="post">${hidden('csrf', session.csrf)}${hidden('action', action)}${children}</form>`;
@@ -111,7 +116,7 @@ export async function startMemberRehearsal(port = 3102, integrated?: AuthRehears
         now: Date.now,
         currentIdentity: async () => integrated
           ? await integrated.authenticate(session.id).then(current => current &&
-              ({sessionRef: current.snapshot.sessionBinding, snapshot: current.snapshot}))
+              ({sessionRef: current.snapshot.sessionBinding, snapshot: memberSnapshot(current, accountId)}))
           : sessions.get(session.id) === session && Date.now() < session.expires ? {
           sessionRef: session.id,
           snapshot: {
@@ -250,7 +255,7 @@ export async function startMemberRehearsal(port = 3102, integrated?: AuthRehears
         return res.end();
       }
       const canRead = (current: LiveActor | null, account: string) => !!current &&
-        evaluateReadPolicy(current.snapshot, {capability:'member.read_minimal', scope:{kind:'account', id:account}}, Date.now()).allowed;
+        evaluateReadPolicy(memberSnapshot(current, account), {capability:'member.read_minimal', scope:{kind:'account', id:account}}, Date.now()).allowed;
       if (++session.hits > 100) return send(res, 429, page('', '已達本次演練的操作上限。'));
       if (action === 'search' && form.size === 3) {
         const target = form.get('account') ?? '';

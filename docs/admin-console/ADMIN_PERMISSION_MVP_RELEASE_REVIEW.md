@@ -35,12 +35,12 @@ Free／Pro 限制使正式候選完全避開 Team 轉入、轉出、員工邀請
 | SQL | SHA-256 |
 | --- | --- |
 | `provider-observer-install-candidate.sql` | `265d90e56b794e226972df7406c8ccf78d61e5305ed8c251278c5dd7c6a17a79` |
-| `permission-mvp-identity-install-candidate.sql` | `08565f2b9990a7b41fa8057f821a2b3ce5e3cb681dd8986dc0256c28f1fa36e1` |
-| `permission-mvp-member-read-candidate.sql` | `785c33f906fcba9f8ed5bf9343a5f179f39b7d4bbcbc5da2bfa08ea1440eb1e8` |
-| `permission-mvp-pro-write-candidate.sql` | `e7b66cc65127b84a67d88481e062a4ceb53f3cb58d613db4c9d0229295e14094` |
+| `permission-mvp-identity-install-candidate.sql` | `12fd1243593e1891c0e0edbda277a75f99986a8895d4365999a09507b2f00d0e` |
+| `permission-mvp-member-read-candidate.sql` | `fd52bb765e0408bcd77c51c34af79de1e0b94a6f3d7357e70670d446ca55d208` |
+| `permission-mvp-pro-write-candidate.sql` | `b99e7ea0f1dbdef676c88b16407e7fd29eaa7c40eed9a6b9f9e7d31554aa733d` |
 | `provider-observer-readback.sql` | `d33f08d36db2b4f29124042ebb159854a0b1549659042dfb3771c1f83fab5d80` |
-| `permission-mvp-readback-candidate.sql` | `539e855137dc929ff2298d313a5e18ef9578284e761db44a9537cd65de144948` |
-| `permission-mvp-disable-candidate.sql` | `57f91bdf63db0e672fbe21f2e31c0ad4b77028af451d1c65c12fe4424a2c6d12` |
+| `permission-mvp-readback-candidate.sql` | `7511c689c5efb0973e5c42c677e3bc51b51039b6e6f2ca2f0c1cb3cfbd27bc07` |
+| `permission-mvp-disable-candidate.sql` | `79d0aafd4fc52e0c4cae319d73a60e8a6f2243e7c66f30d30ef5619f59e93863` |
 | `provider-observer-disable-candidate.sql` | `ff3cdd7474b18d6a098a78d8dc6b53a8a4022fdbdd4292a9ac5a8cb54938168f` |
 
 ## 正式環境設定候選
@@ -55,8 +55,17 @@ Free／Pro 限制使正式候選完全避開 Team 轉入、轉出、員工邀請
 | `ADMIN_OBSERVER_DATABASE_URL`, `ADMIN_SESSION_DATABASE_URL`, `ADMIN_QUOTA_DATABASE_URL` | 三個獨立 LOGIN，分別繼承 `stallight_admin_observer`、`stallight_admin_session_api`、`stallight_admin_quota_api` |
 | `ADMIN_LOOKUP_DATABASE_URL`, `ADMIN_PRO_DATABASE_URL` | 獨立 LOGIN，分別繼承 `stallight_admin_lookup_api`、`stallight_admin_pro_api` |
 | `ADMIN_PENDING_KEY`, `ADMIN_ACCESS_KEY`, `ADMIN_ACCESS_KEY_ID` | 獨立 32-byte pending/envelope key 與金鑰版本 |
-| 正式政策來源 | 依 C 軌官方答覆確定 |
+| 正式政策來源 | 候選採同一 Supabase Auth project 的 refreshSession()，需完成 REL-01 驗收 |
 
 ## C 軌｜正式上線許可
 
-保留查核失敗即拒絕。容器啟動時的有效配置證據只適用隔離環境。正式 runtime 仍需要 Supabase 提供可信 Session 政策來源或非輪替的即時判定。正式資料庫、配置、管理員綁定及發布各自需要批准。
+保留查核失敗即拒絕。候選讓 Supabase 的 refreshSession() 判定有效政策，容器設定快照不接入正式 Runtime。正式資料庫安裝、配置與發布仍需批准。
+
+## RELEASE 差異 · REL-01 與 REL-04
+
+- REL-01 在隔離候選中，以同一 Supabase 實例的 SDK refreshSession() 對待驗證流程及後台請求取得政策判定，搭配簽章、固定 provider session ID、即時 TOTP 綁定與近期 MFA。Server-side refresh credential 的密文依 Session 及輪替世代綁定，DB 持久 claim 一次只交付給一個工作者。SDK 的重試不可再次送出已送過的 refresh token。拒絕、結果曖昧、輪替未提交或工作者失聯時，拒絕並撤銷或在 lease 到期後撤銷，已取得的憑證不重新使用。Admin 的絕對期限仍以簽發時設定為上限。登出及停用清除 Admin 密文並撤銷 Admin session，產品其他工作階段維持獨立。
+- REL-04 增加明確的 member.manage_platform capability。它只允許固定會員查詢、稽核讀回、admin Pro 授予和撤銷。以精確 UUID 查詢任一符合條件的會員，無需預先逐戶設定 grants。既有具 owner 範圍的 grants 仍有效。平台 capability 由 DB 在讀／寫及確認時查核，禁止由瀏覽器、JWT 角色或產品角色宣告。刪帳、Team、測試覆寫、計費來源、並行及稽核交易限制仍依原來的固定操作判定。
+- 首次配置由獲准的安裝者，於核對既有 Auth UUID 後建立預設停用的 Admin principal，並明確授予一次平台 capability。正式啟用後，日常查閱與 Pro 操作走後台。授權範圍撤回後，尚未確認的預覽會被拒絕。
+- RELEASE 候選的瀏覽器與資料庫驗收使用合成資料與受限角色。正式站路由、正式憑證與啟用閘門仍需獨立接線、審查與批准。
+
+[Supabase refreshSession](https://supabase.com/docs/reference/javascript/auth-refreshsession) · [Supabase Session 政策](https://supabase.com/docs/guides/auth/sessions)
