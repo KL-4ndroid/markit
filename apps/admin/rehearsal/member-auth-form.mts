@@ -22,6 +22,7 @@ export function readAdminAuthForm(form: URLSearchParams): Parameters<typeof subm
       const password = form.get('password');
       return form.size === 3 && email && password ? {action:'begin', email, password} : null;
     }
+    case 'discard': return form.size === 1 ? {action:'logout'} : null;
     case 'challenge': return form.size === 1 ? {action:'prepare', confirmEnrollment:false} : null;
     case 'enroll': return form.size === 1 ? {action:'prepare', confirmEnrollment:true} : null;
     case 'complete': {

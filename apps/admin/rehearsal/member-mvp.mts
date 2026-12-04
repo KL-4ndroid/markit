@@ -183,7 +183,9 @@ export async function startMemberRehearsal(port = 3102, integrated?: AuthRehears
           expires: active.snapshot.expiresAtMs, hits: 0, query: '', drafts: new Map() });
       }
       const session = id && (!integrated || active) ? sessions.get(id) : undefined;
-      const signIn = integrated ? renderAdminAuthForm('password') : login;
+      const signIn = integrated ? renderAdminAuthForm('password') +
+        (candidateHandles.length ? '<form method="post"><button name="action" value="discard">清除舊工作階段</button></form>' : '')
+        : login;
       if (req.method === 'GET') return send(res, 200, session ? await view(session) : page(signIn));
       if (req.method !== 'POST' || req.headers.origin !== origin ||
           (req.headers['sec-fetch-site'] && req.headers['sec-fetch-site'] !== 'same-origin')) {

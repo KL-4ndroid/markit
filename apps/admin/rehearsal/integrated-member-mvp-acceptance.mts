@@ -63,6 +63,10 @@ export async function exerciseIntegratedMemberMvp(origin: string, credentials: C
   await change('revoke','Team','Free');
   const prior = cookieHeader();
   await form({action:'logout',csrf},303);
-  assert.match(await get(prior), /管理員登入/);
+  const signedOut = await get(prior);
+  assert.match(signedOut, /管理員登入/);
+  assert.match(signedOut, /清除舊工作階段/);
   await form({action:'search',csrf,account},403,origin,prior);
+  await form({action:'discard'},303,origin,prior);
+  assert.match(await get(), /管理員登入/);
 }
