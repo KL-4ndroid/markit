@@ -13,6 +13,8 @@ END
 $preflight$;
 
 CREATE ROLE stallight_admin_pro_executor NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION;
+GRANT stallight_admin_pro_executor TO postgres WITH INHERIT TRUE, SET TRUE;
+GRANT CREATE ON SCHEMA stallight_admin_private TO stallight_admin_pro_executor;
 CREATE ROLE stallight_admin_pro_api NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION;
 GRANT USAGE ON SCHEMA stallight_admin_private TO stallight_admin_pro_executor, stallight_admin_pro_api;
 
@@ -246,4 +248,6 @@ $fn$;
 ALTER FUNCTION stallight_admin_private.read_admin_pro_audit(text,uuid,uuid,uuid) OWNER TO stallight_admin_pro_executor;
 REVOKE ALL ON FUNCTION stallight_admin_private.read_admin_pro_audit(text,uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION stallight_admin_private.read_admin_pro_audit(text,uuid,uuid,uuid) TO stallight_admin_pro_api;
+REVOKE CREATE ON SCHEMA stallight_admin_private FROM stallight_admin_pro_executor;
+REVOKE stallight_admin_pro_executor FROM postgres;
 COMMIT;

@@ -11,6 +11,8 @@ BEGIN
 END
 $install$;
 CREATE ROLE stallight_admin_lookup_executor NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION;
+GRANT stallight_admin_lookup_executor TO postgres WITH INHERIT TRUE, SET TRUE;
+GRANT CREATE ON SCHEMA stallight_admin_private TO stallight_admin_lookup_executor;
 CREATE ROLE stallight_admin_lookup_api NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION;
 GRANT USAGE ON SCHEMA stallight_admin_private TO stallight_admin_lookup_executor, stallight_admin_lookup_api;
 GRANT EXECUTE ON FUNCTION stallight_admin_private.current_admin_grants(text,uuid,uuid) TO stallight_admin_lookup_executor;
@@ -51,4 +53,6 @@ $fn$;
 ALTER FUNCTION stallight_admin_private.read_exact_admin_member(text,uuid,uuid,uuid) OWNER TO stallight_admin_lookup_executor;
 REVOKE ALL ON FUNCTION stallight_admin_private.read_exact_admin_member(text,uuid,uuid,uuid) FROM PUBLIC, anon, authenticated, service_role;
 GRANT EXECUTE ON FUNCTION stallight_admin_private.read_exact_admin_member(text,uuid,uuid,uuid) TO stallight_admin_lookup_api;
+REVOKE CREATE ON SCHEMA stallight_admin_private FROM stallight_admin_lookup_executor;
+REVOKE stallight_admin_lookup_executor FROM postgres;
 COMMIT;

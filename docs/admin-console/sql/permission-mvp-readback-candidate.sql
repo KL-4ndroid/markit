@@ -30,3 +30,10 @@ FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oi
 WHERE n.nspname='public' AND t.tgname IN ('stallight_admin_pro_deletion_fence',
   'sync_team_plan_staff_suspension','sync_team_override_staff_suspension')
 ORDER BY t.tgname;
+
+SELECT rolname,
+  has_schema_privilege(oid,'stallight_admin_private','CREATE') AS executor_schema_create,
+  pg_has_role('postgres',oid,'SET') AS installer_can_set_executor
+FROM pg_roles
+WHERE rolname IN ('stallight_admin_identity_executor','stallight_admin_lookup_executor','stallight_admin_pro_executor')
+ORDER BY rolname;

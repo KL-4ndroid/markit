@@ -90,6 +90,9 @@ export async function exerciseCandidateIdentitySql(owner, address) {
       !row.session_table_access && !row.grant_table_access && !row.product_plan_access));
     assert.equal(readback[3].rows.length,3);
     assert.ok(readback[3].rows.every(row => ['O','A'].includes(row.tgenabled)));
+    assert.equal(readback[4].rows.length,3);
+    const {rows:[authority]} = await owner.query("SELECT rolsuper FROM pg_roles WHERE rolname=current_user");
+    assert.ok(readback[4].rows.every(row => !row.executor_schema_create && (authority.rolsuper || !row.installer_can_set_executor)));
 
     await owner.query(candidate('permission-mvp-disable-candidate'));
     assert.equal(await value(writeDb,'confirm_admin_pro',[handle,verifiedSubject,providerSession,result.preview,Date.now()]),null);

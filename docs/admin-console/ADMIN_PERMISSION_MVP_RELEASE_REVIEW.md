@@ -22,6 +22,8 @@ Free／Pro 限制使正式候選完全避開 Team 轉入、轉出、員工邀請
 
 **正式安裝需要獨立許可。** PostgreSQL 17 前提。核對目標專案、無角色／Schema 碰撞、Auth 執行角色欄位權限、移轉 063／071／082／088 的實際版本、兩個 Team 觸發程序、RLS、Data API 未暴露私有 Schema，以及託管 postgres 可建立執行角色及指派函式所有權。任何不符即停止。
 
+2026-12-05 正式唯讀查核確認 PostgreSQL 17.11，postgres 有 CREATEROLE 與 BYPASSRLS，無 superuser。四張產品依賴表由 postgres 擁有且啟用 RLS，兩個 Team 觸發程序皆啟用，私有 Admin Schema 尚未安裝。候選安裝只在交易內授予 executor 所有權轉移所需的臨時成員資格及 Schema CREATE，提交前收回。
+
 1. 依下列順序執行 4 份安裝 SQL，每份都在交易內。安裝預設 gate 關閉，沒有 principal、grants 或管理員 Session。
 2. 執行 observer 與 MVP 讀回 SQL。比對函式 owner、`search_path`、RLS、執行與直接表 ACL，以及三個交易相關 trigger。建立專用 TLS LOGIN，分別只繼承一個 API 群組，使用 `INHERIT TRUE, SET FALSE, ADMIN FALSE`，再以實際登入驗證。
 3. 發布審查通過後，獨立核對既有 Auth UUID、建立預設停用 principal，給已核准的精確會員讀／寫 grants。資格與 scope 由 SQL 固定配置。完整同源 Web 接線、C 軌處理及正式啟用另受許可。首次 MFA 由本人操作，驗證後以核准合成目標確認查詢、寫入、稽核及登出。
@@ -33,11 +35,11 @@ Free／Pro 限制使正式候選完全避開 Team 轉入、轉出、員工邀請
 | SQL | SHA-256 |
 | --- | --- |
 | `provider-observer-install-candidate.sql` | `265d90e56b794e226972df7406c8ccf78d61e5305ed8c251278c5dd7c6a17a79` |
-| `permission-mvp-identity-install-candidate.sql` | `4b510db02c4c8545c13e81195c55a446df78c28acc8b9398879e0b082b6b95eb` |
-| `permission-mvp-member-read-candidate.sql` | `6090d954bfe9c807e8da99a4708c19226ad727511c2fb779a36afd00c964e11e` |
-| `permission-mvp-pro-write-candidate.sql` | `8956eedd6955b32f2fbd72c3b9e3415517cc038371f2c51f62ad04e2bc1528ee` |
+| `permission-mvp-identity-install-candidate.sql` | `08565f2b9990a7b41fa8057f821a2b3ce5e3cb681dd8986dc0256c28f1fa36e1` |
+| `permission-mvp-member-read-candidate.sql` | `785c33f906fcba9f8ed5bf9343a5f179f39b7d4bbcbc5da2bfa08ea1440eb1e8` |
+| `permission-mvp-pro-write-candidate.sql` | `e7b66cc65127b84a67d88481e062a4ceb53f3cb58d613db4c9d0229295e14094` |
 | `provider-observer-readback.sql` | `d33f08d36db2b4f29124042ebb159854a0b1549659042dfb3771c1f83fab5d80` |
-| `permission-mvp-readback-candidate.sql` | `f455e9293a8e256372cebaa31c13ad7aee18c02e15d9000ba767b48636ec6ab9` |
+| `permission-mvp-readback-candidate.sql` | `539e855137dc929ff2298d313a5e18ef9578284e761db44a9537cd65de144948` |
 | `permission-mvp-disable-candidate.sql` | `57f91bdf63db0e672fbe21f2e31c0ad4b77028af451d1c65c12fe4424a2c6d12` |
 | `provider-observer-disable-candidate.sql` | `ff3cdd7474b18d6a098a78d8dc6b53a8a4022fdbdd4292a9ac5a8cb54938168f` |
 

@@ -10,6 +10,8 @@ BEGIN
 END;
 $install$;
 CREATE ROLE stallight_admin_identity_executor NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION;
+GRANT stallight_admin_identity_executor TO postgres WITH INHERIT TRUE, SET TRUE;
+GRANT CREATE ON SCHEMA stallight_admin_private TO stallight_admin_identity_executor;
 CREATE ROLE stallight_admin_session_api NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION;
 CREATE ROLE stallight_admin_quota_api NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB NOREPLICATION;
 GRANT USAGE ON SCHEMA stallight_admin_private TO stallight_admin_identity_executor, stallight_admin_session_api, stallight_admin_quota_api;
@@ -216,4 +218,9 @@ GRANT EXECUTE ON FUNCTION stallight_admin_private.store_admin_pending(text,bigin
   stallight_admin_private.issue_admin_session(uuid,text,uuid,uuid,timestamptz,timestamptz,text,text,text,text),
   stallight_admin_private.load_admin_session(text), stallight_admin_private.current_admin_grants(text,uuid,uuid),
   stallight_admin_private.end_admin_session(text,text) TO stallight_admin_session_api;
+-- Later installation steps delegate this one existing function, without
+-- restoring general membership in the identity executor.
+GRANT EXECUTE ON FUNCTION stallight_admin_private.current_admin_grants(text,uuid,uuid) TO postgres WITH GRANT OPTION;
+REVOKE CREATE ON SCHEMA stallight_admin_private FROM stallight_admin_identity_executor;
+REVOKE stallight_admin_identity_executor FROM postgres;
 COMMIT;
