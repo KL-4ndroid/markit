@@ -31,13 +31,13 @@
 | --- | --- |
 | `provider-observer-install-candidate.sql` | `265d90e56b794e226972df7406c8ccf78d61e5305ed8c251278c5dd7c6a17a79` |
 | `permission-mvp-identity-install-candidate.sql` | `c8ee4cfa85bc1888cfb00145f6b0766f5d351b6a311bd5e43d439ba7dbc51c92` |
-| `permission-mvp-member-read-candidate.sql` | `6f880183e3dfeee03b52de426ef303ca55f12be09367b4b266910cc134d53df8` |
+| `permission-mvp-member-read-candidate.sql` | `6090d954bfe9c807e8da99a4708c19226ad727511c2fb779a36afd00c964e11e` |
 | `provider-observer-readback.sql` | `d33f08d36db2b4f29124042ebb159854a0b1549659042dfb3771c1f83fab5d80` |
 | `permission-mvp-readback-candidate.sql` | `d36681db00749f39a5fe3f71a53695c385b8b48268886ee0377ab4f84464ff3a` |
 | `permission-mvp-disable-candidate.sql` | `57f91bdf63db0e672fbe21f2e31c0ad4b77028af451d1c65c12fe4424a2c6d12` |
 | `provider-observer-disable-candidate.sql` | `ff3cdd7474b18d6a098a78d8dc6b53a8a4022fdbdd4292a9ac5a8cb54938168f` |
 
-正式寫入還缺少資料庫內可驗證的持久預覽、近期 MFA、精確授予／撤銷權與產品寫入協調。演練的 `deletion_clear` 和 `active_staff` 固定值沒有正式等價來源。產品刪帳請求刻意沒有使用者外鍵。既有員工邀請可先讀 Team 權益，再寫員工關係。因此只鎖定 `subscription_accounts` 或查一次刪帳／員工表，不能保證兩邊的交易互斥。需先驗證產品寫入路徑可共用的鎖或等效的原子交易界線，再准許候選寫入。正式 Session 的查核與已驗證身分綁定應由可信 Runtime 呼叫。既有產品計費、價格、角色及同步通路不在本輪變更範圍。
+正式寫入還缺少資料庫內可驗證的持久預覽、近期 MFA、精確授予／撤銷權與產品寫入協調。演練的 `deletion_clear` 和 `active_staff` 固定值沒有正式等價來源。正式查詢沿用產品既有的權益讀取函式，保留移轉 082 的有效測試覆蓋優先順序。移轉 088 已讓 Team 復原與方案觸發程序共用每個 owner 的鎖，但現行邀請及刪帳請求未證明參與同一界線。產品刪帳請求刻意沒有使用者外鍵。既有員工邀請可先讀 Team 權益，再寫員工關係。因此只鎖定 `subscription_accounts` 或查一次刪帳／員工表，不能保證兩邊的交易互斥。需先驗證產品寫入路徑可共用的鎖或等效的原子交易界線，再准許候選寫入。正式 Session 的查核與已驗證身分綁定應由可信 Runtime 呼叫。既有產品計費、價格、角色及同步通路不在本輪變更範圍。
 
 ### 環境變數候選
 

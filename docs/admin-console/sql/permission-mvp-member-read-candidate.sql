@@ -15,10 +15,8 @@ CREATE ROLE stallight_admin_lookup_api NOLOGIN NOSUPERUSER NOBYPASSRLS NOCREATER
 GRANT USAGE ON SCHEMA stallight_admin_private TO stallight_admin_lookup_executor, stallight_admin_lookup_api;
 GRANT EXECUTE ON FUNCTION stallight_admin_private.current_admin_grants(text,uuid,uuid) TO stallight_admin_lookup_executor;
 GRANT SELECT(id) ON public.profiles TO stallight_admin_lookup_executor;
-GRANT SELECT(owner_id,plan_code,plan_source,billing_status,entitlement_status,entitlement_ends_at,updated_at)
-  ON public.subscription_accounts TO stallight_admin_lookup_executor;
+GRANT EXECUTE ON FUNCTION public.read_subscription_account_for_actor(uuid,uuid) TO stallight_admin_lookup_executor;
 CREATE POLICY stallight_admin_exact_read_profile ON public.profiles FOR SELECT TO stallight_admin_lookup_executor USING (true);
-CREATE POLICY stallight_admin_exact_read_subscription ON public.subscription_accounts FOR SELECT TO stallight_admin_lookup_executor USING (true);
 
 CREATE TABLE stallight_admin_private.member_lookup_audit (
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -42,7 +40,7 @@ LANGUAGE sql SECURITY DEFINER SET search_path = '' AS $fn$
     SELECT g.principal_id,p.id IS NOT NULL AS found,a.plan_code,a.plan_source,a.billing_status,
       a.entitlement_status,a.entitlement_ends_at,a.updated_at
     FROM authorized g LEFT JOIN public.profiles p ON p.id=p_owner
-    LEFT JOIN public.subscription_accounts a ON a.owner_id=p.id
+    LEFT JOIN LATERAL public.read_subscription_account_for_actor(p.id,p.id) a ON a.access_allowed AND a.account_exists
   ), audit AS (
     INSERT INTO stallight_admin_private.member_lookup_audit(principal_id,owner_id,outcome)
     SELECT t.principal_id,p_owner,CASE WHEN t.found THEN 'found' ELSE 'not_found' END FROM target t

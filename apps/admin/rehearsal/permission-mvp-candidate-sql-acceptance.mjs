@@ -71,7 +71,10 @@ export async function exerciseCandidateIdentitySql(owner, address) {
     const found = await call(lookupDb,'read_exact_admin_member',[handle,verifiedSubject,providerSession,ownerId]);
     assert.equal(found.rows[0]?.found,true);
     assert.equal(found.rows[0]?.plan_code,null);
-    assert.equal((await owner.query(`SELECT count(*)::int AS n FROM ${ns}.member_lookup_audit`)).rows[0].n,1);
+    await owner.query("INSERT INTO public.subscription_accounts(owner_id,plan_code,plan_source) VALUES($1,'pro','admin')",[ownerId]);
+    const paid = await call(lookupDb,'read_exact_admin_member',[handle,verifiedSubject,providerSession,ownerId]);
+    assert.equal(paid.rows[0]?.plan_code,'pro');
+    assert.equal((await owner.query(`SELECT count(*)::int AS n FROM ${ns}.member_lookup_audit`)).rows[0].n,2);
     const readback = await owner.query(candidate('permission-mvp-readback-candidate'));
     assert.equal(readback[0].rows[0].enabled,true);
     assert.ok(readback[1].rows.every(row => row.security_definer && !row.anon_execute && !row.authenticated_execute && !row.service_execute));
