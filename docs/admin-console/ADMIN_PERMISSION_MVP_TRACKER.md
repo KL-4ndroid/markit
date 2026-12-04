@@ -23,4 +23,10 @@ The next integration milestone is an authorized synthetic lookup over the isolat
 
 Git deployment configuration excludes both the integration branch and this candidate branch from automatic Vercel deployments. This uses the existing branch-specific setting. The candidate branch is for GitHub Actions verification.
 
+## 原站後台入口
+
+擁有者核准在產品 Web 網站使用 `/admin`，經候選 PR 與驗收後納入正式分支。此決策暫停原先以獨立 Vercel 專案提供正式入口的方向。候選只加入封閉的 Web 路由，回傳 503、no-store 與禁止索引。該路由不載入產品 App shell、使用者工作階段或本機合成工具。原有獨立 Admin build 保留為隔離測試用。
+
+正式啟用前需在相同 origin 威脅模型下重新審查產品腳本、跨頁請求與 service worker，證明管理員登入和產品工作階段分離、寫入需重新驗證、續期與撤銷符合既有閘門。產品現行 service worker 無 fetch 攔截，既有 PWA 測試仍必須通過。Web 組件隔離檢查只允許封閉的根入口，原生輸出仍排除後台，正式部署以 GitHub exact SHA 與 Vercel production branch 讀回為準。
+
 Permission distribution document updated: yes. The staff permissions document describes the separation of platform grants and product roles. The subscription index links the new contracts. There is no browser or native runtime change in this batch.

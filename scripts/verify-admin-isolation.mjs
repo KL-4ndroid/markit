@@ -11,6 +11,7 @@ const loginPreviewMarker = 'STALLIGHT_ADMIN_LOGIN_PREVIEW_A01_02';
 const textTypes = new Set(['.js', '.mjs', '.cjs', '.json', '.txt', '.html', '.css', '.map', '.rsc', '.body', '.meta']);
 const privateRoute = /(?:^|\/)api\/isolation-probe(?:\/|$)/;
 const adminRoute = /(?:^|\/)api\/admin\/v1(?:\/|$)/;
+const productAdminRoute = /^\/admin(?:\/|$)/;
 const previewRoute = /(?:^|\/)design-preview(?:\/|$)/;
 function walk(dir) {
   assert.ok(existsSync(dir), 'Missing required artifact: ' + dir);
@@ -36,8 +37,10 @@ function rejectMarkers(dir) {
   assert.equal(markerSet(dir).size, 0, 'Admin fixture leaked into ' + dir);
 }
 function verifyWeb(dir) {
-  assert.ok(Object.keys(readManifest(dir)).includes('/page'), 'Root app page missing');
-  assert.ok(!Object.keys(readManifest(dir)).some(key => privateRoute.test(key) || previewRoute.test(key) || adminRoute.test(key)), 'Admin route leaked into root Web');
+  const keys = Object.keys(readManifest(dir));
+  assert.ok(keys.includes('/page'), 'Root app page missing');
+  assert.deepEqual(keys.filter(key => productAdminRoute.test(key)), ['/admin/route'], 'Only the closed admin entry can ship in root Web');
+  assert.ok(!keys.some(key => privateRoute.test(key) || previewRoute.test(key) || adminRoute.test(key)), 'Admin route leaked into root Web');
   rejectMarkers(join(dir, 'server', 'app'));
   if (existsSync(join(dir, 'server', 'chunks'))) rejectMarkers(join(dir, 'server', 'chunks'));
   rejectMarkers(join(dir, 'static'));
@@ -47,6 +50,7 @@ function verifyMobile(dir) {
   assert.ok(!existsSync(join(dir, 'api', 'isolation-probe')), 'Admin route leaked into mobile');
   assert.ok(!existsSync(join(dir, 'api', 'admin')), 'Admin API leaked into mobile');
   assert.ok(!existsSync(join(dir, 'design-preview')), 'Admin preview route leaked into mobile');
+  assert.ok(!existsSync(join(dir, 'admin')) && !existsSync(join(dir, 'admin.html')), 'Web-only admin entry leaked into mobile');
   rejectMarkers(dir);
 }
 function verifyAdmin(dir) {
@@ -73,12 +77,15 @@ function selfTest() {
       mkdirSync(join(d,'static'),{recursive:true});
     }
     mkdirSync(mobile);
-    writeFileSync(join(web,'server','app-paths-manifest.json'),JSON.stringify({'/page':'app/page.js'}));
+    writeFileSync(join(web,'server','app-paths-manifest.json'),JSON.stringify({'/page':'app/page.js','/admin/route':'app/admin/route.js'}));
     writeFileSync(join(admin,'server','app-paths-manifest.json'),JSON.stringify({'/page':'app/page.js','/api/isolation-probe/route':'app/api/isolation-probe/route.js','/api/admin/v1/overview/route':'app/api/admin/v1/overview/route.js','/api/admin/v1/auth/route':'app/api/admin/v1/auth/route.js'}));
     writeFileSync(join(admin,'server','app','fixture.js'),markers.join(' '));
     writeFileSync(join(admin,'server','middleware-manifest.json'),JSON.stringify({middleware:{}}));
     writeFileSync(join(mobile,'index.html'),'<main>product</main>');
     verifyWeb(web); verifyMobile(mobile); verifyAdmin(admin);
+    writeFileSync(join(web,'server','app-paths-manifest.json'),JSON.stringify({'/page':'app/page.js','/admin/route':'app/admin/route.js','/admin/members/page':'bad'}));
+    assert.throws(()=>verifyWeb(web),/Only the closed admin entry/);
+    writeFileSync(join(web,'server','app-paths-manifest.json'),JSON.stringify({'/page':'app/page.js','/admin/route':'app/admin/route.js'}));
     writeFileSync(join(web,'static','bad.js'),markers[0]);
     assert.throws(()=>verifyWeb(web),/leaked/);
     writeFileSync(join(mobile,'bad.js'),previewMarker);
