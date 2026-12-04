@@ -31,6 +31,6 @@ Git deployment configuration excludes both the integration branch and this candi
 
 首位管理員使用擁有者已指定的既有 Supabase Auth 帳號。正式授權以經確認的 Auth UUID 綁定獨立 Admin principal 與明確 grants。個人識別留在授權的管理介面。候選驗證現要求 AAL2 JWT 的已驗證 AMR 同時包含 password 與 TOTP，AAL1 仍可進入合法的首次綁定。此驗證仍依賴可信的即時 session、因素和政策來源。正式入口在該來源及相同 origin 授權驗收完成前繼續拒絕。
 
-即時觀察現在分別要求帳號是否已有 TOTP，以及當前 session 是否仍綁定原本已驗證的 TOTP。當前 session 的 AAL 必須與已驗簽 claims 一致。隔離測試拒絕降級後的舊 AAL2 token 以及只剩另一個已驗證因素的情境。正式 Supabase catalog 的唯讀查核目前因連線權限遭拒，正式有效政策與最小權限接線仍待證明。
+即時觀察現在分別要求帳號是否已有 TOTP，以及當前 session 是否仍綁定原本已驗證的 TOTP。當前 session 的 AAL 必須與已驗簽 claims 一致。隔離測試拒絕降級後的舊 AAL2 token 以及只剩另一個已驗證因素的情境。先前連線不包含目標專案，已使用列有目標的授權連線做唯讀 catalog 查核。正式 PostgreSQL 17.11 的 Auth catalog 有 session assurance、factor ID 與 factor 狀態欄位，Admin 私有 schema 尚未安裝。正式生效的 Auth 工作階段政策、授權後可用的最小權限查核介面及同源驗收仍待證明。
 
 Permission distribution document updated: yes. The staff permissions document describes the separation of platform grants and product roles. The subscription index links the new contracts. There is no browser or native runtime change in this batch.
