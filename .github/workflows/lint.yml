@@ -160,6 +160,9 @@ jobs:
       - name: Test Admin provider session observation contract
         run: node --test apps/admin/contracts/provider-session-observer.test.mjs
 
+      - name: Test Admin login client contract
+        run: node --import tsx --test apps/admin/contracts/admin-auth-client.test.ts
+
       - name: Build production Web application without deployment secrets
         run: npm run build
 

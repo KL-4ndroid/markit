@@ -35,4 +35,6 @@ Git deployment configuration excludes both the integration branch and this candi
 
 隔離 PostgreSQL 17.12 / GoTrue 2.199.0 / Supabase JS 2.106.1 以可信本機 TLS、合成身分與專用受限 LOGIN 驗收。受限 LOGIN 不能直接讀取 Auth 表或切換角色，只能呼叫固定觀察介面。真實密碼和 TOTP 通過，移除綁定因素或登出後舊 token 拒絕，未知政策及其他 session ID 拒絕。候選觀察合約評估已知期限，並拒絕未知及未支援政策。此驗收的政策來自受控本機啟動設定。正式兩個 Auth 表都由 `supabase_auth_admin` 擁有且啟用 RLS，讀回無既有 policies。隔離觀察 SQL 使用本地專用 RLS policies，正式相容性與授權需審查，禁止直接套用 fixture。
 
+登入表單候選已接上固定 same-origin JSON client。未 hydration 時表單仍使用 POST，避免密碼或動態碼進入網址。頁面拒絕流程外的回應與任何 provider token。手動 TOTP 設定金鑰僅在使用者確認首次綁定後顯示。目前未掛載於正式或預覽路由。既有 MFA adapter 已在隔離真實 SDK 驗證密碼、首次綁定同意、挑戰、OTP 與當前 AAL2/TOTP 綁定。固定本地 600 秒 JWT 設定的測試通過。90 秒設定下，短 JWT 進入 SDK 的續期邊界時該流程拒絕；正式 JWT TTL 和續期行為仍待核對，不因此修改產品 Auth 設定。
+
 Permission distribution document updated: yes. The staff permissions document describes the separation of platform grants and product roles. The subscription index links the new contracts. There is no browser or native runtime change in this batch.
