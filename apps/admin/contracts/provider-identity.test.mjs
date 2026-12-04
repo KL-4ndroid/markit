@@ -9,7 +9,8 @@ const ORIGIN='https://fixture.example.invalid';
 const EMAIL='fixture@example.invalid';
 const NOW=1800000000000;
 const claims={iss:ORIGIN+'/auth/v1',aud:'authenticated',role:'authenticated',sub:USER,
-  session_id:SESSION,exp:NOW/1000+300,iat:NOW/1000-1,aal:'aal2'};
+  session_id:SESSION,exp:NOW/1000+300,iat:NOW/1000-1,aal:'aal2',
+  amr:[{method:'password',timestamp:NOW/1000-10},{method:'totp',timestamp:NOW/1000-2}]};
 const user={id:USER,email:EMAIL,email_confirmed_at:'2026-01-01T00:00:00Z'};
 const live={userId:USER,providerSessionId:SESSION,active:true,verifiedTotp:true,checkedAtMs:NOW};
 function fixture(options={}) {
@@ -50,6 +51,24 @@ test('MFA provider identity is verified, not a grant',async()=>{
   assert.equal(result.userId,USER);assert.equal(result.providerSessionId,SESSION);
   assert.equal(result.assurance,'aal2');assert.equal('roles' in result,false);
   assert.equal(await model.verifyMfaSession('fixture-access',OTHER),null);
+});
+test('initial AAL1 password session can continue to MFA enrollment',async()=>{
+  const {model}=fixture({
+    auth:{getClaims:async()=>({data:{claims:{...claims,aal:'aal1',amr:[claims.amr[0]]}}})},
+    config:{checkLiveSession:async()=>({...live,verifiedTotp:false})},
+  });
+  assert.equal((await model.beginPasswordLogin({email:EMAIL,password:'fixture-password'})).status,'mfa_enrollment_required');
+});
+for(const [label,amr] of [
+  ['missing AMR',undefined],
+  ['non-TOTP factor',[claims.amr[0],{...claims.amr[1],method:'phone'}]],
+  ['no password method',[claims.amr[1]]],
+  ['unverifiable timestamp',[claims.amr[0],{method:'totp'}]],
+  ['future factor timestamp',[claims.amr[0],{method:'totp',timestamp:NOW/1000+1}]],
+])test('deny AAL2 with '+label,async()=>{
+  const {model,calls}=fixture({auth:{getClaims:async()=>({data:{claims:{...claims,amr}}})}});
+  assert.equal(await model.verifyMfaSession('fixture-access',SESSION),null);
+  assert.ok(!calls.includes('live'));
 });
 for(const [label,override] of [
   ['wrong issuer',{iss:'https://wrong.example.invalid/auth/v1'}],['wrong audience',{aud:'other'}],

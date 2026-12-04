@@ -43,7 +43,14 @@ function createAuth(){
    tokens.set(access,{s,aal:'aal1'});s.refresh=refresh;
    return {data:{user,session:{access_token:access,refresh_token:refresh}}};
   },
-  getClaims:async access=>{const t=tokens.get(access);return t?{data:{claims:{iss:providerOrigin+'/auth/v1',aud:'authenticated',role:'authenticated',sub:U,session_id:t.s.id,iat:t.s.iat,exp:t.s.exp,aal:t.aal}}}:{error:{message:'unknown'}};},
+  getClaims:async access=>{
+    const t=tokens.get(access);
+    if(!t) return {error:{message:'unknown'}};
+    const amr=[{method:'password',timestamp:t.s.iat}];
+    if(t.aal==='aal2') amr.push({method:'totp',timestamp:t.s.iat});
+    return {data:{claims:{iss:providerOrigin+'/auth/v1',aud:'authenticated',role:'authenticated',
+      sub:U,session_id:t.s.id,iat:t.s.iat,exp:t.s.exp,aal:t.aal,amr}}};
+  },
   getUser:async access=>tokens.has(access)?{data:{user}}:{error:{message:'unknown'}},
   setSession:async input=>{const t=tokens.get(input.access_token);if(!t||t.s.refresh!==input.refresh_token)return {error:{message:'denied'}};
    restored=t.s;return {data:{session:input}};},

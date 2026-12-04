@@ -29,4 +29,6 @@ Git deployment configuration excludes both the integration branch and this candi
 
 正式啟用前需在相同 origin 威脅模型下重新審查產品腳本、跨頁請求與 service worker，證明管理員登入和產品工作階段分離、寫入需重新驗證、續期與撤銷符合既有閘門。產品現行 service worker 無 fetch 攔截，既有 PWA 測試仍必須通過。Web 組件隔離檢查只允許封閉的根入口，原生輸出仍排除後台，正式部署以 GitHub exact SHA 與 Vercel production branch 讀回為準。
 
+首位管理員使用擁有者已指定的既有 Supabase Auth 帳號。正式授權以經確認的 Auth UUID 綁定獨立 Admin principal 與明確 grants。個人識別留在授權的管理介面。候選驗證現要求 AAL2 JWT 的已驗證 AMR 同時包含 password 與 TOTP，AAL1 仍可進入合法的首次綁定。此驗證仍依賴可信的即時 session、因素和政策來源。正式入口在該來源及相同 origin 授權驗收完成前繼續拒絕。
+
 Permission distribution document updated: yes. The staff permissions document describes the separation of platform grants and product roles. The subscription index links the new contracts. There is no browser or native runtime change in this batch.

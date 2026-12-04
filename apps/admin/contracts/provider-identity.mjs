@@ -8,6 +8,12 @@ const deny = () => ({ status: 'denied' });
 export const PROVIDER_CHECK_BUDGET_MS = 10_000;
 const validTime = value => Number.isSafeInteger(value) && value >= 0;
 const within = (start, end) => validTime(start) && validTime(end) && end >= start && end - start <= PROVIDER_CHECK_BUDGET_MS;
+function hasPasswordAndTotp(amr, nowSeconds) {
+  if (!Array.isArray(amr)) return false;
+  const hasMethod = method => amr.some(entry =>
+    entry?.method === method && validTime(entry.timestamp) && entry.timestamp <= nowSeconds);
+  return hasMethod('password') && hasMethod('totp');
+}
 function validOrigin(value) {
   try { const u = new URL(value); return u.protocol === 'https:' && u.origin === value; }
   catch { return false; }
@@ -37,7 +43,8 @@ export function createProviderIdentity({ origin, enrolledEmail, enrolledUserId, 
         !Number.isSafeInteger(claims.exp) || claims.exp <= nowSeconds ||
         !Number.isSafeInteger(claims.iat) || claims.iat > nowSeconds || claims.iat < 0 ||
         claims.iat >= claims.exp || !Number.isSafeInteger(claims.exp*1000) ||
-        !['aal1','aal2'].includes(claims.aal)) return null;
+        !['aal1','aal2'].includes(claims.aal) ||
+        (claims.aal === 'aal2' && !hasPasswordAndTotp(claims.amr, nowSeconds))) return null;
     // This port must check the actual provider session and current factor state.
     // Missing/error/ambiguous results deny; no JWT-only authorization.
     const live = await checkLiveSession({userId:user.id,providerSessionId:claims.session_id});
