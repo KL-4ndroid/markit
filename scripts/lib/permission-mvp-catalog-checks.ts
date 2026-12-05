@@ -227,5 +227,41 @@ export async function verifyPermissionMvpCatalog(f: Fixture) {
   assert.equal(sql(`SELECT count(*) FROM public.staff_invitations WHERE id='${invitation}'`),'1');
   assert.equal(sql('SELECT deletion_engine_private.assert_catalog();'),'');
   pass('real invitation creation and acceptance serialize against Team change; pending invitations retain data and cannot activate on Pro');
+  const directory=read('permission-mvp-member-directory-install-candidate');
+  const directoryAck="SET stallight.directory_project='fgejncfsvvsayiequubm';SET stallight.directory_target='isolated';";
+  reject(directory,'directory_target_unverified');
+  const directoryBefore=snapshot();
+  reject(directoryAck+directory.replace('DO $reviewed_delta$',()=>"GRANT SELECT(email) ON public.profiles TO stallight_admin_pro_api;\nDO $reviewed_delta$"),'directory_unreviewed_delta');
+  assert.equal(sql("SELECT to_regclass('stallight_admin_private.member_directory_audit') IS NULL;"),'t');
+  sql('ALTER ROLE postgres NOSUPERUSER CREATEROLE BYPASSRLS;',bootstrap);
+  try {sql(directoryAck+directory);} finally {sql('ALTER ROLE postgres SUPERUSER;',bootstrap);}
+  assert.equal(snapshot(),directoryBefore);
+  assert.equal(sql(install.readback),'t|t|t|t|t|t|t|t|t|t');
+  const list=(query:string,index:number,tokenArgs=v11Args,role=user('lookup'))=>sql(`SELECT jsonb_build_object('members',members,'total',total) FROM ${ns}.list_admin_members(${tokenArgs},'${query.replaceAll("'","''")}',${index});`,role);
+  for(let n=0;n<26;n++){
+    const id=randomUUID();
+    sql(`INSERT INTO auth.users(id,email) VALUES('${id}','directory-${n}@example.test');`);
+    insert('profiles',{id,email:'directory-'+n+'@example.test',display_name:'目錄驗收 '+n});
+  }
+  const firstPage=JSON.parse(list('目錄驗收',0)),secondPage=JSON.parse(list('目錄驗收',1));
+  assert.equal(firstPage.total,26);assert.equal(firstPage.members.length,25);assert.equal(secondPage.members.length,1);
+  assert.equal(new Set([...firstPage.members,...secondPage.members].map(m=>m.id)).size,26);
+  assert.equal(JSON.parse(list('DIRECTORY-17@',0)).total,1);
+  assert.equal(JSON.parse(list(firstPage.members[0].id,0)).total,1);
+  assert.equal(JSON.parse(list('%',0)).total,0);
+  assert.equal(JSON.parse(list("'",0)).total,0);
+  assert.equal(list('x',-1),'');
+  assert.equal(list('x'.repeat(255),0),'');
+  assert.equal(list('',0,tokenArgs),''); // revoked original session
+  reject(`SELECT * FROM ${ns}.list_admin_members(${v11Args},'',0);`,'permission denied',user('pro'));
+  reject('SELECT email FROM public.profiles;','permission denied',user('lookup'));
+  for(const role of ['anon','authenticated','service_role']) reject(`SET ROLE ${role};SELECT * FROM ${ns}.list_admin_members(${v11Args},'',0);`,'permission denied');
+  sql(`DELETE FROM ${ns}.platform_member_grants WHERE principal_id='${principal}';INSERT INTO ${ns}.permission_grants(principal_id,owner_id,capability) VALUES('${principal}','${member}','member.read_minimal');`);
+  assert.equal(list('',0),'');
+  sql(`DELETE FROM ${ns}.permission_grants WHERE principal_id='${principal}';INSERT INTO ${ns}.platform_member_grants VALUES('${principal}','member.manage_platform');`);
+  assert.equal(sql(`SELECT count(*) FROM ${ns}.member_directory_audit;`),'6');
+  assert.equal(sql('SELECT deletion_engine_private.assert_catalog();'),'');
+  pass('member directory: exact catalog delta, paginated literal name/email/UUID search, audit, scoped/ordinary/revoked denial and no direct profile access');
+
 
 }

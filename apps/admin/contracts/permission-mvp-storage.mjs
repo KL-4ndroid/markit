@@ -109,6 +109,13 @@ export function createPermissionMvpStorage({ origin, identity, mfa, pendingKey, 
   };
   return Object.freeze({
     auth,authorize,
+    async directoryAvailable() {
+      return one(await lookupQuery("SELECT to_regprocedure('stallight_admin_private.list_admin_members(text,uuid,uuid,text,integer)') IS NOT NULL AS ready"))?.ready === true;
+    },
+    listMembers(secret,query,pageIndex) {
+      if (typeof query!=='string' || query.length>254 || !Number.isInteger(pageIndex) || pageIndex<0 || pageIndex>100000) return null;
+      return operation(secret,'member_read',async args=>one(await call(lookupQuery,'list_admin_members',[...args,query,pageIndex])));
+    },
     read(secret,owner) {
       if (!uuid(owner)) return null;
       return operation(secret,'member_read',async args => one(await call(lookupQuery,'read_exact_admin_member',[...args,owner])));

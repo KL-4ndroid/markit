@@ -173,7 +173,7 @@ SELECT i.project_ref='${project}' AND i.version='096-account-deletion-candidate-
   to_regnamespace('stallight_admin_private') IS NOT NULL AS admin_schema_exists,
   coalesce(i.target_ack->'${receiptKey}'->>'version'='${contract}'
     AND i.target_ack->'${receiptKey}'->>'sourceSha256'='${sourceHash}',false) AS admin_receipt_matches,
-  coalesce(i.target_ack->'${receiptKey}'->>'columnAclMd5'=md5((${columnAclSql})::text),false) AS admin_column_acls_match,
+  coalesce(coalesce(i.target_ack->'permissionMvp12'->>'columnAclMd5',i.target_ack->'${receiptKey}'->>'columnAclMd5')=md5((${columnAclSql})::text),false) AS admin_column_acls_match,
   has_schema_privilege('postgres','auth','USAGE') AND NOT row_security_active('auth.sessions'::regclass)
     AND NOT row_security_active('auth.mfa_factors'::regclass)
     AND has_column_privilege('postgres','auth.sessions','id','SELECT')
