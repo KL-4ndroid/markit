@@ -179,3 +179,18 @@ test('abort after successful MFA never starts session issue',async()=>{
  headers:{origin:ORIGIN,'x-stallight-admin-request':'1','content-type':'application/json',cookie:pending},body:JSON.stringify(complete)});
  const r=await handler(req);assert.equal(r.status,503);assert.ok(!names(h.calls).includes('issue'));assert.equal(r.headers.get('set-cookie'),null);
 });
+
+test('retryable MFA failure returns rotated pending cookie and no admin session',async()=>{
+ const h=fixture();
+ const handler=createAuthTransport({...h.ports,flow:{...h.ports.flow,complete:async()=>({status:'challenge_required',handle:NEXT})}});
+ const r=await handler(request(complete,{headers:{cookie:pending}}));
+ assert.equal(r.status,200);assert.deepEqual(await r.json(),{status:'challenge_required'});
+ assert.match(r.headers.get('set-cookie'),new RegExp(NEXT));assert.doesNotMatch(r.headers.get('set-cookie'),/admin-session/);
+ assert.ok(!names(h.calls).includes('issue'));
+});
+test('MFA retry cannot reuse the consumed pending handle',async()=>{
+ const h=fixture();
+ const handler=createAuthTransport({...h.ports,flow:{...h.ports.flow,complete:async()=>({status:'challenge_required',handle:P})}});
+ const r=await handler(request(complete,{headers:{cookie:pending}}));
+ assert.equal(r.status,403);assert.ok(!names(h.calls).includes('issue'));
+});

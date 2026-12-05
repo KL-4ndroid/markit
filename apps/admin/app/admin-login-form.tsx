@@ -51,6 +51,9 @@ export function AdminLoginForm() {
       if (result.step === 'challenge_required') {
         setSecret(result.enrollmentSecret ?? '');
         setStage('code');
+        if (action.action === 'complete') setMessage('驗證未通過，請等下一組六位數驗證碼再試。');
+        else if (action.action === 'prepare' && action.confirmEnrollment && !result.enrollmentSecret)
+          setMessage('已有尚未完成的驗證器設定，請使用先前新增的驗證器。');
       }
       if (result.step === 'signed_in') setStage('signed_in');
       if (result.step === 'signed_out') setStage('password');

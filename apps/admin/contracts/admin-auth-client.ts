@@ -13,7 +13,7 @@ type Result =
 const allowedSteps: Record<Action['action'], readonly Step[]> = {
   begin: ['mfa_required', 'mfa_enrollment_required'],
   prepare: ['confirm_enrollment', 'challenge_required'],
-  complete: ['signed_in'],
+  complete: ['signed_in', 'challenge_required'],
   logout: ['signed_out'],
 };
 

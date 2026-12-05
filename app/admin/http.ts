@@ -82,8 +82,13 @@ async function sendAuth(runtime: AdminRuntime, rawCookie: string, input: NonNull
   const cookies=reply.headers.getSetCookie();
   const result=await reply.json();
   if (result.status==='signed_in' || result.status==='signed_out') return redirect(cookies);
+  const message = reply.status===429 ? '操作次數過多，請等待 10 分鐘再重新登入。'
+    : !reply.ok ? '無法完成驗證或驗證流程已失效，請重新登入。'
+    : result.status==='challenge_required' && input.action==='complete' ? '驗證未通過，請等下一組六位數驗證碼再試。'
+    : result.status==='challenge_required' && input.action==='prepare' && input.confirmEnrollment && !result.enrollmentSecret
+      ? '已有尚未完成的驗證器設定，請使用先前新增的驗證器。若未保存設定金鑰，需由管理者確認並清理這次未完成的設定。' : '';
   return text(page.render(renderAdminAuthForm(reply.ok ? result.status : 'password',result.enrollmentSecret),
-    reply.ok ? '' : '無法完成驗證，請重新登入。'),reply.status,cookies);
+    message),reply.status,cookies);
 }
 
 const deny = (status=403) => text(page.render('<a href="/admin">返回管理後台</a>','目前無法授權這項操作。'),status);
