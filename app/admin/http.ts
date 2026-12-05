@@ -142,7 +142,9 @@ export async function respond(request: Request, runtime: AdminRuntime) {
     if(action==='logout' && form.size===2 && matches(form.get('csrf'),token('logout'))) {
       return await sendAuth(runtime,cookie,{action:'logout'});
     }
-    if(action==='directory' && form.size===4 && matches(form.get('csrf'),token('directory'))) {
+    if(action==='directory') {
+      if(form.size!==4) return deny(400);
+      if(!matches(form.get('csrf'),token('directory'))) return deny();
       const query=form.get('query')??'', index=form.get('page')??'';
       if(query.length>254 || !/^\d{1,6}$/.test(index) || Number(index)>100000) return deny(400);
       if(!await runtime.storage.directoryAvailable()) return deny(409);
