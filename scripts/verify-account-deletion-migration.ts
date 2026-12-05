@@ -23,15 +23,16 @@ async function main() {
   assert.ok(!process.env.DOCKER_HOST && !process.env.DOCKER_CONTEXT && !process.env.VERCEL && !process.env.VERCEL_ENV);
   const candidate = buildAccountDeletionMigration();
   assert.equal(readFileSync(DELETION_MIGRATION_PATH, 'utf8').replaceAll('\r\n', '\n'), candidate.sql, 'Regenerate candidate first');
-  const docker = (args: string[], input?: string) => execFileSync('docker', ['--context', 'desktop-linux', ...args], {
+  const context = process.platform==='win32' ? 'desktop-linux' : 'default';
+  const docker = (args: string[], input?: string) => execFileSync('docker', ['--context', context, ...args], {
     input, encoding: 'utf8', timeout: 90000, maxBuffer: 6 * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe'],
   }).trim();
-  assert.equal(docker(['context', 'inspect', 'desktop-linux', '--format', '{{.Endpoints.docker.Host}}']), 'npipe:////./pipe/dockerDesktopLinuxEngine');
+  assert.equal(docker(['context', 'inspect', context, '--format', '{{.Endpoints.docker.Host}}']), process.platform==='win32' ? 'npipe:////./pipe/dockerDesktopLinuxEngine' : 'unix:///var/run/docker.sock');
   const fixtureBootstrap = 'permission_mvp_catalog_fixture_bootstrap';
   const db = 'deletion-migration-' + randomUUID(), purpose = 'account-deletion-migration-isolated';
   const sql = (s: string, database = 'deletion_engine_test', role = 'postgres') => docker(['exec', '-i', db, 'psql', '-h', '127.0.0.1', '-XqAt', '-U', role, '-d', database, '-v', 'ON_ERROR_STOP=1'], s);
   const holdTransaction = async (source: string) => {
-    const client = spawn('docker',['--context','desktop-linux','exec','-i',db,'psql','-h','127.0.0.1','-XqAt',
+    const client = spawn('docker',['--context',context,'exec','-i',db,'psql','-h','127.0.0.1','-XqAt',
       '-U','postgres','-d','deletion_engine_test','-v','ON_ERROR_STOP=1'],{stdio:['pipe','pipe','pipe']});
     const exit = new Promise<number | null>(resolve=>client.once('close',resolve));
     try {

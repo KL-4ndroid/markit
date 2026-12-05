@@ -117,6 +117,24 @@ export function createPermissionMvpStorage({ origin, identity, mfa, pendingKey, 
       if (!uuid(owner)) return null;
       return operation(secret,'member_read',async args => (await call(proQuery,'read_admin_pro_audit',[...args,owner])).rows);
     },
+    async planAvailable() {
+      const row=one(await proQuery("SELECT to_regprocedure('stallight_admin_private.preview_admin_plan(text,uuid,uuid,uuid,text,bigint,timestamptz,text)') IS NOT NULL AND to_regprocedure('stallight_admin_private.confirm_admin_plan(text,uuid,uuid,uuid,bigint)') IS NOT NULL AND to_regprocedure('stallight_admin_private.read_admin_plan_audit(text,uuid,uuid,uuid)') IS NOT NULL AS ready"));
+      return row?.ready === true;
+    },
+    auditPlan(secret,owner) {
+      if (!uuid(owner)) return null;
+      return operation(secret,'member_read',async args => (await call(proQuery,'read_admin_plan_audit',[...args,owner])).rows);
+    },
+    previewPlan(secret,{owner,target,expiresAt,reason}) {
+      if (!uuid(owner) || !['free','pro','team'].includes(target)) return null;
+      return operation(secret,'member_write',async (args,mfaAt) =>
+        one(await call(proQuery,'preview_admin_plan',[...args,owner,target,mfaAt,expiresAt,reason])),true);
+    },
+    confirmPlan(secret,previewRef) {
+      if (!uuid(previewRef)) return null;
+      return operation(secret,'member_write',async (args,mfaAt) =>
+        one(await call(proQuery,'confirm_admin_plan',[...args,previewRef,mfaAt]))?.confirm_admin_plan ?? null,true);
+    },
     preview(secret,{owner,action,expiresAt,reason}) {
       if (!uuid(owner) || !['grant','revoke'].includes(action)) return null;
       return operation(secret,'member_write',async (args, mfaAt) =>
