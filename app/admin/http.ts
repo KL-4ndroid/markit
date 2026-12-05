@@ -131,7 +131,7 @@ export async function respond(request: Request, runtime: AdminRuntime) {
       return await sendAuth(runtime,cookie,{action:'logout'});
     }
     if(!accountId.test(owner)) return deny(400);
-    const working = async (message='', preview?: {id:string,before:string,after:string,expires?:Date}, receipt?:string) => {
+    const working = async (message='', preview?: {id:string,before:string,after:string,expires?:Date, v11?:boolean}, receipt?:string) => {
       const result=await runtime.storage.read(handle,owner);
       if (!result || result.limited) return deny(result?.limited ? 429 : 403);
       if (result.found!==true) return text(page.render(shell(),'找不到會員。'),404);
@@ -144,12 +144,16 @@ export async function respond(request: Request, runtime: AdminRuntime) {
       const resolved=await resolveServerAccountCapabilities({actorId:owner,ownerId:owner,nowMs:Date.now(),
         repository:{readForActor:async()=>({access:'allowed',account})}});
       if(resolved.outcome!=='available') return unavailable();
-      const events=await runtime.storage.audit(handle,owner);
+      const planReady=await runtime.storage.planAvailable();
+      const grants=planReady ? await runtime.storage.authorize(handle) : null;
+      const v11=Boolean(planReady && grants?.rows.some((row: {capability:string,owner_id:string|null})=>row.capability==='member.manage_platform' && row.owner_id===null));
+      const events=planReady ? await runtime.storage.auditPlan(handle,owner) : await runtime.storage.audit(handle,owner);
       if(!Array.isArray(events)) return deny(events?.limited ? 429 : 403);
       const detail=memberDetails({owner,assigned:typeof account?.planCode==='string' ? account.planCode : null,source:typeof account?.planSource==='string' ? account.planSource : 'free',
         effective:resolved.response.status==='admin_inactive' ? 'free' : resolved.response.capabilities.planCode,
         expires:typeof account?.entitlementEndsAt==='string' ? account.entitlementEndsAt : null,events,receipt,
-        preview,previewCsrf:token('preview',owner),confirmCsrf:preview ? token('confirm',owner,preview.id) : undefined});
+        v11,preview,previewCsrf:token(v11?'preview_plan':'preview',owner),
+        confirmCsrf:preview ? token(preview.v11?'confirm_plan':'confirm',owner,preview.id) : undefined});
       return text(page.render(shell()+detail,message));
     };
     if(action==='search' && form.size===3 && matches(form.get('csrf'),token('search'))) return await working();
@@ -162,7 +166,24 @@ export async function respond(request: Request, runtime: AdminRuntime) {
       if(!proposal || proposal.limited) return deny(proposal?.limited?429:409);
       return await working('',{id:proposal.preview_id,before:proposal.before_plan,after:proposal.after_plan,expires:proposal.grant_until});
     }
+    if(action==='preview_plan' && form.size===6 && matches(form.get('csrf'),token('preview_plan',owner))) {
+      const target=form.get('intent')??'',reason=form.get('reason')??'',days=form.get('days')??'';
+      if(!['free','pro','team'].includes(target) || !['support_resolution','approved_exception'].includes(reason) ||
+        !['7','14','30','90','180','365','permanent'].includes(days)) return deny(400);
+      if(!await runtime.storage.planAvailable()) return deny(409);
+      const proposal=await runtime.storage.previewPlan(handle,{owner,target,
+        expiresAt:target==='free'||days==='permanent'?null:new Date(Date.now()+Number(days)*86400000),reason});
+      if(!proposal || proposal.limited) return deny(proposal?.limited?429:409);
+      return await working('',{id:proposal.preview_id,before:proposal.before_plan,after:proposal.after_plan,
+        expires:proposal.grant_until,v11:true});
+    }
     const ref=form.get('preview')??'';
+    if(action==='confirm_plan' && form.size===4 && accountId.test(ref) && matches(form.get('csrf'),token('confirm_plan',owner,ref))) {
+      if(!await runtime.storage.planAvailable()) return deny(409);
+      const receipt=await runtime.storage.confirmPlan(handle,ref);
+      if(typeof receipt!=='string') return deny(receipt?.limited?429:409);
+      return await working('權益與稽核已儲存。',undefined,receipt);
+    }
     if(action==='confirm' && form.size===4 && accountId.test(ref) && matches(form.get('csrf'),token('confirm',owner,ref))) {
       const receipt=await runtime.storage.confirm(handle,ref);
       if(typeof receipt!=='string') return deny(receipt?.limited ? 429 : 409);
