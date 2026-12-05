@@ -2,6 +2,11 @@
 BEGIN;
 DO $guard$
 BEGIN
+  -- The deployed account-deletion engine pins the exact public access catalog.
+  -- Do not install this package until its public ACL, RLS and trigger delta is reviewed.
+  IF to_regclass('deletion_engine_private.approved_access') IS NOT NULL THEN
+    RAISE EXCEPTION USING ERRCODE='55000', MESSAGE='admin_install_requires_deletion_catalog_review';
+  END IF;
   IF current_user <> 'postgres' OR NOT has_schema_privilege(current_user, 'auth', 'USAGE')
      OR row_security_active('auth.sessions'::regclass)
      OR row_security_active('auth.mfa_factors'::regclass) THEN

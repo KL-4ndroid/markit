@@ -34,10 +34,10 @@ Free／Pro 限制使正式候選完全避開 Team 轉入、轉出、員工邀請
 
 | SQL | SHA-256 |
 | --- | --- |
-| `provider-observer-install-candidate.sql` | `265d90e56b794e226972df7406c8ccf78d61e5305ed8c251278c5dd7c6a17a79` |
+| `provider-observer-install-candidate.sql` | `ec316573b4c8e6b714bfa7099c571c2b867a6e5bcfb027ca3fef5344fbd5fca9` |
 | `permission-mvp-identity-install-candidate.sql` | `403deaae7a3bf787e6ccd378168ecab5dc1d1b62133d397b3f90cac46cff6fa5` |
-| `permission-mvp-member-read-candidate.sql` | `fd52bb765e0408bcd77c51c34af79de1e0b94a6f3d7357e70670d446ca55d208` |
-| `permission-mvp-pro-write-candidate.sql` | `b99e7ea0f1dbdef676c88b16407e7fd29eaa7c40eed9a6b9f9e7d31554aa733d` |
+| `permission-mvp-member-read-candidate.sql` | `a2e2906e6dd6327ef3aaee698817f529376efe276d8e01e90c007ca2bab0361f` |
+| `permission-mvp-pro-write-candidate.sql` | `b9a5bb1812c2c9ce8ba111f23bc2a916c64617f43c6d250d2c5a745dbc0e064b` |
 | `provider-observer-readback.sql` | `d33f08d36db2b4f29124042ebb159854a0b1549659042dfb3771c1f83fab5d80` |
 | `permission-mvp-readback-candidate.sql` | `7511c689c5efb0973e5c42c677e3bc51b51039b6e6f2ca2f0c1cb3cfbd27bc07` |
 | `permission-mvp-disable-candidate.sql` | `79d0aafd4fc52e0c4cae319d73a60e8a6f2243e7c66f30d30ef5619f59e93863` |
@@ -82,10 +82,16 @@ POST 必須來自配置的精確 HTTPS origin。原生 HTML 表單避免掛載�
 
 正式主機目前回應 503。隔離驗收使用合成資料。正式 Vercel 環境變數、專用 LOGIN 連線、SQL 安裝與驗收測試帳號尚待核准。
 
+### 正式 SQL 安裝阻塞
+
+正式唯讀預檢確認，刪帳引擎已採用精確的 public access catalog。正式刪帳 Runtime 仍停用，尚無 097 相容安裝回條。approved 與 live 的既有差異對應 097 的 `owner_accessible_markets`、`project_market_registration_conditions()` 及其事件 trigger。Admin 候選還會新增 public RLS policy、授權及刪帳序列化 trigger，會進一步改變該合約。SQL 安裝加上明確拒絕條件，避免在不相容的資料庫執行。
+
+先審查既有 [097 production 相容候選](../subscription/candidate/097_deletion_compat_production.sql) 的正式變更許可，然後在具有刪帳引擎真實契約的隔離環境驗證完整 Admin 差異及刪帳流程。若需更新合約，沿用 097 的方式，只核准已明確審查的差異，交易內安裝並驗證；不可直接用 live catalog 覆蓋 approved snapshot。完成前暫緩正式 SQL 安裝及啟用。
+
 ### 最終核准清單
 
 1. 核對 Draft PR #21 的待發布提交、四個 CI jobs、正式 Web 及隔離瀏覽器證據。取得合併和部署許可後，以 `ADMIN_RUNTIME_ENABLED=0` 合併與部署。驗證實際 Production commit、`/admin` 503、產品登入與網站 smoke。
-2. 取得正式 SQL 安裝許可。維持 Vercel 及 DB gate 關閉，在目標 Supabase 專案確認 Auth 欄位權限、依賴版本、Data API allowlist 與角色／Schema 碰撞。驗證八份 SHA-256，以表列順序執行前四份 SQL 和兩份唯讀讀回。末兩份用於緊急停用。
+2. 先解決刪帳 catalog 相容性，取得正式 SQL 安裝許可。維持 Vercel 及 DB gate 關閉，在目標 Supabase 專案確認 Auth 欄位權限、依賴版本、Data API allowlist 與角色／Schema 碰撞。驗證八份 SHA-256，以表列順序執行前四份 SQL 和兩份唯讀讀回。末兩份用於緊急停用。
 3. 建立五個專用 TLS LOGIN。用實際連線驗證每個 LOGIN 僅屬其 API 群組，不能 SET ROLE、直接讀寫私有資料或繼承更高權限。以正式 Vercel 網路位置驗證 TLS server identity 和 LOGIN 實際連線，確認正式資料庫不對 Data API 暴露後台 Schema。依 Supabase 文件先評估共用交易 pooler 與受限 LOGIN 的相容性。核對後台專用伺服器變數，再以關閉狀態部署並讀回。
 4. 私下核對經驗證的既有 Auth 帳號 UUID，建立停用 principal 及停用的 observer subject，授予一次平台 capability `member.manage_platform`。正式運作前由操作者明確批准解除開關。
 5. 在核准窗口啟用該 principal、observer subject 與 DB gate，並以 Vercel Production 設定開啟入口。首次登入由本人輸入密碼、確認 MFA 可能導致同帳號其他工作階段登出，再使用驗證器綁定及輸入 OTP。由核准人員以授權的測試帳號驗證 Free／Pro、產品生效、撤銷、稽核及登出。記錄結果後才結案。

@@ -2,6 +2,11 @@
 BEGIN;
 DO $install$
 BEGIN
+  -- The deployed account-deletion engine pins the exact public access catalog.
+  -- Do not install this package until its public ACL, RLS and trigger delta is reviewed.
+  IF to_regclass('deletion_engine_private.approved_access') IS NOT NULL THEN
+    RAISE EXCEPTION USING ERRCODE='55000', MESSAGE='admin_install_requires_deletion_catalog_review';
+  END IF;
   IF current_user <> 'postgres'
     OR to_regprocedure('stallight_admin_private.current_admin_grants(text,uuid,uuid)') IS NULL
     OR NOT EXISTS (SELECT FROM pg_class WHERE oid = 'public.profiles'::regclass AND relrowsecurity)

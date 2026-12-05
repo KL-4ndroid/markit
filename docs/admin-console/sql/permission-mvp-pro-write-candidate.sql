@@ -2,6 +2,11 @@
 BEGIN;
 DO $preflight$
 BEGIN
+  -- The deployed account-deletion engine pins the exact public access catalog.
+  -- Do not install this package until its public ACL, RLS and trigger delta is reviewed.
+  IF to_regclass('deletion_engine_private.approved_access') IS NOT NULL THEN
+    RAISE EXCEPTION USING ERRCODE='55000', MESSAGE='admin_install_requires_deletion_catalog_review';
+  END IF;
   IF current_user <> 'postgres' OR to_regclass('stallight_admin_private.admin_sessions') IS NULL
      OR NOT EXISTS (SELECT FROM pg_trigger WHERE tgrelid='public.subscription_accounts'::regclass
           AND tgname='sync_team_plan_staff_suspension' AND tgenabled IN ('O','A'))
