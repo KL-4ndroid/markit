@@ -68,3 +68,4 @@ jobs:
           node apps/admin/contracts/sql/resource-protection.integration.mjs "$socket"
           docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d admin_fixture_db < apps/admin/contracts/sql/admin-retire-legacy-roles.sql
           docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d admin_fixture_db < apps/admin/contracts/sql/admin-final-acl-regression.sql
+          node apps/admin/rehearsal/permission-mvp-team-sql-acceptance.mjs "$socket"
