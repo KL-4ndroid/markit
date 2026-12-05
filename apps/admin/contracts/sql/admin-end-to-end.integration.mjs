@@ -4,7 +4,6 @@ import pg from 'pg';
 import {createHash} from 'node:crypto';
 import {createProviderIdentity} from '../provider-identity.mjs';
 import {createProviderMfa} from '../provider-mfa.mjs';
-import {createPendingLoginVault,createPendingLoginFlow} from '../pending-login.mjs';
 import {createFixturePendingStore} from '../postgres-session-store.mjs';
 import {createAccessEnvelope} from '../access-envelope.mjs';
 import {createFixtureAccessLifecycle} from '../postgres-access-lifecycle.mjs';
@@ -13,7 +12,7 @@ import {createFixtureRbacReader} from '../postgres-rbac-reader.mjs';
 import {createFixtureOverviewActivity} from '../postgres-overview-activity.mjs';
 import {createFixtureAuthQuota} from '../postgres-auth-quota.mjs';
 import {createFixtureLogoutReserve} from '../postgres-logout-reserve.mjs';
-import {createAuthTransport} from '../auth-transport.mjs';
+import {createAdminAuthRuntime} from '../admin-auth-runtime.mjs';
 import {createFixtureOverviewEndpoint} from '../fixture-overview-endpoint.mjs';
 import {createFixtureReadQuota} from '../postgres-read-quota.mjs';
 import {createFixtureIngressAdmission,createFixtureAdmittedOverview} from '../fixture-ingress-admission.mjs';
@@ -71,8 +70,6 @@ const identity=createProviderIdentity({origin:providerOrigin,enrolledEmail:email
   return s?{userId,providerSessionId,active:s.active,sessionAssurance:s.aal,verifiedTotp:true,
     sessionTotpVerified:s.factorId===F,checkedAtMs:Date.now()}:null;}});
 const mfa=createProviderMfa({createAuth,identity});
-const vault=createPendingLoginVault({key:Buffer.alloc(32,8),store:createFixturePendingStore(query('fixture_login_store')),now:Date.now});
-const flow=createPendingLoginFlow({identity,mfa,vault,now:Date.now});
 const envelope=createAccessEnvelope({keys:new Map([['fixture',Buffer.alloc(32,7)]]),activeKeyId:'fixture',now:Date.now});
 const access=createFixtureAccessLifecycle({transaction:tx('fixture_lifecycle_writer'),readQuery:query('fixture_access_reader'),cleanupQuery:query('fixture_access_cleanup'),envelope,verifyAccess:identity.verifyMfaSession,now:Date.now});
 const lifecycle=createFixtureSessionLifecycle({query:query('fixture_lifecycle_writer'),verifyIdentity:async p=>identity.verifyMfaSession(p.providerSession.accessToken,p.identity.providerSessionId),now:Date.now});
@@ -81,7 +78,9 @@ const readQuota=createFixtureReadQuota(query('fixture_read_quota',false));
 // Synthetic server provenance only. Never infer from a client-supplied header.
 const trusted=new WeakSet(),verifyIngress=async r=>trusted.has(r);
 const reserve=createFixtureLogoutReserve({admit:createFixtureIngressAdmission({verifyIngress,takeQuota:readQuota.takeLogoutLookup}),query:query('fixture_logout_lookup'),takeQuota:quota});
-const auth=createAuthTransport({origin,flow,takeQuota:quota,issueSession:access.issueSession,endSession:lifecycle.endSession,reserveLogout:reserve,now:Date.now});
+const auth=createAdminAuthRuntime({origin,identity,mfa,pendingKey:Buffer.alloc(32,8),
+ pendingStore:createFixturePendingStore(query('fixture_login_store')),takeQuota:quota,
+ issueSession:access.issueSession,endSession:lifecycle.endSession,reserveLogout:reserve,now:Date.now});
 const read=createFixtureRbacReader({query:query('fixture_rbac_reader'),now:Date.now});
 const activity=createFixtureOverviewActivity({query:query('fixture_activity_writer'),now:Date.now});
 const data={registeredAccounts:2,activeOwners:1,paidSubscriptions:0,monthlyRecurringTwd:0};

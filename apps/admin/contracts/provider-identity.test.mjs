@@ -28,16 +28,22 @@ function fixture(options={}) {
   return {model,calls};
 }
 test('existing password delegated unchanged; never grants admin access',async()=>{
-  const {model,calls}=fixture();
+  const {model,calls}=fixture({
+    auth:{getClaims:async()=>({data:{claims:{...claims,aal:'aal1',amr:[claims.amr[0]]}}})},
+    config:{checkLiveSession:async()=>({...live,sessionAssurance:'aal1',sessionTotpVerified:false})},
+  });
   const result=await model.beginPasswordLogin({email:EMAIL.toUpperCase(),password:'fixture-password'});
   assert.equal(result.status,'mfa_required');
   assert.deepEqual(result.pendingProviderSession,{accessToken:'fixture-access',refreshToken:'fixture-refresh'});
   assert.equal(result.identity.userId,USER);
   assert.equal('roles' in result.identity,false);
-  assert.deepEqual(calls,['password','claims','user','live']);
+  assert.deepEqual(calls,['password','user']);
 });
 test('no enrolled TOTP requires enrollment',async()=>{
-  const {model}=fixture({config:{checkLiveSession:async()=>({...live,verifiedTotp:false,sessionTotpVerified:false})}});
+  const {model}=fixture({
+    auth:{getClaims:async()=>({data:{claims:{...claims,aal:'aal1',amr:[claims.amr[0]]}}})},
+    config:{checkLiveSession:async()=>({...live,sessionAssurance:'aal1',verifiedTotp:false,sessionTotpVerified:false})},
+  });
   assert.equal((await model.beginPasswordLogin({email:EMAIL,password:'fixture-password'})).status,'mfa_enrollment_required');
   assert.equal(await model.verifyMfaSession('fixture-access',SESSION),null);
 });
@@ -51,7 +57,10 @@ test('MFA provider identity is verified, not a grant',async()=>{
   const result=await model.verifyMfaSession('fixture-access',SESSION);
   assert.equal(result.userId,USER);assert.equal(result.providerSessionId,SESSION);
   assert.equal(result.assurance,'aal2');assert.equal('roles' in result,false);
+  assert.equal(result.totpAtMs,NOW-2000);
   assert.equal(await model.verifyMfaSession('fixture-access',OTHER),null);
+  assert.equal(await model.verifyPendingSession('fixture-access',SESSION),null);
+  assert.equal((await model.beginPasswordLogin({email:EMAIL,password:'fixture-password'})).status,'denied');
 });
 test('initial AAL1 password session can continue to MFA enrollment',async()=>{
   const {model}=fixture({

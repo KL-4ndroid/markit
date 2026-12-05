@@ -1,5 +1,6 @@
 -- Read only. Must return one matching installation; no runtime enablement.
 BEGIN READ ONLY;
+SET LOCAL search_path=public,pg_catalog;
 DO $readback$
 BEGIN
  IF (SELECT count(*) FROM deletion_release_private.installation)<>1

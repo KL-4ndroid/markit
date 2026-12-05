@@ -8,17 +8,19 @@ const deny = () => ({ status: 'denied' });
 export const PROVIDER_CHECK_BUDGET_MS = 10_000;
 const validTime = value => Number.isSafeInteger(value) && value >= 0;
 const within = (start, end) => validTime(start) && validTime(end) && end >= start && end - start <= PROVIDER_CHECK_BUDGET_MS;
-function hasPasswordAndTotp(amr, nowSeconds) {
-  if (!Array.isArray(amr)) return false;
-  const hasMethod = method => amr.some(entry =>
-    entry?.method === method && validTime(entry.timestamp) && entry.timestamp <= nowSeconds);
-  return hasMethod('password') && hasMethod('totp');
+function passwordTotpTime(amr, nowSeconds) {
+  if (!Array.isArray(amr)) return null;
+  const validEntry = entry => validTime(entry?.timestamp) && entry.timestamp <= nowSeconds &&
+    validTime(entry.timestamp * 1000);
+  if (!amr.some(entry => entry?.method === 'password' && validEntry(entry))) return null;
+  return amr.reduce((latest, entry) => entry?.method === 'totp' && validEntry(entry) &&
+    (latest === null || entry.timestamp * 1000 > latest) ? entry.timestamp * 1000 : latest, null);
 }
 function validOrigin(value) {
   try { const u = new URL(value); return u.protocol === 'https:' && u.origin === value; }
   catch { return false; }
 }
-export function createProviderIdentity({ origin, enrolledEmail, enrolledUserId, createAuth, now, checkLiveSession }) {
+export function createProviderIdentity({ origin, enrolledEmail, enrolledUserId, createAuth, now, checkLiveSession, refreshMode = false }) {
   const configured = validOrigin(origin) && email(enrolledEmail) && uuid(enrolledUserId) &&
     typeof createAuth === 'function' && typeof now === 'function' && typeof checkLiveSession === 'function';
   const normalizedEmail = configured ? enrolledEmail.toLowerCase() : '';
@@ -33,6 +35,7 @@ export function createProviderIdentity({ origin, enrolledEmail, enrolledUserId, 
     const claimsChecked = now();
     if (!within(start, claimsChecked)) return null;
     const nowSeconds = Math.floor(claimsChecked/1000);
+    const totpAtMs = claims?.aal === 'aal2' ? passwordTotpTime(claims.amr, nowSeconds) : null;
     if (claimsResult?.error || userResult?.error || !claims || !user ||
         !Number.isSafeInteger(nowSeconds) || nowSeconds < 0 ||
         claims.iss !== origin+'/auth/v1' || claims.aud !== 'authenticated' ||
@@ -44,7 +47,7 @@ export function createProviderIdentity({ origin, enrolledEmail, enrolledUserId, 
         !Number.isSafeInteger(claims.iat) || claims.iat > nowSeconds || claims.iat < 0 ||
         claims.iat >= claims.exp || !Number.isSafeInteger(claims.exp*1000) ||
         !['aal1','aal2'].includes(claims.aal) ||
-        (claims.aal === 'aal2' && !hasPasswordAndTotp(claims.amr, nowSeconds))) return null;
+        (claims.aal === 'aal2' && totpAtMs === null)) return null;
     // This port must check the actual provider session and current factor state.
     // Missing/error/ambiguous results deny; no JWT-only authorization.
     const live = await checkLiveSession({userId:user.id,providerSessionId:claims.session_id});
@@ -60,9 +63,27 @@ export function createProviderIdentity({ origin, enrolledEmail, enrolledUserId, 
         !validTime(live.checkedAtMs) ||
         live.checkedAtMs < claimsChecked || live.checkedAtMs > finish) return null;
     return { userId:user.id, providerSessionId:claims.session_id, assurance:claims.aal,
-      expiresAtMs:claims.exp*1000, verifiedTotp:live.verifiedTotp, sessionTotpVerified:live.sessionTotpVerified };
+      expiresAtMs:claims.exp*1000, verifiedTotp:live.verifiedTotp, sessionTotpVerified:live.sessionTotpVerified,
+      totpAtMs:live.sessionTotpVerified ? totpAtMs : null };
+  }
+  async function refresh(auth, refreshToken, expectedSession, assurance) {
+    if (!configured || !refreshMode || !token(refreshToken) || !uuid(expectedSession)) return null;
+    try {
+      const result = await auth.refreshSession({refresh_token:refreshToken});
+      const current = result?.data?.session;
+      if (result?.error || !token(current?.access_token) || !token(current?.refresh_token) ||
+          current.refresh_token === refreshToken) return null;
+      const identity = await verify(auth,current.access_token);
+      if (identity?.providerSessionId !== expectedSession || identity.assurance !== assurance ||
+          (assurance === 'aal2' && !identity.sessionTotpVerified)) return null;
+      return {identity,accessToken:current.access_token,refreshToken:current.refresh_token};
+    } catch { return null; }
   }
   return Object.freeze({
+    ...(refreshMode && {
+      refreshMfaSession: (refreshToken, expectedSession) => refresh(createAuth(),refreshToken,expectedSession,'aal2'),
+      refreshPendingSession: (auth,refreshToken,expectedSession) => refresh(auth,refreshToken,expectedSession,'aal1'),
+    }),
     // Internal only. Pending tokens must be stored server-side, never returned
     // to browser JSON. A password check does not create an admin session.
     async beginPasswordLogin(input) {
@@ -76,9 +97,13 @@ export function createProviderIdentity({ origin, enrolledEmail, enrolledUserId, 
         if(result?.error || result?.data?.user?.id !== enrolledUserId ||
            !token(session?.access_token) || !token(session?.refresh_token)) return deny();
         const identity = await verify(auth,session.access_token);
-        if(!identity) return deny();
-        return {status:identity.verifiedTotp?'mfa_required':'mfa_enrollment_required',
-          identity, pendingProviderSession:{accessToken:session.access_token,refreshToken:session.refresh_token}};
+        if(identity?.assurance !== 'aal1') return deny();
+        const refreshed = refreshMode ? await refresh(auth,session.refresh_token,identity.providerSessionId,'aal1') : null;
+        if (refreshMode && !refreshed) return deny();
+        const current = refreshed?.identity ?? identity;
+        return {status:current.verifiedTotp?'mfa_required':'mfa_enrollment_required',
+          identity:current, pendingProviderSession:{accessToken:refreshed?.accessToken ?? session.access_token,
+            refreshToken:refreshed?.refreshToken ?? session.refresh_token}};
       } catch { return deny(); }
     },
     // Internal pending-login recheck; still not an admin authorization.
@@ -86,7 +111,7 @@ export function createProviderIdentity({ origin, enrolledEmail, enrolledUserId, 
       if (!configured || !uuid(expectedProviderSessionId)) return null;
       try {
         const identity = await verify(createAuth(), accessToken);
-        return identity?.providerSessionId === expectedProviderSessionId ? identity : null;
+        return identity?.assurance === 'aal1' && identity.providerSessionId === expectedProviderSessionId ? identity : null;
       } catch { return null; }
     },
     // A provider AAL2 session is necessary, but NOT sufficient for admin access.

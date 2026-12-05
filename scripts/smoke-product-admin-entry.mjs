@@ -7,7 +7,7 @@ const origin = 'http://127.0.0.1:3196';
 const root = fileURLToPath(new URL('../', import.meta.url));
 const next = fileURLToPath(new URL('../node_modules/next/dist/bin/next', import.meta.url));
 const server = spawn(process.execPath, [next, 'start', '-H', '127.0.0.1', '-p', '3196'], {
-  cwd: root, stdio: 'inherit', env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1' },
+  cwd: root, stdio: 'inherit', env: { ...process.env, NEXT_TELEMETRY_DISABLED: '1', ADMIN_RUNTIME_ENABLED: '0' },
 });
 
 const request = (path, method = 'GET') => fetch(origin + path, {
@@ -26,9 +26,11 @@ try {
   assert.equal(entry.status, 503);
   assert.equal(entry.headers.get('cache-control'), 'no-store');
   assert.equal(entry.headers.get('set-cookie'), null);
+  assert.match(entry.headers.get('content-security-policy') ?? '', /^default-src 'none'/);
+  assert.match((await request('/')).headers.get('content-security-policy') ?? '', /^base-uri 'self'/);
   assert.match(await entry.text(), /管理後台目前尚未開放/);
   assert.equal((await request('/admin', 'HEAD')).status, 503);
-  assert.equal((await request('/admin', 'POST')).status, 405);
+  assert.equal((await request('/admin', 'POST')).status, 503);
   assert.equal((await request('/api/admin/v1/auth', 'POST')).status, 404);
   assert.equal((await request('/api/admin/v1/member-access/commit', 'POST')).status, 404);
   console.log('PASS original product host admin entry is closed and admin write APIs are absent');

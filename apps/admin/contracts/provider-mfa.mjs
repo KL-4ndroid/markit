@@ -8,6 +8,11 @@ export function createProviderMfa({createAuth, identity}) {
   async function restore(pending) {
     if(!uuid(pending?.providerSessionId) || !token(pending.accessToken) || !token(pending.refreshToken)) return null;
     const auth=createAuth();
+    if (typeof identity.refreshPendingSession === 'function') {
+      const refreshed = await identity.refreshPendingSession(auth,pending.refreshToken,pending.providerSessionId);
+      if (refreshed?.identity.userId !== pending.userId) return null;
+      return {auth,verified:refreshed.identity,session:{accessToken:refreshed.accessToken,refreshToken:refreshed.refreshToken}};
+    }
     const result=await auth.setSession({access_token:pending.accessToken,refresh_token:pending.refreshToken});
     const session=credentials(result?.data?.session);
     if(result?.error || !session) return null;

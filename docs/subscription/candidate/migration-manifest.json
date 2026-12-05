@@ -134,7 +134,7 @@
     },
     {
       "path": "scripts/lib/account-deletion-registration-compat.ts",
-      "sha256": "088ecf2ec0b099a421768023bdad3acf2c8a12ffe7e921fe256be8e0375fbff9"
+      "sha256": "c217e202643d78001a1c9d889226b7fdbe714be8bd50533dda28b5072cead2e7"
     },
     {
       "path": "docs/subscription/evidence/account-deletion-guards-2026-11-02.json",
@@ -206,7 +206,7 @@
     },
     {
       "path": "scripts/verify-account-deletion-migration.ts",
-      "sha256": "7fc42ae58f57aac4ca18c100abafdeff3efc0a45b384bfda1f680ae5bffbbf9d"
+      "sha256": "af048fc578650e7c63be00a0abe8b876cdbb232f68c05d2a244248e2cab34a21"
     }
   ],
   "runtimeEnabled": false,

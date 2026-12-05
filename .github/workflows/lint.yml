@@ -158,7 +158,7 @@ jobs:
         run: node --import tsx --test apps/admin/contracts/member-access-read.test.ts apps/admin/contracts/member-entitlement-intent.test.ts apps/admin/contracts/member-entitlement-confirmation.test.ts tests/product-admin-entry.test.ts
 
       - name: Test Admin provider session observation contract
-        run: node --test apps/admin/contracts/provider-session-observer.test.mjs
+        run: node --test apps/admin/contracts/provider-session-observer.test.mjs apps/admin/contracts/refresh-session-lifecycle.test.mjs apps/admin/contracts/postgres-provider-observation.test.mjs apps/admin/contracts/admin-session-policy.test.mjs
 
       - name: Test Admin login client contract
         run: node --import tsx --test apps/admin/contracts/admin-auth-client.test.ts

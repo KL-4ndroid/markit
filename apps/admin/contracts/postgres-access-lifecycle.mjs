@@ -3,6 +3,7 @@
 // COMMIT including deferred constraints. query ports are role-bound.
 import {createHash,randomBytes,randomUUID} from 'node:crypto';
 import {FIXTURE_ISSUE} from './postgres-session-lifecycle.mjs';
+import {adminExpiry} from './admin-session-policy.mjs';
 const uuid=x=>typeof x==='string'&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(x);
 const time=x=>Number.isSafeInteger(x)&&x>=0;
 const ms=x=>x instanceof Date?x.getTime():NaN;
@@ -23,7 +24,8 @@ export function createFixtureAccessLifecycle({transaction,readQuery,cleanupQuery
     const current=await verifyAccess(token,proof.identity.providerSessionId),checked=now();
     if(!time(checked)||checked<start||!valid(current,checked)||!valid(proof.identity,checked)||
       current.userId!==proof.identity.userId||current.providerSessionId!==proof.identity.providerSessionId)return null;
-    const expiry=Math.min(current.expiresAtMs,proof.identity.expiresAtMs,checked+28800000);
+    const expiry=adminExpiry(checked,current.expiresAtMs,proof.identity.expiresAtMs);
+    if(expiry===null)return null;
     const secret=randomBytes(32).toString('base64url'),id=randomUUID(),digest=hash(secret);
     const issued=await transaction(async query=>{
       const r=await query(FIXTURE_ISSUE,[digest,current.userId,current.providerSessionId,expiry,id]);
@@ -58,7 +60,9 @@ export function createFixtureAccessLifecycle({transaction,readQuery,cleanupQuery
     if(!time(end)||end<start||end>=binding.expiresAtMs||!valid(current,end)||
       current.userId!==binding.userId||current.providerSessionId!==binding.providerSessionId)return null;
     return {userId:current.userId,providerSessionId:current.providerSessionId,assurance:'aal2',verifiedTotp:true,
-      expiresAtMs:Math.min(current.expiresAtMs,binding.expiresAtMs)};
+      expiresAtMs:Math.min(current.expiresAtMs,binding.expiresAtMs),
+      ...(current.sessionTotpVerified === true && time(current.totpAtMs) &&
+        {sessionTotpVerified:true,totpAtMs:current.totpAtMs})};
    }catch{return null;}
   },
   async cleanupExpired() {

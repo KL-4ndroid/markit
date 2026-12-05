@@ -1,0 +1,21 @@
+.mvp-header { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 16px clamp(16px, 5vw, 60px); border-bottom: 1px solid var(--line); background: var(--paper); }
+.mvp-main { margin: 0 auto; padding: clamp(16px, 5vw, 48px); max-width: 820px; }
+.mvp-main h1 { margin: 0 0 20px; }
+.mvp-main h2 { margin: 0 0 10px; font-size: 1.2rem; }
+.mvp-card { padding: clamp(16px, 4vw, 24px); margin-bottom: 14px; background: var(--paper); border: 1px solid var(--line); border-radius: 16px; }
+.mvp-actions { display: flex; justify-content: end; margin-bottom: 12px; }
+.mvp-main form { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.mvp-main button, .mvp-main select { min-height: 44px; border-radius: 8px; padding: 8px 12px; font: inherit; }
+.mvp-main select { border: 1px solid #64756c; max-width: 100%; background: var(--paper); }
+.mvp-main button { border: 1px solid #285941; color: #fff; background: #285941; cursor: pointer; }
+.mvp-main .mvp-secondary { background: var(--paper); color: #285941; }
+.mvp-main :focus-visible { outline: 3px solid #187547; outline-offset: 3px; }
+.mvp-values { display: grid; grid-template-columns: repeat(auto-fit,minmax(110px,1fr)); gap: 12px; padding: 0; }
+.mvp-values dt { color: #435a4d; font-size: .9rem; }
+.mvp-values dd { margin: 4px 0 0; font-weight: 700; }
+.mvp-status { padding: 12px; background: #e5f2e9; border-radius: 10px; }
+.mvp-card li, .mvp-card p { overflow-wrap: anywhere; }
+@media(max-width: 480px) {
+  .mvp-card form { display: grid; align-items: stretch; }
+  .mvp-card ol { padding-left: 20px; }
+}

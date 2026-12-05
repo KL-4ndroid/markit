@@ -37,4 +37,18 @@ Git deployment configuration excludes both the integration branch and this candi
 
 登入表單候選已接上固定 same-origin JSON client。未 hydration 時表單仍使用 POST，避免密碼或動態碼進入網址。頁面拒絕流程外的回應與任何 provider token。手動 TOTP 設定金鑰僅在使用者確認首次綁定後顯示。目前未掛載於正式或預覽路由。既有 MFA adapter 已在隔離真實 SDK 驗證密碼、首次綁定同意、挑戰、OTP 與當前 AAL2/TOTP 綁定。固定本地 600 秒 JWT 設定的測試通過。90 秒設定下，短 JWT 進入 SDK 的續期邊界時該流程拒絕；正式 JWT TTL 和續期行為仍待核對，不因此修改產品 Auth 設定。
 
+## Permission MVP 交易演練
+
+正式 Session 資料庫候選使用固定私有函式與參數化的 subject/session UUID。查無資料、資料重複、觀察無法比對或未知有效政策均拒絕。正式唯讀查核顯示現有連線不是 Auth 擁有者且無法代授 Auth schema USAGE。隔離用 Auth RLS 變更不能直接套用。正式核准前需確立供應商支援的窄讀路徑和有效政策來源。正式連線預計使用伺服器限定的資料庫連線資訊、獨立 pending 加密金鑰及已審查的 Supabase origin 與 publishable key。不得以 catalog 檢查帳號作為 runtime 連線。
+
+### 正式安裝與停用順序
+
+先驗收正式 Auth 政策來源、同源瀏覽器與真實獨立資料庫登入，再凍結正式 SQL 及回復 SQL 的 SHA-256。正式安裝先建立不暴露的私有 schema、角色與固定操作，保持 Web 關閉。安裝後讀回有效 ACL、Data API 拒絕及公開產品權限，才提出首位管理員綁定與啟用批准。發布後由本人完成首次 MFA，先驗收登入與退出，再對核准目標驗收寫入。
+
+緊急停用先恢復 /admin 503 並關閉正式 Admin 執行介面，再撤銷後台工作階段與操作 grants。保留稽核、回條及既有產品權益。復原以最後通過驗收的程式及向前修復 SQL 為準，不重放舊 migration，也不讓已撤銷的 session 復活。
+
+隔離 PostgreSQL 端到端測試改用候選登入組裝，包含既有加密 pending、quota 與持久 session 發行／撤銷。Supabase 工廠使用現有的有界 HTTPS fetch。正式端仍缺權威政策查核及經審查的持久化連線，沒有正式 fallback。
+
+以 `6ead16dae9e3605014864792432d1aa213a9f88c` 為基準保存 loopback 交易驗收。使用 `node --import tsx --test apps/admin/rehearsal/member-mvp.test.mts` 驗收。Docker 專用的隔離 PostgreSQL 17 讀回授予期限，交易將權益與稽核回條一併寫入。無資料列時使用 insert-only，碰到另一來源已建立的資料列直接回報衝突。已有資料列則在鎖定後比對版本與來源再更新。合成期限為 1 至 30 天，正式期限仍待核准。演練使用本機合成身分，正式登入、正式會員資料源與寫入執行環境仍待接線。
+
 Permission distribution document updated: yes. The staff permissions document describes the separation of platform grants and product roles. The subscription index links the new contracts. There is no browser or native runtime change in this batch.
