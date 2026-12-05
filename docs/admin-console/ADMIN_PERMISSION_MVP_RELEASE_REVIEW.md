@@ -24,11 +24,11 @@ Free／Pro 限制使正式候選完全避開 Team 轉入、轉出、員工邀請
 
 2026-12-05 正式唯讀查核確認 PostgreSQL 17.11，postgres 有 CREATEROLE 與 BYPASSRLS，無 superuser。四張產品依賴表由 postgres 擁有且啟用 RLS，兩個 Team 觸發程序皆啟用。postgres 具有 observer 所需的全部欄位 SELECT，兩張 Auth 表的 RLS 對該角色皆不生效。私有 Admin Schema 與專用角色尚未安裝。候選安裝只在交易內授予 executor 所有權轉移所需的臨時成員資格及 Schema CREATE，提交前收回。
 
-1. 依下列順序執行 4 份安裝 SQL，每份都在交易內。安裝預設 gate 關閉，沒有 principal、grants 或管理員 Session。
+1. 正式使用下方 096／097 相容版的一份原子安裝 SQL。四份來源檔供審查與獨立演練。安裝預設 gate 關閉，沒有 principal、grants 或管理員 Session。
 2. 執行 observer 與 MVP 讀回 SQL。比對函式 owner、`search_path`、RLS、執行與直接表 ACL，以及三個交易相關 trigger。建立專用 TLS LOGIN，分別只繼承一個 API 群組，使用 `INHERIT TRUE, SET FALSE, ADMIN FALSE`，再以實際登入驗證。
 3. 發布審查通過後，獨立核對既有 Auth UUID、建立預設停用 principal，對已核准的首位經營者授予一次平台 capability `member.manage_platform`。資格與範圍由固定 SQL 檢查。正式啟用另受許可。首次 MFA 由本人操作，驗證後以核准合成目標確認查詢、寫入、稽核及登出。
 4. 緊急停用先使同源入口回到 503，執行完整停用 SQL。它關閉 gate、停用 principal 與 observer、清除待驗證登入、撤銷 Session 並保留稽核與既有權益。以舊 Cookie 驗證不可讀寫。
-5. 復原前比對 SQL 及 ACL、重新驗證受控 SDK 刷新及即時因素查核、輪換受影響的連線與加密金鑰。經許可才恢復 observer 執行權和核准 principal。撤銷 Session 永不復活，登入重新核發。若須撤掉刪帳序列化 trigger，先維持 gate 關閉且撤銷 Pro API 寫入執行權，待所有 Admin 寫入交易結束後另經 DB 變更批准。重新啟用前必須重新安裝並驗證 trigger。
+5. 復原前比對 SQL 及 ACL、重新驗證受控 SDK 刷新及即時因素查核、輪換受影響的連線與加密金鑰。經許可才恢復 observer 執行權和核准 principal。撤銷 Session 永不復活，登入重新核發。緊急停止保留刪帳序列化 trigger 及核准目錄；其移除須另審查交易、權限及核准目錄的復原。
 
 ## SQL 指紋
 
@@ -82,19 +82,40 @@ POST 必須來自配置的精確 HTTPS origin。原生 HTML 表單避免掛載�
 
 正式主機目前回應 503。隔離驗收使用合成資料。正式 Vercel 環境變數、專用 LOGIN 連線、SQL 安裝與驗收測試帳號尚待核准。
 
-### 正式 SQL 安裝阻塞
+### 096／097 與 Admin 同庫驗收
 
-正式唯讀預檢確認，刪帳引擎已採用精確的 public access catalog。正式刪帳 Runtime 仍停用，尚無 097 相容安裝回條。approved 與 live 的既有差異對應 097 的 `owner_accessible_markets`、`project_market_registration_conditions()` 及其事件 trigger。Admin 候選還會新增 public RLS policy、授權及刪帳序列化 trigger，會進一步改變該合約。SQL 安裝加上明確拒絕條件，避免在不相容的資料庫執行。
+正式唯讀讀回顯示，096-v2 已安裝，刪帳 Runtime 關閉、處理中請求為 0，尚無 097 相容回條或 Admin Schema。既有 public 目錄差異對應 097 的 `owner_accessible_markets`、`project_market_registration_conditions()` 及事件 trigger。正式庫的兩個權益時間欄位預設為 `clock_timestamp()`。隔離資料庫的結構 fixture 補入這兩個已讀回的預設值。
 
-先審查既有 [097 production 相容候選](../subscription/candidate/097_deletion_compat_production.sql) 的正式變更許可，然後在具有刪帳引擎真實契約的隔離環境驗證完整 Admin 差異及刪帳流程。若需更新合約，沿用 097 的方式，只核准已明確審查的差異，交易內安裝並驗證；不可直接用 live catalog 覆蓋 approved snapshot。完成前暫緩正式 SQL 安裝及啟用。
+重用既有 097 正式相容候選。它驗證 096 收據及確切 097 變更後，保留設備欄位及資料，恢復投影和本人視圖的凍結防護。既有歷史資料、Free 設備可見與財務欄位遮罩、其他品牌隔離、刪帳請求與取消均屬驗收範圍。 [097 相容設計及既有驗收](../IOS_WINDOWS_B02_DELETION_COMPAT_2026_11_20.md)
 
-### 最終核准清單
+Admin 組合 SQL 綁定四份來源 SHA-256，並在同一交易比對 096／097 回條、隔離狀態與完整目錄。它在子交易中撤掉明列的 Admin 差異，核對完整 schema 指紋、public access contract 與欄位 ACL 全數回到原值，再回復該子交易並核發 Admin 收據。任何未列出的差異使整筆交易回滾。核准範圍為八條 RLS policy、固定的欄位與 RPC 權限、一條刪帳請求排序 trigger，以及 Pro NOLOGIN executor 對既有 `deletion_engine_private.assert_rpc(jsonb)` 所需的 USAGE/EXECUTE。安裝會檢查該 executor 對該 Schema 只有這個函式的執行權，無表或欄位權限。096 原有函式、條件與凍結資料維持原樣。
 
-1. 核對 Draft PR #21 的待發布提交、四個 CI jobs、正式 Web 及隔離瀏覽器證據。取得合併和部署許可後，以 `ADMIN_RUNTIME_ENABLED=0` 合併與部署。驗證實際 Production commit、`/admin` 503、產品登入與網站 smoke。
-2. 先解決刪帳 catalog 相容性，取得正式 SQL 安裝許可。維持 Vercel 及 DB gate 關閉，在目標 Supabase 專案確認 Auth 欄位權限、依賴版本、Data API allowlist 與角色／Schema 碰撞。驗證八份 SHA-256，以表列順序執行前四份 SQL 和兩份唯讀讀回。末兩份用於緊急停用。
-3. 建立五個專用 TLS LOGIN。用實際連線驗證每個 LOGIN 僅屬其 API 群組，不能 SET ROLE、直接讀寫私有資料或繼承更高權限。以正式 Vercel 網路位置驗證 TLS server identity 和 LOGIN 實際連線，確認正式資料庫不對 Data API 暴露後台 Schema。依 Supabase 文件先評估共用交易 pooler 與受限 LOGIN 的相容性。核對後台專用伺服器變數，再以關閉狀態部署並讀回。
-4. 私下核對經驗證的既有 Auth 帳號 UUID，建立停用 principal 及停用的 observer subject，授予一次平台 capability `member.manage_platform`。正式運作前由操作者明確批准解除開關。
-5. 在核准窗口啟用該 principal、observer subject 與 DB gate，並以 Vercel Production 設定開啟入口。首次登入由本人輸入密碼、確認 MFA 可能導致同帳號其他工作階段登出，再使用驗證器綁定及輸入 OTP。由核准人員以授權的測試帳號驗證 Free／Pro、產品生效、撤銷、稽核及登出。記錄結果後才結案。
-6. 緊急停止時先提交 `permission-mvp-disable-candidate.sql` 關閉即時 DB gate，核對停用讀回及以舊 Cookie 檢查 503，另執行 observer 停用 SQL 並將 Vercel 設為 `ADMIN_RUNTIME_ENABLED=0` 重新部署。保留交易稽核與已提交權益。復原須重新批准，原有已撤銷 Session 不復活。
+**隔離結果通過。** 以同一無網路 PostgreSQL 17 依序執行實際 096／097 和 Admin 安裝。以符合託管屬性的 `postgres`（CREATEROLE、BYPASSRLS、無 superuser）完成 Admin 安裝。比對所有合成 public/Auth 表的資料指紋，核對五個實際登入角色、RLS、跨連線刪帳請求持鎖、提交後照樣阻擋、一般會員 Free／Pro、Authenticated 出攤設備事件投影、另一品牌資料保留、停用及復原。舊登入仍撤銷，兩筆權益稽核保留，刪帳引擎維持關閉；097 直接回滾在 Admin 資料庫增量存在時拒絕。
+
+離線重現命令，包含正式候選的生成檢查：
+
+```powershell
+node --import tsx scripts/prepare-permission-mvp-catalog.ts --check
+node --import tsx scripts/verify-account-deletion-migration.ts --permission-mvp-isolated
+```
+
+| 正式變更檔 | SHA-256 |
+| --- | --- |
+| `097_deletion_compat_production.sql` | `9f5c27b9b1212f823beafc632bdc2c258e1e7e05df22e58003fdf1f086ef5c73` |
+| `097_deletion_compat_production_readback.sql` | `cc52e6fe2405c1006cc219ad81147e07a1b499f439dfb6aa26ede6e987485144` |
+| `097_deletion_compat_production_rollback.sql` | `b7ffddc784a25ddcdf369d5ef0f1a0d62568ec1002ab1429b67be5e050ce9462` |
+| `permission-mvp-install-with-deletion-candidate.sql` | `12c7b02cdb29878a2878be09751b96a438b5f8f9ffb6d059b69bd2b2161f54e0` |
+| `permission-mvp-catalog-readback.sql` | `c2a78b210f59b54906e75ce87aac0a6734287d662f90aeefa834146b8d4ce155` |
+
+Admin 交易內核對的 payload SHA-256 為 `423335be179dac94cf3b60603c315a7bc83918b03c59118870148f0cfaaeeedf`。
+
+### 最終核准與操作順序
+
+1. **097 變更許可。** 固定 Supabase production Management API 目標，重跑唯讀預檢，確認 096-v2、刪帳 Runtime 關閉、無凍結／處理中清理及 Preview grant。核對既有 097 相容安裝檔、checksum 及原有管理 transport 的目標證明。取得許可後只執行正式相容更新，執行 097 readback，再用 Admin catalog readback 確認 096、097、目錄、角色最小 Auth 讀取條件均匹配，Admin Schema 仍不存在。
+2. **Admin SQL 安裝許可。** 驗證組合 SQL 和 payload 指紋，使用同一固定 Management API 路徑及新鮮 64 位十六進位 nonce，在單次已審查請求提交整份組合 SQL。session acknowledgements 為 `stallight.admin_install_project`（已核對的 project ref）、`stallight.admin_install_target`（固定 HTTPS Management API URL）、`stallight.admin_install_nonce` 與 `stallight.admin_install_payload`。這些值不能取代工具驗證實際目標。不要拆開執行四份來源 SQL。回應不明時先讀回，確認 Admin 收據、兩份刪帳清單及欄位 ACL，以及 Observer／MVP ACL；安裝後 Admin gate 為 false。
+3. **合併與 Vercel 關閉狀態部署許可。** 核對待發布 SHA 與完整 CI，合併 Draft PR。維持 `ADMIN_RUNTIME_ENABLED=0`，核對 Production commit、`/admin` 503 與正常產品登入和網站。建立五個 TLS LOGIN 並驗證各自只繼承對應 API 群組、無 SET 或 ADMIN，具伺服器主機名驗證。確認 Data API 未暴露私有 Schema，填入後台專用 Vercel 伺服器設定。
+4. **一次性管理員設定。** 私下核對既有 Auth UUID，建立停用的 principal 與 observer subject，授予一次 `member.manage_platform`。以正式 Runtime 可達的連線驗證最小權限；尚未取得啟用許可前維持兩個 Admin 閘門關閉。
+5. **正式啟用及首次 MFA。** 在核准窗口啟用指定 principal、observer subject、DB gate 與 Vercel Runtime。由操作者輸入密碼並確認 MFA 綁定可能使同帳號其他工作階段登出，再親自綁定並輸入 OTP。用獲准測試帳號核對 Free→Pro、產品端生效、撤銷、稽核、登出與舊 Cookie 拒絕後才結案。刪帳 Runtime 全程維持關閉。
+6. **停止及復原。** 執行兩份 Admin 停用 SQL 並將 Vercel 恢復為 0。核對舊 Session 拒絕及 503，保留產品資料、稽核、正式目錄與 096／097 回條。Admin 安裝失敗會整筆回滾。097 rollback 只用於尚未裝 Admin 的對應版本且須獨立批准；已裝 Admin 時不要直接執行，它會因目錄增量拒絕。復原採保留 SQL 的向前修復，核對組合 readback、角色和 observer，必要時輪換金鑰；經批准才能重啟，只核發新 Session。
 
 [Supabase PostgreSQL 連線與 pooler](https://supabase.com/docs/guides/database/connecting-to-postgres)

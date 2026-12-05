@@ -11,6 +11,22 @@ type Fixture = {
   owner: string; other: string; market: string; otherMarket: string;
 };
 
+export function operationalRowsFingerprint(sql: (source: string) => string) {
+  const digestRows = `CREATE FUNCTION pg_temp.hash_operational_rows() RETURNS jsonb LANGUAGE plpgsql AS $body$
+    DECLARE r record; digest text; result jsonb := '{}'::jsonb;
+    BEGIN
+      FOR r IN SELECT n.nspname,c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+        WHERE n.nspname IN ('public','auth') AND c.relkind='r' LOOP
+        EXECUTE format('SELECT md5(coalesce(string_agg(to_jsonb(t)::text, E''\\n'' ORDER BY to_jsonb(t)::text),'''')) FROM %I.%I t',
+          r.nspname,r.relname) INTO digest;
+        result:=result||jsonb_build_object(r.nspname||'.'||r.relname,digest);
+      END LOOP;
+      RETURN result;
+    END $body$;
+    SELECT pg_temp.hash_operational_rows();`;
+  return sql('BEGIN;' + digestRows + 'ROLLBACK;');
+}
+
 export function verifyRegistrationCompatibility(f: Fixture) {
   const { sql, reject, pass, owner, other, market, otherMarket } = f;
   const candidate = buildRegistrationCompatibility();
@@ -18,7 +34,7 @@ export function verifyRegistrationCompatibility(f: Fixture) {
   const strip = (source: string) => source.replace(/\nBEGIN;\n/, '\n').replace(/COMMIT;\s*$/, '');
   const catalog = () => sql(migrationCatalogSql());
   const readback = readFileSync('docs/subscription/candidate/097_deletion_compat_production_readback.sql', 'utf8');
-  const hashData = () => sql("SELECT md5(coalesce(jsonb_agg(to_jsonb(m) ORDER BY id),'[]')::text) FROM public.markets m;");
+  const hashData = () => operationalRowsFingerprint(sql);
   const before096 = catalog();
   reject(candidate.sql, 'registration_compat_target_ack_required');
   const testTarget = buildRegistrationCompatibility('test_prg');

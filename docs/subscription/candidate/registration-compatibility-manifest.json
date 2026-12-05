@@ -47,7 +47,7 @@
     },
     {
       "path": "scripts/test-files.txt",
-      "sha256": "3005b740aee32cae4c35ac2b6f0c8af834df1df23f0f2836669767382f604241"
+      "sha256": "b1e1948fb1ac15d061ae9514a5595cec6c0d605decd948b73162c42a4b6660de"
     },
     {
       "path": "tsconfig.account-deletion-workflow.json",
@@ -55,7 +55,7 @@
     },
     {
       "path": "scripts/lib/account-deletion-registration-compat-checks.ts",
-      "sha256": "39737523f87c8df9ad2827018fe79f4ee27ba3689e104c1023bf351245292787"
+      "sha256": "4ebb51de8fbbfe982eff311d1bc7e206d8f43d4800f5f0dc4f21b763aaecec57"
     },
     {
       "path": "scripts/prepare-account-deletion-registration-compat.ts",
@@ -63,7 +63,7 @@
     },
     {
       "path": "scripts/verify-account-deletion-migration.ts",
-      "sha256": "7fc42ae58f57aac4ca18c100abafdeff3efc0a45b384bfda1f680ae5bffbbf9d"
+      "sha256": "db1136b4bcae7f6148a60cfe175bfcb39861ae352b155379322081821eb62eb5"
     },
     {
       "path": "scripts/verify-account-deletion-upload-race.ts",
@@ -75,7 +75,7 @@
     },
     {
       "path": "tests/account-deletion-registration-compat.test.ts",
-      "sha256": "446b749ac72e2187b01a314ac350e95bac500162a9a6482d9b33faab05ac0fcf"
+      "sha256": "6c49e40feb6c82fc36af6d1088944cba1c1e28918eb40cf1e0eb0f5a025ed728"
     }
   ],
   "installation": "Requires installed disabled 096-v2 with exact payload. Applies unchanged 097 atomically if absent; verifies only its known delta if present. Refuses active freeze/processing or previously installed Preview scope.",

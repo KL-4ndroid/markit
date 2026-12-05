@@ -206,7 +206,7 @@
     },
     {
       "path": "scripts/verify-account-deletion-migration.ts",
-      "sha256": "7fc42ae58f57aac4ca18c100abafdeff3efc0a45b384bfda1f680ae5bffbbf9d"
+      "sha256": "db1136b4bcae7f6148a60cfe175bfcb39861ae352b155379322081821eb62eb5"
     }
   ],
   "runtimeEnabled": false,

@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { buildPermissionMvpCatalogInstall } from '../scripts/lib/permission-mvp-catalog-install';
 import { buildAccountDeletionMigration, DELETION_MIGRATION_PATH } from '../scripts/lib/account-deletion-migration';
 import { buildRegistrationCompatibility, registrationCatalogDocumentSql, registrationFenceDdl } from '../scripts/lib/account-deletion-registration-compat';
 
@@ -25,3 +26,9 @@ assert.match(production.rollbackSql, /sourceSchemaHash/);
 assert.doesNotMatch(production.sql + production.rollbackSql, /DROP COLUMN|DROP TABLE|TRUNCATE|SET runtime_enabled\s*=\s*true/i);
 assert.doesNotMatch(registrationCatalogDocumentSql(), /^SELECT md5/);
 console.log('PASS isolated 097 compatibility candidate scope, immutable 096, frozen-access preservation, separate targets and data-preserving rollback contracts');
+
+const admin = buildPermissionMvpCatalogInstall();
+assert.equal(readFileSync('docs/admin-console/sql/permission-mvp-install-with-deletion-candidate.sql','utf8'),admin.sql);
+assert.equal(readFileSync('docs/admin-console/sql/permission-mvp-catalog-readback.sql','utf8'),admin.readback);
+assert.doesNotMatch(admin.sql, /SET\s+runtime_enabled\s*=\s*true/i);
+console.log('PASS exact 096/097-compatible Permission MVP SQL files and disabled deletion runtime');

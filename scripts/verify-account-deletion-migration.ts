@@ -1,7 +1,7 @@
 // Focused install/replay/drift verification. Existing photo/Auth matrices are reused.
 // Network none, synthetic users only, no dotenv/remote DB/R2 access.
 import assert from 'node:assert/strict';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import { capturedOperationalFixtureDdl, capturedDeletionCatalog, quoteIdentifier as qi, quoteSql as q } from './lib/account-deletion-catalog-fixture';
@@ -14,9 +14,12 @@ import { managedMigrationSql } from './lib/account-deletion-managed-target';
 import { verifyRegistrationCompatibility } from './lib/account-deletion-registration-compat-checks';
 import { restoreTestPrgRoutineLineEndings } from './lib/account-deletion-test-prg-upgrade';
 
+import { verifyPermissionMvpCatalog } from './lib/permission-mvp-catalog-checks';
+
 async function main() {
-  const registrationOnly = process.argv[2] === '--registration-isolated';
-  assert.deepEqual(process.argv.slice(2), [registrationOnly ? '--registration-isolated' : '--isolated']);
+  const adminCatalog = process.argv[2] === '--permission-mvp-isolated';
+  const registrationOnly = adminCatalog || process.argv[2] === '--registration-isolated';
+  assert.deepEqual(process.argv.slice(2), [adminCatalog ? '--permission-mvp-isolated' : registrationOnly ? '--registration-isolated' : '--isolated']);
   assert.ok(!process.env.DOCKER_HOST && !process.env.DOCKER_CONTEXT && !process.env.VERCEL && !process.env.VERCEL_ENV);
   const candidate = buildAccountDeletionMigration();
   assert.equal(readFileSync(DELETION_MIGRATION_PATH, 'utf8').replaceAll('\r\n', '\n'), candidate.sql, 'Regenerate candidate first');
@@ -24,11 +27,43 @@ async function main() {
     input, encoding: 'utf8', timeout: 90000, maxBuffer: 6 * 1024 * 1024, stdio: ['pipe', 'pipe', 'pipe'],
   }).trim();
   assert.equal(docker(['context', 'inspect', 'desktop-linux', '--format', '{{.Endpoints.docker.Host}}']), 'npipe:////./pipe/dockerDesktopLinuxEngine');
+  const fixtureBootstrap = 'permission_mvp_catalog_fixture_bootstrap';
   const db = 'deletion-migration-' + randomUUID(), purpose = 'account-deletion-migration-isolated';
-  const sql = (s: string, database = 'deletion_engine_test') => docker(['exec', '-i', db, 'psql', '-h', '127.0.0.1', '-XqAt', '-U', 'postgres', '-d', database, '-v', 'ON_ERROR_STOP=1'], s);
+  const sql = (s: string, database = 'deletion_engine_test', role = 'postgres') => docker(['exec', '-i', db, 'psql', '-h', '127.0.0.1', '-XqAt', '-U', role, '-d', database, '-v', 'ON_ERROR_STOP=1'], s);
+  const holdTransaction = async (source: string) => {
+    const client = spawn('docker',['--context','desktop-linux','exec','-i',db,'psql','-h','127.0.0.1','-XqAt',
+      '-U','postgres','-d','deletion_engine_test','-v','ON_ERROR_STOP=1'],{stdio:['pipe','pipe','pipe']});
+    const exit = new Promise<number | null>(resolve=>client.once('close',resolve));
+    try {
+      await new Promise<void>((resolve,reject)=>{
+        const done = (error?: Error) => {
+          clearTimeout(timer);
+          if (error) reject(error);
+          else resolve();
+        };
+        const timer=setTimeout(()=>done(new Error('Fixture transaction did not start')),12000);
+        let output='';
+        client.stdout.on('data',chunk=>{
+          output+=String(chunk);
+          if (output.split(/\r?\n/).includes('permission_mvp_transaction_held')) done();
+        });
+        client.once('error',done);
+        client.stdin.on('error',done);
+        client.once('close',()=>done(new Error('Fixture transaction exited before acquiring the lock')));
+        client.stdin.write("BEGIN;\n"+source+"\nSELECT 'permission_mvp_transaction_held';\n");
+      });
+    } catch(error) {
+      client.stdin.end();
+      throw error;
+    }
+    return async () => {
+      client.stdin.end('ROLLBACK;\n');
+      assert.equal(await exit,0);
+    };
+  };
   const checks: string[] = [], pass = (s: string) => { checks.push(s); console.log('PASS ' + s); };
-  const reject = (s: string, code: string, database?:string) => {
-    try { sql(s,database); assert.fail('SQL must reject'); }
+  const reject = (s: string, code: string, database?:string, role?:string) => {
+    try { sql(s,database,role); assert.fail('SQL must reject'); }
     catch (e) { const stderr = String((e as { stderr?: string }).stderr ?? ''); assert.ok(stderr.includes(code), stderr.slice(0, 500) || String(e)); }
   };
   const ack = `SET deletion.install_environment='isolated';SET deletion.install_project_ref='${DELETION_MIGRATION_PROJECT}';SET deletion.install_payload_sha='${candidate.payloadSha}';`;
@@ -47,8 +82,13 @@ async function main() {
 
   let started = false;
   try {
-    docker(['run', '--rm', '-d', '--network', 'none', '--name', db, '--label', `feria-purpose=${purpose}`, '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', '-e', 'POSTGRES_DB=deletion_engine_test', 'postgres:17-alpine']); started = true;
-    for (let i = 0; i < 60; i++) { try { sql('SELECT 1'); break; } catch { if (i === 59) throw Error('Fixture DB unavailable'); await new Promise(r => setTimeout(r, 100)); } }
+    docker(['run', '--rm', '-d', '--network', 'none', '--name', db, '--label', `feria-purpose=${purpose}`, '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', '-e', 'POSTGRES_DB=deletion_engine_test',
+      ...(adminCatalog ? ['-e', 'POSTGRES_USER='+fixtureBootstrap] : []), 'postgres:17-alpine']); started = true;
+    for (let i = 0; i < 60; i++) { try { sql('SELECT 1', undefined, adminCatalog ? fixtureBootstrap : undefined); break; } catch { if (i === 59) throw Error('Fixture DB unavailable'); await new Promise(r => setTimeout(r, 100)); } }
+    if (adminCatalog) {
+      sql('CREATE ROLE postgres LOGIN SUPERUSER; ALTER DATABASE deletion_engine_test OWNER TO postgres;',
+        undefined, fixtureBootstrap);
+    }
     sql(`CREATE ROLE anon;CREATE ROLE authenticated;CREATE ROLE service_role BYPASSRLS;CREATE SCHEMA auth;
       CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,raw_user_meta_data jsonb);
       CREATE TABLE auth.sessions(id uuid PRIMARY KEY,user_id uuid REFERENCES auth.users(id));
@@ -56,6 +96,12 @@ async function main() {
       CREATE FUNCTION auth.role()RETURNS text LANGUAGE sql STABLE AS $$SELECT current_setting('request.jwt.claim.role',true)$$;
       GRANT USAGE ON SCHEMA auth TO anon,authenticated,service_role;`);
     sql(capturedOperationalFixtureDdl());
+    if (adminCatalog) {
+      // The structural fixture omits defaults. These two are required by the
+      // existing Admin INSERT and were read back from the production catalog.
+      sql(`ALTER TABLE public.subscription_accounts ALTER COLUMN created_at SET DEFAULT clock_timestamp(),
+        ALTER COLUMN updated_at SET DEFAULT clock_timestamp();`);
+    }
     sql("CREATE FUNCTION delete_current_user_app_data()RETURNS void LANGUAGE sql AS 'SELECT';");
     sql(readFileSync('supabase/migrations/071_add_account_deletion_request_foundation.sql', 'utf8'));
     sql('DROP FUNCTION delete_current_user_app_data();');
@@ -74,6 +120,11 @@ async function main() {
       }
       for (const [id, who] of [[market, owner], [otherMarket, other]]) insert('markets', { id, owner_id:who, name:'Synthetic conditions', location:'Synthetic', start_date:'2026-11-20', end_date:'2026-11-20', status:'registered' });
       verifyRegistrationCompatibility({ sql: s => sql(s), reject: (s, code) => reject(s, code), pass, insert, owner, other, market, otherMarket });
+      if (adminCatalog) {
+        await verifyPermissionMvpCatalog({ holdTransaction, sql: (s, role) => sql(s, undefined, role),
+          reject: (s, error, role) => reject(s, error, undefined, role), pass, insert, owner, other, market });
+        return;
+      }
       mkdirSync('.codex-artifacts', {recursive:true});
       writeFileSync('.codex-artifacts/account-deletion-registration-migration.json',JSON.stringify({date:'2026-11-20',checks,scope:'actual generated 096 + 097 compatibility in network-none PostgreSQL 17; no hosted changes',productionEnabled:false},null,2));
       return;
