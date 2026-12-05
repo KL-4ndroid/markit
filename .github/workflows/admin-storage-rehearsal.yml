@@ -68,6 +68,7 @@ jobs:
           node apps/admin/contracts/sql/resource-protection.integration.mjs "$socket"
           docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d admin_fixture_db < apps/admin/contracts/sql/admin-retire-legacy-roles.sql
           docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d admin_fixture_db < apps/admin/contracts/sql/admin-final-acl-regression.sql
-          node apps/admin/rehearsal/permission-mvp-team-sql-acceptance.mjs "$socket"
+          npm install --prefix "$RUNNER_TEMP/stallight-v11-browser" --no-audit --no-fund --ignore-scripts playwright@1.64.1
+          PLAYWRIGHT_MODULE="$RUNNER_TEMP/stallight-v11-browser/node_modules/playwright/index.mjs" node --import tsx apps/admin/rehearsal/permission-mvp-team-sql-acceptance.mjs "$socket"
       - name: Verify 096/097 and Permission MVP 1.1 incremental catalog
         run: npx tsx scripts/verify-account-deletion-migration.ts --permission-mvp-isolated

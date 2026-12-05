@@ -101,4 +101,8 @@ try {
  await run(`ALTER TABLE ${ns}.plan_receipts DROP CONSTRAINT force_v11_rollback`);
  assert.equal((await run(`SELECT count(*)::int AS n FROM ${ns}.plan_receipts`)).rows[0].n,9);
  console.log('PASS v1.1 Team transitions, permanent and finite grants, staff suspension and retention, paid-source denial, stale preview and atomic audit');
+ if(process.env.PLAYWRIGHT_MODULE) {
+   const {verifyTeamBrowser}=await import('./permission-mvp-team-browser.mjs');
+   await verifyTeamBrowser({owner,socket,operator});
+ }
 } finally {await db?.end();await owner.end();}

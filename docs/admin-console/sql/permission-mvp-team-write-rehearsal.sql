@@ -146,6 +146,28 @@ REVOKE ALL ON FUNCTION stallight_admin_private.preview_admin_plan(text,uuid,uuid
   stallight_admin_private.confirm_admin_plan(text,uuid,uuid,uuid,bigint) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION stallight_admin_private.preview_admin_plan(text,uuid,uuid,uuid,text,bigint,timestamptz,text),
   stallight_admin_private.confirm_admin_plan(text,uuid,uuid,uuid,bigint) TO stallight_admin_pro_api;
+CREATE FUNCTION stallight_admin_private.read_admin_plan_audit(p_digest text,p_subject uuid,p_provider uuid,p_owner uuid)
+RETURNS TABLE(receipt uuid,action text,reason text,before_plan text,after_plan text,occurred_at timestamptz,grant_until timestamptz)
+LANGUAGE sql SECURITY DEFINER SET search_path='' AS $fn$
+ WITH authorized AS MATERIALIZED (
+   SELECT FROM stallight_admin_private.current_admin_grants(p_digest,p_subject,p_provider) g
+   WHERE (g.owner_id=p_owner AND g.capability='member.read_minimal')
+      OR (g.owner_id IS NULL AND g.capability='member.manage_platform')
+ ), ledger AS (
+   SELECT r.id AS receipt,v.action,v.reason,r.before_plan,r.after_plan,r.committed_at AS occurred_at,v.grant_until
+    FROM stallight_admin_private.pro_receipts r JOIN stallight_admin_private.pro_previews v ON v.id=r.preview_id
+    WHERE v.owner_id=p_owner
+   UNION ALL
+   SELECT r.id,CASE WHEN v.target_plan='free' THEN 'revoke' ELSE 'grant' END,v.reason,r.before_plan,r.after_plan,r.committed_at,v.grant_until
+    FROM stallight_admin_private.plan_receipts r JOIN stallight_admin_private.plan_previews v ON v.id=r.preview_id
+    WHERE v.owner_id=p_owner
+ )
+ SELECT l.* FROM ledger l WHERE EXISTS(SELECT FROM authorized) ORDER BY l.occurred_at DESC,l.receipt LIMIT 20;
+$fn$;
+ALTER FUNCTION stallight_admin_private.read_admin_plan_audit(text,uuid,uuid,uuid) OWNER TO stallight_admin_pro_executor;
+REVOKE ALL ON FUNCTION stallight_admin_private.read_admin_plan_audit(text,uuid,uuid,uuid) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION stallight_admin_private.read_admin_plan_audit(text,uuid,uuid,uuid) TO stallight_admin_pro_api;
 REVOKE CREATE ON SCHEMA stallight_admin_private FROM stallight_admin_pro_executor;
 REVOKE stallight_admin_pro_executor FROM postgres;
+
 COMMIT;
