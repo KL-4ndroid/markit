@@ -117,7 +117,8 @@ export async function respond(request: Request, runtime: AdminRuntime) {
     const shell=()=>search(token('search')) + logout(token('logout'));
     const directory=async(query:string,pageIndex:number)=>{
       const result=await runtime.storage.listMembers(handle,query,pageIndex);
-      if(!result||result.limited) return deny(result?.limited?429:403);
+      if(result?.limited) return text(page.render(shell(),'查詢次數暫時達到上限，請稍後再試。'),429);
+      if(!result) return deny();
       const total=Number(result.total);
       if(!Array.isArray(result.members)||result.members.length>25||!Number.isSafeInteger(total)||total<0) return unavailable();
       return text(page.render(memberDirectory(result.members,total,query,pageIndex,token('directory'),token('search'))+shell()));

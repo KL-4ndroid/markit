@@ -64,7 +64,7 @@ ${hidden('action','preview')}${hidden('csrf',previewCsrf)}${hidden('account',own
 <p>${transition(preview.before,preview.after)}</p>${preview.expires ? `<p>到期時間 ${escape(preview.expires.toISOString())}</p>` : preview.v11 && preview.after!=='free' ? '<p>永久授權（可撤銷）</p>' : ''}
 ${preview.v11 && preview.before==='team' && preview.after!=='team' ? '<p>確認後將暫停員工協作權限，保留員工關係。</p>' : ''}
 ${hidden('action',preview.v11?'confirm_plan':'confirm')}${hidden('csrf',confirmCsrf)}${hidden('account',owner)}${hidden('preview',preview.id)}<button>確認變更</button></form>` : '';
-  return `<section><h2>帳號 ••••${escape(owner.slice(-4))}</h2>
+  return `<section><h2>會員訂閱設定</h2><p>會員 UUID：<code>${escape(owner)}</code></p>
 <dl><dt>目前有效權益</dt><dd id="effective-plan">${plan(effective)}</dd><dt>已記錄方案</dt><dd>${plan(assigned)}</dd>
 <dt>來源</dt><dd>${escape(source)}</dd>${expires ? `<dt>到期時間</dt><dd>${escape(expires)}</dd>` : source==='admin' && effective!=='free' ? '<dt>到期時間</dt><dd>永久授權</dd>' : ''}</dl>
 ${receipt ? `<p>本次回條 <code>${escape(receipt)}</code></p>` : ''}${controls}${confirmation}
@@ -72,11 +72,11 @@ ${receipt ? `<p>本次回條 <code>${escape(receipt)}</code></p>` : ''}${control
 }
 
 export function memberDirectory(members:{id:string,display_name:string|null,email:string|null}[],total:number,query:string,pageIndex:number,directoryCsrf:string,searchCsrf:string) {
-  const pageForm=(index:number,label:string)=>`<form method="post">${hidden('action','directory')}${hidden('csrf',directoryCsrf)}${hidden('query',query)}${hidden('page',String(index))}<button>${label}</button></form>`;
+  const pageForm=(index:number,label:string,searchQuery=query)=>`<form method="post">${hidden('action','directory')}${hidden('csrf',directoryCsrf)}${hidden('query',searchQuery)}${hidden('page',String(index))}<button>${label}</button></form>`;
   const rows=members.map(m=>`<tr><td data-label="會員名稱">${escape(m.display_name?.trim()||'未設定名稱')}</td><td data-label="Email">${escape(m.email||'未設定 Email')}</td><td data-label="UUID"><code>${escape(m.id)}</code></td><td><form method="post">${hidden('action','search')}${hidden('csrf',searchCsrf)}${hidden('account',m.id)}<button>管理訂閱</button></form></td></tr>`).join('');
   return `<h2>會員列表</h2><form method="post">${hidden('action','directory')}${hidden('csrf',directoryCsrf)}${hidden('page','0')}
 <label for="member-query">搜尋名稱、Email 或 UUID</label><input id="member-query" name="query" maxlength="254" value="${escape(query)}" autocomplete="off" placeholder="輸入部分名稱或 Email"><button>搜尋名單</button></form>
 <section class="directory"><p>共 ${total} 位會員${query?'符合搜尋條件':''}｜第 ${pageIndex+1} 頁</p>
 ${rows?`<table><thead><tr><th scope="col">會員名稱</th><th scope="col">Email</th><th scope="col">UUID</th><th scope="col">操作</th></tr></thead><tbody>${rows}</tbody></table>`:'<p>沒有符合條件的會員。</p>'}
-<div class="pager">${pageIndex>0?pageForm(pageIndex-1,'上一頁'):''}${(pageIndex+1)*25<total?pageForm(pageIndex+1,'下一頁'):''}${query?pageForm(0,'返回搜尋第一頁'):''}</div></section>`;
+<div class="pager">${pageIndex>0?pageForm(pageIndex-1,'上一頁'):''}${(pageIndex+1)*25<total?pageForm(pageIndex+1,'下一頁'):''}${query?pageForm(0,'清除搜尋',''):''}</div></section>`;
 }
