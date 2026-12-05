@@ -56,6 +56,7 @@ stamp := installed.target_ack->'registration097';
   THEN RAISE EXCEPTION 'registration_compat_installed_drift'; END IF;
   PERFORM deletion_engine_private.assert_catalog(); RETURN;
  END IF;
+ PERFORM pg_catalog.set_config('search_path','pg_catalog,public,extensions',true);
  -- test_prg may still be at 096: apply the unchanged 097 source atomically.
  IF NOT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='public.markets'::regclass AND attname='registration_conditions' AND NOT attisdropped) THEN
   IF to_regprocedure('public.project_market_registration_conditions()') IS NOT NULL
@@ -187,6 +188,25 @@ END;
  SELECT r->>6 INTO STRICT old_view FROM jsonb_array_elements(before_access->'relations') r
   WHERE r->>0 IN('owner_accessible_markets','public.owner_accessible_markets');
  IF old_view IS NULL THEN RAISE EXCEPTION 'registration_compat_missing_old_view'; END IF;
+ PERFORM pg_catalog.set_config('search_path','public,pg_catalog',true);
+ source_hash := (SELECT md5(jsonb_build_object(
+   'relations',(SELECT jsonb_agg(jsonb_build_array(n.nspname,c.relname,c.relkind,c.relowner::regrole::text,c.relacl,c.reloptions,c.relrowsecurity,c.relforcerowsecurity,
+     CASE WHEN c.relkind IN('v','m')THEN pg_get_viewdef(c.oid,true)END,
+     (SELECT jsonb_agg(jsonb_build_array(a.attname,format_type(a.atttypid,a.atttypmod),a.attnotnull,pg_get_expr(d.adbin,d.adrelid),a.attidentity,a.attgenerated)ORDER BY a.attnum)
+       FROM pg_attribute a LEFT JOIN pg_attrdef d ON d.adrelid=a.attrelid AND d.adnum=a.attnum WHERE a.attrelid=c.oid AND a.attnum>0 AND NOT a.attisdropped),
+     (SELECT jsonb_agg(jsonb_build_array(x.conname,pg_get_constraintdef(x.oid,true),x.convalidated)ORDER BY x.conname)FROM pg_constraint x WHERE x.conrelid=c.oid),
+     (SELECT jsonb_agg(pg_get_indexdef(x.indexrelid)ORDER BY x.indexrelid)FROM pg_index x WHERE x.indrelid=c.oid))ORDER BY n.nspname,c.relname)
+     FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE (n.nspname='public' OR n.nspname LIKE 'deletion_%')AND c.relkind IN('r','p','v','m','f','S')),
+   'routines',(SELECT jsonb_agg(jsonb_build_array(n.nspname,p.oid::regprocedure::text,md5(pg_get_functiondef(p.oid)),p.proowner::regrole::text,p.proacl)ORDER BY n.nspname,p.oid::regprocedure::text)
+     FROM pg_proc p JOIN pg_namespace n ON n.oid=p.pronamespace WHERE (n.nspname='public' OR n.nspname LIKE 'deletion_%')AND p.prokind IN('f','p')),
+   'triggers',(SELECT jsonb_agg(jsonb_build_array(n.nspname,c.relname,t.tgname,pg_get_triggerdef(t.oid,true),t.tgenabled)ORDER BY n.nspname,c.relname,t.tgname)
+     FROM pg_trigger t JOIN pg_class c ON c.oid=t.tgrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE NOT t.tgisinternal AND(n.nspname='public' OR n.nspname LIKE 'deletion_%')),
+   'policies',(SELECT jsonb_agg(jsonb_build_array(n.nspname,c.relname,p.polname,p.polpermissive,p.polcmd,p.polroles,pg_get_expr(p.polqual,p.polrelid),pg_get_expr(p.polwithcheck,p.polrelid))ORDER BY n.nspname,c.relname,p.polname)
+     FROM pg_policy p JOIN pg_class c ON c.oid=p.polrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' OR n.nspname LIKE 'deletion_%'),
+   'schemas',(SELECT jsonb_agg(jsonb_build_array(nspname,nspowner::regrole::text,nspacl)ORDER BY nspname)FROM pg_namespace WHERE nspname='public' OR nspname LIKE 'deletion_%')
+  )::text));
+ before_routine := pg_get_functiondef('public.project_market_registration_conditions()'::regprocedure);
+ PERFORM pg_catalog.set_config('search_path','pg_catalog,public,extensions',true);
  -- access_catalog() runs with an empty search_path and therefore stores fully
  -- qualified view SQL. Reparse that same query only in pg_temp so comparison
  -- uses the installation catalog's deparse context without touching public.
@@ -208,8 +228,7 @@ END;
    'policies',(SELECT jsonb_agg(jsonb_build_array(n.nspname,c.relname,p.polname,p.polpermissive,p.polcmd,p.polroles,pg_get_expr(p.polqual,p.polrelid),pg_get_expr(p.polwithcheck,p.polrelid))ORDER BY n.nspname,c.relname,p.polname)
      FROM pg_policy p JOIN pg_class c ON c.oid=p.polrelid JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public' OR n.nspname LIKE 'deletion_%'),
    'schemas',(SELECT jsonb_agg(jsonb_build_array(nspname,nspowner::regrole::text,nspacl)ORDER BY nspname)FROM pg_namespace WHERE nspname='public' OR nspname LIKE 'deletion_%')
-  ));source_hash := md5(live::text);
- before_routine := pg_get_functiondef('public.project_market_registration_conditions()'::regprocedure);
+  ));
  normalized := live;
  normalized := jsonb_set(normalized,'{relations}',(SELECT jsonb_agg(
    CASE WHEN r->>0='public' AND r->>1 IN('markets','owner_accessible_markets') THEN
@@ -224,6 +243,7 @@ END;
    FROM jsonb_array_elements(live->'triggers') WITH ORDINALITY a(t,ord)
    WHERE NOT(t->>0='public' AND t->>1='events' AND t->>2='zz_project_market_registration_conditions')));
  IF md5(normalized::text) IS DISTINCT FROM original_hash THEN RAISE EXCEPTION 'registration_compat_unreviewed_drift'; END IF;
+ PERFORM pg_catalog.set_config('search_path','public,pg_catalog',true);
  EXECUTE 'CREATE OR REPLACE FUNCTION public.project_market_registration_conditions()
 RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path='''' AS $body$
 DECLARE
@@ -269,6 +289,7 @@ CREATE OR REPLACE VIEW public.owner_accessible_markets WITH(security_barrier=tru
 INSERT INTO deletion_engine_private.approved_columns VALUES (''markets'',''registration_conditions'',''jsonb'',true);
 UPDATE deletion_engine_private.approved_access SET contract=deletion_engine_private.access_catalog();
 SELECT deletion_engine_private.assert_catalog();';
+ PERFORM pg_catalog.set_config('search_path','pg_catalog,public,extensions',true);
  -- Only the reviewed function/view changes and explicit column manifest are allowed.
  live := (SELECT jsonb_build_object(
    'relations',(SELECT jsonb_agg(jsonb_build_array(n.nspname,c.relname,c.relkind,c.relowner::regrole::text,c.relacl,c.reloptions,c.relrowsecurity,c.relforcerowsecurity,
@@ -300,6 +321,7 @@ SELECT deletion_engine_private.assert_catalog();';
    FROM jsonb_array_elements(live->'triggers') WITH ORDINALITY a(t,ord)
    WHERE NOT(t->>0='public' AND t->>1='events' AND t->>2='zz_project_market_registration_conditions')));
  IF md5(normalized::text) IS DISTINCT FROM original_hash THEN RAISE EXCEPTION 'registration_compat_unreviewed_drift'; END IF;
+ PERFORM pg_catalog.set_config('search_path','public,pg_catalog',true);
  UPDATE deletion_release_private.installation SET schema_hash=(SELECT md5(jsonb_build_object(
    'relations',(SELECT jsonb_agg(jsonb_build_array(n.nspname,c.relname,c.relkind,c.relowner::regrole::text,c.relacl,c.reloptions,c.relrowsecurity,c.relforcerowsecurity,
      CASE WHEN c.relkind IN('v','m')THEN pg_get_viewdef(c.oid,true)END,

@@ -111,7 +111,9 @@ async function main() {
     sql(readFileSync('supabase/migrations/095_scope_snapshot_rpcs_to_owner.sql', 'utf8'));
     pass('missing target acknowledgement and unapplied 095 reject before installing private schema');
     if (registrationOnly) {
-      sql(ack + candidate.sql);
+      // Make deparsed defaults depend on the extension search path, as on hosted production.
+      sql("ALTER TABLE public.profiles ALTER COLUMN display_name SET DEFAULT encode(extensions.gen_random_bytes(4),'hex');");
+      sql('SET search_path=pg_catalog,public,extensions;' + ack + candidate.sql);
       const owner = randomUUID(), other = randomUUID(), market = randomUUID(), otherMarket = randomUUID();
       for (const id of [owner, other]) {
         sql(`INSERT INTO auth.users(id)VALUES('${id}');`);
@@ -119,7 +121,7 @@ async function main() {
         insert('subscription_accounts', { owner_id:id, plan_code:'team', plan_source:'admin', billing_status:'none', entitlement_status:'active' });
       }
       for (const [id, who] of [[market, owner], [otherMarket, other]]) insert('markets', { id, owner_id:who, name:'Synthetic conditions', location:'Synthetic', start_date:'2026-11-20', end_date:'2026-11-20', status:'registered' });
-      verifyRegistrationCompatibility({ sql: s => sql(s), reject: (s, code) => reject(s, code), pass, insert, owner, other, market, otherMarket });
+      verifyRegistrationCompatibility({ sql: s => sql(s), reject: (s, code) => reject(s, code), pass, insert, owner, other, market, otherMarket, hostedPathFixture: true });
       if (adminCatalog) {
         await verifyPermissionMvpCatalog({ holdTransaction, sql: (s, role) => sql(s, undefined, role),
           reject: (s, error, role) => reject(s, error, undefined, role), pass, insert, owner, other, market });

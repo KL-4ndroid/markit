@@ -9,7 +9,7 @@
       "target": "production",
       "projectRef": "fgejncfsvvsayiequubm",
       "payloadSha": "4e267826eb84b971035142097da47e90073e376621138a4edec0a52b693d154a",
-      "sqlSha": "9f5c27b9b1212f823beafc632bdc2c258e1e7e05df22e58003fdf1f086ef5c73",
+      "sqlSha": "1ebb9722ab25fd7af5fef6cb10157dab59b10c7fda9945307686a9f6bd7591af",
       "rollbackSha": "b7ffddc784a25ddcdf369d5ef0f1a0d62568ec1002ab1429b67be5e050ce9462",
       "original096SqlSha": "bba0aa472ee7cfe26e6370dbe2a79e91b37f75846bc41f1c99ee29ebd92f8088",
       "source097Sha": "62ab13ea038f0813d922f6da078c12b774f5e215c02c8df5dc7079f038bb7ae6"
@@ -18,7 +18,7 @@
       "target": "test_prg",
       "projectRef": "tzhbirwchhqabkxhqjdl",
       "payloadSha": "4e267826eb84b971035142097da47e90073e376621138a4edec0a52b693d154a",
-      "sqlSha": "05a63eb6e64b1269a6a8adefee670427f7c8be689034186abd739e59ec4bf5f9",
+      "sqlSha": "614becbaa60a92304a9380bee6e9eb4cf2ee15d354bf36bb904d235714e912fe",
       "rollbackSha": "aef4457f195cba6dea945b52a3126c8c55574eded5b960e9572acc9c0fa542a1",
       "original096SqlSha": "d2da85030a8239ae76ebea650b6f233d9a1f456438431cb6f7a86d16b47ca04f",
       "source097Sha": "62ab13ea038f0813d922f6da078c12b774f5e215c02c8df5dc7079f038bb7ae6"
@@ -35,7 +35,7 @@
     },
     {
       "path": "scripts/lib/account-deletion-registration-compat.ts",
-      "sha256": "088ecf2ec0b099a421768023bdad3acf2c8a12ffe7e921fe256be8e0375fbff9"
+      "sha256": "c217e202643d78001a1c9d889226b7fdbe714be8bd50533dda28b5072cead2e7"
     },
     {
       "path": "scripts/lib/account-deletion-migration.ts",
@@ -55,15 +55,15 @@
     },
     {
       "path": "scripts/lib/account-deletion-registration-compat-checks.ts",
-      "sha256": "4ebb51de8fbbfe982eff311d1bc7e206d8f43d4800f5f0dc4f21b763aaecec57"
+      "sha256": "15530a3edfa709636583c42fc4666fb3175bd50cdf09d2bae08e3fa5f506b5a0"
     },
     {
       "path": "scripts/prepare-account-deletion-registration-compat.ts",
-      "sha256": "4d1abca0c8731e274f5dd3d1bc3a3d9096846d22a93995e118e8a52c8e2a5a2c"
+      "sha256": "fd1ff30c80ebbf361982e6fc2fe677468fb6bf47a961d1a57f2b2c9215afb33d"
     },
     {
       "path": "scripts/verify-account-deletion-migration.ts",
-      "sha256": "db1136b4bcae7f6148a60cfe175bfcb39861ae352b155379322081821eb62eb5"
+      "sha256": "af048fc578650e7c63be00a0abe8b876cdbb232f68c05d2a244248e2cab34a21"
     },
     {
       "path": "scripts/verify-account-deletion-upload-race.ts",

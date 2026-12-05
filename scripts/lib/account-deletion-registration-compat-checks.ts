@@ -8,6 +8,7 @@ import { migrationCatalogSql } from './account-deletion-migration';
 type Fixture = {
   sql(source: string): string; reject(source: string, code: string): void; pass(message: string): void;
   insert(table: string, row: Record<string, unknown>): void;
+  hostedPathFixture?: boolean;
   owner: string; other: string; market: string; otherMarket: string;
 };
 
@@ -36,9 +37,14 @@ export function verifyRegistrationCompatibility(f: Fixture) {
   const readback = readFileSync('docs/subscription/candidate/097_deletion_compat_production_readback.sql', 'utf8');
   const hashData = () => operationalRowsFingerprint(sql);
   const before096 = catalog();
+  const originalReceipt = sql('SELECT schema_hash FROM deletion_release_private.installation;');
+  if (f.hostedPathFixture) {
+    assert.notEqual(before096, originalReceipt);
+    assert.equal(sql('SET search_path=pg_catalog,public,extensions;' + migrationCatalogSql()), originalReceipt);
+  }
   reject(candidate.sql, 'registration_compat_target_ack_required');
   const testTarget = buildRegistrationCompatibility('test_prg');
-  assert.equal(sql(`BEGIN;UPDATE deletion_release_private.installation SET project_ref='${testTarget.projectRef}';
+  assert.equal(sql(`BEGIN;UPDATE deletion_release_private.installation SET project_ref='${testTarget.projectRef}',schema_hash=('${before096}');
     SET deletion.registration_environment='isolated';${testTarget.ack}${strip(testTarget.sql)}
     SELECT i.schema_hash=(${migrationCatalogSql()}) AND NOT c.runtime_enabled
     FROM deletion_release_private.installation i CROSS JOIN deletion_release_private.controls c;ROLLBACK;`), 't');
@@ -52,6 +58,12 @@ export function verifyRegistrationCompatibility(f: Fixture) {
   const raw097 = catalog(), data = hashData();
   reject('SELECT deletion_engine_private.assert_catalog();', 'engine_unreviewed_catalog');
   pass('097 reproduces the installed 096 drift; synthetic registration data is retained for upgrade/rollback tests');
+  if (f.hostedPathFixture) {
+    reject(ack + candidate.sql.replaceAll('pg_catalog,public,extensions','public,pg_catalog'), 'registration_compat_unreviewed_drift');
+    assert.equal(catalog(), raw097);
+    assert.equal(hashData(), data);
+    pass('hosted 096 reproduces the original path failure and rolls back without a 097 receipt');
+  }
   const drift = (ddl: string, code = 'registration_compat_unreviewed_drift') => {
     reject(`BEGIN;${ddl}${ack}${strip(candidate.sql)}ROLLBACK;`, code);
     assert.equal(catalog(), raw097);
@@ -116,7 +128,7 @@ export function verifyRegistrationCompatibility(f: Fixture) {
   pass('request, identity confirmation and cancellation preserve 097 equipment data and leave no freeze');
   sql(ack + candidate.rollbackSql);
   assert.equal(catalog(), raw097);assert.equal(hashData(), data);
-  assert.equal(sql('SELECT schema_hash FROM deletion_release_private.installation;'), before096);
+  assert.equal(sql('SELECT schema_hash FROM deletion_release_private.installation;'), originalReceipt);
   reject('SELECT deletion_engine_private.assert_catalog();', 'engine_unreviewed_catalog');
   reject(readback, 'registration_compat_readback_failed');
   sql(ack + candidate.sql);assert.equal(catalog(), after);assert.equal(hashData(), data);

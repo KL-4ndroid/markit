@@ -88,6 +88,8 @@ POST 必須來自配置的精確 HTTPS origin。原生 HTML 表單避免掛載�
 
 重用既有 097 正式相容候選。它驗證 096 收據及確切 097 變更後，保留設備欄位及資料，恢復投影和本人視圖的凍結防護。既有歷史資料、Free 設備可見與財務欄位遮罩、其他品牌隔離、刪帳請求與取消均屬驗收範圍。 [097 相容設計及既有驗收](../IOS_WINDOWS_B02_DELETION_COMPAT_2026_11_20.md)
 
+上次正式 097 嘗試由原本的完整目錄檢查拒絕，交易回滾且未留下回條。唯讀比對確認，正式 096 產生指紋時可見 extensions；在相同搜尋路徑只正規化已審查的 097 差異後，重現既有 096 指紋。修正版以 `pg_catalog,public,extensions` 核對正式 096 原指紋，097 寫入、回條、讀回與回復使用固定的 `public,pg_catalog`。既有資料與刪帳安全規則沿用原候選。正式安裝改用本表新 SHA-256，須另核准。
+
 Admin 組合 SQL 綁定四份來源 SHA-256，並在同一交易比對 096／097 回條、隔離狀態與完整目錄。它在子交易中撤掉明列的 Admin 差異，核對完整 schema 指紋、public access contract 與欄位 ACL 全數回到原值，再回復該子交易並核發 Admin 收據。任何未列出的差異使整筆交易回滾。核准範圍為八條 RLS policy、固定的欄位與 RPC 權限、一條刪帳請求排序 trigger，以及 Pro NOLOGIN executor 對既有 `deletion_engine_private.assert_rpc(jsonb)` 所需的 USAGE/EXECUTE。安裝會檢查該 executor 對該 Schema 只有這個函式的執行權，無表或欄位權限。096 原有函式、條件與凍結資料維持原樣。
 
 **隔離結果通過。** 以同一無網路 PostgreSQL 17 依序執行實際 096／097 和 Admin 安裝。以符合託管屬性的 `postgres`（CREATEROLE、BYPASSRLS、無 superuser）完成 Admin 安裝。比對所有合成 public/Auth 表的資料指紋，核對五個實際登入角色、RLS、跨連線刪帳請求持鎖、提交後照樣阻擋、一般會員 Free／Pro、Authenticated 出攤設備事件投影、另一品牌資料保留、停用及復原。舊登入仍撤銷，兩筆權益稽核保留，刪帳引擎維持關閉；097 直接回滾在 Admin 資料庫增量存在時拒絕。
@@ -101,8 +103,8 @@ node --import tsx scripts/verify-account-deletion-migration.ts --permission-mvp-
 
 | 正式變更檔 | SHA-256 |
 | --- | --- |
-| `097_deletion_compat_production.sql` | `9f5c27b9b1212f823beafc632bdc2c258e1e7e05df22e58003fdf1f086ef5c73` |
-| `097_deletion_compat_production_readback.sql` | `cc52e6fe2405c1006cc219ad81147e07a1b499f439dfb6aa26ede6e987485144` |
+| `097_deletion_compat_production.sql` | `1ebb9722ab25fd7af5fef6cb10157dab59b10c7fda9945307686a9f6bd7591af` |
+| `097_deletion_compat_production_readback.sql` | `9986653d4cab80bc1b6fd4b9848da9aa3c72f2d6c055bdc18fb0db8a4764cc20` |
 | `097_deletion_compat_production_rollback.sql` | `b7ffddc784a25ddcdf369d5ef0f1a0d62568ec1002ab1429b67be5e050ce9462` |
 | `permission-mvp-install-with-deletion-candidate.sql` | `12c7b02cdb29878a2878be09751b96a438b5f8f9ffb6d059b69bd2b2161f54e0` |
 | `permission-mvp-catalog-readback.sql` | `c2a78b210f59b54906e75ce87aac0a6734287d662f90aeefa834146b8d4ce155` |

@@ -72,6 +72,11 @@ export function buildRegistrationCompatibility(target: AccountDeletionMigrationT
   const fence = registrationFenceDdl();
   const payloadSha = sha([REGISTRATION_COMPAT_VERSION, sha(source), original.payloadSha, fence].join('\n'));
   const catalog = `(${migrationCatalogSql()})`;
+  // Hosted production 096 was attested with the extension schema visible.
+  // Keep 097's own receipt and rollback on their existing canonical path.
+  const originalPath = target === 'production' ? 'pg_catalog,public,extensions' : 'public,pg_catalog';
+  const useOriginalPath = `PERFORM pg_catalog.set_config('search_path',${q(originalPath)},true);`;
+  const useCanonicalPath = "PERFORM pg_catalog.set_config('search_path','public,pg_catalog',true);";
   const document = `(${registrationCatalogDocumentSql()})`;
   const ack = `SET deletion.registration_project_ref=${q(original.projectRef)};SET deletion.registration_payload_sha=${q(payloadSha)};`;
   const targetGuard = `IF session_user<>'postgres' THEN RAISE EXCEPTION 'registration_compat_dba_required'; END IF;
@@ -124,6 +129,7 @@ COMMIT;
   THEN RAISE EXCEPTION 'registration_compat_installed_drift'; END IF;
   PERFORM deletion_engine_private.assert_catalog(); RETURN;
  END IF;
+ ${useOriginalPath}
  -- test_prg may still be at 096: apply the unchanged 097 source atomically.
  IF NOT EXISTS(SELECT 1 FROM pg_attribute WHERE attrelid='public.markets'::regclass AND attname='registration_conditions' AND NOT attisdropped) THEN
   IF to_regprocedure('public.project_market_registration_conditions()') IS NOT NULL
@@ -160,19 +166,25 @@ COMMIT;
  SELECT r->>6 INTO STRICT old_view FROM jsonb_array_elements(before_access->'relations') r
   WHERE r->>0 IN('owner_accessible_markets','public.owner_accessible_markets');
  IF old_view IS NULL THEN RAISE EXCEPTION 'registration_compat_missing_old_view'; END IF;
+ ${useCanonicalPath}
+ source_hash := ${catalog};
+ before_routine := pg_get_functiondef('public.project_market_registration_conditions()'::regprocedure);
+ ${useOriginalPath}
  -- access_catalog() runs with an empty search_path and therefore stores fully
  -- qualified view SQL. Reparse that same query only in pg_temp so comparison
  -- uses the installation catalog's deparse context without touching public.
  EXECUTE 'CREATE TEMP VIEW deletion097_prior_view AS '||regexp_replace(old_view,';\s*$','');
  old_view := pg_get_viewdef('pg_temp.deletion097_prior_view'::regclass,true);
  DROP VIEW pg_temp.deletion097_prior_view;
- original_hash := installed.schema_hash;live := ${document};source_hash := md5(live::text);
- before_routine := pg_get_functiondef('public.project_market_registration_conditions()'::regprocedure);
+ original_hash := installed.schema_hash;live := ${document};
  ${normalizeCatalog()}
+ ${useCanonicalPath}
  EXECUTE ${q(fence)};
+ ${useOriginalPath}
  -- Only the reviewed function/view changes and explicit column manifest are allowed.
  live := ${document};
  ${normalizeCatalog()}
+ ${useCanonicalPath}
  UPDATE deletion_release_private.installation SET schema_hash=${catalog},
   target_ack=target_ack||jsonb_build_object('registration097',jsonb_build_object(
    'version',${q(REGISTRATION_COMPAT_VERSION)},'payloadSha',${q(payloadSha)},'source097Sha',${q(sha(source))},
