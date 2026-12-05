@@ -2,7 +2,7 @@ import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { resolveServerAccountCapabilities, type SubscriptionAccountRecord } from '../../lib/subscription/account-capability-server';
 import { readAdminAuthForm, renderAdminAuthForm } from './forms';
 import type { AdminRuntime } from './runtime';
-import { page, memberDetails, search, logout } from './view';
+import { page, memberDetails, search, logout, memberDirectory } from './view';
 
 const path = '/admin';
 const accountId = /^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
@@ -115,9 +115,20 @@ export async function respond(request: Request, runtime: AdminRuntime) {
       (handles.length ? '<form method="post"><button name="action" value="discard">清除舊工作階段</button></form>' : '')));
     const token=(...context:string[])=>csrf(runtime.csrfKey,handle,...context);
     const shell=()=>search(token('search')) + logout(token('logout'));
+    const directory=async(query:string,pageIndex:number)=>{
+      const result=await runtime.storage.listMembers(handle,query,pageIndex);
+      if(!result||result.limited) return deny(result?.limited?429:403);
+      const total=Number(result.total);
+      if(!Array.isArray(result.members)||result.members.length>25||!Number.isSafeInteger(total)||total<0) return unavailable();
+      return text(page.render(memberDirectory(result.members,total,query,pageIndex,token('directory'),token('search'))+shell()));
+    };
 
     if(request.method==='GET'){
-      return hasHandle && await runtime.storage.authorize(handle) ? text(page.render(shell())) : login();
+      const auth=hasHandle ? await runtime.storage.authorize(handle) : null;
+      if(!auth) return login();
+      if(auth.rows.some((row: {capability:string,owner_id:string|null})=>row.capability==='member.manage_platform' && row.owner_id===null)
+        && typeof runtime.storage.directoryAvailable==='function' && await runtime.storage.directoryAvailable()) return await directory('',0);
+      return text(page.render(shell()));
     }
     if (request.method!=='POST' || request.headers.get('origin')!==runtime.origin ||
        ![null,'same-origin'].includes(request.headers.get('sec-fetch-site'))) return deny();
@@ -129,6 +140,12 @@ export async function respond(request: Request, runtime: AdminRuntime) {
     const action=form.get('action'), owner=form.get('account')??'';
     if(action==='logout' && form.size===2 && matches(form.get('csrf'),token('logout'))) {
       return await sendAuth(runtime,cookie,{action:'logout'});
+    }
+    if(action==='directory' && form.size===4 && matches(form.get('csrf'),token('directory'))) {
+      const query=form.get('query')??'', index=form.get('page')??'';
+      if(query.length>254 || !/^\d{1,6}$/.test(index) || Number(index)>100000) return deny(400);
+      if(!await runtime.storage.directoryAvailable()) return deny(409);
+      return await directory(query.trim(),Number(index));
     }
     if(!accountId.test(owner)) return deny(400);
     const working = async (message='', preview?: {id:string,before:string,after:string,expires?:Date, v11?:boolean}, receipt?:string) => {
@@ -154,7 +171,7 @@ export async function respond(request: Request, runtime: AdminRuntime) {
         expires:typeof account?.entitlementEndsAt==='string' ? account.entitlementEndsAt : null,events,receipt,
         v11,preview,previewCsrf:token(v11?'preview_plan':'preview',owner),
         confirmCsrf:preview ? token(preview.v11?'confirm_plan':'confirm',owner,preview.id) : undefined});
-      return text(page.render(shell()+detail,message));
+      return text(page.render('<p><a href="/admin">返回會員列表</a></p>'+detail+shell(),message));
     };
     if(action==='search' && form.size===3 && matches(form.get('csrf'),token('search'))) return await working();
     if(action==='preview' && form.size===6 && matches(form.get('csrf'),token('preview',owner))) {

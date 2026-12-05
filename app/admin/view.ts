@@ -1,11 +1,11 @@
 const style = `
 :root{color-scheme:light;font-family:system-ui,sans-serif;background:#f6f5f0;color:#262922}
-body{margin:0}main{max-width:46rem;margin:auto;padding:clamp(1rem,5vw,3rem)}
+body{margin:0}main{max-width:68rem;margin:auto;padding:clamp(1rem,5vw,3rem)}
 h1{font-size:clamp(1.7rem,4vw,2.4rem);margin:0 0 1.5rem}
 h2{font-size:1.25rem}section,form{background:#fff;padding:1rem;border:1px solid #d9ddd2;border-radius:.6rem}
 section,form{margin-block:1rem}form{display:grid;gap:.55rem}button,input,select{font:inherit;padding:.55rem}
 button{justify-self:start;background:#284e40;color:white;border:0;border-radius:.35rem;cursor:pointer}
-:focus-visible{outline:3px solid #5268a5;outline-offset:3px}code{overflow-wrap:anywhere}
+:focus-visible{outline:3px solid #5268a5;outline-offset:3px}code{overflow-wrap:anywhere}.directory{overflow-x:auto}.directory table{border-collapse:collapse;width:100%;font-size:.9rem}.directory th,.directory td{text-align:left;padding:.65rem;border-bottom:1px solid #d9ddd2;overflow-wrap:anywhere}.directory td form,.pager form{background:none;border:0;padding:0;margin:0}.pager{display:flex;gap:.8rem;align-items:center;flex-wrap:wrap}.directory td:last-child{white-space:nowrap}@media(max-width:650px){.directory table,.directory tbody,.directory tr,.directory td{display:block}.directory thead{position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}.directory tr{padding:.65rem 0;border-bottom:1px solid #d9ddd2}.directory td{border:0;padding:.3rem 0}.directory td:before{content:attr(data-label);display:block;color:#62685e;font-size:.75rem}.directory td:last-child:before{content:none}}
 `;
 
 function escape(value: unknown) {
@@ -69,4 +69,14 @@ ${hidden('action',preview.v11?'confirm_plan':'confirm')}${hidden('csrf',confirmC
 <dt>來源</dt><dd>${escape(source)}</dd>${expires ? `<dt>到期時間</dt><dd>${escape(expires)}</dd>` : source==='admin' && effective!=='free' ? '<dt>到期時間</dt><dd>永久授權</dd>' : ''}</dl>
 ${receipt ? `<p>本次回條 <code>${escape(receipt)}</code></p>` : ''}${controls}${confirmation}
 <h2>操作稽核</h2><ul>${events.map(event => `<li>${transition(event.before_plan,event.after_plan)} · ${escape(reasons[event.reason] ?? event.reason)} · <time>${escape(event.occurred_at.toISOString())}</time> · <code>${escape(event.receipt)}</code></li>`).join('')}</ul></section>`;
+}
+
+export function memberDirectory(members:{id:string,display_name:string|null,email:string|null}[],total:number,query:string,pageIndex:number,directoryCsrf:string,searchCsrf:string) {
+  const pageForm=(index:number,label:string)=>`<form method="post">${hidden('action','directory')}${hidden('csrf',directoryCsrf)}${hidden('query',query)}${hidden('page',String(index))}<button>${label}</button></form>`;
+  const rows=members.map(m=>`<tr><td data-label="會員名稱">${escape(m.display_name?.trim()||'未設定名稱')}</td><td data-label="Email">${escape(m.email||'未設定 Email')}</td><td data-label="UUID"><code>${escape(m.id)}</code></td><td><form method="post">${hidden('action','search')}${hidden('csrf',searchCsrf)}${hidden('account',m.id)}<button>管理訂閱</button></form></td></tr>`).join('');
+  return `<h2>會員列表</h2><form method="post">${hidden('action','directory')}${hidden('csrf',directoryCsrf)}${hidden('page','0')}
+<label for="member-query">搜尋名稱、Email 或 UUID</label><input id="member-query" name="query" maxlength="254" value="${escape(query)}" autocomplete="off" placeholder="輸入部分名稱或 Email"><button>搜尋名單</button></form>
+<section class="directory"><p>共 ${total} 位會員${query?'符合搜尋條件':''}｜第 ${pageIndex+1} 頁</p>
+${rows?`<table><thead><tr><th scope="col">會員名稱</th><th scope="col">Email</th><th scope="col">UUID</th><th scope="col">操作</th></tr></thead><tbody>${rows}</tbody></table>`:'<p>沒有符合條件的會員。</p>'}
+<div class="pager">${pageIndex>0?pageForm(pageIndex-1,'上一頁'):''}${(pageIndex+1)*25<total?pageForm(pageIndex+1,'下一頁'):''}${query?pageForm(0,'返回搜尋第一頁'):''}</div></section>`;
 }

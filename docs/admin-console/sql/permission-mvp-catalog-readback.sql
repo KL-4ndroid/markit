@@ -30,7 +30,7 @@ SELECT i.project_ref='fgejncfsvvsayiequubm' AND i.version='096-account-deletion-
   to_regnamespace('stallight_admin_private') IS NOT NULL AS admin_schema_exists,
   coalesce(i.target_ack->'permissionMvp10'->>'version'='permission-mvp-1.0-096-097-v1'
     AND i.target_ack->'permissionMvp10'->>'sourceSha256'='423335be179dac94cf3b60603c315a7bc83918b03c59118870148f0cfaaeeedf',false) AS admin_receipt_matches,
-  coalesce(i.target_ack->'permissionMvp10'->>'columnAclMd5'=md5((SELECT coalesce(jsonb_agg(jsonb_build_array(n.nspname,c.relname,a.attname,a.attacl)
+  coalesce(coalesce(i.target_ack->'permissionMvp12'->>'columnAclMd5',i.target_ack->'permissionMvp10'->>'columnAclMd5')=md5((SELECT coalesce(jsonb_agg(jsonb_build_array(n.nspname,c.relname,a.attname,a.attacl)
     ORDER BY n.nspname,c.relname,a.attnum),'[]'::jsonb)
   FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace
   WHERE a.attnum>0 AND NOT a.attisdropped AND a.attacl IS NOT NULL
