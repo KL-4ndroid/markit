@@ -155,7 +155,7 @@ jobs:
       - name: Test synthetic admin read policy contract
         run: node --test apps/admin/contracts/read-policy.test.mjs apps/admin/contracts/read-boundary.test.mjs apps/admin/contracts/provider-identity.test.mjs apps/admin/contracts/login-mfa.test.mjs apps/admin/contracts/login-preview.test.mjs apps/admin/contracts/auth-transport.test.mjs apps/admin/contracts/auth-quota.test.mjs apps/admin/contracts/rbac-reader.test.mjs apps/admin/contracts/session-lifecycle.test.mjs apps/admin/contracts/overview-activity.test.mjs apps/admin/contracts/logout-reserve.test.mjs apps/admin/contracts/access-envelope.test.mjs apps/admin/contracts/access-lifecycle.test.mjs apps/admin/contracts/fixture-overview-endpoint.test.mjs apps/admin/contracts/fixture-capacity-gate.test.mjs apps/admin/contracts/bounded-provider-fetch.test.mjs apps/admin/contracts/ingress-read-quota.test.mjs
       - name: Test Admin member access contract
-        run: node --import tsx --test apps/admin/contracts/member-access-read.test.ts apps/admin/contracts/member-entitlement-intent.test.ts apps/admin/contracts/member-entitlement-confirmation.test.ts tests/product-admin-entry.test.ts
+        run: node --import tsx --test apps/admin/contracts/member-access-read.test.ts apps/admin/contracts/member-entitlement-intent.test.ts apps/admin/contracts/member-entitlement-confirmation.test.ts tests/product-admin-entry.test.ts tests/admin-plan-v11.test.ts
 
       - name: Test Admin provider session observation contract
         run: node --test apps/admin/contracts/provider-session-observer.test.mjs apps/admin/contracts/refresh-session-lifecycle.test.mjs apps/admin/contracts/postgres-provider-observation.test.mjs apps/admin/contracts/admin-session-policy.test.mjs

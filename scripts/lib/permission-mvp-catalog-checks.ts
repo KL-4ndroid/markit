@@ -179,9 +179,7 @@ export async function verifyPermissionMvpCatalog(f: Fixture) {
   const newSid=randomUUID(), newDigest=randomBytes(32).toString('hex'), newProvider=randomUUID();
   assert.equal(issue(newSid,newDigest,newProvider),'t');
   const v11Args=`'${newDigest}','${operator}','${newProvider}'`;
-  reject(v11Ack+v11.replace('DO $reviewed_delta
-}
-, "CREATE FUNCTION public.unreviewed_plan_delta() RETURNS integer LANGUAGE sql AS 'SELECT 1';\\nDO $reviewed_delta$".replace('\\n','\n')),'plan_v11_unreviewed_delta');
+  reject(v11Ack+v11.replace('DO $reviewed_delta$', () => "CREATE FUNCTION public.unreviewed_plan_delta() RETURNS integer LANGUAGE sql AS 'SELECT 1';\nDO $reviewed_delta$"),'plan_v11_unreviewed_delta');
   assert.equal(sql("SELECT to_regclass('stallight_admin_private.plan_previews') IS NULL;"),'t');
   sql('ALTER ROLE postgres NOSUPERUSER CREATEROLE BYPASSRLS;',bootstrap);
   try {sql(v11Ack+v11);} finally {sql('ALTER ROLE postgres SUPERUSER;',bootstrap);}
