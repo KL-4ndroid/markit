@@ -101,7 +101,8 @@ const nextConfig = {
         async headers() {
           return [
             {
-              source: '/:path*',
+              // The admin handler supplies its own CSP and permissions policy.
+              source: '/((?!admin/?$).*)',
               headers: webSecurityHeaders,
             },
             {

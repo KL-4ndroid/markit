@@ -71,6 +71,27 @@ try {
     await control.focus();
     await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),control.press('Enter')]);
   };
+  if (process.env.STALLIGHT_PRODUCT_WEB === '1') {
+    stage = 'product worker, product cookie and admin response isolation';
+    const home = await context.newPage();
+    await home.goto(origin + '/about');
+    await home.evaluate(async () => {
+      await navigator.serviceWorker.register('/sw.js');
+      await navigator.serviceWorker.ready;
+    });
+    await context.addCookies([{name:'product_fixture',value:'synthetic',url:origin,sameSite:'Lax'}]);
+    assert.equal((await page.goto(origin+'/admin')).status(),200);
+    assert.equal((await page.locator('script').count()),0);
+    const offline = await context.newPage();
+    await context.setOffline(true);
+    try {
+      await assert.rejects(offline.goto(origin+'/admin'), /ERR_INTERNET_DISCONNECTED|ERR_FAILED/);
+    } finally {
+      await context.setOffline(false);
+      await offline.close();
+    }
+    await home.close();
+  }
   stage = 'keyboard login and first MFA';
   await visible('heading','管理員登入');
   await page.getByLabel('Email').focus();
@@ -97,6 +118,13 @@ try {
   stage = 'exact lookup and Pro grant';
   const cookie = (await context.cookies()).find(c=>c.name==='__Host-stallight-admin-session');
   assert.ok(cookie?.secure && cookie.httpOnly && cookie.sameSite==='Strict' && cookie.path==='/');
+  if (process.env.STALLIGHT_PRODUCT_WEB === '1') {
+    stage = 'reject forged same-origin actions and cross-origin forms';
+    const forged = {action:'search',account:'00000000-0000-4000-8000-000000000101'};
+    assert.equal((await context.request.post(origin+'/admin',{form:forged,headers:{origin}})).status(),403);
+    assert.equal((await context.request.post(origin+'/admin',{form:forged,headers:{origin:'https://example.invalid'}})).status(),403);
+    assert.equal((await context.request.get(origin+'/admin',{headers:{'sec-fetch-mode':'cors','sec-fetch-dest':'empty'}})).status(),403);
+  }
   await page.getByLabel('會員帳號 UUID').focus();
   await page.keyboard.insertText('00000000-0000-4000-8000-000000000101');
   await Promise.all([page.waitForNavigation({waitUntil:'domcontentloaded'}),page.keyboard.press('Enter')]);
@@ -136,6 +164,7 @@ try {
   await enter('button','登出');
   await visible('heading','管理員登入');
   assert.ok(!(await context.cookies()).some(c=>c.name===cookie.name));
+  if (process.env.STALLIGHT_PRODUCT_WEB === '1') assert.ok((await context.cookies()).some(c=>c.name==='product_fixture'));
   await context.addCookies([cookie]);
   await page.reload();
   await visible('heading','管理員登入');

@@ -24,11 +24,12 @@ type IdentityConfig = {
   checkLiveSession: (input: { userId: string; providerSessionId: string }) => Promise<LiveSession | null>;
 };
 
-// Not instantiated by any route until the approved staging/provider gates pass.
+// Only the gated server runtime composes this factory in the product.
 // Never accept service_role keys or reuse the product app's client/storage.
 export function makeSupabaseAdminIdentity(config: IdentityConfig) {
   if (!config.publishableKey.startsWith('sb_publishable_')) throw new Error('Admin identity unavailable');
-  const fetchProvider = createBoundedProviderFetch({ origin: config.origin });
+  // TOTP enrollment includes the provider QR representation. Only the setup key reaches the browser.
+  const fetchProvider = createBoundedProviderFetch({ origin: config.origin, enrollmentMaxBytes: 1048576 });
   const createAuth = () => createClient(config.origin, config.publishableKey, {
     auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false },
     global: { fetch: config.refreshMode ? oneShotProviderRefresh(fetchProvider) : fetchProvider },

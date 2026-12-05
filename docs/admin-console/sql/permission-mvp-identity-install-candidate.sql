@@ -253,6 +253,15 @@ BEGIN
 END
 $fn$;
 
+CREATE FUNCTION stallight_admin_private.admin_runtime_available() RETURNS boolean
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path = ''
+AS $$
+  SELECT EXISTS (SELECT FROM stallight_admin_private.runtime_gate WHERE enabled);
+$$;
+ALTER FUNCTION stallight_admin_private.admin_runtime_available() OWNER TO stallight_admin_identity_executor;
+REVOKE ALL ON FUNCTION stallight_admin_private.admin_runtime_available() FROM PUBLIC, anon, authenticated, service_role;
+GRANT EXECUTE ON FUNCTION stallight_admin_private.admin_runtime_available() TO stallight_admin_session_api;
+
 ALTER FUNCTION stallight_admin_private.claim_admin_refresh(text,uuid) OWNER TO stallight_admin_identity_executor;
 ALTER FUNCTION stallight_admin_private.complete_admin_refresh(text,uuid,integer,text,text,text,text) OWNER TO stallight_admin_identity_executor;
 REVOKE ALL ON FUNCTION stallight_admin_private.claim_admin_refresh(text,uuid),

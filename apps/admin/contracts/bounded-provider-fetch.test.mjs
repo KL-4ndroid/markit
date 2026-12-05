@@ -67,3 +67,9 @@ test('caller abort closes native body stream',{timeout:5000},async()=>{
   await started;c.abort();await pending;await closed;
  });
 });
+test('only the fixed enrollment response can use the higher byte limit',async()=>{
+ const run=make({maxBytes:8,enrollmentMaxBytes:16,fetchImpl:async()=>new Response('setup data')});
+ assert.equal(await (await run(origin+'/auth/v1/factors',{method:'POST'})).text(),'setup data');
+ await assert.rejects(run(origin+'/auth/v1/factors'),/unavailable/);
+ await assert.rejects(run(origin+'/auth/v1/factors/id/challenge',{method:'POST'}),/unavailable/);
+});

@@ -49,6 +49,8 @@ export async function exerciseCandidateIdentitySql(owner, address) {
     const providerSession = randomUUID();
     const ownerId = randomUUID();
     const pending = [randomBytes(32).toString('hex'),Date.now()+60_000,'A'.repeat(16),'A','A'.repeat(22)];
+    assert.equal(await value(sessionDb,'admin_runtime_available',[]),false);
+    await assert.rejects(call(lookupDb,'admin_runtime_available',[]),{code:'42501'});
     assert.equal(await value(sessionDb,'store_admin_pending',pending),false);
     assert.equal(await value(quotaDb,'capture_admin_quota',['password']),null);
     for(const sql of [`SELECT * FROM ${ns}.admin_sessions`, 'SELECT id FROM auth.users', 'SET ROLE stallight_admin_identity_executor',
@@ -63,6 +65,7 @@ export async function exerciseCandidateIdentitySql(owner, address) {
     await owner.query('INSERT INTO public.profiles VALUES($1)',[ownerId]);
     await owner.query(`UPDATE ${ns}.runtime_gate SET enabled=true WHERE singleton`);
 
+    assert.equal(await value(sessionDb,'admin_runtime_available',[]),true);
     assert.equal(await value(quotaDb,'capture_admin_quota',['password']),true);
     assert.equal(await value(sessionDb,'store_admin_pending',pending),true);
     assert.equal((await call(sessionDb,'consume_admin_pending',[pending[0]])).rowCount,1);
