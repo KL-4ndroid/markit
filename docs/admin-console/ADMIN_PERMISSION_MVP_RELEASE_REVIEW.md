@@ -78,6 +78,10 @@ Free／Pro 限制使正式候選完全避開 Team 轉入、轉出、員工邀請
 
 POST 必須來自配置的精確 HTTPS origin。原生 HTML 表單避免掛載產品 layout 或 client script；會員表單的 CSRF 值綁定 Session、動作及適用的會員／預覽。CSP 禁止載入腳本、嵌入及外部表單提交。管理 Cookie 使用 `__Host-`、Secure、HttpOnly、SameSite=Strict，產品 Cookie 不能授權後台。因為同源，產品來源的腳本和 Service Worker 仍屬於信任邊界，發布審查需確認 `/sw.js` 沒有代理或快取 `/admin`，以及 Web 靜態與 mobile 產物均未包含 Runtime。禁止以一個產品 Cookie 或 Supabase Cookie 同時登入兩端。
 
+隔離驗收使用產品根目錄 Turbopack production build 及 Next production server。Chromium 以測試專用 CA 驗證 HTTPS，GoTrue SDK 與五個 LOGIN 實際接入 PostgreSQL。鍵盤完成首次 MFA、精確查詢、Pro 預覽、授予與撤銷、兩筆持久稽核回條、Team 唯讀、登出及舊 Cookie 拒絕。另驗證 SQL gate 停用回到 503、同源偽造與跨來源 POST 拒絕、產品 Cookie 保留，以及啟用既有 Service Worker 後離線無法載入管理頁。
+
+正式主機目前回應 503。隔離驗收使用合成資料。正式 Vercel 環境變數、專用 LOGIN 連線、SQL 安裝與驗收測試帳號尚待核准。
+
 ### 最終核准清單
 
 1. 核對 Draft PR #21 的待發布提交、四個 CI jobs、正式 Web 及隔離瀏覽器證據。取得合併和部署許可後，以 `ADMIN_RUNTIME_ENABLED=0` 合併與部署。驗證實際 Production commit、`/admin` 503、產品登入與網站 smoke。

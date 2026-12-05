@@ -34,7 +34,7 @@ for (const [name, expected] of Object.entries(EXPECTED_WEB_SECURITY_HEADERS)) {
   }
   assert.ok(nextConfig.includes(expected), `next.config must include ${name}`);
 }
-assert.match(nextConfig, /source: '\/:path\*'[\s\S]*headers: webSecurityHeaders/);
+assert.match(nextConfig, /source: '\/\(\(\?!admin\/\?\$\)\.\*\)',\s*headers: webSecurityHeaders/);
 assert.doesNotMatch(nextConfig, /Cross-Origin-Opener-Policy/);
 assert.doesNotMatch(
   EXPECTED_WEB_SECURITY_HEADERS['content-security-policy'],
