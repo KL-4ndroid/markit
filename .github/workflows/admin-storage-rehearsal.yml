@@ -11,7 +11,7 @@ jobs:
   rehearsal:
     name: Disposable admin PostgreSQL rehearsal
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -69,3 +69,5 @@ jobs:
           docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d admin_fixture_db < apps/admin/contracts/sql/admin-retire-legacy-roles.sql
           docker exec -i "$name" psql -X -v ON_ERROR_STOP=1 -U postgres -d admin_fixture_db < apps/admin/contracts/sql/admin-final-acl-regression.sql
           node apps/admin/rehearsal/permission-mvp-team-sql-acceptance.mjs "$socket"
+      - name: Verify 096/097 and Permission MVP 1.1 incremental catalog
+        run: npx tsx scripts/verify-account-deletion-migration.ts --permission-mvp-isolated

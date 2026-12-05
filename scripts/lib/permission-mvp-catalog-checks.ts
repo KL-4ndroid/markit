@@ -171,4 +171,33 @@ export async function verifyPermissionMvpCatalog(f: Fixture) {
   assert.equal(sql(registrationReadback),'fgejncfsvvsayiequubm|096-account-deletion-candidate-v2|t|097-account-deletion-registration-v1');
   assert.equal(sql(install.readback),'t|t|t|t|t|t|t|t|t|t');
   pass('emergency stop and audited recovery leave existing product entitlements, revoked credentials and the deletion gate intact');
+
+  const v11 = read('permission-mvp-team-install-candidate');
+  const v11Ack = "SET stallight.plan_v11_project='fgejncfsvvsayiequubm';SET stallight.plan_v11_target='isolated';";
+  reject(v11,'plan_v11_target_unverified');
+  const beforeV11=snapshot();
+  const newSid=randomUUID(), newDigest=randomBytes(32).toString('hex'), newProvider=randomUUID();
+  assert.equal(issue(newSid,newDigest,newProvider),'t');
+  const v11Args=`'${newDigest}','${operator}','${newProvider}'`;
+  reject(v11Ack+v11.replace('DO $reviewed_delta
+}
+, "CREATE FUNCTION public.unreviewed_plan_delta() RETURNS integer LANGUAGE sql AS 'SELECT 1';\\nDO $reviewed_delta$".replace('\\n','\n')),'plan_v11_unreviewed_delta');
+  assert.equal(sql("SELECT to_regclass('stallight_admin_private.plan_previews') IS NULL;"),'t');
+  sql('ALTER ROLE postgres NOSUPERUSER CREATEROLE BYPASSRLS;',bootstrap);
+  try {sql(v11Ack+v11);} finally {sql('ALTER ROLE postgres SUPERUSER;',bootstrap);}
+  assert.equal(snapshot(),beforeV11);
+  assert.equal(sql('SELECT deletion_engine_private.assert_catalog();'),'');
+  assert.equal(sql(install.readback),'t|t|t|t|t|t|t|t|t|t');
+  assert.equal(sql("SELECT target_ack->'permissionMvp11'->>'version' FROM deletion_release_private.installation;"),'permission-mvp-1.1-096-097-v1');
+  const nextPlan=(plan:string,until='NULL')=>sql(`SELECT preview_id FROM ${ns}.preview_admin_plan(${v11Args},'${member}','${plan}',${nowMs},${until},'approved_exception');`,user('pro'));
+  const finish=(id:string)=>sql(`SELECT ${ns}.confirm_admin_plan(${v11Args},'${id}',${nowMs});`,user('pro'));
+  for(const plan of ['team','pro','team','free']) {
+    assert.match(finish(nextPlan(plan)),/^[a-f0-9-]{36}$/);
+    assert.equal(sql(`SELECT public.subscription_effective_plan('${member}');`),plan);
+  }
+  assert.equal(sql(`SELECT count(*) FROM ${ns}.read_admin_plan_audit(${v11Args},'${member}');`,user('pro')),'6');
+  reject(`SELECT * FROM ${ns}.plan_previews;`,'permission denied',user('pro'));
+  reject(v11Ack+v11,'plan_v11_prerequisite_failed');
+  assert.equal(sql('SELECT runtime_enabled FROM deletion_release_private.controls;'),'f');
+  pass('1.1 exact catalog delta, unchanged pre-existing rows/ACLs, Team and permanent changes, unified audit and restricted LOGIN');
 }
