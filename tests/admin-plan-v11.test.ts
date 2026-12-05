@@ -46,7 +46,7 @@ test('production form handler supports Team, permanent grants, downgrade preview
  const result=await post({action:'confirm_plan',account:owner,preview:id,csrf:csrf(body,'confirm_plan')});
  assert.equal(result.status,200);body=await result.text();assert.match(body,/id="effective-plan">Team/);assert.equal(confirmCalls,1);
  const downgrade=await post({...params,csrf:csrf(body,'preview_plan'),intent:'pro',days:'365'});
- assert.equal(downgrade.status,200);body=await downgrade.text();assert.match(body,/Team → Pro/);assert.match(body,/確認後將暫停員工協作權限/);assert.ok(expiry instanceof Date);
+ assert.equal(downgrade.status,200);body=await downgrade.text();assert.match(body,/Team → Pro/);assert.match(body,/確認後將暫停員工協作權限/);assert.ok((expiry as Date | null) instanceof Date);
  const committed=await post({action:'confirm_plan',account:owner,preview:id,csrf:csrf(body,'confirm_plan')});assert.equal(committed.status,200);
  assert.match(await committed.text(),/id="effective-plan">Pro/);
  source='billing';body=await find();assert.match(body,/付費或其他來源訂閱僅供查閱/);assert.doesNotMatch(body,/name="action" value="preview_plan"/);
