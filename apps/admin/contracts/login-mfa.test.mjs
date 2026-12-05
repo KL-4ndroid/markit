@@ -17,7 +17,7 @@ function provider(enrolled=true){
  const auth={
   setSession:async()=>({data:{session:raw}}),
   mfa:{
-   listFactors:async()=>({data:{totp:enrolled?[{id:F,status:'verified'}]:[]}}),
+   listFactors:async()=>({data:{all:enrolled?[{id:F,status:'verified',factor_type:'totp'}]:[],totp:enrolled?[{id:F,status:'verified'}]:[]}}),
    enroll:async()=>{calls.push('enroll');return {data:{id:F,type:'totp',totp:{secret:'ABCDEFGHIJKLMNOP'}}};},
    challenge:async input=>{calls.push('challenge');assert.deepEqual(input,{factorId:F});return {data:{id:C}};},
    verify:async input=>{calls.push('verify');assert.deepEqual(input,{factorId:F,challengeId:C,code:'012345'});return {data:raw};}
@@ -40,7 +40,7 @@ test('existing factor: challenge and verify, no enrollment or role',async()=>{
  assert.equal(prepared.status,'challenge_required');assert.equal(prepared.enrollmentSecret,undefined);
  const verified=await mfa.complete({...initial,...prepared.session,factorId:F,challengeId:C},'012345');
  assert.equal(verified.status,'verified');assert.equal('roles' in verified.identity,false);
- assert.deepEqual(calls,['challenge','verify']);
+ assert.deepEqual(calls,['challenge','challenge','verify']);
 });
 test('first enrollment requires explicit confirmation before provider enrollment',async()=>{
  const {mfa,calls}=provider(false);
@@ -109,4 +109,50 @@ test('storage failure denies without returning tokens',async()=>{
  const vault=createPendingLoginVault({key:Buffer.alloc(32,1),store:{...v.store,insert:async()=>false},now:v.now});
  const flow=createPendingLoginFlow({...p,vault,now:v.now});
  assert.deepEqual(await flow.begin({}),{status:'denied'});
+});
+
+test('resume exact unverified Admin factor without enrollment, deletion, or secret',async()=>{
+ const p=provider(false);
+ p.auth.mfa.listFactors=async()=>({data:{totp:[],all:[{id:F,status:'unverified',factor_type:'totp',friendly_name:'STALLIGHT DAYS Admin'}]}});
+ const result=await p.mfa.prepare(initial,true);
+ assert.equal(result.status,'challenge_required');assert.equal(result.factorId,F);
+ assert.equal(result.enrollmentSecret,undefined);assert.deepEqual(p.calls,['challenge']);
+});
+test('ambiguous unverified Admin factors fail closed',async()=>{
+ const p=provider(false);
+ p.auth.mfa.listFactors=async()=>({data:{totp:[],all:[F,C].map(id=>({id,status:'unverified',factor_type:'totp',friendly_name:'STALLIGHT DAYS Admin'}))}});
+ assert.equal((await p.mfa.prepare(initial,true)).status,'denied');assert.deepEqual(p.calls,[]);
+});
+test('wrong OTP rotates pending handle, uses a fresh challenge, then succeeds',async()=>{
+ const p=provider(),v=vaultFixture(),flow=createPendingLoginFlow({...p,...v});
+ const NEW='00000000-0000-4000-8000-000000000005';
+ let challenges=0,attempts=0;
+ p.auth.mfa.challenge=async()=>({data:{id:++challenges===1?C:NEW}});
+ p.auth.mfa.verify=async input=>{
+   assert.equal(input.challengeId,NEW);
+   if(++attempts===1)return {error:{code:'mfa_verification_failed'}};
+   return {data:raw};
+ };
+ const start=await flow.begin({});
+ const first=await flow.prepare(start.handle);
+ const retry=await flow.complete(first.handle,'999999');
+ assert.equal(retry.status,'challenge_required');assert.notEqual(retry.handle,first.handle);
+ assert.equal((await flow.complete(first.handle,'012345')).status,'denied');
+ assert.equal((await flow.complete(retry.handle,'012345')).status,'verified_internal');
+ assert.equal(challenges,3);
+});
+test('OTP retry never extends original pending expiry',async()=>{
+ const p=provider(),v=vaultFixture(),flow=createPendingLoginFlow({...p,...v});
+ p.auth.mfa.verify=async()=>({error:{code:'mfa_verification_failed'}});
+ const start=await flow.begin({}), first=await flow.prepare(start.handle);
+ v.advance(PENDING_LOGIN_TTL_MS-1);
+ const retry=await flow.complete(first.handle,'999999');
+ assert.equal(retry.status,'challenge_required');
+ v.advance(1);
+ assert.equal((await flow.complete(retry.handle,'012345')).status,'denied');
+});
+test('unknown verify failure cannot keep pending credentials or issue proof',async()=>{
+ const p=provider();
+ p.auth.mfa.verify=async()=>({error:{code:'unexpected_failure'}});
+ assert.deepEqual(await p.mfa.complete({...initial,factorId:F,challengeId:C},'012345'),{status:'denied'});
 });

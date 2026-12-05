@@ -82,6 +82,13 @@ export function createPendingLoginFlow({identity,mfa,vault,now}) {
         const entry=await vault.take(handle);
         if(entry?.state.step!=='challenge')return denied();
         const result=await mfa.complete(entry.state,code);
+        if(result?.status==='retry_challenge') {
+          if(result.factorId!==entry.state.factorId || !uuid(result.challengeId) || entry.expiresAtMs<=now()) return denied();
+          const handle=await vault.issue({step:'challenge',userId:entry.state.userId,
+            providerSessionId:entry.state.providerSessionId,...result.session,
+            factorId:result.factorId,challengeId:result.challengeId},entry.expiresAtMs);
+          return {status:'challenge_required',handle};
+        }
         if(result?.status!=='verified'||result.identity?.userId!==entry.state.userId||
            result.identity.providerSessionId!==entry.state.providerSessionId||
            result.identity.assurance!=='aal2'||result.identity.verifiedTotp!==true||

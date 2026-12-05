@@ -154,14 +154,20 @@ export function createAuthTransport({ origin, flow, takeQuota, issueSession, end
         if (request.signal.aborted) return unavailable();
         const result = await flow.begin({ email: input.email, password: input.password });
         if (request.signal.aborted) return unavailable();
-        if (!['mfa_required', 'mfa_enrollment_required'].includes(result?.status) || !isHandle(result.handle)) return reject(403, 'denied', [clear(pendingName)]);
+        if (!['mfa_required', 'mfa_enrollment_required'].includes(result?.status) || !isHandle(result.handle)) {
+          console.warn('[admin-auth] password_or_pending_denied');
+          return reject(403, 'denied', [clear(pendingName)]);
+        }
         return reply(200, { status: result.status }, [cookie(pendingName, result.handle, 300)]);
       }
       if (!pending.value) return reject(403, 'denied');
       if (input.action === 'prepare') {
         const result = await flow.prepare(pending.value, input.confirmEnrollment);
         if (request.signal.aborted) return unavailable();
-        if (!['confirm_enrollment', 'challenge_required'].includes(result?.status) || !isHandle(result.handle) || result.handle === pending.value) return reject(403, 'denied', [clear(pendingName)]);
+        if (!['confirm_enrollment', 'challenge_required'].includes(result?.status) || !isHandle(result.handle) || result.handle === pending.value) {
+          console.warn('[admin-auth] mfa_prepare_denied');
+          return reject(403, 'denied', [clear(pendingName)]);
+        }
         const dto = { status: result.status };
         if (result.enrollmentSecret !== undefined) {
           if (!input.confirmEnrollment || result.status !== 'challenge_required' || typeof result.enrollmentSecret !== 'string' || !/^[A-Z2-7]{16,128}$/i.test(result.enrollmentSecret)) return reject(503, 'unavailable', [clear(pendingName)]);
@@ -173,12 +179,21 @@ export function createAuthTransport({ origin, flow, takeQuota, issueSession, end
       }
       const proof = await flow.complete(pending.value, input.code);
       if (request.signal.aborted) return unavailable();
-      if (proof?.status !== 'verified_internal' || proof.identity?.assurance !== 'aal2' || proof.identity.verifiedTotp !== true) return reject(403, 'denied', [clear(pendingName)]);
+      if (proof?.status === 'challenge_required' && isHandle(proof.handle) && proof.handle !== pending.value) {
+        return reply(200, { status: 'challenge_required' }, [cookie(pendingName, proof.handle, 300)]);
+      }
+      if (proof?.status !== 'verified_internal' || proof.identity?.assurance !== 'aal2' || proof.identity.verifiedTotp !== true) {
+        console.warn('[admin-auth] mfa_pending_or_proof_denied');
+        return reject(403, 'denied', [clear(pendingName)]);
+      }
       const issued = await issueSession(proof);
       if (request.signal.aborted) return unavailable();
       const current = now();
       const age = Math.floor((issued?.expiresAtMs - current) / 1000);
-      if (!isHandle(issued?.handle) || !Number.isSafeInteger(current) || current < 0 || !Number.isSafeInteger(issued.expiresAtMs) || !Number.isSafeInteger(age) || age < 1 || age > 28800 || issued.handle === pending.value) return reject(403, 'denied', [clear(pendingName)]);
+      if (!isHandle(issued?.handle) || !Number.isSafeInteger(current) || current < 0 || !Number.isSafeInteger(issued.expiresAtMs) || !Number.isSafeInteger(age) || age < 1 || age > 28800 || issued.handle === pending.value) {
+        console.warn('[admin-auth] admin_session_issue_denied');
+        return reject(403, 'denied', [clear(pendingName)]);
+      }
       return reply(200, { status: 'signed_in' }, [clear(pendingName), cookie(sessionName, issued.handle, age)]);
     } catch { return unavailable(); }
   };
