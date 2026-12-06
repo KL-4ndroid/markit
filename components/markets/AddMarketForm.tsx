@@ -552,7 +552,7 @@ export function AddMarketForm({ isOpen, onClose, onSuccess }: AddMarketFormProps
         onClose={() => setShowMarketTextImportDialog(false)}
         title="從市集資訊帶入"
         description="確認解析結果後選擇要填入的資訊。"
-        presentation="sheet"
+        presentation="workspace"
         size="xl"
         dismissible={!isSubmitting}
       >
