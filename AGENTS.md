@@ -36,3 +36,14 @@ future Capacitor adapter later.
   reports and static imports do not prove that billing is active.
 - Update the index in the same change when subscription-related files are added,
   moved, removed, or their responsibilities/activation state change.
+
+
+## Mobile UX Stability Program (MUX)
+
+For app-wide mobile viewport, keyboard, scrolling, input ergonomics, and
+responsive-layout work, read `docs/MOBILE_UX_STABILITY_EXECUTION_PLAN.md` first.
+It is the execution and handover source of truth for MUX-00 through MUX-09.
+Keep the progress log and outstanding evidence current in each MUX PR.
+Verify live PR/CI/deployment status against the exact commit rather than
+treating a historical progress entry as proof of a release. Preserve the
+accepted V2.4.1 text-import interaction and all shared data/safety contracts.
