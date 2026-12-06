@@ -16,10 +16,11 @@ export const splitSourceLines = (inputText: string): SourceLine[] => {
   let start = 0;
   let index = 0;
   for (let cursor = 0; cursor <= codePoints.length; cursor += 1) {
-    if (cursor !== codePoints.length && codePoints[cursor] !== '\n') continue;
-    let end = cursor;
-    if (end > start && codePoints[end - 1] === '\r') end -= 1;
+    const character = codePoints[cursor];
+    if (cursor !== codePoints.length && character !== '\n' && character !== '\r' && character !== '\u2028' && character !== '\u2029') continue;
+    const end = cursor;
     lines.push({ index, text: codePoints.slice(start, end).join(''), start, end });
+    if (character === '\r' && codePoints[cursor + 1] === '\n') cursor += 1;
     start = cursor + 1;
     index += 1;
   }

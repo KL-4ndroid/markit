@@ -57,3 +57,12 @@ console.log('market text import V2.3 P0 labelled fact sheet, date/clock conflict
 
 // Unselected option glyphs are not decoration in the new fact-sheet path.
 for(const marker of ['□','☐','○'])assert.equal(readLabelledFactSheet(splitSourceLines([heading,...rows.map(row=>marker+row)].join('\n'))),null);
+
+// Browser clipboard variants: formatting marks, CR-only and Unicode line
+// separators, Markdown labels and the payment service URL shape (dummy path).
+for(const separator of ['\n','\r','\u2028','\u2029']){
+  const formatted=[heading,'\u200B',...rows.map(row=>'\u200B・\u2060'+row.replace(/^([^：]+)：/u,'**$1：** ').replace('https://example.invalid/pay','https://a.ecpay.tw/EXAMPLE'))].join(separator);
+  const result=inspect(formatted);
+  assert.equal(result.draft.readiness,'reviewable_core');
+  assert.deepEqual(result.patch,{name,location,dates,operatingStartTime:'11:00',operatingEndTime:'17:00'});
+}

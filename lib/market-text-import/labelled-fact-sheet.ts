@@ -19,22 +19,30 @@ const aliases: Record<string, Key> = {
 // Strip only leading list markers for matching. Never rewrite the source line,
 // the field value, or a middle dot within a name or venue.
 const prefix = /^[\s・･·•●◦▪▫■◆◇★☆※▩✦‧]+|^\s*[-*]\s+|^\s*\d{1,2}[.、)]\s*/u;
+// Clipboard formatting controls are ignored at field boundaries, not in
+// source evidence or meaningful names/venues.
+const boundary = /^[\s\u200B\u2060\uFEFF]+|[\s\u200B\u2060\uFEFF]+$/gu;
+const trimBoundary = (value:string) => value.replace(boundary,'');
+const cleanLabel = (value:string) => normalizeForMatch(value.replace(/[\u200B\u2060\uFEFF]/gu,'').replace(/\*\*/g,'')).replace(/\s+/g,'');
+const matchingRow = (value:string) => trimBoundary(trimBoundary(value).replace(prefix,''));
 export const readLabelledRow = (line: SourceLine): LabelledRow | null => {
-  const raw = line.text.trim().replace(prefix,'');
-  const match = raw.match(/^([^：:｜|]{1,20})[：:｜|]\s*(.+)$/u);
+  const raw = matchingRow(line.text);
+  const match = raw.match(/^([^：:｜|]{1,30})[：:｜|]\s*(.+)$/u);
   if (!match) return null;
-  const label = normalizeForMatch(match[1]);
+  const label = cleanLabel(match[1]);
   if (!Object.prototype.hasOwnProperty.call(aliases,label)) return null;
-  return {key:aliases[label],value:match[2].trim(),line,label};
+  const value=trimBoundary(match[2].replace(/^\*\*(?=\s)/,'').replace(/^\s*\*\*(.+)\*\*\s*$/u,'$1'));
+  if(!value)return null;
+  return {key:aliases[label],value,line,label};
 };
-const isSectionHeading = (raw: string) => /^(?:(?:[一二三四五六七八九十]+|\d{1,2})[、.]\s*)?(?:活動|市集)(?:基本)?資訊(?:及(?:繳費|付款|報名)(?:連結|資訊))?[:：]?$/u.test(raw.trim());
+const isSectionHeading = (raw: string) => /^(?:(?:[一二三四五六七八九十]+|\d{1,2})[、.]\s*)?(?:活動|市集)(?:基本)?資訊(?:及(?:繳費|付款|報名)(?:連結|資訊))?[:：]?$/u.test(trimBoundary(raw).replace(/^#{1,6}\s+/,'').replace(/\*\*/g,'').replace(/[\u200B\u2060\uFEFF]/gu,'').replace(/\s+/g,''));
 
 // A bounded fact sheet is a single document of explicit labelled rows,
 // optionally preceded by a generic section heading. Other document shapes
 // (receipts, multiple events, cancellation, selections, fee ledgers, prose)
 // continue through existing adapters and safety rules.
 export function readLabelledFactSheet(lines: SourceLine[]): LabelledRow[] | null {
-  const nonblank=lines.filter(line=>line.text.trim());
+  const nonblank=lines.filter(line=>trimBoundary(line.text));
   if (nonblank.length<3||nonblank.length>24) return null;
   const body=isSectionHeading(nonblank[0].text)?nonblank.slice(1):nonblank;
   const parsed=body.map(readLabelledRow);
@@ -44,13 +52,13 @@ export function readLabelledFactSheet(lines: SourceLine[]): LabelledRow[] | null
   if(names.length!==1||!rows.some(row=>row.key==='dates')||!rows.some(row=>row.key==='location'))return null;
   // Keep the established plain-text routes unless a supported new shape
   // is present. This avoids changing unrelated historical notice behavior.
-  if(!isSectionHeading(nonblank[0].text)&&!body.some(line=>prefix.test(line.text.trim()))&&
+  if(!isSectionHeading(nonblank[0].text)&&!body.some(line=>prefix.test(trimBoundary(line.text))||/\*\*|[\u200B\u2060\uFEFF]/u.test(line.text))&&
      !rows.some(row=>row.key==='dates'&&/(?:20\d{2}-\d{1,2}-\d{1,2}|年|[（(][日一二三四五六][、,，])/.test(row.value)))return null;
   return rows;
 }
 
 export function readLabelledDateRange(raw: string): string[] | null {
-  let value=normalizeForMatch(raw);
+  let value=normalizeForMatch(raw.replace(/[\u200B\u2060\uFEFF]/gu,''));
   const suffix=value.match(/\s*\(([^()]*)\)$/u);
   let weekdays:string[]|null=null;
   if(suffix){
@@ -77,7 +85,7 @@ export function readLabelledDateRange(raw: string): string[] | null {
 }
 
 export function readLabelledHours(raw:string){
-  const value=normalizeForMatch(raw);
+  const value=normalizeForMatch(raw.replace(/[\u200B\u2060\uFEFF]/gu,''));
   if(!/^\d{1,2}:\d{2}\s*[-~至]\s*\d{1,2}:\d{2}$/u.test(value))return null;
   return readUniformOperatingRange('活動時間:'+value);
 }
