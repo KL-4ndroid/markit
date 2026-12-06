@@ -1,0 +1,10 @@
+# Phase 6B-3 — parser-to-equipment draft preview (2026-12-01)
+
+Baseline d278267: [CI 46466937723](https://github.com/KL-4ndroid/markit/actions/runs/46466937723) success. User explicitly deferred manual browser acceptance; this is not a waiver of automated or release gates.
+
+- Pure bridge reuses date patch, registration selection, ledger reconciliation and parser validation. Only single-event confirmed registration with eligible dates, no conflicting/missing selections; present ledger must match. Public prices, rejected/multi-event/blocked results, unselected items and unreconciled fees do not seed confirmed amounts.
+- Recognized selected equipment with no verified amount remains unknown; free/self explicit states stay zero. Verified unsupported legacy categories can appear in the isolated draft (known categories only). No evidence or raw labels copied. Flat total retained rather than inventing quantities, physical units or billed dates. Power/lighting/other fees are classified as add-ons (purchase) for preview only; review manually.
+- Default unchecked; explicit selection creates a separate editable memory-only draft. Reimport explicitly replaces only this draft. Original text/reference date edit or reanalysis clears it; stale async parser guarded. Imported editor never presents full market fixed cost or payable amount, since selection is not a complete ledger. Synthetic editor unchanged.
+- Shared domain remains platform neutral; no new browser/device API, dependency, backend, Market event, permissions, migration or production change. New automated integration/render tests registered; CI pending for this commit.
+
+Remaining: full CI; deferred manual owner/mobile/desktop/role-transition acceptance (360/390px + desktop, changing input and reanalysis, selected vs unselected, free/self/paid, amount confirmation). Next Phase 6C only in development after automated gates and explicit review of persistence contract; do not enable structured writes or merge main. Preserve 340/40 corpus, 17,424 parity and old-client safeguards.

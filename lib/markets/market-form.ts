@@ -1,4 +1,5 @@
 import { confirmedMarketBoothFee, getMarketBoothFee } from './market-booth-fee';
+import { readLegacyMarketFixedCost } from './legacy-market-fixed-cost';
 import { isOptionalMarketRegion } from './market-region';
 import { normalizePaymentDeadline } from './market-payment-deadline';
 
@@ -136,9 +137,5 @@ export function calculateMarketFixedCost(values: {
   chairFree: boolean;
   umbrellaFree: boolean;
 }): number {
-  return getMarketBoothFee(values)
-    + (values.tableFree ? 0 : Number(values.tableRental || 0))
-    + (values.chairFree ? 0 : Number(values.chairRental || 0))
-    + (values.umbrellaFree ? 0 : Number(values.umbrellaRental || 0))
-    + (values.tableclothFree ? 0 : Number(values.tableclothRental || 0));
+  return readLegacyMarketFixedCost(values,'form').fixedCost;
 }
