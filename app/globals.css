@@ -566,3 +566,49 @@ a, button {
     min-height: 48px;
   }
 }
+
+/* MUX-02a: opt-in centered dialog. Use the same presentation-only
+   viewport samples as the accepted text-import workspace. */
+@media (max-width: 639px), (max-height: 500px) and (pointer: coarse) {
+  .mobile-dialog-fit-frame {
+    inset: auto 0 auto;
+    top: var(--workspace-visible-top, 0px);
+    height: 100vh;
+    height: 100dvh;
+    height: var(--workspace-visible-height, 100dvh);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    padding: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
+  }
+  .mobile-dialog-fit-position {
+    height: 100%;
+    min-height: 0;
+    align-items: center;
+  }
+  .mobile-dialog-fit-panel {
+    min-width: 0;
+    max-height: 100%;
+  }
+  .mobile-dialog-fit-body {
+    min-height: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+  /* A very short visible area must still allow all actions to be reached.
+     Switch to a single outer scroll instead of clipping the header/footer. */
+  .mobile-dialog-fit-frame[data-viewport-compact="true"] .mobile-dialog-fit-position {
+    height: auto;
+    min-height: 100%;
+    align-items: flex-start;
+  }
+  .mobile-dialog-fit-frame[data-viewport-compact="true"] .mobile-dialog-fit-panel {
+    max-height: none;
+    overflow: visible;
+  }
+  .mobile-dialog-fit-frame[data-viewport-compact="true"] .mobile-dialog-fit-body {
+    overflow: visible;
+  }
+}
+
