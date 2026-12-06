@@ -61,7 +61,7 @@ export function DateRangeFilter({
               id="analytics-market-filter"
               value={selectedMarketId ?? ''}
               onChange={(event) => onMarketChange?.(event.target.value)}
-              className="min-h-[44px] w-full rounded-lg border border-primary/15 bg-white px-3 text-sm text-foreground focus:border-primary focus:ring-2 focus:ring-primary/20"
+              className="min-h-[44px] w-full rounded-lg border border-primary/15 bg-white px-3 text-base md:text-sm text-foreground focus:border-primary focus:ring-2 focus:ring-primary/20"
             >
               <option value="">請選擇市集</option>
               {markets.map((market) => (

@@ -136,7 +136,7 @@ export function ChecklistPanel({ marketId, canManage, canToggle, onRemainingChan
             value={text}
             onChange={(event) => setText(event.target.value)}
             disabled={isSaving}
-            className="min-w-0 flex-1 rounded-lg border border-primary/15 bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
+            className="min-w-0 flex-1 rounded-lg border border-primary/15 bg-background px-3 py-2 text-base md:text-sm text-foreground outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
             placeholder="新增待辦事項"
           />
           <button
@@ -177,7 +177,7 @@ export function ChecklistPanel({ marketId, canManage, canToggle, onRemainingChan
                       value={editingText}
                       onChange={(event) => setEditingText(event.target.value)}
                       disabled={isSaving}
-                      className="min-w-0 flex-1 rounded-lg border border-primary/15 bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
+                      className="min-w-0 flex-1 rounded-lg border border-primary/15 bg-background px-3 py-2 text-base md:text-sm text-foreground outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
                     />
                     <button
                       type="button"

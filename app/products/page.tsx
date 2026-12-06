@@ -345,7 +345,7 @@ function ProductsPageContent() {
               value={searchQuery}
               onChange={event => setSearchQuery(event.target.value)}
               placeholder="搜尋商品名稱或描述"
-              className="min-h-11 w-full rounded-control border border-primary/15 bg-atelier-paper pl-10 pr-12 text-sm text-foreground shadow-sm shadow-primary/5 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
+              className="min-h-11 w-full rounded-control border border-primary/15 bg-atelier-paper pl-10 pr-12 text-base md:text-sm text-foreground shadow-sm shadow-primary/5 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
             {searchQuery && (
               <button
