@@ -27,6 +27,7 @@ import { findSemanticSafetyIssues } from './semantic-safety';
 import { readRegistrationSelections } from './selected-registration';
 import { linkRegistrationFees } from './linked-registration-fees';
 import { readNamedSessionReceipt } from './google-forms-receipt';
+import { readLabelledFactSheet, readLabelledDateRange, readLabelledHours } from './labelled-fact-sheet';
 
 const MAX_INPUT_CODE_POINTS = 20_000;
 
@@ -116,7 +117,7 @@ const addWarning = (
 
 const addCandidate = <T>(
   event: ParsedMarketEvent,
-  field: MarketFormField,
+  field: MarketFormField | 'warning_only',
   status: FieldCandidate<T>['status'],
   value: T | null,
   evidenceIds: string[],
@@ -2481,6 +2482,56 @@ const parseGoogleFormsReceipt=(context:ParserContext,receipt:NonNullable<ReturnT
   return {schemaVersion:1,disposition:'single_candidate',readiness:determineReadiness('single_candidate',[event]),events:[event],evidence:context.evidence,warnings:context.warnings,ignoreSpans:context.ignoreSpans,sensitiveSpans:context.sensitiveSpans};
 };
 
+// Shared labelled-row grammar: identity, date, venue and uniform hours are
+// independent. Administrative values remain review-only (no form field).
+const tryLabelledFactSheet = (context: ParserContext): EventDraft[] | null => {
+  const rows=readLabelledFactSheet(context.lines);
+  if(!rows)return null;
+  const name=rows.find(row=>row.key==='name')!;
+  const event:ParsedMarketEvent={id:'event-1',label:name.value,candidateIds:[],candidates:[]};
+  const byKey=(key:typeof name.key)=>rows.filter(row=>row.key===key);
+  const ids=(items:typeof rows)=>items.map(row=>addEvidence(context,row.line));
+  const conflict=(field:MarketFormField,items:typeof rows,reason:string)=>{
+    const evidenceIds=ids(items);
+    addCandidate(event,field,'conflict',null,evidenceIds,reason);
+    addWarning(context,'core_conflict','blocking',evidenceIds,field);
+  };
+  addCandidate(event,'name','exact',name.value,ids([name]),'explicit_market_name');
+  const places=byKey('location');
+  const placeValues=new Set(places.map(row=>row.value));
+  const location=placeValues.size===1?places[0].value:null;
+  if(location)addCandidate(event,'location','exact',location,ids(places),'explicit_event_location');
+  else conflict('location',places,'conflicting_labelled_locations');
+  const dateRows=byKey('dates'),dateValues=dateRows.map(row=>readLabelledDateRange(row.value));
+  const first=dateValues[0];
+  if(!first||!dateValues.every(value=>JSON.stringify(value)===JSON.stringify(first))){
+    conflict('dates',dateRows,'invalid_or_conflicting_labelled_dates');
+  }else if(first.length>14){
+    const candidate=addCandidate<ParsedDateValue>(event,'dates','exact',{kind:'continuous_range',start:first[0],end:first[first.length-1],dayCount:first.length},ids(dateRows),'explicit_event_dates');
+    candidate.applyPolicy='requires_extra_confirmation';
+    addWarning(context,'date_range_confirmation_required','warning',candidate.evidenceIds,'dates');
+  }else{
+    addCandidate<ParsedDateValue>(event,'dates','exact',{kind:'selected_dates',dates:first},ids(dateRows),'explicit_event_dates');
+  }
+  const hourRows=byKey('hours');
+  if(hourRows.length){
+    const values=hourRows.map(row=>readLabelledHours(row.value)),firstHours=values[0];
+    if(firstHours&&values.every(value=>value?.start===firstHours.start&&value.end===firstHours.end)){
+      addFixedHours(context,event,firstHours.start,firstHours.end,hourRows.map(row=>row.line));
+    }else{
+      const evidenceIds=ids(hourRows);
+      addCandidate(event,'operatingStartTime','unsupported',null,evidenceIds,'invalid_or_conflicting_labelled_hours');
+      addWarning(context,'conditional_schedule_unsupported','warning',evidenceIds,'operatingStartTime');
+    }
+  }
+  for(const row of rows.filter(row=>['payment','deadline','registrationDeadline','registrationLink'].includes(row.key))){
+    const evidenceIds=ids([row]);
+    addCandidate(event,'warning_only','unsupported',row.label+'：'+row.value,evidenceIds,'administrative_information_review_only');
+    addWarning(context,'unsupported_field','info',evidenceIds);
+  }
+  return [{event,name:name.value,location}];
+};
+
 const parseValidated = (request: ParseMarketTextRequest): ParsedMarketDraft => {
   const context: ParserContext = {
     inputText: request.inputText,
@@ -2510,7 +2561,7 @@ const parseValidated = (request: ParseMarketTextRequest): ParsedMarketDraft => {
   }
 
   const registrationTable = tryParseRegistrationTable(context);
-  const structured = registrationTable ? [registrationTable] : tryCheckedAttendanceWeeks(context) ?? tryExplicitHourRevision(context) ?? tryExplicitPeriodNotice(context) ?? trySubjectScheduleNotice(context) ?? tryScopedCheckInNotice(context) ?? tryDecorativeDateNotice(context) ?? tryInlineNoticeSchedule(context) ?? tryDottedDateNotice(context) ?? tryDatedNoticeProse(context) ?? tryConfirmedProgramNotice(context) ?? tryVendorRevisionNotice(context) ?? tryExplicitProseCore(context) ?? tryUnselectedWeekendNotice(context) ?? tryExternalPaymentAdmission(context) ?? tryHeaderBodyNotice(context) ?? tryCrossYearAdmission(context) ?? tryProseNotice(context) ?? tryConflictingAdmissionDates(context) ?? tryWeekdayAdmission(context) ?? tryDecoratedDateBlocks(context) ?? tryNamedSessions(context) ?? tryFreeInvitation(context) ?? tryAttendanceReply(context) ?? tryMarketNewsletter(context) ?? tryRocEventSchedule(context) ?? tryReceiptSchedule(context) ?? tryLogisticsNotice(context) ?? tryCompactNotice(context) ?? tryBilingualNotice(context) ?? tryShortAdmission(context) ?? tryOfferedPriceMenu(context) ?? tryPaidBoothLedger(context);
+  const structured = registrationTable ? [registrationTable] : tryLabelledFactSheet(context) ?? tryCheckedAttendanceWeeks(context) ?? tryExplicitHourRevision(context) ?? tryExplicitPeriodNotice(context) ?? trySubjectScheduleNotice(context) ?? tryScopedCheckInNotice(context) ?? tryDecorativeDateNotice(context) ?? tryInlineNoticeSchedule(context) ?? tryDottedDateNotice(context) ?? tryDatedNoticeProse(context) ?? tryConfirmedProgramNotice(context) ?? tryVendorRevisionNotice(context) ?? tryExplicitProseCore(context) ?? tryUnselectedWeekendNotice(context) ?? tryExternalPaymentAdmission(context) ?? tryHeaderBodyNotice(context) ?? tryCrossYearAdmission(context) ?? tryProseNotice(context) ?? tryConflictingAdmissionDates(context) ?? tryWeekdayAdmission(context) ?? tryDecoratedDateBlocks(context) ?? tryNamedSessions(context) ?? tryFreeInvitation(context) ?? tryAttendanceReply(context) ?? tryMarketNewsletter(context) ?? tryRocEventSchedule(context) ?? tryReceiptSchedule(context) ?? tryLogisticsNotice(context) ?? tryCompactNotice(context) ?? tryBilingualNotice(context) ?? tryShortAdmission(context) ?? tryOfferedPriceMenu(context) ?? tryPaidBoothLedger(context);
   const parsedEvents = structured ?? mergeRepeatedEvents(
     findEventSegments(context.lines).map((segment, index) => parseEvent(context, segment, index)),
   );
