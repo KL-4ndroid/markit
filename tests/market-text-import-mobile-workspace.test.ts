@@ -26,7 +26,7 @@ assert.match(css,/env\(safe-area-inset-bottom\)/);
 assert.match(dialog,/workspace && 'mobile-workspace-frame'/);
 const hook=read('hooks/useVisibleViewportFrame.ts');
 const binding=read('lib/layout/visible-viewport-frame.ts');
-assert.match(dialog,/const observeFrame = workspace \|\| fitCenter/);
+assert.match(dialog,/const observeFrame = workspace \|\| fitDialog/);
 assert.match(dialog,/ref=\{observeFrame && open \? viewportFrame : undefined\}/);
 assert.match(hook,/bindVisibleViewportFrame\(frame\.style, observeVisibleViewport,/);
 assert.match(hook,/cleanup\.current\?\.\(\)/);

@@ -57,6 +57,10 @@ const css = read('app/globals.css').slice(read('app/globals.css').indexOf('/* MU
 const dialog = read('components/ui/AppDialog.tsx');
 assert.match(dialog, /fitVisibleViewport = false/);
 assert.match(dialog, /presentation === 'center' && fitVisibleViewport/);
+assert.match(dialog, /presentation === 'sheet' && fitVisibleViewport/);
+assert.match(dialog, /const fitDialog = fitCenter \|\| fitSheet/);
+assert.match(dialog, /fitSheet && 'mobile-dialog-fit-sheet-frame'/);
+assert.match(read('components/ui/ContextHelp.tsx'), /presentation="sheet" fitVisibleViewport/);
 assert.match(dialog, /ref=\{observeFrame && open \? viewportFrame : undefined\}/);
 assert.match(read('components/recurring-operations/AddOperationDialog.tsx'), /fitVisibleViewport/);
 assert.match(css, /height: var\(--workspace-visible-height, 100dvh\)/);

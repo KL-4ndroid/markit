@@ -567,7 +567,7 @@ a, button {
   }
 }
 
-/* MUX-02a: opt-in centered dialog. Use the same presentation-only
+/* MUX-02a: opt-in centered dialog and sheet. Use the same presentation-only
    viewport samples as the accepted text-import workspace. */
 @media (max-width: 639px), (max-height: 500px) and (pointer: coarse) {
   .mobile-dialog-fit-frame {
@@ -612,3 +612,34 @@ a, button {
   }
 }
 
+
+/* MUX-02b: maintain a sheet's bottom placement on narrow phones.
+   The panel already owns its bottom safe-area padding. */
+@media (max-width: 639px) {
+  .mobile-dialog-fit-sheet-frame {
+    padding: max(.75rem, env(safe-area-inset-top)) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  }
+  .mobile-dialog-fit-sheet-frame .mobile-dialog-fit-position {
+    align-items: flex-end;
+  }
+  .mobile-dialog-fit-sheet-frame[data-viewport-compact="true"] .mobile-dialog-fit-position {
+    align-items: flex-start;
+  }
+}
+
+/* Without a viewport sample, a genuinely short layout viewport must also
+   have a scrollable escape hatch. Do not depend on JS being available. */
+@media (max-width: 639px) and (max-height: 319px), (max-height: 319px) and (pointer: coarse) {
+  .mobile-dialog-fit-frame:not([data-viewport-compact]) .mobile-dialog-fit-position {
+    height: auto;
+    min-height: 100%;
+    align-items: flex-start;
+  }
+  .mobile-dialog-fit-frame:not([data-viewport-compact]) .mobile-dialog-fit-panel {
+    max-height: none;
+    overflow: visible;
+  }
+  .mobile-dialog-fit-frame:not([data-viewport-compact]) .mobile-dialog-fit-body {
+    overflow: visible;
+  }
+}

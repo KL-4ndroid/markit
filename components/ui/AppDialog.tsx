@@ -19,7 +19,7 @@ export interface AppDialogProps {
   layer?: 'dialog' | 'critical';
   dismissible?: boolean;
   presentation?: 'center' | 'sheet' | 'workspace';
-  /** Opt in to mobile visible-height fitting for a centered dialog. */
+  /** Opt in to mobile visible-height fitting for a centered dialog or sheet. */
   fitVisibleViewport?: boolean;
   className?: string;
 }
@@ -48,9 +48,11 @@ export function AppDialog({
   const descriptionId = useId();
   const workspace = presentation === 'workspace';
   const fitCenter = presentation === 'center' && fitVisibleViewport;
+  const fitSheet = presentation === 'sheet' && fitVisibleViewport;
+  const fitDialog = fitCenter || fitSheet;
   const viewportFrame = useVisibleViewportFrame();
   // Opt-in only. Keep the accepted text-import workspace CSS and markup.
-  const observeFrame = workspace || fitCenter;
+  const observeFrame = workspace || fitDialog;
 
   return (
     <Dialog
@@ -59,8 +61,8 @@ export function AppDialog({
       className={layer === 'critical' ? 'relative z-critical' : 'relative z-dialog'}
     >
       <div className={cn('fixed inset-0 bg-deep/35 backdrop-blur-sm', workspace && 'mobile-workspace-backdrop')} aria-hidden="true" />
-      <div ref={observeFrame && open ? viewportFrame : undefined} className={cn('fixed inset-0 overflow-y-auto', presentation === 'sheet' ? 'p-0 sm:p-4' : 'p-4', workspace && 'mobile-workspace-frame', fitCenter && 'mobile-dialog-fit-frame')}>
-        <div className={cn('flex min-h-full justify-center', presentation === 'sheet' ? 'items-end sm:items-center' : 'items-center', workspace && 'mobile-workspace-position', fitCenter && 'mobile-dialog-fit-position')}>
+      <div ref={observeFrame && open ? viewportFrame : undefined} className={cn('fixed inset-0 overflow-y-auto', presentation === 'sheet' ? 'p-0 sm:p-4' : 'p-4', workspace && 'mobile-workspace-frame', fitDialog && 'mobile-dialog-fit-frame', fitSheet && 'mobile-dialog-fit-sheet-frame')}>
+        <div className={cn('flex min-h-full justify-center', presentation === 'sheet' ? 'items-end sm:items-center' : 'items-center', workspace && 'mobile-workspace-position', fitDialog && 'mobile-dialog-fit-position')}>
           <DialogPanel
             aria-describedby={description ? descriptionId : undefined}
             className={cn(
@@ -68,7 +70,7 @@ export function AppDialog({
               SIZE_CLASSES[size],
               presentation === 'sheet' && 'max-h-[85dvh] pb-[env(safe-area-inset-bottom)] max-sm:rounded-b-none',
               workspace && 'mobile-workspace-panel',
-              fitCenter && 'mobile-dialog-fit-panel',
+              fitDialog && 'mobile-dialog-fit-panel',
               className,
             )}
           >
@@ -92,7 +94,7 @@ export function AppDialog({
                 />
               )}
             </header>
-            <div className={cn('min-h-0 overflow-y-auto overscroll-contain px-5 py-5', workspace && 'mobile-workspace-body', fitCenter && 'mobile-dialog-fit-body')}>{children}</div>
+            <div className={cn('min-h-0 overflow-y-auto overscroll-contain px-5 py-5', workspace && 'mobile-workspace-body', fitDialog && 'mobile-dialog-fit-body')}>{children}</div>
             {footer && (
               <footer className="flex shrink-0 flex-col-reverse gap-3 border-t border-primary/10 px-5 py-4 sm:flex-row sm:justify-end">
                 {footer}
