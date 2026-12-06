@@ -18,7 +18,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | ID | 工作 | 狀態 | 主要通過門檻 |
 |---|---|---|---|
 | MUX-00 | 全站唯讀風險稽核、元件清冊 | 原始碼初步完成；持續補實測 | 路由、元件、證據缺口、優先順序明確 |
-| MUX-01 | 輸入欄位標準化 | 01a CI／Preview PASS；01b 補強已實作，待新 CI／實機 | 手機文字控制項至少 16 CSS px；大字、桌面與手動縮放保留 |
+| MUX-01 | 輸入欄位標準化 | 01a PASS；01b 常規 CI／Preview PASS（0252761），瀏覽器環境修正待重驗 | 手機文字控制項至少 16 CSS px；大字、桌面與手動縮放保留 |
 | MUX-02 | 共用視窗框架 2.0 | 未開始 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
 | MUX-03 | 新增／編輯表單 | 未開始 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
 | MUX-04 | 現場成交與照片 | 未開始 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
@@ -92,6 +92,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 
 | 2026-12-06 | MUX-01a 驗收 | PR #29；HEAD 96da506；CI [47637708812](https://github.com/KL-4ndroid/markit/actions/runs/47637708812) PASS、Vercel Preview PASS；283 檔／102 native／10 picker／42 小字候選；未合併 |
 | 2026-12-06 | MUX-01b | 896a9ad：六區十個控制項字級補強；本次追加 CSS 寬度保護、隔離 browser fixture、跨引擎 CI；新 HEAD 完整 CI、瀏覽器結果、Preview 與 iPhone PWA 尚待驗收；main 不變 |
+
+| 2026-12-06 | MUX-01b 驗收／環境阻塞修正 | HEAD 02527618ba2529a9a246744298a910bf0b499062；[常規 CI 47639537851](https://github.com/KL-4ndroid/markit/actions/runs/47639537851) PASS、Preview PASS；[browser fixture 47639537900](https://github.com/KL-4ndroid/markit/actions/runs/47639537900) FAIL（job 146050508546，Playwright 1.56.1 無法在 Ubuntu 26.04 安裝，fixture 步驟未執行）。本批固定 runner ubuntu-24.04 並記錄 OS，不修改產品程式、不略過瀏覽器測試；新 HEAD 的雙 CI 與 Preview 需重新核對；實機仍未驗，PR #29 尚未合併。 |
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 

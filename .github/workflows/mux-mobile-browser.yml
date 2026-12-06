@@ -21,7 +21,9 @@ permissions:
 jobs:
   input-fixture:
     name: Chromium and WebKit mobile input fixture
-    runs-on: ubuntu-latest
+    # Pin the OS supported by the pinned Playwright release; ubuntu-latest
+    # moved to 26.04 and Playwright 1.56.1 cannot install its browsers there.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -33,6 +35,8 @@ jobs:
           cache: npm
       - name: Install locked product build dependencies
         run: npm ci --no-audit --no-fund
+      - name: Record browser runner OS
+        run: cat /etc/os-release
       - name: Install isolated pinned browser test dependency
         run: |
           mkdir -p "$RUNNER_TEMP/mux-playwright"
