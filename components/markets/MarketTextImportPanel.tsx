@@ -1,7 +1,7 @@
 'use client';
 
 import { AlertTriangle, Check, ClipboardPaste, Search, ShieldCheck } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { readMarketPaste, type ClipboardStructure } from '@/lib/platform/market-paste';
 import { buildReceiptReview, buildConfirmedReceiptPatch, canConfirmReceiptCore, type ReceiptReview, type ReceiptAnswers } from '@/lib/market-text-import/smart-receipt-review';
 import { SmartReceiptReview } from './SmartReceiptReview';
@@ -117,7 +117,7 @@ function CandidateReviewCard({
 
   return (
     <article className={cn(
-      'rounded-2xl border p-4',
+      'min-w-0 rounded-2xl border p-3 sm:p-4',
       candidate.applyPolicy === 'never' ? 'border-primary/10 bg-muted/25' : 'border-primary/15 bg-atelier-paper',
     )}>
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -152,7 +152,7 @@ function CandidateReviewCard({
                 disabled={disabled}
                 className="mt-0.5 h-4 w-4 border-primary/30 text-primary focus:ring-primary/40"
               />
-              <span className="text-sm leading-5 text-foreground">{formatValue(option.value)}</span>
+              <span className="min-w-0 break-words text-sm leading-5 text-foreground">{formatValue(option.value)}</span>
             </label>
           ))}
           {selectedValue ? (
@@ -171,12 +171,12 @@ function CandidateReviewCard({
             disabled={disabled}
             className="mt-0.5 h-5 w-5 shrink-0 rounded border-primary/30 text-primary focus:ring-primary/40"
           />
-          <span className="text-sm leading-6 text-foreground">{formatValue(candidate.value)}</span>
+          <span className="min-w-0 break-words text-sm leading-6 text-foreground">{formatValue(candidate.value)}</span>
         </label>
       ) : (
         <div className="mt-3 flex min-h-11 items-start gap-3 py-2">
           <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-secondary" aria-hidden="true" />
-          <p className="text-sm leading-6 text-foreground">{formatValue(candidate.value)}</p>
+          <p className="min-w-0 break-words text-sm leading-6 text-foreground">{formatValue(candidate.value)}</p>
         </div>
       )}
 
@@ -190,7 +190,7 @@ function CandidateReviewCard({
         <details className="mt-3 text-xs text-muted-foreground">
           <summary className="min-h-11 cursor-pointer py-3 font-medium text-primary">查看資訊來源</summary>
           <div className="mt-1 space-y-1 border-l-2 border-primary/15 pl-3">
-            {evidence.map(item => <p key={item.id} className="whitespace-pre-wrap leading-5">{item.text}</p>)}
+            {evidence.map(item => <p key={item.id} className="whitespace-pre-wrap break-words leading-5">{item.text}</p>)}
           </div>
         </details>
       ) : null}
@@ -206,6 +206,12 @@ export function MarketTextImportPanel({
   onApply,
 }: MarketTextImportPanelProps) {
   const [draft, setDraft] = useState<ParsedMarketDraft | null>(null);
+  const sourceInputRef = useRef<HTMLTextAreaElement>(null);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const reviewHeadingRef = useRef<HTMLHeadingElement>(null);
+  const analysisLock = useRef(false);
+  const savedReviewScroll = useRef(0);
+  const resetReviewScroll = useRef(true);
   const [sourceExpanded,setSourceExpanded]=useState(true);
   const [clipboard,setClipboard]=useState<{text:string;structure:ClipboardStructure}|null>(null);
   const [receiptReview,setReceiptReview]=useState<ReceiptReview|null>(null);
@@ -231,22 +237,48 @@ export function MarketTextImportPanel({
     [draft],
   );
   const resultIsStale = Boolean(draft && analyzedText !== inputText);
+  const showMobileReview = Boolean(draft?.events.length && !sourceExpanded && !resultIsStale && !isAnalyzing);
+  useEffect(() => {
+    if (!showMobileReview) return;
+    // Only move the local scroll surface, never the background page.
+    if (scrollRef.current) scrollRef.current.scrollTop = resetReviewScroll.current ? 0 : savedReviewScroll.current;
+    if (resetReviewScroll.current) reviewHeadingRef.current?.focus({ preventScroll: true });
+    resetReviewScroll.current = false;
+  }, [showMobileReview]);
+  const toggleSource = () => {
+    if (showMobileReview) {
+      savedReviewScroll.current = scrollRef.current?.scrollTop ?? 0;
+      if (scrollRef.current) scrollRef.current.scrollTop = 0;
+      setSourceExpanded(true);
+    } else {
+      sourceInputRef.current?.blur();
+      setSourceExpanded(false);
+    }
+  };
   const groups = selectedEvent ? groupImportCandidates(selectedEvent) : null;
-  const selectionPreview = selectedEvent && !resultIsStale ? previewImportSelection(selectedEvent,selections,currentValues) : null;
+  const selectionPreview = selectedEvent && !resultIsStale && !isAnalyzing ? previewImportSelection(selectedEvent,selections,currentValues) : null;
 
   const reviewSummary = selectedEvent ? buildPresentationSummary(selectedEvent,currentValues,selectionPreview?.patch.appliedCandidateIds??[],!resultIsStale?registrationPreview?.pendingFields:[]) : null;
 
   const selectEvent = (event: ParsedMarketEvent) => {
+    if (disabled || isAnalyzing || resultIsStale) return;
     setSelectedEventId(event.id);
     setSelections(focusedResult ? {} : defaultSelections(event, currentValues));
     setMessage(null);
   };
 
   const handleAnalyze = async (focus?: LongMarketFocus) => {
+    if (disabled || isAnalyzing || analysisLock.current) return;
     if (!inputText.trim()) {
       setMessage('請先貼上市集資訊。');
       return;
     }
+    // Dismiss the soft keyboard before changing the layout or disabling the input.
+    analysisLock.current = true;
+    resetReviewScroll.current = true;
+    savedReviewScroll.current = 0;
+    sourceInputRef.current?.blur();
+    setSourceExpanded(true);
     setIsAnalyzing(true);
     setMessage(null);
     setDiagnostic(null);
@@ -327,6 +359,7 @@ export function MarketTextImportPanel({
         setMessage('分析沒有完成，原文與表單內容都已保留，請再試一次。');
       }
     } finally {
+      analysisLock.current = false;
       setIsAnalyzing(false);
     }
   };
@@ -352,7 +385,7 @@ export function MarketTextImportPanel({
   };
 
   const handleApply = () => {
-    if (!selectedEvent || resultIsStale) return;
+    if (disabled || isAnalyzing || !selectedEvent || resultIsStale) return;
     if (!selectionPreview || selectionPreview.blockedIds.length) {
       setMessage('部分勾選項目與場次或其他選項不一致，請取消不適用的項目或調整選擇。');
       return;
@@ -368,7 +401,7 @@ export function MarketTextImportPanel({
   const smartPatch=receiptReview&&!resultIsStale&&selectionPreview&&!selectionPreview.blockedIds.length?buildConfirmedReceiptPatch(receiptReview,receiptAnswers,selectionPreview.patch,currentValues,receiptConfirmed):null;
   const smartCoreReady=Boolean(receiptReview&&!resultIsStale&&selectionPreview&&!selectionPreview.blockedIds.length&&canConfirmReceiptCore(receiptReview,receiptAnswers,selectionPreview.patch,currentValues));
   const handleSmartApply=()=>{
-    if(!smartPatch||resultIsStale||disabled)return;
+    if(!smartPatch||resultIsStale||disabled||isAnalyzing)return;
     const pending=(reviewSummary?.feePending??[]).filter(field=>!smartPatch.resolved.includes(field));
     onApply(smartPatch.patch,{selectedCount:(reviewSummary?.selectedCount??0)+smartPatch.fields.length,feePending:pending});
   };
@@ -384,7 +417,7 @@ export function MarketTextImportPanel({
               evidence={candidate.evidenceIds.map(id => evidenceById.get(id)).filter((item): item is EvidenceSpan => Boolean(item))}
               currentValue={candidate.field === 'warning_only' ? undefined : pairedCurrentValue(candidate.field,currentValues)}
               selectedValue={selections[candidate.id]}
-              disabled={disabled || resultIsStale}
+              disabled={disabled || isAnalyzing || resultIsStale}
               onToggleDirect={(candidateId, checked) => {
                 setSelections(previous => {
                   const next = { ...previous };
@@ -408,8 +441,9 @@ export function MarketTextImportPanel({
   );
 
   return (
-    <section className="min-w-0 space-y-4" aria-labelledby="market-text-import-heading">
-      <div className="flex items-start gap-3">
+    <section className="market-import-workspace min-w-0" aria-labelledby="market-text-import-heading" data-mobile-stage={showMobileReview ? "review" : "source"}>
+      <div ref={scrollRef} className="market-import-scroll min-w-0 space-y-4">
+      <div className="market-import-intro flex items-start gap-3">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-atelier-paper text-primary shadow-sm">
           <ClipboardPaste className="h-5 w-5" aria-hidden="true" />
         </span>
@@ -422,19 +456,20 @@ export function MarketTextImportPanel({
       </div>
 
       <ol className="grid grid-cols-3 gap-2 rounded-xl border border-primary/10 p-3 text-xs leading-5 sm:text-sm" aria-label="帶入市集資訊步驟">
-        <li aria-current={!draft||resultIsStale?'step':undefined} className={!draft||resultIsStale?'font-semibold text-primary':'text-muted-foreground'}>1. 貼上資訊</li>
-        <li aria-current={draft&&!resultIsStale?'step':undefined} className={draft&&!resultIsStale?'font-semibold text-primary':'text-muted-foreground'}>2. 確認結果</li>
+        <li aria-current={!showMobileReview?'step':undefined} className={!showMobileReview?'font-semibold text-primary':'text-muted-foreground'}>1. 貼上資訊</li>
+        <li aria-current={showMobileReview?'step':undefined} className={showMobileReview?'font-semibold text-primary':'text-muted-foreground'}>2. 確認結果</li>
         <li className="text-muted-foreground">3. 帶入表單</li>
       </ol>
       <div className={cn('grid min-w-0 gap-4',draft&&'lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start')}>
-        <aside className="min-w-0 rounded-2xl border border-primary/10 bg-atelier-paper p-3 sm:p-4 lg:sticky lg:top-0">
-          {draft?<button type="button" aria-expanded={sourceExpanded} aria-controls="market-import-source" className="flex min-h-11 w-full items-center justify-between text-sm font-semibold text-primary lg:hidden" onClick={()=>setSourceExpanded(v=>!v)}>{sourceExpanded?'收起原始資訊':'查看或修改原始資訊'}<span aria-hidden="true">{sourceExpanded?'−':'+'}</span></button>:null}
-          <div id="market-import-source" className={cn(draft&&!sourceExpanded?'hidden lg:block':'block')}>
+        <aside className="market-import-source min-w-0 rounded-2xl border border-primary/10 bg-atelier-paper p-3 sm:p-4 lg:sticky lg:top-0">
+          {draft?.events.length?<button type="button" disabled={disabled||isAnalyzing||resultIsStale} aria-expanded={sourceExpanded||resultIsStale} aria-controls="market-import-source" className="flex min-h-11 w-full items-center justify-between gap-2 text-sm font-semibold text-primary lg:hidden" onClick={toggleSource}>{resultIsStale?'原文已修改，請重新分析':sourceExpanded?'返回解析結果':'查看或修改原始資訊'}<span aria-hidden="true">{sourceExpanded||resultIsStale?'−':'+'}</span></button>:null}
+          <div id="market-import-source" className={cn(showMobileReview?'hidden lg:block':'block')}>
       <label htmlFor="market-text-import-input" className="mt-4 block text-sm font-medium text-foreground">
         市集原文
       </label>
       <textarea
         id="market-text-import-input"
+        ref={sourceInputRef}
         value={inputText}
         onPaste={event=>{
           const paste=readMarketPaste(event.clipboardData);
@@ -453,22 +488,25 @@ export function MarketTextImportPanel({
           setDiagnostic(null);
         }}
         disabled={disabled || isAnalyzing}
-        rows={draft?10:8}
+        rows={8}
         placeholder="貼上招募資訊、錄取通知或報名資訊……"
-        className="mt-2 min-h-40 w-full resize-y rounded-2xl border border-primary/15 bg-atelier-paper px-4 py-3 text-sm leading-6 text-foreground shadow-sm outline-none placeholder:text-muted-foreground/65 focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:bg-muted/40"
+        className="market-import-input mt-2 min-h-40 w-full max-w-full resize-y rounded-2xl border border-primary/15 bg-atelier-paper px-3 py-3 text-base leading-6 text-foreground shadow-sm outline-none placeholder:text-muted-foreground/65 focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:bg-muted/40"
       />
       <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <p className="flex items-center gap-2 text-xs leading-5 text-muted-foreground">
           <ShieldCheck className="h-4 w-4 shrink-0 text-success" aria-hidden="true" />
           原文只在此裝置分析，未完成草稿最多保留 30 分鐘；不會傳給 LLM、寫入市集或分析紀錄。
         </p>
-        <div className="flex gap-2">
+        <div className="flex w-full flex-wrap gap-2 sm:w-auto">
           {inputText ? (
             <Button
               variant="ghost"
               size="compact"
               disabled={disabled || isAnalyzing}
               onClick={() => {
+                sourceInputRef.current?.blur();
+                setSourceExpanded(true);
+                setDiagnostic(null);
                 setClipboard(null);resetReceipt();
                 onInputTextChange('');
                 setSuggestedFocus(null);
@@ -488,7 +526,8 @@ export function MarketTextImportPanel({
             size="compact"
             leadingIcon={<Search className="h-4 w-4" aria-hidden="true" />}
             isLoading={isAnalyzing}
-            disabled={disabled || !inputText.trim()}
+            disabled={disabled || isAnalyzing || !inputText.trim()}
+            className="market-import-inline-analyze min-w-0 flex-1 sm:flex-none"
             onClick={() => handleAnalyze()}
           >
             {draft?'重新分析':'分析資訊'}
@@ -507,7 +546,8 @@ export function MarketTextImportPanel({
 
           </div>
         </aside>
-        <div className="min-w-0 space-y-4">
+        <div className="market-import-review min-w-0 space-y-4" aria-busy={isAnalyzing}>
+      <h3 ref={reviewHeadingRef} tabIndex={-1} className="sr-only">解析結果</h3>
       {focusedResult && draft ? (
         <p className="mt-4 rounded-xl bg-soft-yellow/55 p-3 text-sm leading-6 text-secondary">本次僅分析你確認的活動區段。請核對整份原文後手動勾選欄位，費用與設備需另外確認。</p>
       ) : null}
@@ -523,10 +563,10 @@ export function MarketTextImportPanel({
                   name="market-text-import-event"
                   checked={selectedEventId === event.id}
                   onChange={() => selectEvent(event)}
-                  disabled={disabled}
-                  className="h-4 w-4 border-primary/30 text-primary focus:ring-primary/40"
+                  disabled={disabled||isAnalyzing||resultIsStale}
+                  className="h-5 w-5 shrink-0 border-primary/30 text-primary focus:ring-primary/40"
                 />
-                <span className="text-sm text-foreground">{event.label}</span>
+                <span className="min-w-0 break-words text-sm text-foreground">{event.label}</span>
               </label>
             ))}
           </div>
@@ -534,7 +574,7 @@ export function MarketTextImportPanel({
       ) : null}
 
       {selectedEvent ? (
-        <div className="mt-5 space-y-3" aria-live="polite">
+        <div className="min-w-0 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
               <p className="text-sm font-semibold text-foreground">確認要帶入的欄位</p>
@@ -562,7 +602,7 @@ export function MarketTextImportPanel({
           ) : null}
 
           {!resultIsStale&&warnings.some(w=>w.code==='registration_submitted_not_admitted')?<div className="rounded-xl border border-status-warning-border bg-status-warning-bg p-3 text-sm leading-6 text-status-warning-text" role="status"><strong>這是報名回覆，尚未確認錄取</strong><p>已勾選的報名日期可帶入；費用為公開價目，請以錄取通知為準。{warnings.some(w=>w.code==='registration_zone_unconfirmed')?' 攤位區域尚未確認。':''}{warnings.some(w=>w.code==='registration_marks_missing')?' 請核對原表單的勾選及設備數量。':''}</p></div>:null}
-          {receiptReview&&!resultIsStale?<SmartReceiptReview model={receiptReview} answers={receiptAnswers} onChange={setReceiptAnswers} confirmed={receiptConfirmed} onConfirm={setReceiptConfirmed} disabled={disabled||resultIsStale} canApply={smartCoreReady} onApply={handleSmartApply} preservesExisting={(['boothCost','deposit','umbrellaRental','tableRental','chairRental'] as const).some(f=>hasCurrentValue(pairedCurrentValue(f,currentValues)))}/>:null}
+          {receiptReview&&!resultIsStale?<SmartReceiptReview model={receiptReview} answers={receiptAnswers} onChange={setReceiptAnswers} confirmed={receiptConfirmed} onConfirm={setReceiptConfirmed} disabled={disabled||isAnalyzing||resultIsStale} canApply={smartCoreReady&&!isAnalyzing} onApply={handleSmartApply} preservesExisting={(['boothCost','deposit','umbrellaRental','tableRental','chairRental'] as const).some(f=>hasCurrentValue(pairedCurrentValue(f,currentValues)))}/>:null}
           {groups?.basic.length ? (
             <section className="space-y-2" aria-label="市集基本資訊">
               <h4 className="pt-2 text-sm font-semibold text-foreground">可帶入的市集基本資訊</h4>
@@ -643,7 +683,7 @@ export function MarketTextImportPanel({
           {selectionPreview && selectionPreview.blockedIds.length>0 ? (
             <div className="rounded-xl border border-status-warning-border bg-status-warning-bg p-3 text-sm text-status-warning-text" role="status">
               <p>有 {selectionPreview.blockedIds.length} 個已勾選項目不能套用：{selectedEvent.candidates.filter(c=>selectionPreview.blockedIds.includes(c.id)).map(c=>FIELD_LABELS[c.field]).join('、')}。請核對場次、取消衝突選項，或取消這些勾選。</p>
-              <Button variant="secondary" size="compact" disabled={disabled || resultIsStale} onClick={()=>{
+              <Button variant="secondary" size="compact" disabled={disabled || isAnalyzing || resultIsStale} onClick={()=>{
                 setSelections(previous=>Object.fromEntries(Object.entries(previous).filter(([id])=>!selectionPreview.blockedIds.includes(id))));
                 setMessage(null);
               }}>取消衝突的勾選</Button>
@@ -654,15 +694,21 @@ export function MarketTextImportPanel({
         </div>
       </div>
 
-      <p className="text-xs leading-5 text-muted-foreground" role="status">文字解析 V2.3.2{diagnostic?' · '+diagnostic:''}</p>
+      <p className="text-xs leading-5 text-muted-foreground" role="status">文字解析 V2.4.1{diagnostic?' · '+diagnostic:''}</p>
       {message ? (
         <p className="rounded-xl bg-atelier-paper px-3 py-2 text-sm leading-6 text-foreground" role="status" aria-live="polite">
           {message}
         </p>
       ) : null}
-      {selectedEvent?<div className="sticky bottom-0 z-10 -mx-1 flex flex-col gap-2 border-t border-primary/15 bg-atelier-paper px-3 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
+      </div>
+      {!showMobileReview ? <div className="market-import-source-actions border-t border-primary/15 bg-atelier-paper" aria-label="分析操作">
+        <Button type="button" isLoading={isAnalyzing} disabled={disabled || isAnalyzing || !inputText.trim()} onClick={() => handleAnalyze()} leadingIcon={<Search className="h-4 w-4" aria-hidden="true"/>}>
+          {isAnalyzing?'正在分析…':draft?'重新分析':'分析資訊'}
+        </Button>
+      </div> : null}
+      {selectedEvent?<div className="market-import-actions sticky bottom-0 z-10 flex flex-col gap-2 border-t border-primary/15 bg-atelier-paper px-3 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs leading-5 text-muted-foreground">{resultIsStale?'請先重新分析':`本次帶入 ${selectedCount} 個欄位`}。帶入後仍可修改，不會直接建立市集。</p>
-        <Button type="button" onClick={handleApply} disabled={disabled||resultIsStale||selectedCount===0||Boolean(selectionPreview?.blockedIds.length)} leadingIcon={<Check className="h-4 w-4" aria-hidden="true"/>}>{receiptReview?'只帶入基本資訊':'帶入已確認的資訊'}</Button>
+        <Button type="button" onClick={handleApply} disabled={disabled||isAnalyzing||resultIsStale||selectedCount===0||Boolean(selectionPreview?.blockedIds.length)} leadingIcon={<Check className="h-4 w-4" aria-hidden="true"/>}>{receiptReview?'只帶入基本資訊':'帶入已確認的資訊'}</Button>
       </div>:null}
     </section>
   );

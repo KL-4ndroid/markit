@@ -427,3 +427,114 @@ a, button {
   animation: skeleton-shimmer 2s ease-in-out infinite;
   opacity: 1;
 }
+
+
+/* Text-import workspace: opt-in, never disable system pinch zoom.
+   Use actual visual viewport height at scale 1, with CSS-only fallbacks. */
+.market-import-workspace {
+  overflow-wrap: anywhere;
+}
+.market-import-input {
+  font-size: max(1rem, 16px);
+}
+.market-import-source-actions {
+  display: none;
+}
+@media (max-width: 639px), (max-height: 500px) and (pointer: coarse) {
+  .mobile-workspace-frame {
+    inset: auto 0 auto;
+    top: var(--workspace-visible-top, 0px);
+    height: 100vh;
+    height: 100dvh;
+    height: var(--workspace-visible-height, 100dvh);
+    overflow: hidden;
+    overscroll-behavior: contain;
+    padding: 0;
+  }
+  .mobile-workspace-backdrop {
+    backdrop-filter: none;
+  }
+  .mobile-workspace-position {
+    height: 100%;
+    min-height: 0;
+    align-items: stretch;
+  }
+  .mobile-workspace-panel {
+    height: 100%;
+    max-height: none;
+    max-width: none;
+    min-width: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .mobile-workspace-header {
+    padding: max(.625rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) .625rem max(1rem, env(safe-area-inset-left));
+    gap: .5rem;
+  }
+  .mobile-workspace-header > div > p {
+    display: none;
+  }
+  .mobile-workspace-body {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    padding: 0;
+  }
+  .market-import-workspace {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+    max-width: 100%;
+    overflow: hidden;
+  }
+  .market-import-scroll {
+    flex: 1 1 0;
+    min-height: 0;
+    min-width: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior-y: contain;
+    overflow-anchor: none;
+    padding: .75rem max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
+    scroll-padding-block: .75rem;
+  }
+  .market-import-intro {
+    display: none;
+  }
+  .market-import-workspace[data-mobile-stage="source"] .market-import-review,
+  .market-import-workspace[data-mobile-stage="source"] .market-import-actions {
+    display: none;
+  }
+  .market-import-input {
+    box-sizing: border-box;
+    min-height: 5rem;
+    height: clamp(5rem, 34vh, 14rem);
+    height: clamp(5rem, calc(var(--workspace-visible-height, 100dvh) * .34), 14rem);
+    resize: none;
+    touch-action: pan-y pinch-zoom;
+    scroll-margin-block: .5rem;
+  }
+  .market-import-inline-analyze {
+    display: none;
+  }
+  .market-import-source-actions {
+    display: flex;
+  }
+  .market-import-source-actions,
+  .market-import-actions {
+    position: static;
+    flex-direction: column;
+    flex: 0 0 auto;
+    margin: 0;
+    padding: .625rem max(.75rem, env(safe-area-inset-right)) max(.625rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
+  }
+  .market-import-source-actions > button,
+  .market-import-actions > button {
+    width: 100%;
+    min-height: 48px;
+  }
+}
