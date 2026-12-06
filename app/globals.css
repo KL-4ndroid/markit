@@ -429,6 +429,34 @@ a, button {
 }
 
 
+/* MUX-01: mobile text-entry baseline, including portalled dialogs.
+   Preserve larger explicit typography; leave native non-text controls alone.
+   Do not disable user zoom or apply desktop-wide font overrides. */
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
+  :root :is(
+    input:not([type]),
+    input:is([type="text"], [type="search"], [type="email"], [type="password"],
+      [type="number"], [type="tel"], [type="url"], [type="date"], [type="time"],
+      [type="datetime-local"], [type="month"], [type="week"]),
+    textarea,
+    select
+  ) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  :root :is(
+    input:not([type]),
+    input:is([type="text"], [type="search"], [type="email"], [type="password"],
+      [type="number"], [type="tel"], [type="url"], [type="date"], [type="time"],
+      [type="datetime-local"], [type="month"], [type="week"]),
+    textarea,
+    select
+  ):not(.text-lg, .text-xl, .text-2xl, .text-3xl, .text-4xl, .text-5xl,
+    .text-6xl, .text-7xl, .text-8xl, .text-9xl) {
+    font-size: max(1rem, 16px);
+  }
+}
+
 /* Text-import workspace: opt-in, never disable system pinch zoom.
    Use actual visual viewport height at scale 1, with CSS-only fallbacks. */
 .market-import-workspace {

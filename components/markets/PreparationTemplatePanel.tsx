@@ -117,10 +117,10 @@ function TemplateWorkspace({actorId,ownerId,marketId,items,disabled}: {actorId:s
     {editor ? <div className="space-y-3">
       <label className="block text-sm" htmlFor={`${inputId}-name`}>模板名稱</label>
       <input id={`${inputId}-name`} value={editor.name} disabled={busy || disabled} onChange={e => setEditor({...editor,name:e.target.value})}
-        className="min-h-11 w-full rounded-lg border border-primary/20 bg-white px-3 text-sm" placeholder="例如：戶外市集基本裝備" />
+        className="min-h-11 w-full rounded-lg border border-primary/20 bg-white px-3 text-base md:text-sm" placeholder="例如：戶外市集基本裝備" />
       <label className="block text-sm" htmlFor={`${inputId}-items`}>準備項目（每行一項，最多 50 項）</label>
       <textarea id={`${inputId}-items`} rows={6} value={editor.lines} disabled={busy || disabled} onChange={e => setEditor({...editor,lines:e.target.value})}
-        className="w-full rounded-lg border border-primary/20 bg-white p-3 text-sm" placeholder={'桌布與招牌\n行動電源\n雨具'} />
+        className="w-full rounded-lg border border-primary/20 bg-white p-3 text-base md:text-sm" placeholder={'桌布與招牌\n行動電源\n雨具'} />
       <p className="text-xs text-muted-foreground">尚未儲存的編輯只保留在目前畫面，請先儲存再離開。</p>
       <div className="flex flex-wrap gap-2">
         <button type="button" className={buttonClass} disabled={busy || disabled} onClick={() => void save()}>儲存模板</button>
@@ -133,7 +133,7 @@ function TemplateWorkspace({actorId,ownerId,marketId,items,disabled}: {actorId:s
         <button type="button" className={buttonClass} disabled={busy || disabled} onClick={() => void load()}>重新載入</button>
       </div>
       <label className="block text-sm" htmlFor={`${inputId}-select`}>選擇模板</label>
-      <select id={`${inputId}-select`} value={selectedId} disabled={busy || disabled} onChange={e => choose(e.target.value)} className="min-h-11 w-full rounded-lg border border-primary/20 bg-white px-2 text-sm">
+      <select id={`${inputId}-select`} value={selectedId} disabled={busy || disabled} onChange={e => choose(e.target.value)} className="min-h-11 w-full rounded-lg border border-primary/20 bg-white px-2 text-base md:text-sm">
         <option value="">{busy ? '載入中…' : '請選擇準備模板'}</option>
         {templates.map(t => <option key={t.id} value={t.id}>{t.name}{t.archived ? '（已封存）' : ''}</option>)}
       </select>

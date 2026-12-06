@@ -120,7 +120,7 @@ export function FieldNotesPanel({
             onChange={(event) => setText(event.target.value)}
             rows={3}
             disabled={isSaving}
-            className="w-full resize-none rounded-lg border border-primary/15 bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
+            className="w-full resize-none rounded-lg border border-primary/15 bg-background px-3 py-2 text-base md:text-sm text-foreground outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
             placeholder="例如：入口改到東側；下午班請補紙袋並確認剩餘庫存。"
             aria-label="新增現場交接筆記"
           />
@@ -160,7 +160,7 @@ export function FieldNotesPanel({
                       rows={3}
                       disabled={isSaving}
                       aria-label="編輯現場交接筆記內容"
-                      className="w-full resize-none rounded-lg border border-primary/15 bg-background px-3 py-2 text-sm text-foreground outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
+                      className="w-full resize-none rounded-lg border border-primary/15 bg-background px-3 py-2 text-base md:text-sm text-foreground outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
                     />
                     <div className="flex gap-2">
                       <button

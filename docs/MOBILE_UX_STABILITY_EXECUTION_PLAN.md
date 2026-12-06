@@ -1,0 +1,119 @@
+# Féria｜MUX 全站手機操作穩定性執行計畫
+
+- 建立日期：2026-12-06（Asia/Taipei）
+- Repository：`KL-4ndroid/markit`
+- 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
+- 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
+- 現行工作：MUX-01b，PR #29，分支 `codex/mux-01-mobile-input-baseline`；本次實作提交後以遠端 PR HEAD、CI、Vercel 為準。不得把文件內的歷史紀錄當成已合併或已部署證明。
+- 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
+
+## 1. 目標與安全邊界
+
+避免非預期輸入放大、鍵盤遮擋、視窗位移、頁面橫向溢出、捲動位置遺失與操作中斷。既有資料、交易、庫存、統計、授權、同步及文字解析規則不變。禁止為消除自動放大而設定 user-scalable=no 或 maximum-scale=1。不要用全站 overflow:hidden 掩蓋溢出。手機介面可與桌面不同，但共用 domain、驗證與 writer。遵循 AGENTS.md 及 CROSS_PLATFORM_VIBE_CODING_GUARDRAILS.md。
+
+V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文字解析局部驗收，不是全站驗收。本輪以 28 個 app/page.tsx 類路由、234 個 components React TSX 元件的儲存庫盤點作為基準；此數不代表全數已實測。歷史稽核見 APP_UIUX_OPTIMIZATION_PLAN_2026_10_25.md、MOBILE_APP_UX_WALKTHROUGH_2026_10_21.md；保留舊成果，不重複開發。
+
+## 2. 階段與通過門檻
+
+| ID | 工作 | 狀態 | 主要通過門檻 |
+|---|---|---|---|
+| MUX-00 | 全站唯讀風險稽核、元件清冊 | 原始碼初步完成；持續補實測 | 路由、元件、證據缺口、優先順序明確 |
+| MUX-01 | 輸入欄位標準化 | 01a PASS；01b 雙 CI／Preview PASS（fcf95af）；實機驗收待完成 | 手機文字控制項至少 16 CSS px；大字、桌面與手動縮放保留 |
+| MUX-02 | 共用視窗框架 2.0 | 未開始 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
+| MUX-03 | 新增／編輯表單 | 未開始 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
+| MUX-04 | 現場成交與照片 | 未開始 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
+| MUX-05 | 導覽與操作連續性 | 未開始 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
+| MUX-06 | 圖表／報表響應式 | 未開始 | 320px 無文件級溢出；圖表尺寸、數字與表格可讀 |
+| MUX-07 | 登入／團隊／設定／輔助功能 | 未開始 | 焦點、可觸及控制、角色與方案邊界不退步 |
+| MUX-08 | 效能與渲染穩定 | 未開始 | 有前後量測，CLS 目標 ≤ 0.1，無不必要頁面重掛載 |
+| MUX-09 | 全站最終驗收 | 未開始 | 尺寸、角色、平台、正式部署及實機證據完整 |
+
+每階段分小切片；PR 與完整 CI 通過後才合併，不為趕進度降低 safety gates。重大 UI 變更先在 Preview 做實機驗收；已驗收基準不得回退。
+
+## 3. 初步風險清冊
+
+| ID | 已核對的程式碼 | 風險／後續工作 | 證據級別 |
+|---|---|---|---|
+| R01 | app/products/page.tsx; ChecklistPanel; FieldNotesPanel; PreparationTemplatePanel; OwnerBrandSettingsCard; DateRangeFilter | text-sm 可編輯輸入框；手機聚焦放大 | 原始碼確認風險，非實機重現 |
+| R02 | AppDialog; FullScreenForm; app/globals.css | workspace 已 opt-in，其餘視窗尚未共用可視高度；內外捲動 | 原始碼確認 |
+| R03 | CartDrawer; AddRevenueDialog; QuickDealModal; OperatingMarketWorkbench | 90vh／92dvh、獨立 overlay、autofocus、底部操作 | 原始碼確認 |
+| R04 | DailyDealsModal; DealDetailModal; InteractionDetailModal; SalesPhotoEvidence* | 高度、堆疊與捲動不一致 | 原始碼確認 |
+| R05 | LoginModal; StaffManagement; StaffInvitationDialog; SyncProgressDialog | 獨立視窗、短高度、鍵盤及焦點管理 | 原始碼確認 |
+| R06 | AppChrome; AppBottomNavigationBar; market/product lists | 固定導航與返回位置；鍵盤及同步變化待實測 | 原始碼確認／待重現 |
+| R07 | DatePicker; DateMultiPicker; TimePicker; lib/date-time-picker | 自訂日期時間選擇器及疊層；保留 Enter 防誤送出 | 原始碼確認／待實測 |
+| R08 | Analytics; SettlementReportReader; MarketJournalWorkspace; MarketCashPanel | 圖表、表格、長字串、雙欄輸入 | 待測量 |
+| R09 | MarketTextImportPanel; workspace viewport port | V2.4.1 已驗收基準，必須回歸 | 使用者實機 8/8；後續新版本另驗 |
+
+## 4. MUX-01 執行切片
+
+### 01a 共用基線及自動化清冊（CI／Preview PASS）
+
+- app/globals.css：手機窄螢幕／粗觸控環境的文字輸入、搜尋、數字、密碼、日期時間、textarea、select 設置 16px 以上基準。規則包含 portal 與登入畫面，不靠 japanese-app wrapper。排除非文字型 input；保留常見顯式大字級；桌面原樣。min/max-width 約束僅作用於這些控制項。
+- tests/mobile-input-baseline.test.ts：CSS 契約、zoom 可及性、全 app/components 的 JSX 控制項與日期時間 wrapper AST 清冊；輸出檔案／行號／風險類型，不列私人內容。清冊是候選而非 computed-style 或瀏覽器測量。已納入完整測試 manifest。
+- 不改表單資料型態、既有 inputMode、DateTimePicker 行為、視窗框架、觸控尺寸或其他階段。自訂字級、inline style、動態 class 與強制樣式需在 01b 核對，不以 CSS 契約冒充全面生效。
+- 01a 驗收：精確 HEAD 全 CI；清冊輸出；V2.4.1 回歸。
+
+### 01b 實際樣式驗收與補強（本批）
+
+- 01a CI run 47637708812、HEAD 96da50674673c4d766e6ed793c9507a9512d1ac6 已通過；清冊 283 檔、102 原生輸入、10 picker 使用點、42 small-utility 候選、0 直接 custom-style flag。42 包含響應式與非正式工具，並非 42 個實際缺陷。
+- 01b：商品搜尋、待辦、交接筆記、準備模板、品牌名稱、分析篩選六區共十個控制項明確改為 text-base md:text-sm，觸控環境仍由基線保護。既有較大字級亦受寬度限制；不改值、寫入或鍵盤模式。
+- 新增獨立 CI job：Chromium/WebKit 以 Tailwind 實際編譯 CSS 渲染隔離 fixture，測試 320/360/375/390/430、橫向、桌面、粗觸控平板、放大字級及非文字控制。固定 Playwright 版本、暫存安裝、不變更產品套件或登入正式資料。此 fixture 非正式登入頁、非實體鍵盤。自訂 class、混合響應式大／小字級與動態 props 仍須後續逐頁核對。
+- 對照 CI AST 清冊與瀏覽器 computed font-size；320／375／390／430 CSS px、橫向粗觸控、桌面。測非文字控制、顯式大字、動態 type/class、portal、長文字及日期選擇器。
+- 對高頻入口：商品搜尋、待辦、交接筆記、準備模板、品牌名稱、分析篩選、登入、數字輸入做 iPhone PWA 聚焦實測。維持原生選擇器及手動縮放。
+- 合格：無自動放大、無非預期縮放、必要文字不截斷、主要操作可觸及、舊資料未變、V2.4.1 8/8 回歸。若無瀏覽器或實機證據，標記未驗，不偽稱通過。
+- 44/48px 操作目標、數字鍵盤及長表單 layout 逐元件處理；不由 01a 全域改寫。
+
+## 5. 各階段詳細範圍
+
+MUX-02：重用 lib/platform/contracts/viewport.ts 與 viewport-capability；抽共用 frame 生命週期，center/sheet/workspace 分型，逐步 opt-in。先短表單再 nested dialog、日期選擇器及焦點還原。不得改已驗收文字解析狀態機。 
+MUX-03：FullScreenForm、Add/EditMarketForm、Add/EditProductForm、FixedScheduleForm、FutureScheduleEditDialog、心得／準備模板；鍵盤遮擋、日期時間、草稿及取消。
+MUX-04：購物車、快速收款、補登、現場待辦與交接、照片／相簿，驗證一次性提交與交易規則、相機返回及安全區。
+MUX-05：AppChrome、底部導覽、首頁、列表返回、同步 overlay；路由保留及 loading dimensions；權限 fail closed。
+MUX-06：分析、地區、結算、現金、長數字及圖表；僅局部允許橫向可捲表格，頁面不可溢出。
+MUX-07：登入、帳號、團隊、互動設定、訂閱與通用確認；不觸及方案／購買／權限規則。
+MUX-08：使用量測證據決定圖片預留、骨架、重繪、動畫／模糊成本。不要以移除同步或安全確認換效能。
+MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後抽查。
+
+## 6. 共用驗收矩陣
+
+- 320、360、375、390、430 CSS px；短高度、橫向；平板與桌面；iOS Safari／安裝式 PWA、Android Chrome／PWA；原生 WebView 另列實際可測狀態。
+- Owner、Manager、Staff；未登入、空資料、長資料、載入、錯誤、離線與重連（以隔離測試資料執行）。
+- 0 非預期縮放（visualViewport.scale）、0 document-level 水平溢出（容許 1px rounding）、0 無法觸及的主按鈕、0 非預期位置遺失、0 意外提交／草稿丟失。正常內容展開與使用者手動 zoom 不算缺陷。
+- CLS ≤ 0.1 為目標，須實際量測；另記鍵盤前後可視高度、焦點、捲動位置及按鈕可見性。JS/CSS static tests 不等於真實 OS 鍵盤。
+- 自動化：完整 npm test manifest、ESLint、Web build、Windows/mobile types/static output、既有 Gold 與 merge safety；後續建立 Playwright 多尺寸檢查，不假設已有可執行瀏覽器。
+- 實機不建立真實市集、成交、庫存異動或權限設定；如需寫入，僅用隔離測試資料與另行授權的流程。記錄測試 commit、平台、結果與阻塞。
+
+## 7. 進度與交接日誌（按時間附加，不覆蓋歷史）
+
+| 日期 | 紀錄 | 結果／證據 |
+|---|---|---|
+| 2026-12-06 | MUX-00 | 初步唯讀稽核；28 頁、234 TSX 元件，已盤點主要風險；無登入後互動瀏覽器、非全元件實測 |
+| 2026-12-06 | MUX-01a | 共用 CSS、AST 清冊與回歸契約已在開發分支實作；完整 CI、Preview 及實機尚待驗收；main 維持起始基準，需核對 live HEAD |
+
+| 2026-12-06 | MUX-01a 驗收 | PR #29；HEAD 96da506；CI [47637708812](https://github.com/KL-4ndroid/markit/actions/runs/47637708812) PASS、Vercel Preview PASS；283 檔／102 native／10 picker／42 小字候選；未合併 |
+| 2026-12-06 | MUX-01b | 896a9ad：六區十個控制項字級補強；本次追加 CSS 寬度保護、隔離 browser fixture、跨引擎 CI；新 HEAD 完整 CI、瀏覽器結果、Preview 與 iPhone PWA 尚待驗收；main 不變 |
+
+| 2026-12-06 | MUX-01b 驗收／環境阻塞修正 | HEAD 02527618ba2529a9a246744298a910bf0b499062；[常規 CI 47639537851](https://github.com/KL-4ndroid/markit/actions/runs/47639537851) PASS、Preview PASS；[browser fixture 47639537900](https://github.com/KL-4ndroid/markit/actions/runs/47639537900) FAIL（job 146050508546，Playwright 1.56.1 無法在 Ubuntu 26.04 安裝，fixture 步驟未執行）。本批固定 runner ubuntu-24.04 並記錄 OS，不修改產品程式、不略過瀏覽器測試；新 HEAD 的雙 CI 與 Preview 需重新核對；實機仍未驗，PR #29 尚未合併。 |
+
+| 2026-12-06 | MUX-01b 自動化驗收通過 | HEAD fcf95af45a1ea41540d4a07851a0a78386b68e3d；[常規 CI 47647218100](https://github.com/KL-4ndroid/markit/actions/runs/47647218100) PASS、[browser fixture 47647218049](https://github.com/KL-4ndroid/markit/actions/runs/47647218049) PASS（job 146074810476：Ubuntu 24.04、雙引擎各 8 profiles、16/16 組，每組 16 控制項＋1 portal；272 項字級檢查及額外溢出／文字放大檢查通過）；Vercel READY、精確版本 [測試網址](https://markit-31wmv38rz-masons-projects-1db534c5.vercel.app)。Gold 與 V2.4.1 自動化回歸 PASS。此後為文件更新，不改產品內容；新 HEAD CI 仍需核對，實機與合併尚未完成。 |
+
+### MUX-01b 手機實機驗收（待使用者回報）
+
+使用上述固定 Preview 版本，在 iPhone Safari 或安裝式 PWA（記錄實際使用模式）逐項操作，不提交真實交易或表單：
+1. 商品搜尋：聚焦、輸入、清除及關閉鍵盤，無自動放大或水平跳動。
+2. 市集現場待辦：新增／編輯輸入框，只輸入測試文字再取消。
+3. 現場交接筆記：長文字、多行輸入及鍵盤關閉，不儲存。
+4. 準備清單模板：名稱、項目、選單，確認無放大、可退出。
+5. 品牌名稱設定：聚焦、輸入再取消，不儲存。
+6. 分析篩選：選擇可用欄位、切換及返回；若方案／權限阻擋，標記未驗。
+7. 新增／編輯市集、商品：數字、日期、時間欄位與直橫切換；不得誤提交。
+8. 登入／密碼（如可安全測試）、手動雙指縮放與正常復原；不要求登出目前工作帳號。
+9. 文字解析 V2.4.1 回歸：長文貼上、鍵盤、分析、返回原文、底部按鈕及帶入表單（不建立市集）。
+
+未開放的場次／權限／實機模式請標記未驗，不冒充 PASS。若發現輸入字級以外的既有鍵盤遮擋或 overlay 位移，記錄畫面、步驟與影響，分流到 MUX-02／03／04，不將其混同為 01 字級修正失敗；若是新回歸，先修正。實機通過且精確 PR HEAD 的必要 CI／部署通過後才合併。下一工作：MUX-02a 共用 viewport frame 生命週期設計，未開始。
+
+每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
+
+## 8. 新對話交接指令（可直接複製）
+
+> 正式接續 Féria（KL-4ndroid/markit）MUX 全站手機操作穩定性計畫。先讀 AGENTS.md 與 docs/MOBILE_UX_STABILITY_EXECUTION_PLAN.md，核對 GitHub main、目前 MUX 分支／PR、最新 HEAD 對應 CI、Vercel 及實機證據。依第 2、4、7 節完成當前最小未完成任務，已通過的 V2.4.1 與業務／資料安全契約不可退步。每批更新本文件，通過驗收再整合；不需重新盤點已結案工作，不把其他未授權 PR 一併合併。若工具無法執行瀏覽器或實機測試，明示阻塞並完成可做的驗收。以實際 GitHub 結果而非舊對話狀態為準。

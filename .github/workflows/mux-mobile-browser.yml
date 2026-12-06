@@ -1,0 +1,48 @@
+name: MUX mobile browser fixture
+on:
+  pull_request:
+    paths:
+      - 'app/**'
+      - 'components/**'
+      - 'tailwind.config.ts'
+      - 'scripts/mux-mobile-input-browser.mjs'
+      - '.github/workflows/mux-mobile-browser.yml'
+  push:
+    branches: [main]
+    paths:
+      - 'app/**'
+      - 'components/**'
+      - 'tailwind.config.ts'
+      - 'scripts/mux-mobile-input-browser.mjs'
+      - '.github/workflows/mux-mobile-browser.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  input-fixture:
+    name: Chromium and WebKit mobile input fixture
+    # Pin the OS supported by the pinned Playwright release; ubuntu-latest
+    # moved to 26.04 and Playwright 1.56.1 cannot install its browsers there.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install locked product build dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Record browser runner OS
+        run: cat /etc/os-release
+      - name: Install isolated pinned browser test dependency
+        run: |
+          mkdir -p "$RUNNER_TEMP/mux-playwright"
+          npm install --prefix "$RUNNER_TEMP/mux-playwright" --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.56.1
+          node "$RUNNER_TEMP/mux-playwright/node_modules/playwright/cli.js" install --with-deps chromium webkit
+      - name: Run compiled CSS fixture matrix without app credentials
+        run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-input-browser.mjs
+      - name: Verify no tracked source changes
+        run: git diff --exit-code

@@ -95,7 +95,7 @@ export function OwnerBrandSettingsCard({ showReportUsage = true }: { showReportU
         value={brandName}
         onChange={(event) => setBrandName(event.target.value.slice(0, OWNER_BRAND_NAME_MAX_LENGTH))}
         maxLength={OWNER_BRAND_NAME_MAX_LENGTH}
-        className="h-12 w-full rounded-2xl border border-primary/15 bg-background px-4 text-sm text-foreground outline-none transition-colors focus:border-primary"
+        className="h-12 w-full rounded-2xl border border-primary/15 bg-background px-4 text-base md:text-sm text-foreground outline-none transition-colors focus:border-primary"
         placeholder={OWNER_BRAND_NAME_FALLBACK}
       />
       <div className="mt-2 flex items-center justify-between gap-3 text-xs text-muted-foreground">
