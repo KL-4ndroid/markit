@@ -23,6 +23,8 @@ assert.match(css,/env\(safe-area-inset-bottom\)/);
 assert.match(dialog,/workspace && 'mobile-workspace-frame'/);
 assert.match(dialog,/observeVisibleViewport\(viewport/);
 assert.match(dialog,/unsubscribe\(\)/);
+assert.match(dialog,/workspaceCleanup\.current\?\.\(\)/);
+assert.match(dialog,/ref=\{workspace && open \? workspaceFrame : undefined\}/);
 assert.match(web,/removeEventListener\('resize', schedule\)/);
 assert.match(web,/removeEventListener\('scroll', schedule\)/);
 assert.match(web,/cancelAnimationFrame/);

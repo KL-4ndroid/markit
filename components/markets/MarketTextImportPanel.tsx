@@ -443,7 +443,7 @@ export function MarketTextImportPanel({
       </ol>
       <div className={cn('grid min-w-0 gap-4',draft&&'lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start')}>
         <aside className="market-import-source min-w-0 rounded-2xl border border-primary/10 bg-atelier-paper p-3 sm:p-4 lg:sticky lg:top-0">
-          {draft?.events.length?<button type="button" disabled={disabled||isAnalyzing||resultIsStale} aria-expanded={sourceExpanded||resultIsStale} aria-controls="market-import-source" className="flex min-h-11 w-full items-center justify-between gap-2 text-sm font-semibold text-primary lg:hidden" onClick={()=>setSourceExpanded(v=>!v)}>{sourceExpanded||resultIsStale?'返回解析結果':'查看或修改原始資訊'}<span aria-hidden="true">{sourceExpanded||resultIsStale?'−':'+'}</span></button>:null}
+          {draft?.events.length?<button type="button" disabled={disabled||isAnalyzing||resultIsStale} aria-expanded={sourceExpanded||resultIsStale} aria-controls="market-import-source" className="flex min-h-11 w-full items-center justify-between gap-2 text-sm font-semibold text-primary lg:hidden" onClick={()=>setSourceExpanded(v=>!v)}>{resultIsStale?'原文已修改，請重新分析':sourceExpanded?'返回解析結果':'查看或修改原始資訊'}<span aria-hidden="true">{sourceExpanded||resultIsStale?'−':'+'}</span></button>:null}
           <div id="market-import-source" className={cn(showMobileReview?'hidden lg:block':'block')}>
       <label htmlFor="market-text-import-input" className="mt-4 block text-sm font-medium text-foreground">
         市集原文
@@ -672,7 +672,7 @@ export function MarketTextImportPanel({
         </div>
       </div>
 
-      <p className="text-xs leading-5 text-muted-foreground" role="status">文字解析 V2.3.2{diagnostic?' · '+diagnostic:''}</p>
+      <p className="text-xs leading-5 text-muted-foreground" role="status">文字解析 V2.4{diagnostic?' · '+diagnostic:''}</p>
       {message ? (
         <p className="rounded-xl bg-atelier-paper px-3 py-2 text-sm leading-6 text-foreground" role="status" aria-live="polite">
           {message}

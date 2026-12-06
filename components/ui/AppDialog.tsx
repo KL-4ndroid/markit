@@ -2,7 +2,7 @@
 
 import { Dialog, DialogPanel, DialogTitle } from '@headlessui/react';
 import { X } from 'lucide-react';
-import { type ReactNode, useEffect, useId, useRef } from 'react';
+import { type ReactNode, useCallback, useId, useRef } from 'react';
 import { observeVisibleViewport } from '@/lib/platform/viewport-capability';
 
 import { cn } from '@/lib/utils';
@@ -43,11 +43,13 @@ export function AppDialog({
   className,
 }: AppDialogProps) {
   const descriptionId = useId();
-  const workspaceFrame = useRef<HTMLDivElement>(null);
+  const workspaceCleanup = useRef<(() => void) | null>(null);
   const workspace = presentation === 'workspace';
-  useEffect(() => {
-    const frame = workspaceFrame.current;
-    if (!open || !workspace || !frame) return;
+  // The dialog is portalled; subscribe when its actual DOM node attaches.
+  const workspaceFrame = useCallback((frame: HTMLDivElement | null) => {
+    workspaceCleanup.current?.();
+    workspaceCleanup.current = null;
+    if (!frame) return;
     const unsubscribe = observeVisibleViewport(viewport => {
       if (viewport) {
         frame.style.setProperty('--workspace-visible-height', viewport.height + 'px');
@@ -57,12 +59,12 @@ export function AppDialog({
         frame.style.removeProperty('--workspace-visible-top');
       }
     });
-    return () => {
+    workspaceCleanup.current = () => {
       unsubscribe();
       frame.style.removeProperty('--workspace-visible-height');
       frame.style.removeProperty('--workspace-visible-top');
     };
-  }, [open, workspace]);
+  }, []);
 
   return (
     <Dialog
@@ -70,8 +72,8 @@ export function AppDialog({
       onClose={dismissible ? onClose : () => {}}
       className={layer === 'critical' ? 'relative z-critical' : 'relative z-dialog'}
     >
-      <div className="fixed inset-0 bg-deep/35 backdrop-blur-sm" aria-hidden="true" />
-      <div ref={workspace ? workspaceFrame : undefined} className={cn('fixed inset-0 overflow-y-auto', presentation === 'sheet' ? 'p-0 sm:p-4' : 'p-4', workspace && 'mobile-workspace-frame')}>
+      <div className={cn('fixed inset-0 bg-deep/35 backdrop-blur-sm', workspace && 'mobile-workspace-backdrop')} aria-hidden="true" />
+      <div ref={workspace && open ? workspaceFrame : undefined} className={cn('fixed inset-0 overflow-y-auto', presentation === 'sheet' ? 'p-0 sm:p-4' : 'p-4', workspace && 'mobile-workspace-frame')}>
         <div className={cn('flex min-h-full justify-center', presentation === 'sheet' ? 'items-end sm:items-center' : 'items-center', workspace && 'mobile-workspace-position')}>
           <DialogPanel
             aria-describedby={description ? descriptionId : undefined}

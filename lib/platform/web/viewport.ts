@@ -1,9 +1,9 @@
-import { normalizeVisibleViewport, type ViewportPort } from '@/lib/platform/contracts/viewport';
+import { normalizeVisibleViewport, type ViewportPort, type VisibleViewport } from '@/lib/platform/contracts/viewport';
 
 // A WebView and PWA can share this browser adapter. No focus or page scrolling
 // is forced, and the listener never reacts synchronously to every resize.
 export const webViewport: ViewportPort = Object.freeze({
-  subscribe(listener) {
+  subscribe(listener: (viewport: VisibleViewport | null) => void) {
     if (typeof window === 'undefined') return () => undefined;
     const viewport = window.visualViewport;
     if (!viewport) return () => undefined;

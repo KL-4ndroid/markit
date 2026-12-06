@@ -448,6 +448,9 @@ a, button {
     overscroll-behavior: contain;
     padding: 0;
   }
+  .mobile-workspace-backdrop {
+    backdrop-filter: none;
+  }
   .mobile-workspace-position {
     height: 100%;
     min-height: 0;
@@ -514,6 +517,7 @@ a, button {
   }
   .market-import-actions {
     position: static;
+    flex-direction: column;
     flex: 0 0 auto;
     margin: 0;
     padding: .625rem max(.75rem, env(safe-area-inset-right)) max(.625rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
