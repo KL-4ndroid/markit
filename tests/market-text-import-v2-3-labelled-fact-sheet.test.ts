@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
+import { splitSourceLines } from '../lib/market-text-import/document-grammar';
 import { parseMarketText } from '../lib/market-text-import/parser';
 import { validateParsedMarketDraft } from '../lib/market-text-import/validation';
 import { defaultSelections, previewImportSelection } from '../lib/market-text-import/registration-review-view';
-import { readLabelledDateRange } from '../lib/market-text-import/labelled-fact-sheet';
+import { readLabelledDateRange, readLabelledFactSheet } from '../lib/market-text-import/labelled-fact-sheet';
 
 const referenceDate='2026-12-06';
 const name='2027 正月吉市・新春日和';
@@ -53,3 +54,6 @@ const existing=inspect([heading,...rows].join('\n')).event;
 const current={name:'保留原市集',location:'保留原地點',dates:['2027-01-01'],operatingStartTime:'09:00',operatingEndTime:'10:00',notes:'原始備註'};
 assert.deepEqual(previewImportSelection(existing,defaultSelections(existing,current),current).patch.formData,{});
 console.log('market text import V2.3 P0 labelled fact sheet, date/clock conflicts, evidence, payment review and form patch passed');
+
+// Unselected option glyphs are not decoration in the new fact-sheet path.
+for(const marker of ['□','☐','○'])assert.equal(readLabelledFactSheet(splitSourceLines([heading,...rows.map(row=>marker+row)].join('\n'))),null);

@@ -18,7 +18,7 @@ const aliases: Record<string, Key> = {
 
 // Strip only leading list markers for matching. Never rewrite the source line,
 // the field value, or a middle dot within a name or venue.
-const prefix = /^[\s・･·•●○◦▪▫■□◆◇★☆※▩✦‧]+|^\s*[-*]\s+|^\s*\d{1,2}[.、)]\s*/u;
+const prefix = /^[\s・･·•●◦▪▫■◆◇★☆※▩✦‧]+|^\s*[-*]\s+|^\s*\d{1,2}[.、)]\s*/u;
 export const readLabelledRow = (line: SourceLine): LabelledRow | null => {
   const raw = line.text.trim().replace(prefix,'');
   const match = raw.match(/^([^：:｜|]{1,20})[：:｜|]\s*(.+)$/u);
