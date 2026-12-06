@@ -61,3 +61,8 @@ assert.match(panel,/onApply\(patch,\{selectedCount/);
 assert.match(addForm,/aria-label="本次帶入結果"/);
 assert.match(addForm,/setImportReview\(null\)/);
 assert.doesNotMatch(addForm.slice(addForm.indexOf('const currentDraft'),addForm.indexOf('const currentImportValues')), /importReview/);
+
+assert.match(panel,/文字解析 V2\.3\.1/);
+assert.match(panel,/核心分析／/);
+assert.ok(panel.indexOf('setSelectedEventId(event?.id ?? null)')<panel.indexOf("stage = '補充報名資訊'"));
+assert.match(panel,/基本欄位已分析；補充報名資訊未完成/);

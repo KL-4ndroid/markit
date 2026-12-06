@@ -217,6 +217,7 @@ export function MarketTextImportPanel({
   const [selections, setSelections] = useState<Record<string, string>>({});
   const [isAnalyzing, setIsAnalyzing] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
+  const [diagnostic, setDiagnostic] = useState<string | null>(null);
   const [suggestedFocus, setSuggestedFocus] = useState<{ source: string; range: LongMarketFocus } | null>(null);
   const [focusedResult, setFocusedResult] = useState(false);
   const [registrationPreview, setRegistrationPreview] = useState<ReturnType<typeof buildRegistrationPreview> | null>(null);
@@ -248,6 +249,7 @@ export function MarketTextImportPanel({
     }
     setIsAnalyzing(true);
     setMessage(null);
+    setDiagnostic(null);
     setSuggestedFocus(null);
     setFocusedResult(false);
     setRegistrationPreview(null);
@@ -255,14 +257,17 @@ export function MarketTextImportPanel({
     setDraft(null);
     setSelectedEventId(null);
     setSelections({});
+    let stage: '載入解析器' | '核心分析' | '欄位確認' | '補充報名資訊' = '載入解析器';
     try {
       const { parseMarketText } = await import('@/lib/market-text-import/parser');
+      stage = '核心分析';
       const request = { inputText, referenceDate: localReferenceDate(), locale: 'zh-TW' as const };
       const response = focus
         ? (await import('@/lib/market-text-import/long-document')).parseFocusedMarketText(request, focus)
         : parseMarketText(request);
       if (response.ok === false) {
         setDraft(null);
+        setDiagnostic('核心分析／'+response.error.code);
         if (!focus && response.error.code === 'input_too_long') {
           const { findLongMarketFocus } = await import('@/lib/market-text-import/long-document');
           const range = findLongMarketFocus(inputText);
@@ -275,11 +280,23 @@ export function MarketTextImportPanel({
         setMessage(response.error.code === 'input_too_long' ? '貼上的內容過長或無法安全分段，請只保留本次市集資訊。' : '目前無法分析這段文字。');
         return;
       }
+      stage = '欄位確認';
       setDraft(response.draft);
       setSourceExpanded(response.draft.events.length===0);
       setFocusedResult(Boolean(focus));
       setAnalyzedText(inputText);
       const event = response.draft.events.length === 1 ? response.draft.events[0] : null;
+      // Core review must remain available if optional supplemental analysis fails.
+      // Never preselect a financial/equipment candidate on a failed supplement.
+      const isCore = (field:string) => ['name','location','dates','operatingStartTime','operatingEndTime','earlyEntryTime','checkInTime'].includes(field);
+      const defaults=event && !focus ? defaultSelections(event,currentValues) : {};
+      setSelectedEventId(event?.id ?? null);
+      setSelections(event ? Object.fromEntries(Object.entries(defaults).filter(([id])=>event.candidates.some(c=>c.id===id&&isCore(c.field)))) : {});
+      setDiagnostic('核心分析／'+response.draft.disposition+'／'+response.draft.readiness+'／'+Object.keys(defaults).length+' 個可預選欄位');
+      setMessage(response.draft.disposition === 'reject'
+        ? '這段文字看起來不是可新增的市集，沒有產生可套用欄位。'
+        : response.draft.events.length===0?'目前未找到可套用的活動，請核對原文。':null);
+      stage = '補充報名資訊';
       if(event && !focus && response.draft.disposition==='single_candidate'&&response.draft.warnings.some(w=>w.code==='registration_submitted_not_admitted')){
         setReceiptReview(buildReceiptReview(inputText,clipboard?.text===inputText?clipboard.structure:null));
       } else if(event && !focus && response.draft.disposition==='single_candidate'){
@@ -292,14 +309,23 @@ export function MarketTextImportPanel({
         const ledger=linkRegistrationFees(inputText,days);
         if(selected.selections.length||ledger.hasLedger)setRegistrationPreview(buildRegistrationPreview(selected,ledger,event));
       }
-      setSelectedEventId(event?.id ?? null);
-      setSelections(event && !focus ? defaultSelections(event, currentValues) : {});
-      setMessage(response.draft.disposition === 'reject'
-        ? '這段文字看起來不是可新增的市集，沒有產生可套用欄位。'
-        : null);
+      setSelections(defaults);
     } catch {
-      console.error('分析市集文字失敗。');
-      setMessage('分析沒有完成，原文與表單內容都已保留，請再試一次。');
+      console.error('分析市集文字失敗。',stage);
+      setDiagnostic(stage+'／處理失敗');
+      if(stage==='補充報名資訊'){
+        setRegistrationPreview(null);
+        resetReceipt();
+        setMessage('基本欄位已分析；補充報名資訊未完成，請先核對基本欄位。費用與設備請勿依未完成的分析套用。');
+        // Remove all non-core candidates from the failed review, including
+        // manual selection, rather than merely clearing default selections.
+        setDraft(previous=>previous?{...previous,events:previous.events.map(event=>{
+          const candidates=event.candidates.map(c=>['name','location','dates','operatingStartTime','operatingEndTime','earlyEntryTime','checkInTime'].includes(c.field)?c:{...c,applyPolicy:'never' as const,status:'unsupported' as const});
+          return {...event,candidates};
+        })}:null);
+      }else{
+        setMessage('分析沒有完成，原文與表單內容都已保留，請再試一次。');
+      }
     } finally {
       setIsAnalyzing(false);
     }
@@ -424,6 +450,7 @@ export function MarketTextImportPanel({
           onInputTextChange(event.target.value);
           setSuggestedFocus(null);
           setMessage(null);
+          setDiagnostic(null);
         }}
         disabled={disabled || isAnalyzing}
         rows={draft?10:8}
@@ -627,6 +654,7 @@ export function MarketTextImportPanel({
         </div>
       </div>
 
+      <p className="text-xs leading-5 text-muted-foreground" role="status">文字解析 V2.3.1{diagnostic?' · '+diagnostic:''}</p>
       {message ? (
         <p className="rounded-xl bg-atelier-paper px-3 py-2 text-sm leading-6 text-foreground" role="status" aria-live="polite">
           {message}
