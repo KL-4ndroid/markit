@@ -654,7 +654,7 @@ export function MarketTextImportPanel({
         </div>
       </div>
 
-      <p className="text-xs leading-5 text-muted-foreground" role="status">文字解析 V2.3.1{diagnostic?' · '+diagnostic:''}</p>
+      <p className="text-xs leading-5 text-muted-foreground" role="status">文字解析 V2.3.2{diagnostic?' · '+diagnostic:''}</p>
       {message ? (
         <p className="rounded-xl bg-atelier-paper px-3 py-2 text-sm leading-6 text-foreground" role="status" aria-live="polite">
           {message}

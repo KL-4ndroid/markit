@@ -27,7 +27,7 @@ import { findSemanticSafetyIssues } from './semantic-safety';
 import { readRegistrationSelections } from './selected-registration';
 import { linkRegistrationFees } from './linked-registration-fees';
 import { readNamedSessionReceipt } from './google-forms-receipt';
-import { readLabelledFactSheet, readLabelledDateRange, readLabelledHours } from './labelled-fact-sheet';
+import { readLabelledFactSheet, readLabelledDateRange, readLabelledHours, readLabelledRow, isAdministrativeDateRow, isAdministrativeFieldRow } from './labelled-fact-sheet';
 
 const MAX_INPUT_CODE_POINTS = 20_000;
 
@@ -152,7 +152,9 @@ const isAdministrativeDateLine = (line: string): boolean => (
 
 const extractName = (lines: SourceLine[]): { value: string; evidence: SourceLine[] } | null => {
   const labeledNames = lines.flatMap(line => {
-    const value = line.text.trim().match(/^(?:市集|活動)名稱\s*[：:]\s*(.{2,80})$/)?.[1]?.trim();
+    const row=readLabelledRow(line);
+    const explicit=row?.key==='name'&&/^(?:市集|活動)(?:名稱|名)$/.test(row.label)&&row.value.length>=2&&row.value.length<=80?row.value:undefined;
+    const value = explicit ?? line.text.trim().match(/^(?:市集|活動)名稱\s*[：:]\s*(.{2,80})$/)?.[1]?.trim();
     return value ? [{ value, evidence: [line] }] : [];
   });
   if (labeledNames.length === 1) return labeledNames[0];
@@ -529,7 +531,7 @@ const findDateCandidate = (
   evidenceIds: string[];
   optionDates?: string[];
 } | null => {
-  const normalizedLines = lines.map((line) => ({ line, normalized: normalizeForMatch(line.text) }));
+  const normalizedLines = lines.filter(line=>!isAdministrativeFieldRow(line)).map((line) => ({ line, normalized: normalizeForMatch(line.text) }));
   const externalSelection = normalizedLines.find(({ normalized }) => /(實際入選|實際入圍).*(?:請見|查詢|表單|公告)/.test(normalized));
   if (externalSelection) {
     const evidenceIds = [addEvidence(context, externalSelection.line)];
@@ -630,7 +632,12 @@ const findDateCandidate = (
 };
 
 const parseTimes = (context: ParserContext, lines: SourceLine[], event: ParsedMarketEvent): void => {
-  const entries = lines.map(line => ({ line, normalized: normalizeForMatch(line.text) }));
+  const entries = lines.filter(line=>!isAdministrativeFieldRow(line)).map(line => {
+    const row=readLabelledRow(line);
+    // Preserve legacy time grammar and all per-date checks. Canonicalize
+    // a known operating label only; preserve all other source text.
+    return {line,normalized:normalizeForMatch(row?.key==='hours'?'活動時間:'+row.value:line.text)};
+  });
   const labeledOperatingLines = entries.filter(({ normalized }) => isOperatingTimeLabel(normalized));
   const inlineOperatingLines = entries.filter(({ normalized }) => (
     labeledOperatingLines.length === 0
@@ -1100,7 +1107,7 @@ const mergeRepeatedEvents = (events: EventDraft[]): EventDraft[] => {
 const recordAdministrativeAndSensitiveSpans = (context: ParserContext): void => {
   for (const line of context.lines) {
     const normalized = normalizeForMatch(line.text);
-    if (isAdministrativeDateLine(normalized) && extractDateAtoms(normalized).length > 0) {
+    if ((isAdministrativeDateRow(line) && /\d/.test(normalized)) || (isAdministrativeDateLine(normalized) && extractDateAtoms(normalized).length > 0)) {
       context.ignoreSpans.push({ evidenceId: addEvidence(context, line), reasonCode: 'administrative_date' });
     }
     const categories: Array<[RegExp, ParsedMarketDraft['sensitiveSpans'][number]['category']]> = [
