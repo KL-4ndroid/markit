@@ -635,7 +635,7 @@ const parseTimes = (context: ParserContext, lines: SourceLine[], event: ParsedMa
   const entries = lines.filter(line=>!isAdministrativeFieldRow(line)).map(line => {
     const row=readLabelledRow(line);
     // Preserve legacy time grammar and all per-date checks. Canonicalize
-    // a known operating label only, not the rest of the source document.
+    // a known operating label only; preserve all other source text.
     return {line,normalized:normalizeForMatch(row?.key==='hours'?'活動時間:'+row.value:line.text)};
   });
   const labeledOperatingLines = entries.filter(({ normalized }) => isOperatingTimeLabel(normalized));
