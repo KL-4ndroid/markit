@@ -209,6 +209,9 @@ export function MarketTextImportPanel({
   const sourceInputRef = useRef<HTMLTextAreaElement>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
   const reviewHeadingRef = useRef<HTMLHeadingElement>(null);
+  const analysisLock = useRef(false);
+  const savedReviewScroll = useRef(0);
+  const resetReviewScroll = useRef(true);
   const [sourceExpanded,setSourceExpanded]=useState(true);
   const [clipboard,setClipboard]=useState<{text:string;structure:ClipboardStructure}|null>(null);
   const [receiptReview,setReceiptReview]=useState<ReceiptReview|null>(null);
@@ -238,27 +241,42 @@ export function MarketTextImportPanel({
   useEffect(() => {
     if (!showMobileReview) return;
     // Only move the local scroll surface, never the background page.
-    if (scrollRef.current) scrollRef.current.scrollTop = 0;
-    reviewHeadingRef.current?.focus({ preventScroll: true });
+    if (scrollRef.current) scrollRef.current.scrollTop = resetReviewScroll.current ? 0 : savedReviewScroll.current;
+    if (resetReviewScroll.current) reviewHeadingRef.current?.focus({ preventScroll: true });
+    resetReviewScroll.current = false;
   }, [showMobileReview]);
+  const toggleSource = () => {
+    if (showMobileReview) {
+      savedReviewScroll.current = scrollRef.current?.scrollTop ?? 0;
+      if (scrollRef.current) scrollRef.current.scrollTop = 0;
+      setSourceExpanded(true);
+    } else {
+      sourceInputRef.current?.blur();
+      setSourceExpanded(false);
+    }
+  };
   const groups = selectedEvent ? groupImportCandidates(selectedEvent) : null;
-  const selectionPreview = selectedEvent && !resultIsStale ? previewImportSelection(selectedEvent,selections,currentValues) : null;
+  const selectionPreview = selectedEvent && !resultIsStale && !isAnalyzing ? previewImportSelection(selectedEvent,selections,currentValues) : null;
 
   const reviewSummary = selectedEvent ? buildPresentationSummary(selectedEvent,currentValues,selectionPreview?.patch.appliedCandidateIds??[],!resultIsStale?registrationPreview?.pendingFields:[]) : null;
 
   const selectEvent = (event: ParsedMarketEvent) => {
+    if (disabled || isAnalyzing || resultIsStale) return;
     setSelectedEventId(event.id);
     setSelections(focusedResult ? {} : defaultSelections(event, currentValues));
     setMessage(null);
   };
 
   const handleAnalyze = async (focus?: LongMarketFocus) => {
-    if (disabled || isAnalyzing) return;
+    if (disabled || isAnalyzing || analysisLock.current) return;
     if (!inputText.trim()) {
       setMessage('請先貼上市集資訊。');
       return;
     }
     // Dismiss the soft keyboard before changing the layout or disabling the input.
+    analysisLock.current = true;
+    resetReviewScroll.current = true;
+    savedReviewScroll.current = 0;
     sourceInputRef.current?.blur();
     setSourceExpanded(true);
     setIsAnalyzing(true);
@@ -341,6 +359,7 @@ export function MarketTextImportPanel({
         setMessage('分析沒有完成，原文與表單內容都已保留，請再試一次。');
       }
     } finally {
+      analysisLock.current = false;
       setIsAnalyzing(false);
     }
   };
@@ -443,7 +462,7 @@ export function MarketTextImportPanel({
       </ol>
       <div className={cn('grid min-w-0 gap-4',draft&&'lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start')}>
         <aside className="market-import-source min-w-0 rounded-2xl border border-primary/10 bg-atelier-paper p-3 sm:p-4 lg:sticky lg:top-0">
-          {draft?.events.length?<button type="button" disabled={disabled||isAnalyzing||resultIsStale} aria-expanded={sourceExpanded||resultIsStale} aria-controls="market-import-source" className="flex min-h-11 w-full items-center justify-between gap-2 text-sm font-semibold text-primary lg:hidden" onClick={()=>setSourceExpanded(v=>!v)}>{resultIsStale?'原文已修改，請重新分析':sourceExpanded?'返回解析結果':'查看或修改原始資訊'}<span aria-hidden="true">{sourceExpanded||resultIsStale?'−':'+'}</span></button>:null}
+          {draft?.events.length?<button type="button" disabled={disabled||isAnalyzing||resultIsStale} aria-expanded={sourceExpanded||resultIsStale} aria-controls="market-import-source" className="flex min-h-11 w-full items-center justify-between gap-2 text-sm font-semibold text-primary lg:hidden" onClick={toggleSource}>{resultIsStale?'原文已修改，請重新分析':sourceExpanded?'返回解析結果':'查看或修改原始資訊'}<span aria-hidden="true">{sourceExpanded||resultIsStale?'−':'+'}</span></button>:null}
           <div id="market-import-source" className={cn(showMobileReview?'hidden lg:block':'block')}>
       <label htmlFor="market-text-import-input" className="mt-4 block text-sm font-medium text-foreground">
         市集原文
@@ -485,6 +504,9 @@ export function MarketTextImportPanel({
               size="compact"
               disabled={disabled || isAnalyzing}
               onClick={() => {
+                sourceInputRef.current?.blur();
+                setSourceExpanded(true);
+                setDiagnostic(null);
                 setClipboard(null);resetReceipt();
                 onInputTextChange('');
                 setSuggestedFocus(null);
@@ -505,7 +527,7 @@ export function MarketTextImportPanel({
             leadingIcon={<Search className="h-4 w-4" aria-hidden="true" />}
             isLoading={isAnalyzing}
             disabled={disabled || isAnalyzing || !inputText.trim()}
-            className="min-w-0 flex-1 sm:flex-none"
+            className="market-import-inline-analyze min-w-0 flex-1 sm:flex-none"
             onClick={() => handleAnalyze()}
           >
             {draft?'重新分析':'分析資訊'}
@@ -541,7 +563,7 @@ export function MarketTextImportPanel({
                   name="market-text-import-event"
                   checked={selectedEventId === event.id}
                   onChange={() => selectEvent(event)}
-                  disabled={disabled||isAnalyzing}
+                  disabled={disabled||isAnalyzing||resultIsStale}
                   className="h-5 w-5 shrink-0 border-primary/30 text-primary focus:ring-primary/40"
                 />
                 <span className="min-w-0 break-words text-sm text-foreground">{event.label}</span>
@@ -672,13 +694,18 @@ export function MarketTextImportPanel({
         </div>
       </div>
 
-      <p className="text-xs leading-5 text-muted-foreground" role="status">文字解析 V2.4{diagnostic?' · '+diagnostic:''}</p>
+      <p className="text-xs leading-5 text-muted-foreground" role="status">文字解析 V2.4.1{diagnostic?' · '+diagnostic:''}</p>
       {message ? (
         <p className="rounded-xl bg-atelier-paper px-3 py-2 text-sm leading-6 text-foreground" role="status" aria-live="polite">
           {message}
         </p>
       ) : null}
       </div>
+      {!showMobileReview ? <div className="market-import-source-actions border-t border-primary/15 bg-atelier-paper" aria-label="分析操作">
+        <Button type="button" isLoading={isAnalyzing} disabled={disabled || isAnalyzing || !inputText.trim()} onClick={() => handleAnalyze()} leadingIcon={<Search className="h-4 w-4" aria-hidden="true"/>}>
+          {isAnalyzing?'正在分析…':draft?'重新分析':'分析資訊'}
+        </Button>
+      </div> : null}
       {selectedEvent?<div className="market-import-actions sticky bottom-0 z-10 flex flex-col gap-2 border-t border-primary/15 bg-atelier-paper px-3 py-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
         <p className="text-xs leading-5 text-muted-foreground">{resultIsStale?'請先重新分析':`本次帶入 ${selectedCount} 個欄位`}。帶入後仍可修改，不會直接建立市集。</p>
         <Button type="button" onClick={handleApply} disabled={disabled||isAnalyzing||resultIsStale||selectedCount===0||Boolean(selectionPreview?.blockedIds.length)} leadingIcon={<Check className="h-4 w-4" aria-hidden="true"/>}>{receiptReview?'只帶入基本資訊':'帶入已確認的資訊'}</Button>

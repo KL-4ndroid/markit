@@ -30,3 +30,10 @@ the two-column review. No native package, database or release flag changes.
 Automated tests cover viewport normalization, CSS/presentation contracts,
 existing parser and form merge safety. They do not substitute for real
 keyboard and installed-PWA acceptance.
+
+## V2.4.1 follow-up
+
+- On phone the analysis action is in a persistent safe-area footer, rather than below the text/notice. The desktop action remains inline; only one is visible per layout.
+- Analyze with a keyboard open in portrait and landscape: primary action remains reachable; click repeatedly and verify a single analysis. Clear text and verify the action disables.
+- Scroll to a lower review item, open the source without editing, return and verify the previous review position is restored. Reanalysis starts a new review from the top. An edited source blocks stale selection/application, even on desktop.
+- Verify keyboard dismissal, rapid repeated analysis, and source/review toggling on a physical iPhone. These behaviors are not certified by the source-contract checks alone.

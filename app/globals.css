@@ -437,6 +437,9 @@ a, button {
 .market-import-input {
   font-size: max(1rem, 16px);
 }
+.market-import-source-actions {
+  display: none;
+}
 @media (max-width: 639px), (max-height: 500px) and (pointer: coarse) {
   .mobile-workspace-frame {
     inset: auto 0 auto;
@@ -515,6 +518,13 @@ a, button {
     touch-action: pan-y pinch-zoom;
     scroll-margin-block: .5rem;
   }
+  .market-import-inline-analyze {
+    display: none;
+  }
+  .market-import-source-actions {
+    display: flex;
+  }
+  .market-import-source-actions,
   .market-import-actions {
     position: static;
     flex-direction: column;
@@ -522,6 +532,7 @@ a, button {
     margin: 0;
     padding: .625rem max(.75rem, env(safe-area-inset-right)) max(.625rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
   }
+  .market-import-source-actions > button,
   .market-import-actions > button {
     width: 100%;
     min-height: 48px;
