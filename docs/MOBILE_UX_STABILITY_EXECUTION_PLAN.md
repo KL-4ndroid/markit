@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：MUX-01b，PR #29，分支 `codex/mux-01-mobile-input-baseline`；本次實作提交後以遠端 PR HEAD、CI、Vercel 為準。不得把文件內的歷史紀錄當成已合併或已部署證明。
+- 現行工作：MUX-01 正式環境實機補驗；PR #29 已合併，下一批交接分支 `codex/mux-02-viewport-frame`；本次實作提交後以遠端 PR HEAD、CI、Vercel 為準。不得把文件內的歷史紀錄當成已合併或已部署證明。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -18,7 +18,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | ID | 工作 | 狀態 | 主要通過門檻 |
 |---|---|---|---|
 | MUX-00 | 全站唯讀風險稽核、元件清冊 | 原始碼初步完成；持續補實測 | 路由、元件、證據缺口、優先順序明確 |
-| MUX-01 | 輸入欄位標準化 | 01a PASS；01b 雙 CI／Preview PASS（fcf95af）；實機驗收待完成 | 手機文字控制項至少 16 CSS px；大字、桌面與手動縮放保留 |
+| MUX-01 | 輸入欄位標準化 | 01a/01b 自動化 PASS，PR #29 已合併；正式實機補驗未完成 | 手機文字控制項至少 16 CSS px；大字、桌面與手動縮放保留 |
 | MUX-02 | 共用視窗框架 2.0 | 未開始 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
 | MUX-03 | 新增／編輯表單 | 未開始 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
 | MUX-04 | 現場成交與照片 | 未開始 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
@@ -110,7 +110,9 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 8. 登入／密碼（如可安全測試）、手動雙指縮放與正常復原；不要求登出目前工作帳號。
 9. 文字解析 V2.4.1 回歸：長文貼上、鍵盤、分析、返回原文、底部按鈕及帶入表單（不建立市集）。
 
-未開放的場次／權限／實機模式請標記未驗，不冒充 PASS。若發現輸入字級以外的既有鍵盤遮擋或 overlay 位移，記錄畫面、步驟與影響，分流到 MUX-02／03／04，不將其混同為 01 字級修正失敗；若是新回歸，先修正。實機通過且精確 PR HEAD 的必要 CI／部署通過後才合併。下一工作：MUX-02a 共用 viewport frame 生命週期設計，未開始。
+未開放的場次／權限／實機模式請標記未驗，不冒充 PASS。若發現輸入字級以外的既有鍵盤遮擋或 overlay 位移，記錄畫面、步驟與影響，分流到 MUX-02／03／04，不將其混同為 01 字級修正失敗；若是新回歸，先修正。原則更新：Preview 可操作部分先驗收，受正式環境啟用條件限制的功能可在精確 PR HEAD 必要 CI／雙引擎驗收通過後，針對低風險且可回退之 UI 修改先合併，再於正式部署 READY 後補驗。不得視為已完成實機驗收，不變更環境 gate 或權限，高風險寫入／交易／安全功能不適用此例外。下一工作：MUX-02a 共用 viewport frame 生命週期設計，尚未開始。
+
+| 2026-12-06 | MUX-01 正式環境補驗決策 | 使用者回報 Preview 部分功能不能操作；市集文字解析 release gate 確認 staging/production 有各自啟用條件。HEAD a638473ac9b558c638cf4d97ccf8f27fe9e3de4b 的 [常規 CI 47647654577](https://github.com/KL-4ndroid/markit/actions/runs/47647654577) 與 [browser fixture 47647654570](https://github.com/KL-4ndroid/markit/actions/runs/47647654570) 均 PASS、Preview PASS。審查 13 檔差異僅 CSS、字級 class、測試、CI、文件；無業務／環境設定變更。PR #29 已合併，main 90d9d70717416cf6cb66aea687f1a02021558d33；正式部署待核對 [Vercel](https://vercel.com/masons-projects-1db534c5/markit-app/AFyhHT5cYQssAvP8HXsWCrucN6kr)。正式實機仍待驗，若發生新回歸優先處理，不擴大改動。此交接更新留於 MUX-02 開發分支，尚未合併。 |
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 
