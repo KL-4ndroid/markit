@@ -1,5 +1,6 @@
 import { normalizeForMatch } from './date-grammar';
 import type { SourceLine } from './document-grammar';
+import { isAdministrativeFieldRow, isSectionHeading, readLabelledRow } from './labelled-fact-sheet';
 
 // Event segmentation operates on original lines; no evidence or I/O mutations.
 export const looksLikeLabel = (line: string): boolean => /^(?:[▪▩★✓>\\\s]*|\d+[.、]\s*)?(?:活動|市集|本次|原錄取|錄取|入選|報名|招募|徵選|繳費|匯款|付款|公告|地點|日期|時間|費用|設備|攤位|保證金|品牌|聯絡|電子|E-?MAIL|Email|姓名|地址|商品|回答|是否|進場|撤場|報到|檔期|租金)[^｜|]{0,14}[：:｜|]/i.test(line);
@@ -15,6 +16,9 @@ export const isEventHeading = (lines: SourceLine[], index: number, previousLine?
   const raw = lines[index]?.text.trim() ?? '';
   const line = cleanHeading(raw);
   if (!line || line.length > 80) return false;
+  // Recognized field rows and generic section headings are never identities.
+  // A payment cutoff can describe an event, but cannot start another one.
+  if(readLabelledRow(lines[index])||isSectionHeading(raw))return false;
   if (/^活動[一二三四五六七八九十\d]+[｜|]/.test(line)) return true;
   if (/^[^：:]{1,10}場[：:].*\d{1,2}[/.]\d{1,2}/.test(line)) return true;
   if (looksLikeLabel(line)) return false;
@@ -23,7 +27,7 @@ export const isEventHeading = (lines: SourceLine[], index: number, previousLine?
   if (/生活節/.test(line) && lines.slice(index + 1, index + 5).some((item) => /^[^：:]{1,10}場[：:]/.test(item.text.trim()))) return false;
   if (/(廣場|倉庫|會展中心|公園)/.test(line) && !/(活動|場次|嘉年華|生活節|設計節)/.test(line)) return false;
   if (!/(市集|嘉年華|生活節|設計節|餐酒節|派對|Party|活動|場次|小市|開嘉|法國生活節)/i.test(line)) {
-    const nextTwo = lines.slice(index + 1, index + 3).map((item) => item.text).join('\n');
+    const nextTwo = lines.slice(index + 1, index + 3).filter(item=>!isAdministrativeFieldRow(item)).map((item) => item.text).join('\n');
     if (/日期\s*[：:]|\d{1,2}[/.]\d{1,2}/.test(nextTwo) && /地點\s*[：:]/.test(nextTwo)) return true;
     if (!/^(?:台北|新北|桃園|台中|台南|高雄|嘉義|宜蘭)[｜|].+/.test(line)) return false;
   }
@@ -31,7 +35,7 @@ export const isEventHeading = (lines: SourceLine[], index: number, previousLine?
     ? [...lines.slice(0, index)].reverse().find(item => item.text.trim())
     : previousLine;
   if (previous && /^\d{1,2}[/.]\d{1,2}/.test(previous.text.trim()) && /市集/.test(line)) return true;
-  const following = lines.slice(index + 1, index + 5).map((item) => normalizeForMatch(item.text)).join('\n');
+  const following = lines.slice(index + 1, index + 5).filter(item=>!isAdministrativeFieldRow(item)).map((item) => normalizeForMatch(item.text)).join('\n');
   return /(日期|場次|\d{1,4}[/.月]\d{1,2})/.test(following);
 };
 

@@ -66,3 +66,27 @@ for(const separator of ['\n','\r','\u2028','\u2029']){
   assert.equal(result.draft.readiness,'reviewable_core');
   assert.deepEqual(result.patch,{name,location,dates,operatingStartTime:'11:00',operatingEndTime:'17:00'});
 }
+
+// Paired full-width braces are present in the new field report. The same
+// core patch must result regardless of deadline count, placement or syntax.
+const expected={name,location,dates,operatingStartTime:'11:00',operatingEndTime:'17:00'};
+const core=rows.slice(0,4);
+const admin=['繳費連結：https://a.ecpay.tw/EXAMPLE','繳費截止日期：2026 年 12 月 20 日（日）23:59 止','報名截止日期：2026/12/15','匯款截止時間：2026-12-22 23:59','錄取公告日期：2026/12/18'];
+for(const wrapper of [['｛','｝'],['{','}'],['','']]){
+  for(const order of [core,[...core,...admin],[...admin,...core],[...core.slice(0,2),...admin,...core.slice(2)]]){
+    const input=[wrapper[0],heading,'',...order.map(row=>'・'+row),'',wrapper[1]].join('\n');
+    const result=inspect(input);
+    assert.equal(result.draft.readiness,'reviewable_core');
+    assert.deepEqual(result.patch,expected);
+    const dateCandidate=result.event.candidates.find(c=>c.field==='dates');
+    assert.ok(dateCandidate?.evidenceIds.every(id=>result.draft.evidence.find(e=>e.id===id)?.text.includes('活動日期')));
+    if(order.includes(admin[1])){
+      assert.ok(result.draft.ignoreSpans.some(span=>span.reasonCode==='administrative_date'&&result.draft.evidence.find(e=>e.id===span.evidenceId)?.text.includes('繳費截止日期')));
+    }
+  }
+}
+// Force the generic parser route with a non-field paragraph: deadline must
+// not turn the generic section or a labelled row into a second event.
+const fallback=inspect([heading,'請記得準時完成繳費。',...core.map(row=>'・'+row),...admin.map(row=>'・'+row)].join('\n'));
+assert.deepEqual(fallback.patch,expected);
+console.log('V2.3.2 date-role invariance: wrapped fact sheets, admin date positions, original evidence and generic fallback passed');

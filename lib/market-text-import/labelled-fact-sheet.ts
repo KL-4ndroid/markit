@@ -12,7 +12,9 @@ const aliases: Record<string, Key> = {
   繳費連結:'payment', 付款連結:'payment', 付款網址:'payment', 繳費網址:'payment',
   繳費截止日期:'deadline', 繳費截止時間:'deadline', 繳費截止:'deadline', 繳費期限:'deadline',
   付款截止日期:'deadline', 付款期限:'deadline', 匯款截止:'deadline', 匯款期限:'deadline',
-  報名截止日期:'registrationDeadline', 報名截止:'registrationDeadline', 報名期限:'registrationDeadline',
+  報名截止日期:'registrationDeadline', 報名截止時間:'registrationDeadline', 報名截止:'registrationDeadline', 報名期限:'registrationDeadline',
+  付款截止時間:'deadline', 付款截止:'deadline', 匯款截止日期:'deadline', 匯款截止時間:'deadline', 繳款截止日期:'deadline', 繳款截止時間:'deadline', 繳款期限:'deadline',
+  招募截止日期:'registrationDeadline', 招募截止:'registrationDeadline', 回覆截止日期:'registrationDeadline', 回覆截止:'registrationDeadline', 確認截止日期:'registrationDeadline', 確認截止:'registrationDeadline', 公告日期:'registrationDeadline', 錄取公告日期:'registrationDeadline',
   報名連結:'registrationLink', 報名網址:'registrationLink',
 };
 
@@ -24,7 +26,7 @@ const prefix = /^[\s・･·•●◦▪▫■◆◇★☆※▩✦‧]+|^\s*[-*
 const boundary = /^[\s\u200B\u2060\uFEFF]+|[\s\u200B\u2060\uFEFF]+$/gu;
 const trimBoundary = (value:string) => value.replace(boundary,'');
 const cleanLabel = (value:string) => normalizeForMatch(value.replace(/[\u200B\u2060\uFEFF]/gu,'').replace(/\*\*/g,'')).replace(/\s+/g,'');
-const matchingRow = (value:string) => trimBoundary(trimBoundary(value).replace(prefix,''));
+export const matchingRow = (value:string) => trimBoundary(trimBoundary(value).replace(prefix,''));
 export const readLabelledRow = (line: SourceLine): LabelledRow | null => {
   const raw = matchingRow(line.text);
   const match = raw.match(/^([^：:｜|]{1,30})[：:｜|]\s*(.+)$/u);
@@ -35,14 +37,32 @@ export const readLabelledRow = (line: SourceLine): LabelledRow | null => {
   if(!value)return null;
   return {key:aliases[label],value,line,label};
 };
-const isSectionHeading = (raw: string) => /^(?:(?:[一二三四五六七八九十]+|\d{1,2})[、.]\s*)?(?:活動|市集)(?:基本)?資訊(?:及(?:繳費|付款|報名)(?:連結|資訊))?[:：]?$/u.test(trimBoundary(raw).replace(/^#{1,6}\s+/,'').replace(/\*\*/g,'').replace(/[\u200B\u2060\uFEFF]/gu,'').replace(/\s+/g,''));
+export const isSectionHeading = (raw: string) => /^(?:(?:[一二三四五六七八九十]+|\d{1,2})[、.]\s*)?(?:活動|市集)(?:基本)?資訊(?:及(?:繳費|付款|報名)(?:連結|資訊))?[:：]?$/u.test(trimBoundary(raw).replace(/^#{1,6}\s+/,'').replace(/\*\*/g,'').replace(/[\u200B\u2060\uFEFF]/gu,'').replace(/\s+/g,''));
+
+// Date role is determined by the field label, never by date count.
+export const isAdministrativeDateRow = (line:SourceLine):boolean => {
+  const row=readLabelledRow(line);
+  return row?.key==='deadline'||row?.key==='registrationDeadline';
+};
+export const isAdministrativeFieldRow = (line:SourceLine):boolean => {
+  const row=readLabelledRow(line);
+  return row?.key==='deadline'||row?.key==='registrationDeadline'||row?.key==='payment'||row?.key==='registrationLink';
+};
 
 // A bounded fact sheet is a single document of explicit labelled rows,
 // optionally preceded by a generic section heading. Other document shapes
 // (receipts, multiple events, cancellation, selections, fee ledgers, prose)
 // continue through existing adapters and safety rules.
 export function readLabelledFactSheet(lines: SourceLine[]): LabelledRow[] | null {
-  const nonblank=lines.filter(line=>trimBoundary(line.text));
+  let nonblank=lines.filter(line=>trimBoundary(line.text));
+  // A matched, standalone outer quote is presentation, not an event row.
+  // Do not strip arbitrary or unmatched delimiters inside a document.
+  const pairs:Record<string,string>={'{':'}','｛':'｝','「':'」','『':'』'};
+  const opening=trimBoundary(nonblank[0]?.text??'');
+  const closing=trimBoundary(nonblank.at(-1)?.text??'');
+  if(Object.prototype.hasOwnProperty.call(pairs,opening)&&pairs[opening]===closing){
+    nonblank=nonblank.slice(1,-1);
+  }
   if (nonblank.length<3||nonblank.length>24) return null;
   const body=isSectionHeading(nonblank[0].text)?nonblank.slice(1):nonblank;
   const parsed=body.map(readLabelledRow);
