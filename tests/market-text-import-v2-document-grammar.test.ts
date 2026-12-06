@@ -41,3 +41,15 @@ const separateSegments=findEventSegments(separate);
 assert.equal(separateSegments.length,2);
 assert.equal(separateSegments[0][0].text,'星光市集');
 assert.equal(separateSegments[1][0].text,'秋日市集');
+
+// Historical Gold MTI-REP-0002-P02: the first admission already has its own
+// identity and date in its heading. Its following payment reminder must not
+// be necessary for detecting two independent events.
+const admissionHeading='本封信件通知您錄取 開嘉｜11.14–11.15｜芫荽趴踢';
+for(const reminder of ['', '繳費期限：2026/07/18 23:59 前完成繳費。']){
+  const mixed=splitSourceLines([admissionHeading,'',reminder,'確認附件內的租借設備、總金額是否有誤。','','開嘉｜雞啤節','日期｜10.17–10.18','時間｜14:00－19:00','地點｜嘉義公園'].join('\n'));
+  const pieces=findEventSegments(mixed);
+  assert.equal(pieces.length,2);
+  assert.equal(pieces[0][0].text,admissionHeading);
+  assert.equal(pieces[1][0].text,'開嘉｜雞啤節');
+}

@@ -22,6 +22,10 @@ export const isEventHeading = (lines: SourceLine[], index: number, previousLine?
   if (/^活動[一二三四五六七八九十\d]+[｜|]/.test(line)) return true;
   if (/^[^：:]{1,10}場[：:].*\d{1,2}[/.]\d{1,2}/.test(line)) return true;
   if (looksLikeLabel(line)) return false;
+  // A confirmed admission heading with its own series, date and name is
+  // independently identifiable, even when only a deadline follows it.
+  // Do not depend on a nearby administrative date to prove event identity.
+  if(/(?:通知您錄取|恭喜錄取|確認錄取)\s+[^｜|：:]{1,40}[｜|]\s*\d{1,2}[/.]\d{1,2}\s*[-–—－~～至]\s*(?:\d{1,2}[/.])?\d{1,2}\s*[｜|]\s*[^｜|]{1,50}$/.test(line))return true;
   if (/[。！!?]$/.test(line)) return false;
   if (/(同步招募中|活動資訊|市集資訊|報名資訊|費用說明|注意事項|確認金額|引用錄取資訊|兩場場次時間與地點|活動邀請|最新場次|回函|報名表|已選場次|公開場次|請見.*表單|合作店品牌進駐)/.test(raw)) return false;
   if (/生活節/.test(line) && lines.slice(index + 1, index + 5).some((item) => /^[^：:]{1,10}場[：:]/.test(item.text.trim()))) return false;

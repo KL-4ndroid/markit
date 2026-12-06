@@ -21,6 +21,15 @@ assert.equal(report.overall.administrativeDateLeakageCount, 0);
 
 if (!assessment.passed) {
   console.error(JSON.stringify({ overall: report.overall, byScenario: report.byScenario, failures: assessment.failures }, null, 2));
+  // Identify failing fixture IDs without emitting pasted text or personal data.
+  for (const target of targets) {
+    const item = actual.find(value => value.fixtureId === target.fixtureId);
+    if (!item) continue;
+    const metrics = evaluateGoldResults([target], [item]).overall;
+    if (metrics.unsafeApplyCount || metrics.coreFalsePositiveCount || metrics.administrativeDateLeakageCount || metrics.crossEventMergeViolations || metrics.rejectLeakCount) {
+      console.error(JSON.stringify({ fixtureId: target.fixtureId, unsafeApplyCount: metrics.unsafeApplyCount, coreFalsePositiveCount: metrics.coreFalsePositiveCount, eventCount: item.events.length, expectedEventCount: target.events.length }));
+    }
+  }
 }
 assert.equal(assessment.passed, true, assessment.failures.join('\n'));
 
