@@ -440,11 +440,20 @@ a, button {
       [type="datetime-local"], [type="month"], [type="week"]),
     textarea,
     select
+  ) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  :root :is(
+    input:not([type]),
+    input:is([type="text"], [type="search"], [type="email"], [type="password"],
+      [type="number"], [type="tel"], [type="url"], [type="date"], [type="time"],
+      [type="datetime-local"], [type="month"], [type="week"]),
+    textarea,
+    select
   ):not(.text-lg, .text-xl, .text-2xl, .text-3xl, .text-4xl, .text-5xl,
     .text-6xl, .text-7xl, .text-8xl, .text-9xl) {
     font-size: max(1rem, 16px);
-    min-width: 0;
-    max-width: 100%;
   }
 }
 

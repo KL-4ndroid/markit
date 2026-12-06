@@ -81,6 +81,16 @@ for (const path of filePaths.sort()) {
 assert.ok(counts.files >= 234 && counts.native > 0 && counts.picker > 0, 'inventory must cover production source and picker wrappers');
 assert.ok(findings.some(item => item.includes('ChecklistPanel.tsx')));
 assert.ok(findings.some(item => item.includes('OwnerBrandSettingsCard.tsx')));
+for (const [path, expected] of [
+  ['app/products/page.tsx', 1],
+  ['components/markets/ChecklistPanel.tsx', 2],
+  ['components/markets/FieldNotesPanel.tsx', 2],
+  ['components/markets/PreparationTemplatePanel.tsx', 3],
+  ['components/settings/OwnerBrandSettingsCard.tsx', 1],
+  ['components/analytics/DateRangeFilter.tsx', 1],
+] as const) {
+  assert.ok((read(path).match(/text-base md:text-sm/g)?.length ?? 0) >= expected, path + ' responsive input typography');
+}
 console.log('MUX-01 source inventory ' + JSON.stringify(counts));
 for (const finding of findings) console.log('MUX-01 candidate ' + finding);
 console.log('MUX-01 mobile input CSS and zoom accessibility contracts passed; physical keyboard and computed styles remain separate acceptance');

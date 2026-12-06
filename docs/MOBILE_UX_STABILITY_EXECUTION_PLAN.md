@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：MUX-01a，分支 `codex/mux-01-mobile-input-baseline`；本次實作提交後以遠端 PR HEAD、CI、Vercel 為準。不得把文件內的歷史紀錄當成已合併或已部署證明。
+- 現行工作：MUX-01b，PR #29，分支 `codex/mux-01-mobile-input-baseline`；本次實作提交後以遠端 PR HEAD、CI、Vercel 為準。不得把文件內的歷史紀錄當成已合併或已部署證明。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -18,7 +18,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | ID | 工作 | 狀態 | 主要通過門檻 |
 |---|---|---|---|
 | MUX-00 | 全站唯讀風險稽核、元件清冊 | 原始碼初步完成；持續補實測 | 路由、元件、證據缺口、優先順序明確 |
-| MUX-01 | 輸入欄位標準化 | 01a 已實作待 CI；01b 待驗收 | 手機文字控制項至少 16 CSS px；大字、桌面與手動縮放保留 |
+| MUX-01 | 輸入欄位標準化 | 01a CI／Preview PASS；01b 補強已實作，待新 CI／實機 | 手機文字控制項至少 16 CSS px；大字、桌面與手動縮放保留 |
 | MUX-02 | 共用視窗框架 2.0 | 未開始 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
 | MUX-03 | 新增／編輯表單 | 未開始 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
 | MUX-04 | 現場成交與照片 | 未開始 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
@@ -46,15 +46,18 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 
 ## 4. MUX-01 執行切片
 
-### 01a 共用基線及自動化清冊（本批）
+### 01a 共用基線及自動化清冊（CI／Preview PASS）
 
 - app/globals.css：手機窄螢幕／粗觸控環境的文字輸入、搜尋、數字、密碼、日期時間、textarea、select 設置 16px 以上基準。規則包含 portal 與登入畫面，不靠 japanese-app wrapper。排除非文字型 input；保留常見顯式大字級；桌面原樣。min/max-width 約束僅作用於這些控制項。
 - tests/mobile-input-baseline.test.ts：CSS 契約、zoom 可及性、全 app/components 的 JSX 控制項與日期時間 wrapper AST 清冊；輸出檔案／行號／風險類型，不列私人內容。清冊是候選而非 computed-style 或瀏覽器測量。已納入完整測試 manifest。
 - 不改表單資料型態、既有 inputMode、DateTimePicker 行為、視窗框架、觸控尺寸或其他階段。自訂字級、inline style、動態 class 與強制樣式需在 01b 核對，不以 CSS 契約冒充全面生效。
 - 01a 驗收：精確 HEAD 全 CI；清冊輸出；V2.4.1 回歸。
 
-### 01b 實際樣式驗收與補強（下一批）
+### 01b 實際樣式驗收與補強（本批）
 
+- 01a CI run 47637708812、HEAD 96da50674673c4d766e6ed793c9507a9512d1ac6 已通過；清冊 283 檔、102 原生輸入、10 picker 使用點、42 small-utility 候選、0 直接 custom-style flag。42 包含響應式與非正式工具，並非 42 個實際缺陷。
+- 01b：商品搜尋、待辦、交接筆記、準備模板、品牌名稱、分析篩選六區共十個控制項明確改為 text-base md:text-sm，觸控環境仍由基線保護。既有較大字級亦受寬度限制；不改值、寫入或鍵盤模式。
+- 新增獨立 CI job：Chromium/WebKit 以 Tailwind 實際編譯 CSS 渲染隔離 fixture，測試 320/360/375/390/430、橫向、桌面、粗觸控平板、放大字級及非文字控制。固定 Playwright 版本、暫存安裝、不變更產品套件或登入正式資料。此 fixture 非正式登入頁、非實體鍵盤。自訂 class、混合響應式大／小字級與動態 props 仍須後續逐頁核對。
 - 對照 CI AST 清冊與瀏覽器 computed font-size；320／375／390／430 CSS px、橫向粗觸控、桌面。測非文字控制、顯式大字、動態 type/class、portal、長文字及日期選擇器。
 - 對高頻入口：商品搜尋、待辦、交接筆記、準備模板、品牌名稱、分析篩選、登入、數字輸入做 iPhone PWA 聚焦實測。維持原生選擇器及手動縮放。
 - 合格：無自動放大、無非預期縮放、必要文字不截斷、主要操作可觸及、舊資料未變、V2.4.1 8/8 回歸。若無瀏覽器或實機證據，標記未驗，不偽稱通過。
@@ -86,6 +89,9 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 |---|---|---|
 | 2026-12-06 | MUX-00 | 初步唯讀稽核；28 頁、234 TSX 元件，已盤點主要風險；無登入後互動瀏覽器、非全元件實測 |
 | 2026-12-06 | MUX-01a | 共用 CSS、AST 清冊與回歸契約已在開發分支實作；完整 CI、Preview 及實機尚待驗收；main 維持起始基準，需核對 live HEAD |
+
+| 2026-12-06 | MUX-01a 驗收 | PR #29；HEAD 96da506；CI [47637708812](https://github.com/KL-4ndroid/markit/actions/runs/47637708812) PASS、Vercel Preview PASS；283 檔／102 native／10 picker／42 小字候選；未合併 |
+| 2026-12-06 | MUX-01b | 896a9ad：六區十個控制項字級補強；本次追加 CSS 寬度保護、隔離 browser fixture、跨引擎 CI；新 HEAD 完整 CI、瀏覽器結果、Preview 與 iPhone PWA 尚待驗收；main 不變 |
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 
