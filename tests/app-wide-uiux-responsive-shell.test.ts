@@ -27,7 +27,8 @@ assert.match(css, /\.app-chrome-content\s*\{\s*padding-bottom: calc\(var\(--app-
 assert.match(css, /\.app-bottom-navigation-fit\s*\{\s*height: calc\(var\(--app-nav-content-size, 5rem\)/);
 assert.match(css, /safe-area-inset-left/);
 assert.match(css, /safe-area-inset-right/);
-assert.match(bottomBar, /inert=\{!visible\}/);
+assert.match(bottomBar, /const inertAttribute = visible \? undefined : \('' as unknown as boolean\);/);
+assert.match(bottomBar, /inert=\{inertAttribute\}/);
 assert.match(bottomBar, /aria-hidden=\{!visible \|\| undefined\}/);
 assert.match(bottomBar, /invisible pointer-events-none/);
 assert.match(navigation, /visible=\{isNavVisible\} fitMobileShell/);

@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：MUX-04 正式 main `01bde80779703adcd40cc3a4f4dadd7a5e42ac90` Production READY／雙 CI PASS，其他實機待補；MUX-05b-1 精確 HEAD 6a36668 雙 CI／Preview／6/6 PASS。Rev.037 05b-2 正式 shell 響應式導航、安全區、穩定留白與隱藏 inert 已實作，14 組新增 fixture 待驗；Draft PR #34 未合併，05c-1 待開始。
+- 現行工作：MUX-04 正式 main `01bde80779703adcd40cc3a4f4dadd7a5e42ac90` Production READY／雙 CI PASS，實機待補；MUX-05b-1 6/6 PASS。05b-2 Rev.037 f2eb96d 常規 CI PASS、browser 首組 native inert FAIL、Vercel BLOCKED_DEPLOY_QUOTA；Rev.038 React 18 inert attribute 相容性修正與明確 fixture 診斷已提交，最新 HEAD 雙 CI／Preview 待核對；Draft PR #34 未合併，05c-1 不提前開始。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -22,7 +22,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | MUX-02 | 共用視窗框架 2.0 | 02a–02d 自動化 PASS；PR #30 已合併；正式部署及實機待核對 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
 | MUX-03 | 新增／編輯表單 | 34/34 自動化 PASS；PR #31 已合併、Production READY；03-P1–P7 實機待補 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
 | MUX-04 | 現場成交與照片 | 04a 初步稽核完成；04b／04c-1／04c-2a 共 18/18 PASS；04c-2b 6/6 PASS；04d-1 6/6 PASS；04d-2 6/6 PASS；04e 36/36 PASS；PR #32 已合併、Production READY；04-P1–P7 實機待補 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
-| MUX-05 | 導覽與操作連續性 | 05a 初步唯讀稽核完成；05b-1 6/6 PASS；05b-2 UI／14 組 fixture 已實作待驗；05c-1 待開始 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
+| MUX-05 | 導覽與操作連續性 | 05a 初步唯讀稽核完成；05b-1 6/6 PASS；05b-2 首組 inert FAIL，React 18 相容修正待重驗；Preview 受建置頻率限制，05c-1 待開始 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
 | MUX-06 | 圖表／報表響應式 | 未開始 | 320px 無文件級溢出；圖表尺寸、數字與表格可讀 |
 | MUX-07 | 登入／團隊／設定／輔助功能 | 未開始 | 焦點、可觸及控制、角色與方案邊界不退步 |
 | MUX-08 | 效能與渲染穩定 | 未開始 | 有前後量測，CLS 目標 ≤ 0.1，無不必要頁面重掛載 |
@@ -331,6 +331,12 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - 更新 responsive shell 靜態契約與原 05b-1 lifecycle fixture（改檢查 data-navigation-visible，不降低狀態斷言，保留六組）。新 05b-2 fixture 兩引擎各 7 profile：320/390/844，16/20/32px root、合成左右40px及底部34/21px、1280 desktop；實際 BottomNavigation/AppBottomNavigationBar/desktop 與 production CSS、合成 app shell、role/Next adapter，查 44px 雙向 hit target、safe-area/高度/底部可達、hidden 無焦點/誤觸、無捲動跳動、staff nav、desktop、Demo opt-out。非登入後 AppChrome 全頁／實機；root font 與 safe-area 為合成。最新 HEAD 待雙 CI／Preview，05c-1 不提前開始。
 - 保留 MUX-01/02/03/04 及 HF01 驗收狀態，不改同步、交易、權限、資料、平台或 viewport meta。
 
+### MUX-05b-2｜React 18 native inert 相容修正（Rev.038）
+
+- 精確 HEAD `f2eb96d9db51e7331d77a89512a9ae5acf633c8f`：[常規 CI 47894656729](https://github.com/KL-4ndroid/markit/actions/runs/47894656729) 3/3 PASS；[browser CI 47894656746](https://github.com/KL-4ndroid/markit/actions/runs/47894656746) FAIL（job 146893829042）。05b-1 6/6 回歸 PASS；新增 05b-2 Chromium/320/16 到 hidden 斷言第 63 行第 115 欄，native inert property false !== true；先前 80px dock geometry、safe-area、44px target、padding 和 last action reachability 已通過該組先行斷言，其他 profile 未執行，不報 14/14。Vercel GitHub status failure 指向 build-rate-limit，非已驗證的程式建置失敗，標記 BLOCKED_DEPLOY_QUOTA；參見 [PR #34 記錄](https://github.com/KL-4ndroid/markit/pull/34#issuecomment-7492572689)。本輪仍為同一 quota status。
+- package.json React 18。原布林 inert={!visible} 未成為有效 DOM inert；使用 React 18 相容的空字串 attribute（僅型別橋接，visible 時 undefined 移除），保留 aria-hidden、visibility、pointer-events、stable padding。無新增 DOM API、dependency、業務或安全邊界變更；React 19 升級時重新檢查此橋接。新增明確 DOM attribute/property 診斷與重新開啟移除斷言，不略過原鍵盤焦點及 14 profiles。
+- 本批必要產品 bug 修正、fixture／static contract／永久計畫同一 commit；最新 HEAD 完整雙 CI／Preview 待確認。若 Vercel quota 持續，不反覆重試、不變更方案、不繞過 release gate；先保留 main 01bde80、PR #34、實機待驗，05c-1 未開始。
+
 ## 5. 各階段詳細範圍
 
 MUX-02：重用 lib/platform/contracts/viewport.ts 與 viewport-capability；抽共用 frame 生命週期，center/sheet/workspace 分型，逐步 opt-in。先短表單再 nested dialog、日期選擇器及焦點還原。不得改已驗收文字解析狀態機。 
@@ -480,6 +486,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-08｜Rev.036：main 雙 CI／36/36 PASS，Rev.035 baseline PASS；05b-1 獨立 Symbol lease、五處介面 lifecycle、StrictMode 六組 fixture 已實作，精確新 HEAD 待驗，05b-2 未開始。
 
 - 2026-12-08｜Rev.037：6a36668 雙 CI／Preview／6/6 PASS；05b-2 正式 dock CSS 共用尺寸、安全區、短橫向、inert 與 14 組 fixture 已實作，最新 HEAD 待驗，05c-1 待開始。
+
+- 2026-12-08｜Rev.038：f2eb96d 常規 CI PASS、05b-1 6/6 PASS、05b-2 Chromium/320 native inert FAIL；React 18 attribute bridge 修正及更精確 DOM 診斷，Vercel quota 未解，最新 HEAD 待驗，不提前 05c-1。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 

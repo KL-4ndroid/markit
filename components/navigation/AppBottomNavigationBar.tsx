@@ -52,13 +52,18 @@ export function AppBottomNavigationBar({
   showOnDesktop = false,
   fitMobileShell = false,
 }: AppBottomNavigationBarProps) {
+  // React 18 forwards inert as an unknown HTML attribute: a boolean is
+  // dropped at runtime even though the JSX type accepts it. Presence of the
+  // empty string enables native inert; undefined removes it on reopening.
+  // Revisit this bridge when upgrading to React 19.
+  const inertAttribute = visible ? undefined : ('' as unknown as boolean);
   const itemClassName = 'group relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-control transition-colors';
 
   return (
     <nav
       aria-label="主要導覽"
       aria-hidden={!visible || undefined}
-      inert={!visible}
+      inert={inertAttribute}
       data-navigation-visible={visible ? 'true' : 'false'}
       className={`fixed bottom-0 left-0 right-0 z-navigation border-t border-primary/10 bg-atelier-paper/95 shadow-[0_-10px_30px_rgb(123_159_166_/_0.10)] backdrop-blur-md ${showOnDesktop ? '' : 'lg:hidden'} ${
         fitMobileShell ? 'app-bottom-navigation-fit' : 'px-2 pb-[calc(0.6rem+env(safe-area-inset-bottom))] pt-2.5'

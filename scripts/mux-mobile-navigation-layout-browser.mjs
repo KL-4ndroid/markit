@@ -60,17 +60,20 @@ try{
       };
       const padding=await measure(5);const previousScroll=await page.evaluate(()=>scrollY);
       await page.evaluate(()=>window.__setHidden(true));await page.waitForFunction(()=>document.querySelector('.app-bottom-navigation-fit').dataset.navigationVisible==='false');
-      assert.equal(await nav.isVisible(),false);assert.equal(await nav.getAttribute('aria-hidden'),'true');assert.equal(await nav.evaluate(el=>el.inert),true);
+      assert.equal(await nav.isVisible(),false,label+' hidden dock geometry');
+      assert.equal(await nav.getAttribute('aria-hidden'),'true',label+' accessibility tree hidden');
+      assert.equal(await nav.getAttribute('inert'),'',label+' React 18 must render native inert attribute');
+      assert.equal(await nav.evaluate(el=>el.inert),true,label+' native inert property enabled');
       assert.equal(await nav.getByRole('link').count(),0);assert.equal(await nav.evaluate(el=>getComputedStyle(el).pointerEvents),'none');
       assert.equal(await main.evaluate(el=>parseFloat(getComputedStyle(el).paddingBottom)),padding);assert.ok(Math.abs(await page.evaluate(()=>scrollY)-previousScroll)<2,label+' hide must not jump document');
       await start.focus();await nav.locator('a').first().evaluate(el=>el.focus());assert.equal(await start.evaluate(el=>document.activeElement===el),true,label+' inert cannot take keyboard focus');
-      await page.evaluate(()=>window.__setHidden(false));await nav.waitFor({state:'visible'});assert.equal(await nav.evaluate(el=>el.inert),false);assert.equal(await nav.getByRole('link').count(),5);
+      await page.evaluate(()=>window.__setHidden(false));await nav.waitFor({state:'visible'});assert.equal(await nav.getAttribute('inert'),null,label+' inert removed on reopen');assert.equal(await nav.evaluate(el=>el.inert),false);assert.equal(await nav.getByRole('link').count(),5);
       await page.evaluate(()=>window.__setStaff(true));await measure(4);assert.equal(await nav.getByRole('link',{name:'分析'}).count(),0);
      }
      await page.evaluate(()=>{window.__setHidden(false);window.__setDemo(true);});const demo=page.locator('nav.fixed[aria-label="主要導覽"]');await demo.waitFor({state:'visible'});assert.equal(await demo.evaluate(el=>el.classList.contains('app-bottom-navigation-fit')),false);assert.equal(await demo.getByRole('link').count(),5);
      assert.deepEqual(errors,[],label+' browser errors');
      console.log('MUX-05b-2 navigation layout PASS '+label+' safe area / stable reservation / touch targets / hidden inert / role tabs / desktop / demo');
-    }catch(error){console.error('MUX-05b-2 failed '+label,await context.pages()[0]?.evaluate(()=>({body:document.body.innerText.slice(0,1000),width:innerWidth,height:innerHeight,nav:document.querySelector('nav.fixed')?.getBoundingClientRect().toJSON()})).catch(()=>null));throw error;}finally{await context.close();}
+    }catch(error){console.error('MUX-05b-2 failed '+label,await context.pages()[0]?.evaluate(()=>({body:document.body.innerText.slice(0,1000),width:innerWidth,height:innerHeight,nav:document.querySelector('nav.fixed')?.getBoundingClientRect().toJSON(),navInert:document.querySelector('nav.fixed')?.inert,navInertAttribute:document.querySelector('nav.fixed')?.getAttribute('inert'),activeElement:document.activeElement?.outerHTML.slice(0,220)})).catch(()=>null));throw error;}finally{await context.close();}
    }
   }finally{await browser.close();}
  }
