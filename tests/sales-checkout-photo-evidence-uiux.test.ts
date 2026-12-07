@@ -116,4 +116,17 @@ assert.match(dailyLogSource, /if \(isDeleting\) return;\s*setShowDeleteConfirm\(
 assert.match(dailyLogSource, /<Dialog open=\{showDeleteConfirm\} onClose=\{requestCloseDelete\}/);
 assert.match(dailyLogSource, /canDeleteDailyLogEntry\(allowDelete\) && showDeleteConfirm && isMounted && selectedLog/);
 assert.match(dailyLogSource, /ownActorId: deleteActorId,\s*sameDayOnly: deleteSameDayOnly/);
+const dealDetailSource = read('components/markets/DealDetailModal.tsx');
+const interactionDetailSource = read('components/markets/InteractionDetailModal.tsx');
+for (const source of [dealDetailSource, interactionDetailSource]) {
+  assert.match(source, /useVisibleViewportFrame\(420\)/);
+  assert.match(source, /sales-workbench-body min-h-0 min-w-0/);
+  assert.match(source, /ref=\{isOpen \? viewportFrame : undefined\}/);
+}
+assert.match(dealDetailSource, /const requestClose = \(\) => \{ if \(!isDeleting\) onClose\(\); \}/);
+assert.match(dealDetailSource, /onClick=\{requestClose\}\s+disabled=\{isDeleting\}/);
+assert.match(dealDetailSource, /disabled=\{isDeleting\}\s+onClick=\{\(\) => onEdit\?\.\(deal\)\}/);
+assert.match(dealDetailSource, /if \(!onDelete \|\| !window.confirm/);
+assert.match(dealDetailSource, /!photoEvidence && expiredPhotoEvidence/);
+assert.match(dealDetailSource, /<SalesPhotoEvidenceOwnerAlbumImage[\s\S]*evidenceId=\{photoEvidence.evidenceId\}[\s\S]*previewVariant=\{photoEvidence.previewVariant\}[\s\S]*fullVariant=\{photoEvidence.fullVariant\}/);
 console.log('PASS sales checkout and photo evidence UI/UX contracts');
