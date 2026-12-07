@@ -116,6 +116,7 @@ export function AddProductForm({ isOpen, onClose, onSuccess }: AddProductFormPro
         open={isOpen}
         onClose={handleClose}
         title="新增商品"
+        fitVisibleViewport
         size="lg"
         dismissible={!isSubmitting}
         footer={(
@@ -152,6 +153,7 @@ export function AddProductForm({ isOpen, onClose, onSuccess }: AddProductFormPro
       </AppDialog>
 
       <ConfirmDialog
+        fitVisibleViewport
         open={showZeroStockConfirm}
         onClose={() => setShowZeroStockConfirm(false)}
         onConfirm={createValidatedProduct}

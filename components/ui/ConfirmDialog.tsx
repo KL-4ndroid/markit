@@ -16,6 +16,8 @@ export interface ConfirmDialogProps {
   cancelLabel?: string;
   tone?: 'default' | 'danger';
   confirmationText?: string;
+  /** Opt in only for workflows verified against the mobile viewport frame. */
+  fitVisibleViewport?: boolean;
 }
 
 export function ConfirmDialog({
@@ -28,6 +30,7 @@ export function ConfirmDialog({
   cancelLabel = '取消',
   tone = 'default',
   confirmationText,
+  fitVisibleViewport = false,
 }: ConfirmDialogProps) {
   const [isConfirming, setIsConfirming] = useState(false);
   const [typedText, setTypedText] = useState('');
@@ -60,6 +63,7 @@ export function ConfirmDialog({
       description={description}
       size="sm"
       layer="critical"
+      fitVisibleViewport={fitVisibleViewport}
       dismissible={!isConfirming}
       footer={(
         <>

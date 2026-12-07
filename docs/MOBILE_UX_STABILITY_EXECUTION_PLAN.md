@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：MUX-01 正式環境實機待補；PR #29 已合併，正式環境基準 `90d9d70717416cf6cb66aea687f1a02021558d33`。現行 MUX-02 FINAL 發布候選驗收，PR #30，分支 `codex/mux-02-viewport-foundation`；02a–02d 自動化 PASS（產品 HEAD e82d520），Preview READY，實機／正式整合待完成；以遠端 PR HEAD、CI、Vercel 為準。不得把文件內的歷史紀錄當成已合併或已部署證明。
+- 現行工作：MUX-01／MUX-02 正式環境實機待補；PR #30 已合併，main `98056b44ddbbe88ac6d03f507edf64aad9503de4`，正式部署待核對。現行 MUX-03a 商品新增／編輯表單，分支 `codex/mux-03-product-forms`；本批共用框架 opt-in 及欄位呈現已實作待驗收；以遠端 PR HEAD、CI、Vercel 為準。不得把文件內的歷史紀錄當成已合併或已部署證明。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -19,8 +19,8 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 |---|---|---|---|
 | MUX-00 | 全站唯讀風險稽核、元件清冊 | 原始碼初步完成；持續補實測 | 路由、元件、證據缺口、優先順序明確 |
 | MUX-01 | 輸入欄位標準化 | 01a／01b 自動化 PASS；PR #29 已合併、Production READY；正式實機待補 | 手機文字控制項至少 16 CSS px；大字、桌面與手動縮放保留 |
-| MUX-02 | 共用視窗框架 2.0 | 02a–02d 自動化 PASS；發布候選 READY，實機／合併待完成 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
-| MUX-03 | 新增／編輯表單 | 未開始 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
+| MUX-02 | 共用視窗框架 2.0 | 02a–02d 自動化 PASS；PR #30 已合併；正式部署及實機待核對 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
+| MUX-03 | 新增／編輯表單 | 03a 已實作待驗收；03b–03d 待開發 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
 | MUX-04 | 現場成交與照片 | 未開始 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
 | MUX-05 | 導覽與操作連續性 | 未開始 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
 | MUX-06 | 圖表／報表響應式 | 未開始 | 320px 無文件級溢出；圖表尺寸、數字與表格可讀 |
@@ -94,6 +94,13 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - FullScreenForm opt-in panel 加 data-mux-picker-host；legacy DateTimePicker 只在這些 host 內掛載，繼承可視高度，保留其他 callsite 原本 body mount 與 CSS。Scoped picker 具 dialog label、Tab 邊界、Escape 關閉、focus({preventScroll:true})、離場 inert；替換／destroy 不還原焦點。保留日期／時間 selection 與 writer。需以實際瀏覽器測試 HeadlessUI focus/outside-click 相容性，不能由靜態測試推斷。
 - 新增 scripts/mux-mobile-nested-browser.mjs，以已安裝 esbuild bundling 實際 React／HeadlessUI FullScreenForm、AppDialog、DateMultiPicker、TimePicker；注入 viewport port 樣本，攔截全部外部網路，只測合成資料。兩引擎測試日期／時間、Escape、focus、nested workspace／critical close、父草稿與 scroll／無誤提交；不等同實際 AddMarketForm 資料庫 E2E 或實體鍵盤。新 CI 待驗，若失敗優先修正，未合併。
 - 02d 之後：全階段 Preview 可用範圍實機檢查、正式限定 BLOCKED_ENV 依第 6.1 節、再確認是否合併 PR #30；MUX-03 真實表單逐頁回歸。高風險寫入／交易保持不變。
+
+### MUX-03a｜商品新增／編輯表單（本批）
+
+- PR #30 精確 HEAD 0ffc4e6ab16de78b513b1a3ea8c51dff9f17315a 常規 CI 47725084680 PASS、跨瀏覽器 CI 47725084713 PASS、Vercel PASS；相對 e82d520 僅文件變更。依使用者接續指示及 6.1 分層驗收政策完成 merge 98056b44ddbbe88ac6d03f507edf64aad9503de4；正式部署與 02-F1–F6 實機待驗，回退基準 90d9d70。
+- AddProductForm／EditProductForm 採 AppDialog fitVisibleViewport，四個商品專用 ConfirmDialog opt-in（零庫存新增／儲存、停用、刪除）。ConfirmDialog prop 預設 false，其他呼叫點不變。ProductFormFields 輸入 text-base md:text-sm、min-w-0/max-w-full 與分類寬度保護。金額 decimal、庫存 numeric、數值轉換、步進、驗證及權限不變。
+- 不改 writer、零庫存確認、啟停／刪除條件、成本隱藏、manager field allowlist、同步差異、照片佇列。既有新增草稿僅元件生命週期內保留，未新增持久草稿；編輯保留 initializedFor 防同步覆蓋。
+- tests/product-form-ui.test.ts 加入 opt-in、字級／inputMode、初始化與角色契約。下一批驗證實際 ProductFormFields／AppDialog／ConfirmDialog owner/manager、長內容、零庫存取消、短高度、焦點與不誤提交。真實相機／資料庫 E2E 與正式限定功能另驗。
 
 ## 5. 各階段詳細範圍
 
@@ -182,6 +189,10 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 | 02-F6 | 手動縮放、背景返回、橫向、不同可視高度 | 不強制禁用 zoom、可恢復操作 | 未驗 |
 
 - 下一階段 MUX-03 分批：03a 商品 Add/EditProductForm opt-in 與金額／數量欄位、草稿與取消測試；03b 新增／編輯市集與固定安排完整欄位、日期時間及錯誤定位；03c 心得／備註／準備模板；03d 真實流程回歸與整合。這是規劃，未開始程式實作；不可越過 PR #30 release gates。
+
+### MUX-03a 開發紀錄
+
+- 2026-12-07：PR #30 精確 HEAD 0ffc4e6 的 [常規 CI](https://github.com/KL-4ndroid/markit/actions/runs/47725084680)、[跨瀏覽器 CI](https://github.com/KL-4ndroid/markit/actions/runs/47725084713)、Vercel PASS；已合併 main 98056b44ddbbe88ac6d03f507edf64aad9503de4，查詢時正式部署 pending，實機未驗。新分支 03a 商品表單／確認視窗 opt-in、欄位樣式與靜態契約已實作，新 CI／Preview 待驗。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 

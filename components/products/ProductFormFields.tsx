@@ -50,7 +50,7 @@ interface ProductFormFieldsProps {
 }
 
 const inputClassName =
-  'min-h-11 w-full rounded-control border border-primary/20 bg-white px-3 text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:bg-muted/40 disabled:text-muted-foreground';
+  'min-h-11 min-w-0 w-full max-w-full text-base md:text-sm rounded-control border border-primary/20 bg-white px-3 text-foreground outline-none transition-colors focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:bg-muted/40 disabled:text-muted-foreground';
 
 export function ProductFormFields({
   idPrefix,
@@ -99,7 +99,7 @@ export function ProductFormFields({
                 id={fieldProps.id}
                 role="group"
                 aria-label="商品分類"
-                className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4"
+                className="grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-4"
               >
                 {PRODUCT_CATEGORIES.map(option => {
                   const Icon = option.icon;
@@ -113,7 +113,7 @@ export function ProductFormFields({
                       disabled={disabled}
                       onClick={() => onChange('category', option.value)}
                       className={cn(
-                        'flex min-h-11 items-center gap-2 rounded-control border px-3 text-left text-sm font-medium transition-colors',
+                        'flex min-h-11 min-w-0 items-center gap-2 rounded-control border px-3 text-left text-sm font-medium transition-colors',
                         option.color,
                         selected
                           ? 'border-primary text-foreground ring-2 ring-primary/15'
@@ -123,7 +123,7 @@ export function ProductFormFields({
                       )}
                     >
                       <Icon className="h-4 w-4 shrink-0" strokeWidth={1.75} aria-hidden="true" />
-                      <span>{option.label}</span>
+                      <span className="min-w-0 break-words">{option.label}</span>
                     </button>
                   );
                 })}
@@ -132,7 +132,7 @@ export function ProductFormFields({
           </FormField>
         )}
 
-        <div className={cn('grid gap-4', isManagerMode ? 'grid-cols-1' : 'sm:grid-cols-2')}>
+        <div className={cn('grid min-w-0 gap-4', isManagerMode ? 'grid-cols-1' : 'sm:grid-cols-2')}>
           <FormField
             id={`${idPrefix}-price`}
             label="售價（元）"
@@ -186,7 +186,7 @@ export function ProductFormFields({
           </h3>
         </div>
 
-        <div className="grid gap-4 lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)] lg:items-start">
+        <div className="grid min-w-0 gap-4 lg:grid-cols-[minmax(0,.8fr)_minmax(0,1.2fr)] lg:items-start">
           <div className="space-y-4">
             <label className="flex min-h-11 cursor-pointer items-center gap-3 rounded-control border border-primary/15 px-3">
               <input
