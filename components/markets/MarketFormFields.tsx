@@ -69,13 +69,13 @@ export function MarketBasicFields({
             <h3 id={`${idPrefix}-basic-heading`} className="text-base font-semibold text-foreground">
               基本資料
             </h3>
-            <div className="ml-auto flex items-center gap-2">
+            <div className="ml-auto flex min-w-0 max-w-full flex-wrap items-center gap-2">
               {!isManagerMode && onImportFromMarketText ? (
                 <button
                   type="button"
                   onClick={onImportFromMarketText}
                   disabled={disabled}
-                  className="inline-flex min-h-8 items-center gap-1 rounded-lg px-1.5 text-xs font-medium text-primary transition-colors hover:bg-soft-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-50"
+                  className="inline-flex min-h-11 min-w-0 max-w-full items-center gap-1 rounded-lg px-2 text-xs font-medium text-primary transition-colors hover:bg-soft-green focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <ClipboardPaste className="h-3.5 w-3.5" aria-hidden="true" />
                   從市集資訊帶入

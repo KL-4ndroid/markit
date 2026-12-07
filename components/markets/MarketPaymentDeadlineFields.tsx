@@ -14,7 +14,7 @@ interface Props {
   error?: string;
 }
 
-const fieldClass = 'min-h-12 w-full min-w-0 rounded-2xl border border-primary/15 bg-atelier-paper px-4 text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:bg-muted/40';
+const fieldClass = 'min-h-12 w-full min-w-0 max-w-full rounded-2xl border border-primary/15 bg-atelier-paper px-4 text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:bg-muted/40';
 
 export function MarketPaymentDeadlineFields({ id, value, onChange, disabled, error }: Props) {
   const ready = isPaymentDeadlineWriteEnabled();
