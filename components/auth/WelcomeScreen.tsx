@@ -10,13 +10,13 @@ interface WelcomeScreenProps {
 
 export function WelcomeScreen({ onGetStarted }: WelcomeScreenProps) {
   return (
-    <main className="japanese-app fixed inset-0 flex items-center justify-center p-6 z-50">
+    <main className="japanese-app welcome-screen relative z-50 flex flex-col items-center px-6 pt-[max(1.5rem,env(safe-area-inset-top))] pb-[max(1.5rem,env(safe-area-inset-bottom))]">
       <div
         className="absolute inset-0 pointer-events-none bg-gradient-to-br from-soft-yellow/45 via-transparent to-soft-green/50"
         aria-hidden="true"
       />
 
-      <div className="relative max-w-md w-full">
+      <div className="relative my-auto w-full min-w-0 max-w-md shrink-0">
         <div className="text-center mb-10">
           <div className="inline-flex h-24 w-24 items-center justify-center overflow-hidden rounded-[1.75rem] border border-primary/15 bg-atelier-paper p-3 shadow-atelier-lift mb-6">
             {/* eslint-disable-next-line @next/next/no-img-element -- PWA icon is already generated at fixed sizes */}
@@ -55,6 +55,7 @@ export function WelcomeScreen({ onGetStarted }: WelcomeScreenProps) {
         </div>
 
         <button
+          type="button"
           onClick={onGetStarted}
           className="w-full rounded-2xl bg-primary py-4 text-lg tracking-widest text-white shadow-atelier-key transition-[background-color,box-shadow,transform] hover:bg-primary/88 hover:shadow-atelier-lift active:scale-[0.98]"
         >
@@ -66,16 +67,16 @@ export function WelcomeScreen({ onGetStarted }: WelcomeScreenProps) {
         </p>
 
         <div className="mt-8 text-center space-y-4">
-          <div className="flex justify-center gap-4 text-xs text-muted-foreground/75">
-            <Link href="/about" className="hover:text-primary/90 transition-colors">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 text-xs text-muted-foreground/75">
+            <Link href="/about" className="inline-flex min-h-11 items-center hover:text-primary/90 transition-colors">
               關於
             </Link>
             <span>/</span>
-            <Link href="/privacy" className="hover:text-primary/90 transition-colors">
+            <Link href="/privacy" className="inline-flex min-h-11 items-center hover:text-primary/90 transition-colors">
               隱私
             </Link>
             <span>/</span>
-            <Link href="/terms" className="hover:text-primary/90 transition-colors">
+            <Link href="/terms" className="inline-flex min-h-11 items-center hover:text-primary/90 transition-colors">
               條款
             </Link>
           </div>
@@ -101,7 +102,7 @@ function FeatureItem({
           {icon}
         </div>
 
-        <div>
+        <div className="min-w-0 break-words [overflow-wrap:anywhere]">
           <h3 className="text-foreground/70 font-serif text-lg mb-1">
             {title}
           </h3>
