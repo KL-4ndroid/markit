@@ -15,6 +15,7 @@ on:
       - 'scripts/mux-mobile-journal-browser.mjs'
       - 'scripts/mux-mobile-sales-browser.mjs'
       - 'scripts/mux-mobile-backfill-browser.mjs'
+      - 'scripts/mux-mobile-history-browser.mjs'
       - 'lib/markets/**'
       - 'lib/products/product-form.ts'
       - 'lib/date-time-picker/**'
@@ -39,6 +40,7 @@ on:
       - 'scripts/mux-mobile-journal-browser.mjs'
       - 'scripts/mux-mobile-sales-browser.mjs'
       - 'scripts/mux-mobile-backfill-browser.mjs'
+      - 'scripts/mux-mobile-history-browser.mjs'
       - 'lib/markets/**'
       - 'lib/products/product-form.ts'
       - 'lib/date-time-picker/**'
@@ -94,5 +96,7 @@ jobs:
         run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-sales-browser.mjs
       - name: Run real React backfill checkout fixture
         run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-backfill-browser.mjs
+      - name: Run real React daily sales history fixture
+        run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-history-browser.mjs
       - name: Verify no tracked source changes
         run: git diff --exit-code

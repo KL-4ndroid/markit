@@ -2,6 +2,7 @@
 
 import { Dialog, DialogPanel, DialogTitle } from '@headlessui/react';
 import { X } from 'lucide-react';
+import { useVisibleViewportFrame } from '@/hooks/useVisibleViewportFrame';
 import { DealItem } from './DealItem';
 import { getDealEventRevenue } from '@/lib/markets/event-view-utils';
 import type { Event, DealClosedPayload } from '@/types/db';
@@ -28,6 +29,7 @@ export function DailyDealsModal({
   highlightedDealId,
   onDealClick,
 }: DailyDealsModalProps) {
+  const viewportFrame = useVisibleViewportFrame(420);
   // 格式化日期顯示
   const formatDate = (dateStr: string) => {
     const d = new Date(dateStr);
@@ -51,11 +53,12 @@ export function DailyDealsModal({
       <div className="fixed inset-0 bg-black/50" aria-hidden="true" />
 
       {/* 彈窗容器 */}
-      <div className="fixed inset-0 flex items-end sm:items-center justify-center p-0 sm:p-6">
-        <DialogPanel className="bg-white rounded-t-[2rem] sm:rounded-[1.5rem] w-full sm:max-w-lg max-h-[85vh] sm:max-h-[80vh] flex flex-col shadow-2xl">
+      <div ref={isOpen ? viewportFrame : undefined} className="sales-workbench-frame fixed inset-0 overflow-y-auto sm:p-6">
+        <div className="sales-workbench-position flex min-h-full items-end sm:items-center justify-center">
+        <DialogPanel className="sales-workbench-panel bg-white rounded-t-[2rem] sm:rounded-[1.5rem] w-full min-w-0 sm:max-w-lg max-h-[85dvh] sm:max-h-[80dvh] overflow-hidden flex flex-col shadow-2xl">
           {/* Header */}
-          <div className="flex items-center justify-between p-6 border-b border-gray-100">
-            <div>
+          <div className="flex shrink-0 items-center justify-between gap-2 p-4 sm:p-6 border-b border-gray-100">
+            <div className="min-w-0 break-words [overflow-wrap:anywhere]">
               <DialogTitle className="text-xl font-medium text-foreground flex items-center gap-2">
                 <span>🧾</span>
                 {formatDate(date)} 成交記錄
@@ -75,7 +78,7 @@ export function DailyDealsModal({
           </div>
 
           {/* Content */}
-          <div className="flex-1 overflow-y-auto p-6">
+          <div className="sales-workbench-body min-h-0 min-w-0 flex-1 overflow-y-auto p-4 sm:p-6">
             {deals.length === 0 ? (
               <div className="text-center py-12">
                 <span className="text-4xl">📭</span>
@@ -97,15 +100,17 @@ export function DailyDealsModal({
           </div>
 
           {/* Footer */}
-          <div className="p-6 border-t border-gray-100">
+          <div className="shrink-0 p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6 sm:pb-[max(1.5rem,env(safe-area-inset-bottom))] border-t border-gray-100">
             <button
+              type="button"
               onClick={onClose}
-              className="w-full bg-primary text-white py-3 rounded-2xl hover:bg-primary/85 transition-colors font-medium"
+              className="min-h-11 w-full bg-primary text-white py-3 rounded-2xl hover:bg-primary/85 transition-colors font-medium"
             >
               關閉
             </button>
           </div>
         </DialogPanel>
+        </div>
       </div>
     </Dialog>
   );

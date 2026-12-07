@@ -62,7 +62,7 @@ export function DealItem({ deal, onClick }: DealItemProps) {
     <button
       type="button"
       onClick={onClick}
-      className="w-full min-h-11 rounded-xl bg-background p-3 text-left transition-colors hover:bg-[#F0F8F6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+      className="w-full min-w-0 min-h-11 rounded-xl bg-background p-3 text-left transition-colors hover:bg-[#F0F8F6] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
     >
       <span className="flex flex-wrap items-center justify-between gap-2">
       {/* 左側：時間 */}
@@ -72,8 +72,8 @@ export function DealItem({ deal, onClick }: DealItemProps) {
       </span>
 
       {/* 中間：金額 */}
-      <span className="flex items-center gap-1">
-        <span className="text-lg font-bold text-primary tabular-nums">
+      <span className="flex min-w-0 items-center gap-1">
+        <span className="min-w-0 break-words [overflow-wrap:anywhere] text-lg font-bold text-primary tabular-nums">
           NT$ {amount.toLocaleString()}
         </span>
       </span>
@@ -87,7 +87,7 @@ export function DealItem({ deal, onClick }: DealItemProps) {
         <ChevronRight className="w-4 h-4 text-muted-foreground" />
       </span>
       </span>
-      <span className="mt-2 block break-words text-xs text-muted-foreground">{summary}</span>
+      <span className="mt-2 block break-words [overflow-wrap:anywhere] text-xs text-muted-foreground">{summary}</span>
     </button>
   );
 }

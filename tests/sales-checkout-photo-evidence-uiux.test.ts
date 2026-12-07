@@ -109,4 +109,11 @@ for (const id of ['backfill-revenue','backfill-cost','backfill-deal-count','back
 assert.match(addRevenueSource, /onClick=\{\(\) => setMode\('simple'\)\}\s+disabled=\{isSubmitting\}/);
 assert.match(addRevenueSource, /onClick=\{\(\) => setMode\('full'\)\}\s+disabled=\{isSubmitting\}/);
 
+const dailyLogSource = read('components/markets/DailyTransactionLog.tsx');
+assert.match(dailyDealsSource, /useVisibleViewportFrame\(420\)/);
+assert.match(dailyDealsSource, /sales-workbench-body min-h-0 min-w-0/);
+assert.match(dailyLogSource, /if \(isDeleting\) return;\s*setShowDeleteConfirm\(false\)/);
+assert.match(dailyLogSource, /<Dialog open=\{showDeleteConfirm\} onClose=\{requestCloseDelete\}/);
+assert.match(dailyLogSource, /canDeleteDailyLogEntry\(allowDelete\) && showDeleteConfirm && isMounted && selectedLog/);
+assert.match(dailyLogSource, /ownActorId: deleteActorId,\s*sameDayOnly: deleteSameDayOnly/);
 console.log('PASS sales checkout and photo evidence UI/UX contracts');

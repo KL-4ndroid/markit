@@ -11,7 +11,8 @@
 'use client';
 
 import { useCallback, useEffect, useState } from 'react';
-import { createPortal } from 'react-dom';
+import { Dialog, DialogPanel, DialogTitle } from '@headlessui/react';
+import { useVisibleViewportFrame } from '@/hooks/useVisibleViewportFrame';
 import { Clock, TrendingUp, DollarSign, Package, Trash2, AlertCircle } from 'lucide-react';
 import {
   getActiveDealEventsForDate,
@@ -77,6 +78,7 @@ export function DailyTransactionLog({
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [selectedLog, setSelectedLog] = useState<LogEntry | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const viewportFrame = useVisibleViewportFrame(420);
 
   // 確保只在客戶端渲染
   useEffect(() => {
@@ -227,6 +229,12 @@ export function DailyTransactionLog({
     setShowDeleteConfirm(true);
   };
 
+  const requestCloseDelete = () => {
+    if (isDeleting) return;
+    setShowDeleteConfirm(false);
+    setSelectedLog(null);
+  };
+
   const visibleLogs = typeof limit === 'number' ? logs.slice(0, limit) : logs;
 
   if (isLoading) {
@@ -268,7 +276,7 @@ export function DailyTransactionLog({
           <div className="text-xs text-muted-foreground mt-1">互動</div>
         </div>
         <div className="p-3 text-center">
-          <div className="truncate text-base font-semibold text-foreground">{formatCurrency(totalRevenue)}</div>
+          <div className="break-words [overflow-wrap:anywhere] text-base font-semibold text-foreground">{formatCurrency(totalRevenue)}</div>
           <div className="text-xs text-muted-foreground mt-1">收入</div>
         </div>
       </div>}
@@ -287,14 +295,14 @@ export function DailyTransactionLog({
           {visibleLogs.map((log) => (
             <div
               key={log.id}
-              className={`group flex items-center justify-between p-3 transition-colors hover:bg-background ${
+              className={`group flex min-w-0 flex-wrap items-center justify-between gap-2 p-3 transition-colors hover:bg-background ${
                 log.type === 'deal' ? 'bg-primary/5' : 'bg-white'
               }`}
             >
-              <div className="flex items-center gap-3 flex-1">
-                <div className="text-2xl">{log.emoji}</div>
-                <div className="flex-1">
-                  <div className={`font-medium ${log.color}`}>
+              <div className="flex min-w-0 items-center gap-3 flex-1 basis-24">
+                <div className="shrink-0 text-2xl">{log.emoji}</div>
+                <div className="min-w-0 flex-1">
+                  <div className={`break-words [overflow-wrap:anywhere] font-medium ${log.color}`}>
                     {log.description}
                   </div>
                   <div className="text-xs text-muted-foreground flex items-center gap-1 mt-0.5">
@@ -303,18 +311,19 @@ export function DailyTransactionLog({
                   </div>
                 </div>
               </div>
-              <div className="flex items-center gap-3">
+              <div className="flex min-w-0 max-w-full items-center gap-2">
                 {log.amount !== undefined && (
                   <div className="text-right">
-                    <div className="font-bold text-primary">
+                    <div className="break-words [overflow-wrap:anywhere] font-bold text-primary">
                       {formatCurrency(log.amount)}
                     </div>
                   </div>
                 )}
                 {canDeleteDailyLogEntry(allowDelete) && (
                   <button
+                    type="button"
                     onClick={() => openDeleteConfirm(log)}
-                    className="rounded-lg p-2 text-red-500 opacity-100 transition-opacity hover:bg-red-50 sm:opacity-0 sm:group-hover:opacity-100"
+                    className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-red-500 transition-opacity hover:bg-red-50 focus-visible:opacity-100 [@media(hover:hover)_and_(pointer:fine)]:sm:opacity-0 sm:group-hover:opacity-100"
                     title="刪除記錄"
                   >
                     <Trash2 className="w-4 h-4" />
@@ -331,7 +340,7 @@ export function DailyTransactionLog({
         <div className="mt-3 flex min-h-9 items-center justify-between gap-3 border-t border-border pt-3 text-xs text-muted-foreground">
           <span>{visibleLogs.length < logs.length ? `顯示最近 ${visibleLogs.length} 筆` : `共 ${logs.length} 筆記錄`}</span>
           {visibleLogs.length < logs.length && onViewAll ? (
-            <button type="button" onClick={onViewAll} className="min-h-9 px-2 font-medium text-primary hover:text-primary/80">
+            <button type="button" onClick={onViewAll} className="min-h-11 px-2 font-medium text-primary hover:text-primary/80">
               查看全部
             </button>
           ) : (
@@ -341,28 +350,20 @@ export function DailyTransactionLog({
       )}
 
       {/* 刪除確認對話框 */}
-      {canDeleteDailyLogEntry(allowDelete) && showDeleteConfirm && isMounted && selectedLog && createPortal(
-        <>
-          {/* 背景遮罩 */}
-          <div 
-            className="fixed inset-0 bg-black/50 z-[999] transition-opacity" 
-            onClick={() => {
-              setShowDeleteConfirm(false);
-              setSelectedLog(null);
-            }} 
-          />
-          
-          {/* 對話框容器 */}
-          <div className="fixed inset-0 z-[1000] flex items-center justify-center pointer-events-none p-6">
-            <div 
-              className="bg-white rounded-[1.5rem] p-6 max-w-sm w-full shadow-xl pointer-events-auto"
-              onClick={(e) => e.stopPropagation()}
-            >
-              <h3 className="text-lg font-medium text-foreground mb-2 flex items-center gap-2">
-                <AlertCircle className="w-5 h-5 text-red-500" />
-                確認刪除記錄？
-              </h3>
-              <p className="text-sm text-muted-foreground mb-4">
+      {canDeleteDailyLogEntry(allowDelete) && showDeleteConfirm && isMounted && selectedLog && (
+        <Dialog open={showDeleteConfirm} onClose={requestCloseDelete} className="relative z-[1000]">
+          <div className="fixed inset-0 bg-black/50 transition-opacity" aria-hidden="true" />
+          <div ref={viewportFrame} className="sales-workbench-frame fixed inset-0 overflow-y-auto px-4 sm:p-6">
+            <div className="sales-workbench-position flex min-h-full items-center justify-center">
+            <DialogPanel className="sales-workbench-panel flex max-h-[90dvh] w-full min-w-0 max-w-sm flex-col overflow-hidden rounded-[1.5rem] bg-white shadow-xl">
+              <div className="shrink-0 px-4 pt-4 sm:px-6 sm:pt-6">
+                <DialogTitle className="text-lg font-medium text-foreground mb-2 flex items-center gap-2">
+                  <AlertCircle className="w-5 h-5 shrink-0 text-red-500" />
+                  確認刪除記錄？
+                </DialogTitle>
+              </div>
+              <div className="sales-workbench-body min-h-0 min-w-0 overflow-y-auto px-4 pt-2 sm:px-6">
+              <p className="break-words [overflow-wrap:anywhere] text-sm text-muted-foreground mb-4">
                 {selectedLog.type === 'deal' ? (
                   <>
                     刪除此成交記錄後，將會：
@@ -388,9 +389,9 @@ export function DailyTransactionLog({
               <div className="bg-background rounded-xl p-3 mb-4">
                 <div className="flex items-center gap-2 mb-1">
                   <span className="text-xl">{selectedLog.emoji}</span>
-                  <span className="font-medium text-foreground">{selectedLog.description}</span>
+                  <span className="min-w-0 break-words [overflow-wrap:anywhere] font-medium text-foreground">{selectedLog.description}</span>
                 </div>
-                <div className="text-xs text-muted-foreground flex items-center gap-1">
+                <div className="text-xs text-muted-foreground flex flex-wrap items-center gap-1">
                   <Clock className="w-3 h-3" />
                   {selectedLog.time}
                   {selectedLog.amount && (
@@ -402,29 +403,29 @@ export function DailyTransactionLog({
                 </div>
               </div>
               
-              <div className="flex gap-3">
+              </div>
+              <div className="flex shrink-0 gap-3 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-[max(1.5rem,env(safe-area-inset-bottom))]">
                 <button
-                  onClick={() => {
-                    setShowDeleteConfirm(false);
-                    setSelectedLog(null);
-                  }}
-                  className="flex-1 px-4 py-3 rounded-2xl bg-soft-pink text-foreground hover:bg-soft-pink/80 transition-colors"
+                  type="button"
+                  onClick={requestCloseDelete}
+                  className="min-h-11 min-w-0 flex-1 px-4 py-3 rounded-2xl bg-soft-pink text-foreground hover:bg-soft-pink/80 transition-colors"
                   disabled={isDeleting}
                 >
                   取消
                 </button>
                 <button
+                  type="button"
                   onClick={handleDeleteLog}
                   disabled={isDeleting}
-                  className="flex-1 px-4 py-3 rounded-2xl bg-red-500 text-white hover:bg-red-600 transition-colors disabled:opacity-50"
+                  className="min-h-11 min-w-0 flex-1 px-4 py-3 rounded-2xl bg-red-500 text-white hover:bg-red-600 transition-colors disabled:opacity-50"
                 >
                   {isDeleting ? '刪除中...' : '確認刪除'}
                 </button>
               </div>
+            </DialogPanel>
             </div>
           </div>
-        </>,
-        document.body
+        </Dialog>
       )}
     </section>
   );
