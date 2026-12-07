@@ -6,6 +6,7 @@ on:
       - 'components/**'
       - 'tailwind.config.ts'
       - 'scripts/mux-mobile-input-browser.mjs'
+      - 'scripts/mux-welcome-scroll-browser.mjs'
       - 'scripts/mux-mobile-dialog-browser.mjs'
       - 'scripts/mux-mobile-nested-browser.mjs'
       - 'scripts/mux-mobile-product-browser.mjs'
@@ -27,6 +28,7 @@ on:
       - 'components/**'
       - 'tailwind.config.ts'
       - 'scripts/mux-mobile-input-browser.mjs'
+      - 'scripts/mux-welcome-scroll-browser.mjs'
       - 'scripts/mux-mobile-dialog-browser.mjs'
       - 'scripts/mux-mobile-nested-browser.mjs'
       - 'scripts/mux-mobile-product-browser.mjs'
@@ -68,6 +70,8 @@ jobs:
           mkdir -p "$RUNNER_TEMP/mux-playwright"
           npm install --prefix "$RUNNER_TEMP/mux-playwright" --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.56.1
           node "$RUNNER_TEMP/mux-playwright/node_modules/playwright/cli.js" install --with-deps chromium webkit
+      - name: Verify real welcome screen document scrolling
+        run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-welcome-scroll-browser.mjs
       - name: Run compiled CSS fixture matrix without app credentials
         run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-input-browser.mjs
       - name: Run dialog layout fixture matrix without app credentials

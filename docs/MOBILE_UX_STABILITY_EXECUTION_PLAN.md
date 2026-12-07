@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：MUX-03 PR #31 已依使用者正式同意合併，main `e478ac197c489f540e607d4bbe1a09bf20f7fd93`、Production READY 且正式 alias 已核對；MUX-01/02／03-P1–P7 實機待補。MUX-04a 唯讀風險稽核完成初步切片與驗收計畫；新分支 `codex/mux-04-sales-photo`，本批只更新文件。main 獨立 CI 以遠端狀態為準；不得將 CI 或合成 fixture 視為登入後實機。
+- 現行工作：MUX-03 PR #31 已合併、main CI PASS；MUX-HF01 首頁手機捲動 PR #33 已依使用者授權合併，main `58f1c775b4ff92a3e2fbfc578e231c9528cbf51b`，Production READY 且正式 alias 已核對。MUX-01/02/03 與首頁原生滑動實機待補。現行 MUX-04a 初步唯讀稽核與 04b–e 計畫（Rev.021），Draft PR #32 分支 `codex/mux-04-sales-photo` 已同步 hotfix main 並合併兩份歷史文件；04b 待開始，先核對 main push 雙 CI；不修改交易／付款／庫存／照片 writer。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -21,7 +21,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | MUX-01 | 輸入欄位標準化 | 01a／01b 自動化 PASS；PR #29 已合併、Production READY；正式實機待補 | 手機文字控制項至少 16 CSS px；大字、桌面與手動縮放保留 |
 | MUX-02 | 共用視窗框架 2.0 | 02a–02d 自動化 PASS；PR #30 已合併；正式部署及實機待核對 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
 | MUX-03 | 新增／編輯表單 | 34/34 自動化 PASS；PR #31 已合併、Production READY；03-P1–P7 實機待補 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
-| MUX-04 | 現場成交與照片 | 04a 初步唯讀稽核／切片計畫；未修改產品 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
+| MUX-04 | 現場成交與照片 | 04a 初步稽核與計畫完成；PR #32 已同步 MUX-HF01；04b 待開始 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
 | MUX-05 | 導覽與操作連續性 | 未開始 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
 | MUX-06 | 圖表／報表響應式 | 未開始 | 320px 無文件級溢出；圖表尺寸、數字與表格可讀 |
 | MUX-07 | 登入／團隊／設定／輔助功能 | 未開始 | 焦點、可觸及控制、角色與方案邊界不退步 |
@@ -181,6 +181,21 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - 切片：04b 現行收款 sheet／快速金額及商品格；04c 補登簡化／完整模式及歷史確認；04d 照片工作流／預覽／待補／相機返回；04e 整合安全驗收。每批新增實際 React fixture（隔離 writer、capability、媒體 port、全部外部網路攔截）、320/390/844×390 Chromium/WebKit；測零寫入取消、短可視高度、safe area、長數字／文字、狀態保存、processing 鎖定、合成成功／失敗回應及精確 payload。原交易和照片安全測試保留，不以合成寫入代表正式交易。
 - 04b 開始前核對 main push 雙 CI；不修改交易、金額運算、庫存、付款、權限、訂閱、同步、相機／上傳／資料庫 writer。若發現疑似重複提交或資料安全缺陷，隔離記錄並另定核准修正，不藉 UI 改版擅改 domain。真實相機與正式營業流程需授權、專用測試資料及實機證據；不得建立真實成交或刪除既有記錄。新分支本批僅文件，不是 04b 實作。
 
+### MUX-HF01｜未登入歡迎首頁捲動修正（Rev.020-HF1）
+
+- 2026-12-07 使用者回報正式首頁手機不能上下滑動，內容超出畫面（底部關於／隱私／條款被裁切）。main `e478ac197c489f540e607d4bbe1a09bf20f7fd93` 已核對 PR #31 合併及正式部署 bPnymeihi7ADUPmKxRfD6yooyudp READY；main [常規 CI 47772773031](https://github.com/KL-4ndroid/markit/actions/runs/47772773031) PASS、[browser CI 47772773027](https://github.com/KL-4ndroid/markit/actions/runs/47772773027) PASS。PR #32 原 head 45c1821（Rev.020）保留不改。
+- 原因：AuthGuard 未登入分支直接呈現 WelcomeScreen，該元件 main 固定 inset-0、flex items-center justify-center，內容不參與文件高度，短螢幕上下超出且無捲動容器。全域 html/body 只 clip 水平，不應改全站 overflow；AuthManager LoginModal 是獨立 Headless UI overlay。
+- 修正：WelcomeScreen 改正常文件流、flex column、內層 my-auto shrink-0；短高度 auto margin 歸零，自然延伸，足夠高度維持居中；專屬 welcome-screen 100vh/100dvh fallback、上下安全區、長字換行、底部法務連結 44px hit target。保留原品牌配色、文字、連結、CTA callback、登入／離線 gate；不改其他畫面 CSS、AuthGuard、LoginModal、交易或任何 writer。無新增瀏覽器／原生能力。
+- 新 scripts/mux-welcome-scroll-browser.mjs 真實 WelcomeScreen + 編譯正式 CSS、隔離 Link 與 CTA callback；Chromium/WebKit × 320×568、390×844、844×390、320×300、320×568 放大文字125%、1280×1000 共 12 profiles。驗收文件垂直捲動、首尾可達、legal href、44px、CTA callback、桌面置中、無橫向溢出；外部網路攔截，不是正式登入或原生滑動實測。CI 先跑此 fixture 並保留其他全矩陣。精確 HEAD CI、Preview／正式實機待驗。
+- 獨立 hotfix PR，回退基準 e478ac1；完成後再將 main 同步至 PR #32 並整合兩份計畫進度。實機尚未驗收，不冒稱已上線。
+
+### MUX-HF01 正式整合與 MUX-04 交接（Rev.021）
+
+- 使用者明確要求繼續並合併正式版。PR #33 精確 HEAD `901069dd9a15316ff483a1cc8bccbbf924149ed2`：[常規 CI 47782298153](https://github.com/KL-4ndroid/markit/actions/runs/47782298153) 3/3 PASS、[browser CI 47782298189](https://github.com/KL-4ndroid/markit/actions/runs/47782298189) PASS，job 146503945489 日誌確認 MUX-WELCOME 12/12（雙引擎、短 viewport、放大字級、桌面）及既有全部 fixture 通過。Preview Aq7F3uEXTVMcKs43iyV2YDdNKgED READY、精確 SHA。
+- PR #33 已合併 main `58f1c775b4ff92a3e2fbfc578e231c9528cbf51b`，merge 與候選 tree 相同 `9d80b7f640c1fe8d52c20b9406504f65c06514c6`；Production READY（E22czPr9BkzNR9pQ8NrCrUSramxk，target production、精確 SHA），正式 alias markit-app-mocha.vercel.app 已核對指向同一部署。main push [常規 CI 47784040536](https://github.com/KL-4ndroid/markit/actions/runs/47784040536) 與 [browser CI 47784040556](https://github.com/KL-4ndroid/markit/actions/runs/47784040556) 查詢時 in_progress，待核對。回退基準 e478ac197c489f540e607d4bbe1a09bf20f7fd93。
+- HF01-P1（實機待使用者回報）：正式網址未登入首頁，上下滑動至頁首及關於／隱私／條款；開始使用應可操作、橫向及放大文字無裁切；記錄裝置與 Safari／Chrome／PWA 模式。未實測正式登入或原生觸控，勿將 fixture 視為實機 PASS。
+- PR #32 原 HEAD `45c1821eeaccd0383ae1cc422da79fb579b09c6c`，以 main tree 為底、雙親 merge commit（保留既有 PR #32 歷史及 main hotfix），僅整合永久計畫差異，保留 Rev.020 MUX-04a 全部稽核和 HF1 歷史，不覆蓋產品檔案。新 HEAD 待 CI，未合併；下一步核對 main 雙 CI、再開始 04b。不改正式交易、付款、庫存、權限與照片 writer。
+
 ## 5. 各階段詳細範圍
 
 MUX-02：重用 lib/platform/contracts/viewport.ts 與 viewport-capability；抽共用 frame 生命週期，center/sheet/workspace 分型，逐步 opt-in。先短表單再 nested dialog、日期選擇器及焦點還原。不得改已驗收文字解析狀態機。 
@@ -294,6 +309,10 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-07｜Rev.019：e8867e3 雙 CI PASS，34/34 MUX-03 專項 profiles PASS，Gold 83/83、MUX-01/02 回歸 PASS，Preview READY 精確 SHA。Browser 互動環境不可用，實機未驗；本次僅文件封存，最新 HEAD 待核對，PR #31 未合併，等待正式發布同意。
 
 - 2026-12-07｜Rev.020：使用者同意發布，PR #31 已合併 main e478ac1，Production READY／alias 精確核對；main browser PASS、常規 CI 尚在執行。保留 03-P1–P7 及 01/02 實機。MUX-04a 初步唯讀稽核與 04b–e 計畫，開新分支，本批僅文件。
+
+- 2026-12-07｜Rev.020-HF1：使用者回報正式歡迎首頁手機不能垂直滑動；本批局部 normal-flow 修正、12 profiles fixture 及獨立 hotfix PR；精確 HEAD CI／Preview／實機待驗；PR #32 保留，04b 暫停。
+
+- 2026-12-07｜Rev.021：HF01 PR #33 精確候選雙 CI PASS、首頁 12/12 PASS、正式 main 58f1c77 Production READY／alias 確認；main CI 待核對，實機待回報。PR #32 同步 main 並保留兩份計畫紀錄，04b 待開始。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 
