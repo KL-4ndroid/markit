@@ -193,6 +193,12 @@ body {
     rgb(var(--brand-background));
 }
 
+/* Welcome only: use document flow so short screens can reach both ends. */
+.welcome-screen {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
 .japanese-gradient-header {
   background: linear-gradient(135deg, rgb(var(--brand-header-primary)) 0%, rgb(var(--brand-header-secondary)) 100%);
   box-shadow: var(--atelier-lift-shadow);
