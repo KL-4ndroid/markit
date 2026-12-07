@@ -20,7 +20,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | MUX-00 | 全站唯讀風險稽核、元件清冊 | 原始碼初步完成；持續補實測 | 路由、元件、證據缺口、優先順序明確 |
 | MUX-01 | 輸入欄位標準化 | 01a／01b 自動化 PASS；PR #29 已合併、Production READY；正式實機待補 | 手機文字控制項至少 16 CSS px；大字、桌面與手動縮放保留 |
 | MUX-02 | 共用視窗框架 2.0 | 02a–02d 自動化 PASS；PR #30 已合併；正式部署及實機待核對 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
-| MUX-03 | 新增／編輯表單 | 03a 已實作待驗收；03b–03d 待開發 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
+| MUX-03 | 新增／編輯表單 | 03a 自動化驗收修正中；03b–03d 待開發 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
 | MUX-04 | 現場成交與照片 | 未開始 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
 | MUX-05 | 導覽與操作連續性 | 未開始 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
 | MUX-06 | 圖表／報表響應式 | 未開始 | 320px 無文件級溢出；圖表尺寸、數字與表格可讀 |
@@ -195,6 +195,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-07：PR #30 精確 HEAD 0ffc4e6 的 [常規 CI](https://github.com/KL-4ndroid/markit/actions/runs/47725084680)、[跨瀏覽器 CI](https://github.com/KL-4ndroid/markit/actions/runs/47725084713)、Vercel PASS；已合併 main 98056b44ddbbe88ac6d03f507edf64aad9503de4，查詢時正式部署 pending，實機未驗。新分支 03a 商品表單／確認視窗 opt-in、欄位樣式與靜態契約已實作，新 CI／Preview 待驗。
 
 - 2026-12-07：03a ce147418bf01fbe2754e97ee342ef28eaa6335a0 已接入兩商品表單與四個確認視窗、欄位與契約。追加真實共用 React 欄位／確認視窗隔離 fixture 與 CI，不連正式資料；待精確 HEAD CI／Preview。
+
+- 2026-12-07：PR #31 HEAD a5f5a3670e233a3d3e2a97225d46410dc6c050a3 的 [常規 CI 47729309708](https://github.com/KL-4ndroid/markit/actions/runs/47729309708) PASS（3/3 jobs），Preview PASS；[跨瀏覽器 CI 47729309680](https://github.com/KL-4ndroid/markit/actions/runs/47729309680) FAIL（job 146334776104）。MUX-01／02 幾何及 React nested 回歸均 PASS；03a 在 chromium/320 零庫存確認等待 role=dialog 根容器 visible 逾時，日誌顯示根容器已 open，但固定定位子元素不撐開根容器。此為高度為零的外層 locator 問題之初步判斷，不能據此判定真實面板可用。本次只修改測試及文件：等待 attached root 與 visible panel；兩個確認 action 各自捲入可視範圍、trial click（不提交）與可視 frame 幾何斷言、取消前零寫入；保留所有原測試與確認／取消流程，新增失敗時合成 DOM 診斷。新 HEAD 待雙 CI／Preview；未合併 #31、03b 未啟動。MUX-02 main 98056b44ddbbe88ac6d03f507edf64aad9503de4 已在上一輪核對 Production READY（正式 alias markit-app-mocha.vercel.app），實機仍待補。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 

@@ -68,8 +68,25 @@ try{
           await page.locator('.mobile-dialog-fit-frame').evaluate(el=>{el.scrollTop=el.scrollHeight;});
           await form.locator('#save-product').click();
           const confirm=page.getByRole('dialog',{name:'零庫存測試'});
-          await confirm.waitFor({state:'visible'});
+          // Headless UI's relative root has fixed-position children and can
+          // have zero layout height. Assert the actual visible panel/actions.
+          await confirm.waitFor({state:'attached'});
           await page.waitForFunction(()=>window.__muxListeners()===2);
+          const confirmFrame=confirm.locator('.mobile-dialog-fit-frame');
+          const confirmPanel=confirm.locator('.mobile-dialog-fit-panel');
+          await confirmPanel.waitFor({state:'visible'});
+          await confirmFrame.evaluate(el=>{el.scrollTop=el.scrollHeight;});
+          for(const name of ['取消','仍要儲存']){
+            const action=confirm.getByRole('button',{name,exact:true});
+            await action.scrollIntoViewIfNeeded();
+            await action.click({trial:true});
+            const bounds=await action.evaluate(el=>{
+              const r=el.getBoundingClientRect(),f=el.closest('.mobile-dialog-fit-frame').getBoundingClientRect();
+              return {top:r.top,bottom:r.bottom,left:r.left,right:r.right,frameTop:f.top,frameBottom:f.bottom,frameLeft:f.left,frameRight:f.right};
+            });
+            assert.ok(bounds.top>=bounds.frameTop-2&&bounds.bottom<=bounds.frameBottom+2&&bounds.left>=bounds.frameLeft-2&&bounds.right<=bounds.frameRight+2,label+' confirmation action inside visible frame: '+name+' '+JSON.stringify(bounds));
+          }
+          assert.equal(await page.locator('#writes').textContent(),'0',label+' confirmation has not written');
           await confirm.getByRole('button',{name:'取消',exact:true}).click();
           await page.waitForFunction(()=>window.__muxListeners()===1);
           await page.evaluate(h=>window.__muxSample({height:h,top:0}),height);
@@ -88,11 +105,15 @@ try{
           await page.getByRole('checkbox',{name:'不限庫存'}).uncheck();
           await page.locator('#fixture-stock').fill('0');
           await form.locator('#save-product').click();
+          await confirm.locator('.mobile-dialog-fit-panel').waitFor({state:'visible'});
           await confirm.getByRole('button',{name:'仍要儲存',exact:true}).click();
           await page.waitForFunction(()=>window.__muxListeners()===0);
           assert.equal(await page.locator('#writes').textContent(),'1',label+' exactly one synthetic confirmation');
           assert.deepEqual(errors,[],label+' page errors');
           console.log('MUX-03a product fixture PASS '+label+' owner/manager/number/resize/confirm/cancel');
+        }catch(error){
+          console.error('MUX-03a fixture FAIL '+label,await context.pages()[0]?.evaluate(()=>({dialogs:[...document.querySelectorAll('[role=dialog]')].map(el=>({id:el.id,height:el.getBoundingClientRect().height,frames:[...el.querySelectorAll('.mobile-dialog-fit-frame')].map(f=>({height:f.clientHeight,scroll:f.scrollHeight,scrollTop:f.scrollTop}))})),active:document.activeElement?.id,writes:document.getElementById('writes')?.textContent})).catch(()=>null));
+          throw error;
         }finally{await context.close();}
       }
     }finally{await browser.close();}
