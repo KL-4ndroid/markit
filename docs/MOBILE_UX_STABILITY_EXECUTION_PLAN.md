@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：MUX-03 PR #31 已合併、main CI PASS；MUX-HF01 首頁手機捲動 PR #33 已依使用者授權合併，main `58f1c775b4ff92a3e2fbfc578e231c9528cbf51b`，Production READY 且正式 alias 已核對。MUX-01/02/03 與首頁原生滑動實機待補。現行 MUX-04a 初步唯讀稽核與 04b–e 計畫（Rev.021），Draft PR #32 分支 `codex/mux-04-sales-photo` 已同步 hotfix main 並合併兩份歷史文件；04b 待開始，先核對 main push 雙 CI；不修改交易／付款／庫存／照片 writer。
+- 現行工作：MUX-03 PR #31 已合併；MUX-HF01 PR #33 已正式部署、main `58f1c775b4ff92a3e2fbfc578e231c9528cbf51b` 雙 CI PASS，使用者回報首頁手機實機 4/4 PASS。MUX-01/02/03 其他實機待補。現行 MUX-04b 現場收款／商品銷售（Rev.022），Draft PR #32 分支 `codex/mux-04-sales-photo`，本批 UI 實作與隔離 fixture 待精確 HEAD CI／Preview。不得修改交易／付款／庫存／照片 writer。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -21,7 +21,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | MUX-01 | 輸入欄位標準化 | 01a／01b 自動化 PASS；PR #29 已合併、Production READY；正式實機待補 | 手機文字控制項至少 16 CSS px；大字、桌面與手動縮放保留 |
 | MUX-02 | 共用視窗框架 2.0 | 02a–02d 自動化 PASS；PR #30 已合併；正式部署及實機待核對 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
 | MUX-03 | 新增／編輯表單 | 34/34 自動化 PASS；PR #31 已合併、Production READY；03-P1–P7 實機待補 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
-| MUX-04 | 現場成交與照片 | 04a 初步稽核與計畫完成；PR #32 已同步 MUX-HF01；04b 待開始 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
+| MUX-04 | 現場成交與照片 | 04a 初步稽核完成；04b 工作台／快速收款／商品銷售 UI 實作待驗；04c–e 待開始 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
 | MUX-05 | 導覽與操作連續性 | 未開始 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
 | MUX-06 | 圖表／報表響應式 | 未開始 | 320px 無文件級溢出；圖表尺寸、數字與表格可讀 |
 | MUX-07 | 登入／團隊／設定／輔助功能 | 未開始 | 焦點、可觸及控制、角色與方案邊界不退步 |
@@ -196,6 +196,14 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - HF01-P1（實機待使用者回報）：正式網址未登入首頁，上下滑動至頁首及關於／隱私／條款；開始使用應可操作、橫向及放大文字無裁切；記錄裝置與 Safari／Chrome／PWA 模式。未實測正式登入或原生觸控，勿將 fixture 視為實機 PASS。
 - PR #32 原 HEAD `45c1821eeaccd0383ae1cc422da79fb579b09c6c`，以 main tree 為底、雙親 merge commit（保留既有 PR #32 歷史及 main hotfix），僅整合永久計畫差異，保留 Rev.020 MUX-04a 全部稽核和 HF1 歷史，不覆蓋產品檔案。新 HEAD 待 CI，未合併；下一步核對 main 雙 CI、再開始 04b。不改正式交易、付款、庫存、權限與照片 writer。
 
+### MUX-04b｜現場收款與商品銷售（Rev.022）
+
+- 使用者回報「首頁手機實機驗收 4/4 PASS，繼續 MUX-04b 開發。」對應正式 main `58f1c775b4ff92a3e2fbfc578e231c9528cbf51b`；HF01-P1 四項（上下滑動、Logo、開始使用、法務連結）已回報 PASS；不推定未回報的橫向、字級或平台實測。main [常規 CI 47784040536](https://github.com/KL-4ndroid/markit/actions/runs/47784040536) PASS、[browser CI 47784040556](https://github.com/KL-4ndroid/markit/actions/runs/47784040556) PASS。PR #32 Rev.021 HEAD 3745411 常規 CI 47784310672 PASS、Vercel status PASS；文件-only 未觸發 browser workflow，不冒稱該 HEAD 有 browser PASS。
+- OperatingMarketWorkbench：既有 useVisibleViewportFrame(420) port 接入專屬 frame；短 viewport 改外層單一捲動，compact 時 checkout CTA 不 sticky，正常高度保留底部 CTA。CSS 僅 sales-workbench-* 命名範圍；fallback 無 sample 仍可捲。原 canRecordDeal、processing 關閉 guard、模式與完成順序不變。
+- QuickAmountCheckout 長金額／CTA 換行、數字格 min-width；QuickTransactionGrid 商品名稱／價格／小計／總額與購物車數量控制排列適應窄版，保留 44px；PaymentMethodSelector 長標籤、grid min-width（共享補登介面也受益，04c 回歸）。不修改 QuickInteractionButtons、recordDealWithOptionalSalesPhotoEvidence、payload、金額運算、付款、庫存、權限、訂閱、照片流程或同步。
+- 新 scripts/mux-mobile-sales-browser.mjs 實際 OperatingMarketWorkbench → TransactionWorkspace → QuickAmountCheckout／QuickTransactionGrid／PaymentMethodSelector，隔離 Link、產品讀取、toast、writer，synthetic viewport port、攔截所有外部網路。雙引擎 320/390/844×390 共 6 profiles；檢驗長金額不溢出、空單 disabled、短 frame／付款／CTA、取消零寫入、重新開啟 reset、processing 禁止關閉/Escape/輸入、精確快速收款及商品數量 payload、失敗保留 cart/payment、明確重試、成功 callback、canRecordDeal 關閉。合成 writer 並非正式交易；不會建立真實成交。新增靜態契約，保留所有既有安全 gate。
+- 04b 最新 HEAD CI／Preview 未驗；先驗收 6/6 及完整回歸，再 04c 補登／歷史視窗。03-P1–P7 實機仍待補；本輪未合併 main。
+
 ## 5. 各階段詳細範圍
 
 MUX-02：重用 lib/platform/contracts/viewport.ts 與 viewport-capability；抽共用 frame 生命週期，center/sheet/workspace 分型，逐步 opt-in。先短表單再 nested dialog、日期選擇器及焦點還原。不得改已驗收文字解析狀態機。 
@@ -313,6 +321,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-07｜Rev.020-HF1：使用者回報正式歡迎首頁手機不能垂直滑動；本批局部 normal-flow 修正、12 profiles fixture 及獨立 hotfix PR；精確 HEAD CI／Preview／實機待驗；PR #32 保留，04b 暫停。
 
 - 2026-12-07｜Rev.021：HF01 PR #33 精確候選雙 CI PASS、首頁 12/12 PASS、正式 main 58f1c77 Production READY／alias 確認；main CI 待核對，實機待回報。PR #32 同步 main 並保留兩份計畫紀錄，04b 待開始。
+
+- 2026-12-07｜Rev.022：HF01 首頁使用者實機 4/4 PASS，正式 main 雙 CI PASS；MUX-04b 工作台 viewport、快速金額／商品格／付款標籤 UI 與 6 profiles 隔離 fixture 已實作；精確新 HEAD CI／Preview 待驗，PR #32 未合併。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 

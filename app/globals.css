@@ -722,3 +722,37 @@ a, button {
     overflow: visible;
   }
 }
+
+/* MUX-04b: scoped operational checkout only. The existing viewport port
+   supplies presentation dimensions; no transaction or keyboard APIs here. */
+@media (max-width: 1023px) {
+  .sales-workbench-frame {
+    inset: auto 0 auto;
+    top: var(--workspace-visible-top, 0px);
+    height: 100vh;
+    height: 100dvh;
+    height: var(--workspace-visible-height, 100dvh);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    padding-top: max(.75rem, env(safe-area-inset-top));
+    padding-left: max(env(safe-area-inset-left), 0px);
+    padding-right: max(env(safe-area-inset-right), 0px);
+  }
+  .sales-workbench-position { height: 100%; min-height: 0; }
+  .sales-workbench-panel { max-height: 100%; }
+  .sales-workbench-body { min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; }
+  .sales-workbench-frame[data-viewport-compact="true"] .sales-workbench-position { height: auto; min-height: 100%; align-items: flex-start; }
+  .sales-workbench-frame[data-viewport-compact="true"] .sales-workbench-panel { max-height: none; overflow: visible; }
+  .sales-workbench-frame[data-viewport-compact="true"] .sales-workbench-body { overflow: visible; }
+  .sales-workbench-frame[data-viewport-compact="true"] .sales-checkout-action { position: static; }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .sales-workbench-frame { padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
+}
+/* Short layout fallback even if an adapter cannot provide a viewport sample. */
+@media (max-width: 1023px) and (max-height: 419px) {
+  .sales-workbench-frame:not([data-viewport-compact]) .sales-workbench-position { height: auto; min-height: 100%; align-items: flex-start; }
+  .sales-workbench-frame:not([data-viewport-compact]) .sales-workbench-panel { max-height: none; overflow: visible; }
+  .sales-workbench-frame:not([data-viewport-compact]) .sales-workbench-body { overflow: visible; }
+  .sales-workbench-frame:not([data-viewport-compact]) .sales-checkout-action { position: static; }
+}

@@ -7,6 +7,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useVisibleViewportFrame } from '@/hooks/useVisibleViewportFrame';
 
 import {
   TransactionWorkspace,
@@ -49,6 +50,7 @@ export function OperatingMarketWorkbench({
 }: OperatingMarketWorkbenchProps) {
   const [activeTransactionMode, setActiveTransactionMode] = useState<TransactionMode | null>(initialMode ?? null);
   const [isTransactionProcessing, setIsTransactionProcessing] = useState(false);
+  const viewportFrame = useVisibleViewportFrame(420);
 
   useEffect(() => {
     if (!canRecordDeal) {
@@ -100,8 +102,9 @@ export function OperatingMarketWorkbench({
         className="relative z-[1100] lg:hidden"
       >
         <div className="fixed inset-0 bg-black/45" aria-hidden="true" />
-        <div className="fixed inset-0 flex items-end justify-center sm:items-center sm:p-4">
-          <DialogPanel className="flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-lg bg-background shadow-2xl sm:rounded-lg">
+        <div ref={activeTransactionMode !== null ? viewportFrame : undefined} className="sales-workbench-frame fixed inset-0 overflow-y-auto sm:p-4">
+          <div className="sales-workbench-position flex min-h-full items-end justify-center sm:items-center">
+          <DialogPanel className="sales-workbench-panel flex max-h-[92dvh] w-full min-w-0 max-w-lg flex-col overflow-hidden rounded-t-lg bg-background shadow-2xl sm:rounded-lg">
             <header className="flex shrink-0 items-center justify-between gap-3 border-b border-atelier-line bg-atelier-paper px-4 py-3">
               <div>
                 <p className="text-xs font-semibold text-primary">營業工作台</p>
@@ -120,7 +123,7 @@ export function OperatingMarketWorkbench({
               </button>
             </header>
 
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <div className="sales-workbench-body min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
               {activeTransactionMode && (
                 <TransactionWorkspace
                   marketId={marketId}
@@ -139,6 +142,7 @@ export function OperatingMarketWorkbench({
               )}
             </div>
           </DialogPanel>
+          </div>
         </div>
       </Dialog>
     </>

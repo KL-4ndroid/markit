@@ -170,7 +170,7 @@ export function QuickTransactionGrid({
 
       {cart.size > 0 && <p className="mb-3 text-xs text-muted-foreground">離開管理商品後，本次商品需重新選取。</p>}
       {products && products.length > 0 ? (
-        <div className="mb-5 grid grid-cols-2 gap-2 sm:grid-cols-3">
+        <div className="mb-5 grid min-w-0 grid-cols-2 gap-2 sm:grid-cols-3">
           {products.map((product) => {
             const quantity = product.id ? cart.get(product.id)?.quantity ?? 0 : 0;
             return (
@@ -179,7 +179,7 @@ export function QuickTransactionGrid({
                 type="button"
                 onClick={() => addToCart(product)}
                 disabled={isProcessing}
-                className={`relative min-h-28 rounded-control border p-3 text-left shadow-atelier-key transition-[transform,box-shadow,background-color] duration-150 active:translate-y-0.5 active:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 disabled:opacity-50 ${
+                className={`relative min-h-28 min-w-0 rounded-control border p-3 text-left shadow-atelier-key transition-[transform,box-shadow,background-color] duration-150 active:translate-y-0.5 active:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 disabled:opacity-50 ${
                   quantity > 0
                     ? 'border-primary bg-primary/10 ring-1 ring-inset ring-primary'
                     : 'border-atelier-line bg-atelier-paper hover:bg-muted/50'
@@ -191,8 +191,8 @@ export function QuickTransactionGrid({
                   </span>
                 )}
                 <Package className="mb-3 h-5 w-5 text-primary" aria-hidden="true" />
-                <span className="block truncate text-sm font-semibold text-atelier-ink">{product.name}</span>
-                <span className="mt-1 block text-sm tabular-nums text-atelier-muted">
+                <span className="block break-words [overflow-wrap:anywhere] text-sm font-semibold text-atelier-ink">{product.name}</span>
+                <span className="mt-1 block break-words [overflow-wrap:anywhere] text-sm tabular-nums text-atelier-muted">
                   NT${product.price.toLocaleString()}
                 </span>
               </button>
@@ -210,7 +210,7 @@ export function QuickTransactionGrid({
       )}
 
       {cart.size > 0 && (
-        <div className="-mx-4 mb-5 bg-atelier-blue-soft/45 px-4 py-4 sm:-mx-5 sm:px-5">
+        <div className={`${presentation === 'sheet' ? '-mx-4 px-4' : '-mx-4 px-4 sm:-mx-5 sm:px-5'} mb-5 bg-atelier-blue-soft/45 py-4`}>
           <div className="mb-3 flex items-center justify-between">
             <h3 className="text-sm font-medium text-foreground">本次商品</h3>
             <button
@@ -226,10 +226,10 @@ export function QuickTransactionGrid({
 
           <div className="space-y-2">
             {Array.from(cart.values()).map(item => (
-              <div key={item.product.id} className="flex min-h-16 items-center justify-between gap-3 rounded-control bg-atelier-paper px-3 py-2 shadow-sm">
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-medium text-foreground">{item.product.name}</p>
-                  <p className="text-xs tabular-nums text-muted-foreground">
+              <div key={item.product.id} className="flex min-h-16 min-w-0 flex-wrap items-center justify-between gap-3 rounded-control bg-atelier-paper px-3 py-2 shadow-sm">
+                <div className="min-w-0 flex-1 basis-24">
+                  <p className="break-words [overflow-wrap:anywhere] text-sm font-medium text-foreground">{item.product.name}</p>
+                  <p className="break-words [overflow-wrap:anywhere] text-xs tabular-nums text-muted-foreground">
                     NT${(item.product.price * item.quantity).toLocaleString()}
                   </p>
                 </div>
@@ -262,10 +262,10 @@ export function QuickTransactionGrid({
         </div>
       )}
 
-      <div className={`${presentation === 'sheet' ? 'mb-3' : 'mb-5'} relative flex items-center justify-between overflow-hidden rounded-card bg-deep px-4 py-4 text-white shadow-atelier`}>
+      <div className={`${presentation === 'sheet' ? 'mb-3' : 'mb-5'} relative flex min-w-0 flex-wrap items-center justify-between gap-2 overflow-hidden rounded-card bg-deep px-4 py-4 text-white shadow-atelier`}>
         <span className="absolute inset-y-0 left-0 w-1.5 bg-atelier-clay" aria-hidden="true" />
         <span className="text-sm font-medium text-white">交易總額</span>
-        <span className="text-2xl font-semibold tabular-nums">NT${totalAmount.toLocaleString()}</span>
+        <span className="min-w-0 break-words [overflow-wrap:anywhere] text-2xl font-semibold tabular-nums">NT${totalAmount.toLocaleString()}</span>
       </div>
 
       <PaymentMethodSelector
@@ -278,10 +278,10 @@ export function QuickTransactionGrid({
         type="button"
         onClick={() => void handleCheckout()}
         disabled={isProcessing || cart.size === 0}
-        className={`${presentation === 'sheet' ? 'sticky bottom-0 z-10 mt-5 shadow-[0_-10px_24px_rgb(255_255_255_/_0.92)]' : 'mt-4'} inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-control bg-primary px-4 text-base font-semibold text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-atelier-line disabled:text-atelier-muted disabled:opacity-100`}
+        className={`${presentation === 'sheet' ? 'sales-checkout-action sticky bottom-0 z-10 mt-5 shadow-[0_-10px_24px_rgb(255_255_255_/_0.92)]' : 'mt-4'} inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-control bg-primary px-4 text-base font-semibold text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-atelier-line disabled:text-atelier-muted disabled:opacity-100`}
       >
-        {isProcessing ? <Loader2 className="h-5 w-5 animate-spin" /> : <ShoppingCart className="h-5 w-5" />}
-        {isProcessing ? '正在記錄交易' : `完成交易 NT$${totalAmount.toLocaleString()} · ${formatSalesPaymentMethod(selectedPaymentMethod)}`}
+        {isProcessing ? <Loader2 className="h-5 w-5 shrink-0 animate-spin" /> : <ShoppingCart className="h-5 w-5 shrink-0" />}
+        <span className="min-w-0 break-words [overflow-wrap:anywhere]">{isProcessing ? '正在記錄交易' : `完成交易 NT${totalAmount.toLocaleString()} · ${formatSalesPaymentMethod(selectedPaymentMethod)}`}</span>
       </button>
     </div>
   );

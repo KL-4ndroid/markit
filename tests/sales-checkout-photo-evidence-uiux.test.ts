@@ -88,4 +88,15 @@ assert.ok(firstBackfillClose > 0 && firstBackfillClose < firstBackfillResult);
 assert.doesNotMatch(addRevenueSource, /toast\.success\(['"]✅ 收入補登成功/);
 assert.match(manifestSource, /tsx tests\/sales-checkout-photo-evidence-uiux\.test\.ts/);
 
+const workbench = read('components/markets/OperatingMarketWorkbench.tsx');
+const globalCss = read('app/globals.css');
+assert.match(workbench, /useVisibleViewportFrame\(420\)/);
+assert.match(workbench, /ref=\{activeTransactionMode !== null \? viewportFrame : undefined\}/);
+assert.match(workbench, /if \(!isTransactionProcessing\) setActiveTransactionMode\(null\)/);
+assert.match(workbench, /disabled=\{isTransactionProcessing\}/);
+assert.match(globalCss, /\.sales-workbench-frame\[data-viewport-compact="true"\] \.sales-checkout-action \{ position: static; \}/);
+assert.match(quickAmountCheckout, /sales-checkout-action sticky bottom-0/);
+assert.match(productSaleSource, /sales-checkout-action sticky bottom-0/);
+assert.match(productSaleSource, /min-h-16 min-w-0 flex-wrap/);
+
 console.log('PASS sales checkout and photo evidence UI/UX contracts');
