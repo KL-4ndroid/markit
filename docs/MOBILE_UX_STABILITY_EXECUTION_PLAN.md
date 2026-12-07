@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：MUX-HF01 正式 main `58f1c775b4ff92a3e2fbfc578e231c9528cbf51b` 雙 CI PASS、使用者實機 4/4 PASS；MUX-01/02/03 其他實機待補。MUX-04b／04c-1／04c-2a／04c-2b／04d-1 共 30/30 自動化 PASS、精確 HEAD 02bf395 雙 CI／Preview READY。現行 04d-2 私有照片檢視及相簿（Rev.032），已實作 UI／六組 fixture，最新 HEAD 待驗；Draft PR #32 未合併，04e 待開始。
+- 現行工作：MUX-HF01 正式 main `58f1c775b4ff92a3e2fbfc578e231c9528cbf51b` 雙 CI PASS、使用者實機 4/4 PASS；MUX-01/02/03 其他實機待補。MUX-04 全六切片 36/36 自動化 PASS，產品候選 HEAD `dc2d5543e8e0750dc8b6c0407bdba55f54d5e112` 雙 CI／Preview READY。04e 整合安全範圍與發布候選證據已封存（Rev.033），本批僅文件，最新 HEAD CI／Preview 待重新核對；Draft PR #32 未合併，待使用者依 6.1 同意正式發布及待補實機。MUX-05 尚未實作。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -21,7 +21,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | MUX-01 | 輸入欄位標準化 | 01a／01b 自動化 PASS；PR #29 已合併、Production READY；正式實機待補 | 手機文字控制項至少 16 CSS px；大字、桌面與手動縮放保留 |
 | MUX-02 | 共用視窗框架 2.0 | 02a–02d 自動化 PASS；PR #30 已合併；正式部署及實機待核對 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
 | MUX-03 | 新增／編輯表單 | 34/34 自動化 PASS；PR #31 已合併、Production READY；03-P1–P7 實機待補 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
-| MUX-04 | 現場成交與照片 | 04a 初步稽核完成；04b／04c-1／04c-2a 共 18/18 PASS；04c-2b 6/6 PASS；04d-1 6/6 PASS；04d-2 UI／fixture 已實作待驗；04e 待開始 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
+| MUX-04 | 現場成交與照片 | 04a 初步稽核完成；04b／04c-1／04c-2a 共 18/18 PASS；04c-2b 6/6 PASS；04d-1 6/6 PASS；04d-2 6/6 PASS；04e 候選整合稽核完成，36/36 PASS；待正式發布同意及實機 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
 | MUX-05 | 導覽與操作連續性 | 未開始 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
 | MUX-06 | 圖表／報表響應式 | 未開始 | 320px 無文件級溢出；圖表尺寸、數字與表格可讀 |
 | MUX-07 | 登入／團隊／設定／輔助功能 | 未開始 | 焦點、可觸及控制、角色與方案邊界不退步 |
@@ -273,6 +273,25 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - 新六組 Chromium/WebKit 實際 OwnerAlbumRouteSection/AlbumShell/AlbumImage/ConfirmDialog 隔離 fixture：staff deny、owner scope、只讀有效縮圖、full error fallback、短高、關閉、blob revoke、過期篩選不 fetch、capability disabled、輸入確認、取消零 callback、合成失敗與重試及精確 id。HTTP(S) 全攔截，使用真實 PNG blob、合成刪除，不接真實服務。保留之前 30 組與 nested detail viewer regression。
 - 最新 HEAD 待雙 CI／Preview；04e 進行 diff、角色／資料安全、fixture 總驗、實機清單與正式發布條件。不得聲稱真實相機、登入、刪除或正式交易已驗；PR #32 未合併，main 不變。
 
+### MUX-04e｜發布候選與整合驗收（Rev.033）
+
+- 精確產品候選 `dc2d5543e8e0750dc8b6c0407bdba55f54d5e112`：[常規 CI 47871219962](https://github.com/KL-4ndroid/markit/actions/runs/47871219962) 3/3 PASS、[browser CI 47871220007](https://github.com/KL-4ndroid/markit/actions/runs/47871220007) PASS（job 146810903930，04b／04c-1／04c-2a／04c-2b／04d-1／04d-2 各 6/6，共 36/36）。既有歡迎首頁、MUX-01/02/03 browser 步驟均 PASS；常規 job 146810903941 Gold 83/83、Gate 5 32/32 precision=recall=1、Gate 6 Gold safety、private journal draft/conflict/idempotency/privacy、成交 completion reducer、權限及庫存相關契約 PASS。Preview deployment dpl_3ZgEidJRE32a7tHnyfFUjVQJWRaG READY、精確 SHA，[固定候選網址](https://markit-acthpm5r7-masons-projects-1db534c5.vercel.app)。main ref `58f1c775b4ff92a3e2fbfc578e231c9528cbf51b` 不變；比較 ahead 13 / behind 0、PR #32 mergeable。
+- 安全範圍：比較 27 檔：14 個產品 TSX（11 markets、3 sales）、1 CSS、1 workflow、6 隔離 fixture、4 static contract 測試、1 文件。產品差異人工覆核集中在 viewport port、排版、控制項 inputMode/disabled、Headless UI dialog/close lock、確認視窗 opt-in。無 lib/domain、writer、API、migration、資料表、依賴、認證、角色、方案、照片 reader/client/storage 或 release gate 修改；新增 browser 步驟不移除既有步驟。實際交易計算、payload、付款、庫存、相片權限與到期行為的既有測試保留。
+- 既存缺口：04c-2b 所記 MarketDetailScreen handleDeleteDeal 失敗 catch/early return 可 resolve，父 callback 不保證傳遞失敗；不是本 PR 新增，仍列獨立需核准的 contract 修正。不得將 mock rejected callback 當成正式刪除失敗處理證明；不測真實刪除。相機／相簿返回、已登入角色、實際資料及網路中斷需實機；本輪 Browser list_tabs 失敗（requires originating browser context），無法做實際 Preview 互動，部署 READY 不代表 E2E。依 6.1 需使用者明確同意本 PR 的環境受限發布，不能沿用 PR #31/#33 授權。
+- 回退基準：正式 main `58f1c775b4ff92a3e2fbfc578e231c9528cbf51b`（HF01 已上線）。如有新增營業阻塞或資料安全回歸，停止後續推進，優先修正或依核准流程 revert PR #32 merge commit，保留既有資料，禁止 reset 或刪資料。尚未執行回退或正式發布。下列實機項目待補，若沒有可安全操作的場次／權限，標記 BLOCKED_ENV，不製造真實成交或刪除。
+
+| ID | 實機操作（優先唯讀／取消） | 預期 | 狀態 |
+|---|---|---|---|
+| 04-P1 | 營業中快速收款：輸入金額、切換付款方式、直橫切換、取消；不按完成收款 | 可達所有控制、無縮放／裁切、取消零提交 | 未驗 |
+| 04-P2 | 商品銷售：選品、調整數量、查看總額、切換付款方式後取消；不確認成交 | 可捲動、長字換行、原金額及購物車語意維持 | 未驗 |
+| 04-P3 | 收入補登簡化及完整模式：輸入測試值、開關鍵盤、切換模式及取消，不保存 | 無遮擋，原模式與欄位驗證維持 | 未驗 |
+| 04-P4 | 成交歷史／互動詳情：唯讀查看、返回、開啟刪除確認後取消（僅有權角色） | 只讀限制、原資料、排序及返回正常 | 未驗 |
+| 04-P5 | 待補照片：只讀查看現有任務、照片預覽及關閉；如有專用獲准測試任務，可拍照選圖後取消，不上傳／不覆蓋現有照片 | 操作可達、取消不造成新成交、不改既有本機照片 | 未驗 |
+| 04-P6 | 店主相簿：狀態篩選、原圖、關閉、過期標示；有權且現有入口才開刪除確認後取消，不確認 | 角色隔離、照片隱私、過期不讀取、長文及底部可達 | 未驗 |
+| 04-P7 | iOS Safari/PWA、Android Chrome/PWA（記錄裝置、瀏覽器與版本），鍵盤、旋轉、手動 zoom、背景返回 | 不禁用 zoom、操作連續、無異常位移；原生拍照及上傳僅經專用測試資料與獨立同意 | 未驗 |
+
+- 下一步：本次僅追加文件，精確新 HEAD 必須重新確認雙 CI／Preview；取得使用者同意後才合併 PR #32 至 main、核對 merge tree、production SHA/READY/alias 及 main CI，保留實機清單。MUX-05 先做 app chrome／底部導覽、頁面捲動及返回狀態唯讀稽核，再小切片；不得修改同步／權限。未開始 MUX-05 實作。
+
 ## 5. 各階段詳細範圍
 
 MUX-02：重用 lib/platform/contracts/viewport.ts 與 viewport-capability；抽共用 frame 生命週期，center/sheet/workspace 分型，逐步 opt-in。先短表單再 nested dialog、日期選擇器及焦點還原。不得改已驗收文字解析狀態機。 
@@ -412,6 +431,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-08｜Rev.031：f59e54f 常規 CI／Preview READY、既有 24/24 PASS、04d-1 Chromium 3/3 PASS、WebKit/320 縮圖 decode timeout。只修隔離 PNG、HTTP(S) route、可視捲動及 decode 診斷；新 HEAD 待驗，04d-2 未開始。
 
 - 2026-12-08｜Rev.032：02bf395 雙 CI／30/30 PASS、Preview READY；04d-2 私有照片檢視 viewport、相簿換行、刪除確認 opt-in 與六組隔離 fixture 已實作；精確新 HEAD 待驗，04e 待開始。
+
+- 2026-12-08｜Rev.033：dc2d554 雙 CI／36/36 PASS、精確 Preview READY，27 檔範圍及安全差異覆核、04-P1–P7 實機清單、既存 callback 缺口及回退基準封存；Browser 無 originating context，登入後實機未驗。本批僅文件，最新 HEAD 待驗及使用者正式發布同意，未合併 PR #32。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 
