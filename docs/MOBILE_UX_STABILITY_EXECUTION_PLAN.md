@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：MUX-01／MUX-02 正式環境實機待補；PR #30 已合併，main `98056b44ddbbe88ac6d03f507edf64aad9503de4`，正式部署待核對。現行 MUX-03b-1 市集／固定安排欄位穩定性，03a 精確 HEAD 自動化 PASS，分支 `codex/mux-03-product-forms`；本批共用星期控制與欄位寬度／數字鍵盤提示已實作待驗收；以遠端 PR HEAD、CI、Vercel 為準。不得把文件內的歷史紀錄當成已合併或已部署證明。
+- 現行工作：MUX-01／MUX-02 正式環境實機待補；PR #30 已合併，main `98056b44ddbbe88ac6d03f507edf64aad9503de4`，正式部署 READY。現行 MUX-03b-2 固定安排視窗及錯誤定位，03a／03b-1 精確 HEAD 自動化 PASS，分支 `codex/mux-03-product-forms`；本批未來安排 opt-in、scoped picker 與錯誤定位已實作待驗收；以遠端 PR HEAD、CI、Vercel 為準。不得把文件內的歷史紀錄當成已合併或已部署證明。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -20,7 +20,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | MUX-00 | 全站唯讀風險稽核、元件清冊 | 原始碼初步完成；持續補實測 | 路由、元件、證據缺口、優先順序明確 |
 | MUX-01 | 輸入欄位標準化 | 01a／01b 自動化 PASS；PR #29 已合併、Production READY；正式實機待補 | 手機文字控制項至少 16 CSS px；大字、桌面與手動縮放保留 |
 | MUX-02 | 共用視窗框架 2.0 | 02a–02d 自動化 PASS；PR #30 已合併；正式部署及實機待核對 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
-| MUX-03 | 新增／編輯表單 | 03a 自動化 PASS；03b-1 實作待 CI；03b 後續／03c–03d 待開發 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
+| MUX-03 | 新增／編輯表單 | 03a／03b-1 自動化 PASS；03b-2 實作待 CI；03b 後續／03c–03d 待開發 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
 | MUX-04 | 現場成交與照片 | 未開始 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
 | MUX-05 | 導覽與操作連續性 | 未開始 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
 | MUX-06 | 圖表／報表響應式 | 未開始 | 320px 無文件級溢出；圖表尺寸、數字與表格可讀 |
@@ -108,6 +108,14 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - 市集 MarketFormFields、MarketRegionField、FixedScheduleForm 與 FutureScheduleEditDialog 加上欄位寬度保護；固定安排兩處數字輸入補 decimal 鍵盤提示，不修改值、步進、資料型態、寫入或權限。
 - 新共用 WeekdaySelector 保留週一至週日順序、aria-pressed、button type=button；窄版四欄、桌面七欄，避免七個星期按鈕在 320px 擠成過窄目標。新增／未來安排均使用；保留原選取、取消與提交行為。現有 nested 真實 React fixture 增加 7 個目標至少 44×44 CSS px、切換及無誤提交斷言（雙引擎 320/390），不減少原測試；靜態契約同步更新。新 HEAD 待完整 CI、Preview 及實機。
 - 下一切片 03b-2：FutureScheduleEditDialog 可視高度與 scoped picker 專項驗收、固定安排錯誤定位、市集實際共用欄位／日期時間／草稿回歸。不得擅改 V2.4.1 或正式 writer。之後 03c、03d；仍依 6.1 驗收及整合。
+
+### MUX-03b-2｜固定安排視窗、日期時間及錯誤定位（本批，交接 Rev.014）
+
+- 03b-1 精確 HEAD `dc03d5b13fcd8ebe00878357a97d0fae6b6be71d`：[常規 CI 47739783528](https://github.com/KL-4ndroid/markit/actions/runs/47739783528) 3/3 PASS；[跨瀏覽器 CI 47739783609](https://github.com/KL-4ndroid/markit/actions/runs/47739783609) PASS，job 146368089903 日誌確認星期按鈕 4/4 profiles（7 個按鈕各至少 44×44、切換無提交），商品 6/6 及既有回歸 PASS。Preview READY，部署 FZ4Ex56DPVWP3dDpdRLqYDN1hSdX，精確 SHA。main 98056b44 不變、PR #31 open/mergeable；實機仍待補。
+- FutureScheduleEditDialog opt-in 既有 AppDialog 可視高度框架，新增預設 false 的 scopeDateTimePicker；僅 fitDialog 且顯式 opt-in 才加入 picker host，沿用既有 adapter、CSS、焦點與 Escape 行為，不改文字解析 workspace、其他 dialog 或資料契約。
+- FixedScheduleForm 使用局部 form ref 在驗證訊息提交至 DOM 後聚焦第一個 aria-invalid 欄位，星期群組聚焦第一個可用按鈕；TimePicker 轉發 aria-invalid。原驗證條件、錯誤文案、角色及 writer 不變。UI-only helper 不直接存取 window/document，不進入 shared domain。
+- 擴充既有雙引擎 React fixture：星期錯誤焦點、未來安排 AppDialog 的 scoped TimePicker、縮短可視高度、Escape、值與草稿不變、取消按鈕可觸及、父表單無誤提交。保留所有之前斷言；新 HEAD 的完整 CI、專項及 Preview 待驗。fixture 不是登入後 FixedScheduleForm／FutureScheduleEditDialog 寫入 E2E 或真實鍵盤。
+- 下一切片 03b-3：實際 MarketBasicFields 等共用欄位（非合成代用品）、日期／時間／付款期限／長內容與草稿回歸；03c 心得／備註／準備清單及 03d 全表單整合。V2.4.1 不改。依 6.1 保留實機證據缺口，不合併未通過的版本。
 
 ## 5. 各階段詳細範圍
 
@@ -206,6 +214,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-07：PR #31 HEAD a5f5a3670e233a3d3e2a97225d46410dc6c050a3 的 [常規 CI 47729309708](https://github.com/KL-4ndroid/markit/actions/runs/47729309708) PASS（3/3 jobs），Preview PASS；[跨瀏覽器 CI 47729309680](https://github.com/KL-4ndroid/markit/actions/runs/47729309680) FAIL（job 146334776104）。MUX-01／02 幾何及 React nested 回歸均 PASS；03a 在 chromium/320 零庫存確認等待 role=dialog 根容器 visible 逾時，日誌顯示根容器已 open，但固定定位子元素不撐開根容器。此為高度為零的外層 locator 問題之初步判斷，不能據此判定真實面板可用。本次只修改測試及文件：等待 attached root 與 visible panel；兩個確認 action 各自捲入可視範圍、trial click（不提交）與可視 frame 幾何斷言、取消前零寫入；保留所有原測試與確認／取消流程，新增失敗時合成 DOM 診斷。新 HEAD 待雙 CI／Preview；未合併 #31、03b 未啟動。MUX-02 main 98056b44ddbbe88ac6d03f507edf64aad9503de4 已在上一輪核對 Production READY（正式 alias markit-app-mocha.vercel.app），實機仍待補。
 
 - 2026-12-07｜Rev.013：核對 03a 精確 HEAD b4ebb2fa，完整雙 CI／Preview 均 PASS；商品實際共用元件 fixture 6/6，main 雙 CI 及正式部署 READY。開始 03b-1：共用星期選擇器、四處欄位寬度、固定安排數字鍵盤提示、既有瀏覽器 fixture 與靜態契約擴充；新 HEAD CI／Preview 待驗，PR #31 未合併，正式／實機項目未驗，下一步 03b-2。
+
+- 2026-12-07｜Rev.014：03b-1 精確 HEAD dc03d5b 雙 CI PASS、Preview READY；星期 4/4、商品 6/6。03b-2 完成未來安排 viewport/scoped picker opt-in、固定安排驗證焦點、TimePicker aria-invalid 與 browser/static 契約擴充。PR #31 未合併，新 HEAD 待 CI／Preview、實機未驗。下一步 03b-3 實際市集欄位及草稿回歸。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 

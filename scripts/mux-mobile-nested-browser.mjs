@@ -12,13 +12,15 @@ assert.ok(process.env.MUX_PLAYWRIGHT_ROOT);
 const {chromium,webkit}=createRequire(join(process.env.MUX_PLAYWRIGHT_ROOT,'package.json'))('playwright');
 const temp=mkdtempSync(join(tmpdir(),'feria-mux-nested-'));
 const source=String.raw`
-import React,{useState} from 'react';
+import React,{useEffect,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {FullScreenForm} from './components/ui/FullScreenForm';
 import {AppDialog} from './components/ui/AppDialog';
 import {DateMultiPicker} from './components/ui/DateMultiPicker';
 import {TimePicker} from './components/ui/TimePicker';
 import {WeekdaySelector} from './components/recurring-operations/WeekdaySelector';
+import {FormField} from './components/ui/FormField';
+import {focusFirstInvalidField} from './components/ui/focusFirstInvalidField';
 import {installViewportPort} from './lib/platform/viewport-capability';
 const listeners=new Set();
 let current={height:844,top:0};
@@ -29,21 +31,32 @@ function Fixture(){
   const [open,setOpen]=useState(false),[nested,setNested]=useState(false),[confirm,setConfirm]=useState(false);
   const [draft,setDraft]=useState(''),[dates,setDates]=useState(['2026-12-07']),[time,setTime]=useState('10:25'),[submits,setSubmits]=useState(0);
   const [weekdays,setWeekdays]=useState([1]);
+  const [future,setFuture]=useState(false),[futureTime,setFutureTime]=useState('11:30'),[futureNotes,setFutureNotes]=useState('');
+  const [invalidWeekdays,setInvalidWeekdays]=useState(false);
+  const formRef=useRef(null);
+  useEffect(()=>{if(invalidWeekdays)focusFirstInvalidField(formRef.current);},[invalidWeekdays]);
   return <>
     <button id="launch" onClick={()=>setOpen(true)}>開啟表單</button>
     <output id="counts">{submits}</output>
     <FullScreenForm open={open} fitVisibleViewport title="新增市集測試" onClose={()=>setConfirm(true)} footer={<><button id="cancel-form" type="button" onClick={()=>setConfirm(true)}>取消</button><button id="save" type="submit" form="synthetic">儲存</button></>}>
-      <form id="synthetic" onSubmit={e=>{e.preventDefault();setSubmits(n=>n+1);}}>
+      <form ref={formRef} id="synthetic" onSubmit={e=>{e.preventDefault();setSubmits(n=>n+1);}}>
         <label>草稿<input id="draft" className="w-full text-base" value={draft} onChange={e=>setDraft(e.target.value)}/></label>
         <button type="button" id="open-nested" onClick={()=>setNested(true)}>文字解析工作區</button>
         <label>日期<DateMultiPicker id="dates" value={dates} onChange={setDates} className="w-full text-base"/></label>
         <label>時間<TimePicker id="time" value={time} onChange={setTime} className="w-full text-base"/></label>
         <output id="selected-dates">{dates.join(',')}</output><output id="selected-time">{time}</output>
-        <section className="p-5"><WeekdaySelector label="每週營業日測試" weekdays={weekdays} onToggle={day=>setWeekdays(values=>values.includes(day)?values.filter(value=>value!==day):[...values,day])}/></section>
+        <section className="p-5"><FormField id="fixture-weekdays" label="星期" error={invalidWeekdays?'請選擇星期':undefined}>{props=><WeekdaySelector fieldProps={props} label="每週營業日測試" weekdays={weekdays} onToggle={day=>setWeekdays(values=>values.includes(day)?values.filter(value=>value!==day):[...values,day])}/>}</FormField></section>
+        <button id="invalid-weekdays" type="button" onClick={()=>setInvalidWeekdays(true)}>測試定位錯誤</button>
+        <button id="open-future" type="button" onClick={()=>setFuture(true)}>修改未來安排測試</button>
         {Array.from({length:20},(_,i)=><p key={i} className="min-h-11">測試內容 {i+1}</p>)}
       </form>
     </FullScreenForm>
     <AppDialog open={nested} onClose={()=>setNested(false)} title="解析測試" presentation="workspace"><div className="market-import-workspace"><div className="market-import-scroll"><textarea aria-label="原文" className="market-import-input"/></div><button id="return-nested" type="button" onClick={()=>setNested(false)}>返回表單</button></div></AppDialog>
+    <AppDialog open={future} onClose={()=>setFuture(false)} title="未來安排測試" size="md" fitVisibleViewport scopeDateTimePicker footer={<button id="cancel-future" type="button" onClick={()=>setFuture(false)}>取消未來安排</button>}>
+      <label>未來時間<TimePicker id="future-time" value={futureTime} onChange={setFutureTime} className="w-full text-base"/></label>
+      <label>備註<textarea id="future-notes" className="w-full text-base" value={futureNotes} onChange={e=>setFutureNotes(e.target.value)}/></label>
+      <output id="future-value">{futureTime}</output>
+    </AppDialog>
     <AppDialog open={confirm} onClose={()=>setConfirm(false)} title="保留草稿測試" layer="critical" fitVisibleViewport footer={<button id="continue" type="button" onClick={()=>setConfirm(false)}>繼續編輯</button>}>不變更草稿</AppDialog>
   </>;
 }
@@ -129,6 +142,36 @@ try{
           assert.equal(await days.nth(0).getAttribute('aria-pressed'),'true',label+' prior day retained');
           assert.equal(await page.locator('#counts').textContent(),'0',label+' no accidental submit');
           console.log('MUX-03b-1 weekday selector PASS '+label+' seven targets >=44px / toggle / no-submit');
+          await page.locator('#invalid-weekdays').click();
+          await page.waitForFunction(()=>document.activeElement===document.querySelector('#fixture-weekdays button'));
+          assert.equal(await weekdayGroup.getAttribute('aria-invalid'),'true',label+' weekday error accessible');
+          await page.locator('#open-future').click();
+          await page.waitForFunction(()=>window.__muxListeners()===2);
+          const futureDialog=page.getByRole('dialog',{name:'未來安排測試'});
+          await futureDialog.locator('.mobile-dialog-fit-panel').waitFor({state:'visible'});
+          await page.locator('#future-notes').fill('尚未儲存的備註');
+          await page.waitForFunction(()=>document.getElementById('future-time')?.style.cursor==='pointer');
+          await page.locator('#future-time').click();
+          await picker.waitFor({state:'visible'});
+          assert.equal(await picker.evaluate(el=>!!el.closest('.mobile-dialog-fit-panel[data-mux-picker-host="true"]')),true,label+' future picker inside own dialog');
+          await page.evaluate(()=>window.__muxSample({height:300,top:25}));
+          await page.waitForFunction(()=>{const r=document.querySelector('.datetime-picker-scoped')?.getBoundingClientRect();return r&&r.top>=23&&r.bottom<=327;});
+          await page.keyboard.press('Escape');
+          await picker.waitFor({state:'detached'});
+          assert.equal(await page.locator('#future-time').evaluate(el=>el===document.activeElement),true,label+' future focus restored');
+          assert.equal(await page.locator('#future-value').textContent(),'11:30',label+' future cancel unchanged');
+          assert.equal(await page.locator('#future-notes').inputValue(),'尚未儲存的備註',label+' future notes retained');
+          const cancelFuture=page.locator('#cancel-future');
+          await cancelFuture.scrollIntoViewIfNeeded();
+          await cancelFuture.click({trial:true});
+          const fits=await cancelFuture.evaluate(el=>{const b=el.getBoundingClientRect(),f=el.closest('.mobile-dialog-fit-frame').getBoundingClientRect();return b.top>=f.top-2&&b.bottom<=f.bottom+2;});
+          assert.equal(fits,true,label+' future cancel accessible in compact frame');
+          await cancelFuture.click();
+          await page.waitForFunction(()=>window.__muxListeners()===1);
+          await page.evaluate(h=>window.__muxSample({height:h,top:0}),height);
+          assert.equal(await page.locator('#draft').inputValue(),'保留草稿',label+' parent draft retained after future');
+          assert.equal(await page.locator('#counts').textContent(),'0',label+' no accidental submit after future');
+          console.log('MUX-03b-2 fixture PASS '+label+' invalid weekday focus / scoped future time / short frame / cancel / draft');
           assert.deepEqual(errors,[],label+' page errors');
           console.log('MUX-02d real React fixture PASS '+label+' picker/escape/focus/nested/draft/no-submit');
         }finally{await context.close();}

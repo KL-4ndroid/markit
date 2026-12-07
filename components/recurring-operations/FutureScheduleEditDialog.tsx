@@ -73,6 +73,8 @@ export function FutureScheduleEditDialog({ open, scheduleId, effectiveDate, onCl
 
   return (
     <AppDialog
+      fitVisibleViewport
+      scopeDateTimePicker
       open={open}
       onClose={onClose}
       title="從這次開始都修改"

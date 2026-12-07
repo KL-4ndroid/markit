@@ -1,7 +1,8 @@
 'use client';
 
 import { MapPin, SlidersHorizontal } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { focusFirstInvalidField } from '@/components/ui/focusFirstInvalidField';
 import { Button } from '@/components/ui/Button';
 import { DatePicker } from '@/components/ui/DatePicker';
 import { FormField } from '@/components/ui/FormField';
@@ -56,6 +57,11 @@ export function FixedScheduleForm({ open, onClose, onSuccess }: FixedScheduleFor
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  // Run after React commits the inline validation messages and aria-invalid.
+  useEffect(() => {
+    if (Object.keys(errors).length > 0) focusFirstInvalidField(formRef.current);
+  }, [errors]);
 
   const reset = () => {
     setRegionCode(null);
@@ -146,7 +152,7 @@ export function FixedScheduleForm({ open, onClose, onSuccess }: FixedScheduleFor
         </>
       )}
     >
-      <form id="fixed-schedule-form" onSubmit={submit} noValidate>
+      <form ref={formRef} id="fixed-schedule-form" onSubmit={submit} noValidate>
         <section className="japanese-surface-card space-y-5 p-5 sm:p-6" aria-labelledby="fixed-required-heading">
           <div className="flex items-start gap-3">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-soft-pink text-primary">
