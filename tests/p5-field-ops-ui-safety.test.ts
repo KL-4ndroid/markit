@@ -92,6 +92,16 @@ runTest('Field Ops UI guardrail avoids Gate D production wiring', () => {
   assert.doesNotMatch(combinedSource, /pending_operations/);
 });
 
+runTest('MUX-03c-1 field ops controls retain accessible touch targets and width', () => {
+  assert.match(checklistPanelSource, /aria-pressed=\{item.completed\}/);
+  assert.match(checklistPanelSource, /flex flex-wrap gap-2 sm:flex-nowrap/);
+  assert.match(checklistPanelSource, /aria-label="編輯現場待辦內容"/);
+  assert.match(checklistPanelSource, /h-11 w-11 shrink-0/);
+  assert.match(fieldNotesPanelSource, /min-w-0 max-w-full resize-y/);
+  assert.match(fieldNotesPanelSource, /h-11 w-11 shrink-0/);
+  assert.match(fieldNotesPanelSource, /whitespace-pre-wrap break-words/);
+});
+
 function main(): void {
   let failed = 0;
 

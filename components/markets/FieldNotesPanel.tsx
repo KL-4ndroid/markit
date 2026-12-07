@@ -120,7 +120,7 @@ export function FieldNotesPanel({
             onChange={(event) => setText(event.target.value)}
             rows={3}
             disabled={isSaving}
-            className="w-full resize-none rounded-lg border border-primary/15 bg-background px-3 py-2 text-base md:text-sm text-foreground outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
+            className="w-full min-w-0 max-w-full resize-y rounded-lg border border-primary/15 bg-background px-3 py-2 text-base md:text-sm text-foreground outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
             placeholder="例如：入口改到東側；下午班請補紙袋並確認剩餘庫存。"
             aria-label="新增現場交接筆記"
           />
@@ -128,7 +128,7 @@ export function FieldNotesPanel({
             type="button"
             onClick={handleCreate}
             disabled={isSaving || text.trim().length === 0}
-            className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex min-h-11 items-center gap-2 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
           >
             <Save className="h-4 w-4" />
             新增交接筆記
@@ -160,14 +160,14 @@ export function FieldNotesPanel({
                       rows={3}
                       disabled={isSaving}
                       aria-label="編輯現場交接筆記內容"
-                      className="w-full resize-none rounded-lg border border-primary/15 bg-background px-3 py-2 text-base md:text-sm text-foreground outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
+                      className="w-full min-w-0 max-w-full resize-y rounded-lg border border-primary/15 bg-background px-3 py-2 text-base md:text-sm text-foreground outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
                     />
                     <div className="flex gap-2">
                       <button
                         type="button"
                         onClick={handleUpdate}
                         disabled={isSaving || editingText.trim().length === 0}
-                        className="inline-flex items-center gap-1 rounded-lg bg-primary px-3 py-2 text-xs font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
+                        className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-primary px-3 py-2 text-xs font-medium text-white disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <Save className="h-3.5 w-3.5" />
                         儲存
@@ -176,7 +176,7 @@ export function FieldNotesPanel({
                         type="button"
                         onClick={resetEditing}
                         disabled={isSaving}
-                        className="inline-flex items-center gap-1 rounded-lg bg-background px-3 py-2 text-xs font-medium text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                        className="inline-flex min-h-11 items-center gap-1 rounded-lg bg-background px-3 py-2 text-xs font-medium text-foreground disabled:cursor-not-allowed disabled:opacity-50"
                       >
                         <X className="h-3.5 w-3.5" />
                         取消
@@ -185,10 +185,10 @@ export function FieldNotesPanel({
                   </div>
                 ) : (
                   <>
-                    <p className="whitespace-pre-wrap text-sm leading-relaxed text-foreground">
+                    <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere] text-sm leading-relaxed text-foreground">
                       {note.text}
                     </p>
-                    <div className="mt-2 flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
                       <span>
                         {activityLabel}{' '}
                         {new Date(note.updatedAt).toLocaleString('zh-TW', {
@@ -204,7 +204,7 @@ export function FieldNotesPanel({
                             type="button"
                             onClick={() => startEditing(note)}
                             disabled={isSaving}
-                            className="rounded-md p-1.5 text-primary hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50"
+                            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-primary hover:bg-primary/10 disabled:cursor-not-allowed disabled:opacity-50"
                             aria-label="編輯現場交接筆記"
                           >
                             <Edit3 className="h-4 w-4" />
@@ -213,7 +213,7 @@ export function FieldNotesPanel({
                             type="button"
                             onClick={() => handleDelete(note)}
                             disabled={isSaving}
-                            className="rounded-md p-1.5 text-danger hover:bg-soft-pink disabled:cursor-not-allowed disabled:opacity-50"
+                            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-danger hover:bg-soft-pink disabled:cursor-not-allowed disabled:opacity-50"
                             aria-label="刪除現場交接筆記"
                           >
                             <Trash2 className="h-4 w-4" />
