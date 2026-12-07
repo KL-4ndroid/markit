@@ -12,7 +12,7 @@ import {
 } from '@/lib/sales/photo-evidence-runtime-enqueue';
 import { formatCurrency, formatDate } from '@/lib/utils';
 import { toast } from 'sonner';
-import { hideNavigation, showNavigation } from '@/lib/navigation-store';
+import { useNavigationVisibilityLease } from '@/components/navigation/NavigationVisibilityLease';
 import type { SalesPaymentMethod } from '@/lib/sales/payment-methods';
 import type { Product } from '@/types/db';
 import { PaymentMethodSelector } from '@/components/sales/PaymentMethodSelector';
@@ -56,6 +56,7 @@ export function AddRevenueDialog({
   const [mode, setMode] = useState<InputMode>('simple');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const viewportFrame = useVisibleViewportFrame(420);
+  useNavigationVisibilityLease(isOpen);
   
   // 簡化模式狀態
   const [revenue, setRevenue] = useState('');
@@ -71,9 +72,6 @@ export function AddRevenueDialog({
   // 處理對話框開啟/關閉
   useEffect(() => {
     if (isOpen) {
-      // 隱藏導航列
-      hideNavigation();
-      
       // 重置狀態
       setMode('simple');
       setRevenue('');
@@ -83,9 +81,6 @@ export function AddRevenueDialog({
       setCart([]);
       setPaymentMethod('cash');
       setFullNotes('');
-    } else {
-      // 顯示導航列
-      showNavigation();
     }
   }, [isOpen]);
 

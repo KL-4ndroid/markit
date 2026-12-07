@@ -43,7 +43,7 @@ import { recordEvent } from '@/lib/db/events';
 import { formatCurrency, formatDateRanges } from '@/lib/utils';
 import { formatClockTimeRange, formatDisplayDateRange } from '@/lib/presentation/formatters';
 import { toast } from 'sonner';
-import { hideNavigation, showNavigation } from '@/lib/navigation-store';
+import { NavigationVisibilityLease } from '@/components/navigation/NavigationVisibilityLease';
 import { InteractionButtons } from '@/components/sales/InteractionButtons';
 import { TransactionWorkspace } from '@/components/sales/TransactionWorkspace';
 import { InteractionPreferenceChart } from '@/components/analytics/InteractionPreferenceChart';
@@ -859,7 +859,6 @@ export function MarketDetailScreen() {
     }
     setMarkScheduleOverride(false);
     setShowEditForm(true);
-    hideNavigation(); // 隱藏導航列
   };
 
   const handleSkipScheduledOccurrence = async () => {
@@ -896,7 +895,6 @@ export function MarketDetailScreen() {
   // 處理關閉編輯表單
   const handleCloseEditForm = () => {
     setShowEditForm(false);
-    showNavigation(); // 顯示導航列
   };
 
   // 處理打開補登收入對話框
@@ -2007,7 +2005,6 @@ export function MarketDetailScreen() {
                 setShowScheduleEditScope(false);
                 setMarkScheduleOverride(true);
                 setShowEditForm(true);
-                hideNavigation();
               }}
               className="min-h-12 w-full rounded-xl border border-primary/15 bg-atelier-paper px-4 text-left text-sm font-medium text-foreground hover:border-primary"
             >
@@ -2034,15 +2031,13 @@ export function MarketDetailScreen() {
           onClose={() => setShowFutureScheduleEdit(false)}
         />
       )}
+      <NavigationVisibilityLease active={Boolean(market && showEditForm)} />
       {market && showEditForm && (
         <EditMarketForm
           isOpen={showEditForm}
           onClose={handleCloseEditForm}
           market={market}
           markScheduleOverride={markScheduleOverride}
-          onSuccess={() => {
-            showNavigation(); // 顯示導航列
-          }}
         />
       )}
 

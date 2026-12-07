@@ -25,7 +25,7 @@ import { useProduct } from '@/lib/db/hooks';
 import { initializeDatabaseSafely, type DatabaseInitResult } from '@/lib/db';
 import { formatCurrency } from '@/lib/utils';
 import { toast } from 'sonner';
-import { hideNavigation, showNavigation } from '@/lib/navigation-store';
+import { NavigationVisibilityLease } from '@/components/navigation/NavigationVisibilityLease';
 import { DetailPageSkeleton } from '@/components/ui/DetailPageSkeleton';
 import { ProductCoverPhotoImage } from '@/components/products/ProductCoverPhotoImage';
 import { getProductDetail } from '@/lib/products/detail-service';
@@ -173,19 +173,16 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
   const handleOpenEditForm = () => {
     if (dbStatus?.ok === false || !canEditProductActions) return;
     setShowEditForm(true);
-    hideNavigation(); // 隱藏導航列
   };
 
   // 處理關閉編輯表單
   const handleCloseEditForm = () => {
     setShowEditForm(false);
-    showNavigation(); // 顯示導航列
   };
 
   const handleProductDeleted = () => {
     toast.success('商品已刪除');
     setShowEditForm(false);
-    showNavigation();
     router.replace(productListHref);
   };
 
@@ -412,6 +409,7 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
       </div>
 
       {/* 編輯商品表單 */}
+      <NavigationVisibilityLease active={Boolean(product && showEditForm && canEditProductActions)} />
       {product && showEditForm && canEditProductActions && (
         <EditProductForm
           product={product}

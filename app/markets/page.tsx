@@ -28,7 +28,7 @@ import {
   type MarketListViewItem,
 } from '@/lib/markets/market-list-view-model';
 import { isEntityCreateDeepLink } from '@/lib/navigation/entity-create-deep-link';
-import { hideNavigation, showNavigation } from '@/lib/navigation-store';
+import { NavigationVisibilityLease } from '@/components/navigation/NavigationVisibilityLease';
 import { buildMarketDetailHref } from '@/lib/navigation/market-detail-route';
 import {
   beginMarketDetailTransition,
@@ -301,23 +301,19 @@ function MarketsPageContent() {
     setSearchQuery('');
     setPreparationFilter('all');
     selectView('preparing', 'all', '');
-    showNavigation();
   };
 
   const handleOpenAddChoice = () => {
     if (!canLoadScopedData || dbStatus?.ok === false) return;
     setIsAddChoiceOpen(true);
-    hideNavigation();
   };
 
   const handleCloseForm = () => {
     setIsFormOpen(false);
-    showNavigation();
   };
 
   const handleCloseAddChoice = () => {
     setIsAddChoiceOpen(false);
-    showNavigation();
   };
 
   const handleSelectSingle = () => {
@@ -332,12 +328,10 @@ function MarketsPageContent() {
 
   const handleCloseFixedForm = () => {
     setIsFixedFormOpen(false);
-    showNavigation();
   };
 
   const handleFixedSuccess = () => {
     toast.success('固定安排已建立', { description: '可以在固定安排頁暫停、恢復或封存。' });
-    showNavigation();
     router.push('/markets/schedules');
   };
 
@@ -352,7 +346,6 @@ function MarketsPageContent() {
       router.replace('/markets');
       if (isStaffMode || !canLoadScopedData || dbStatus.ok === false) return;
       setIsFormOpen(true);
-      hideNavigation();
     };
     const links = getDeepLinkPort();
     void links.getCurrentUrl().then(url => handle(url)).catch(() => undefined);
@@ -519,6 +512,7 @@ function MarketsPageContent() {
         )}
       </div>
 
+      <NavigationVisibilityLease active={isFormOpen || isAddChoiceOpen || isFixedFormOpen} />
       {isFormOpen && (
         <AddMarketForm
           isOpen
@@ -533,7 +527,6 @@ function MarketsPageContent() {
         onWeekly={handleSelectWeekly}
         onManage={() => {
           setIsAddChoiceOpen(false);
-          showNavigation();
           router.push('/markets/schedules');
         }}
       />

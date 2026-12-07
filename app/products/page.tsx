@@ -33,7 +33,7 @@ import { Tabs, type TabItem } from '@/components/ui/Tabs';
 import { initializeDatabaseSafely, type DatabaseInitResult } from '@/lib/db';
 import { useProducts } from '@/lib/db/hooks';
 import { isEntityCreateDeepLink } from '@/lib/navigation/entity-create-deep-link';
-import { hideNavigation, showNavigation } from '@/lib/navigation-store';
+import { NavigationVisibilityLease } from '@/components/navigation/NavigationVisibilityLease';
 import { getDeepLinkPort } from '@/lib/platform/interaction-capabilities';
 import { deriveRoleCapabilities, hasCapability } from '@/lib/permissions/role-capabilities';
 import { buildProductDetailHref } from '@/lib/navigation/product-detail-route';
@@ -254,19 +254,16 @@ function ProductsPageContent() {
   const handleOpenForm = () => {
     if (!canLoadScopedData || dbStatus?.ok === false) return;
     setIsFormOpen(true);
-    hideNavigation();
   };
 
   const handleCloseForm = () => {
     setIsFormOpen(false);
-    showNavigation();
   };
 
   const handleAddSuccess = () => {
     toast.success('商品建立成功');
     setActiveCategory('all');
     setSearchQuery('');
-    showNavigation();
   };
 
   useEffect(() => {
@@ -280,7 +277,6 @@ function ProductsPageContent() {
       router.replace(productManagementHref);
       if (isStaffMode || !canLoadScopedData || dbStatus.ok === false) return;
       setIsFormOpen(true);
-      hideNavigation();
     };
     const links = getDeepLinkPort();
     void links.getCurrentUrl().then(url => handle(url)).catch(() => undefined);
@@ -420,6 +416,7 @@ function ProductsPageContent() {
         )}
       </div>
 
+      <NavigationVisibilityLease active={isFormOpen} />
       {isFormOpen && (
         <AddProductForm isOpen onClose={handleCloseForm} onSuccess={handleAddSuccess} />
       )}

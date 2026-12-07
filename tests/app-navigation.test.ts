@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { navigationStore, hideNavigation, showNavigation } from '../lib/navigation-store';
 
 import {
@@ -74,3 +76,35 @@ showNavigation('fixture-unsubscribed');
 assert.deepEqual(visibilityEvents, [false, true], 'unsubscribed listener must not receive updates');
 assert.equal(navigationStore.getVisible(), true);
 console.log('PASS independent navigation hide reasons, idempotent transitions and subscriber cleanup');
+
+const releaseFirst = navigationStore.acquireHideLease();
+const releaseSecond = navigationStore.acquireHideLease();
+try {
+  assert.equal(navigationStore.getVisible(), false);
+  releaseFirst();
+  releaseFirst();
+  assert.equal(navigationStore.getVisible(), false, 'duplicate cleanup cannot release another lease');
+  hideNavigation();
+  releaseSecond();
+  assert.equal(navigationStore.getVisible(), false, 'leases cannot clear legacy reason');
+  showNavigation();
+  assert.equal(navigationStore.getVisible(), true);
+} finally {
+  releaseFirst();
+  releaseSecond();
+  showNavigation();
+}
+const read = (path: string) => readFileSync(resolve(process.cwd(), path), 'utf8');
+for (const [path, wiring] of [
+  ['app/markets/page.tsx', /<NavigationVisibilityLease active=\{isFormOpen \|\| isAddChoiceOpen \|\| isFixedFormOpen\} \/>/],
+  ['app/products/page.tsx', /<NavigationVisibilityLease active=\{isFormOpen\} \/>/],
+  ['components/markets/MarketDetailScreen.tsx', /<NavigationVisibilityLease active=\{Boolean\(market && showEditForm\)\} \/>/],
+  ['components/products/ProductDetailScreen.tsx', /<NavigationVisibilityLease active=\{Boolean\(product && showEditForm && canEditProductActions\)\} \/>/],
+  ['components/markets/AddRevenueDialog.tsx', /useNavigationVisibilityLease\(isOpen\)/],
+] as const) {
+  const source = read(path);
+  assert.match(source, wiring, path);
+  assert.doesNotMatch(source, /\b(?:hideNavigation|showNavigation)\(/, path);
+}
+assert.match(read('components/navigation/NavigationVisibilityLease.tsx'), /return navigationStore\.acquireHideLease\(\);/);
+console.log('PASS independent scoped navigation leases and five surface wiring contracts');

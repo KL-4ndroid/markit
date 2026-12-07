@@ -7,7 +7,7 @@ type NavigationListener = (isVisible: boolean) => void;
 
 class NavigationStore {
   private listeners: Set<NavigationListener> = new Set();
-  private hiddenReasons: Set<string> = new Set();
+  private hiddenReasons: Set<string | symbol> = new Set();
 
   subscribe(listener: NavigationListener) {
     this.listeners.add(listener);
@@ -19,16 +19,23 @@ class NavigationStore {
     else this.hide('legacy');
   }
 
-  hide(reason: string) {
+  hide(reason: string | symbol) {
     const wasVisible = this.getVisible();
     this.hiddenReasons.add(reason);
     if (wasVisible !== this.getVisible()) this.emit();
   }
 
-  show(reason: string) {
+  show(reason: string | symbol) {
     const wasVisible = this.getVisible();
     this.hiddenReasons.delete(reason);
     if (wasVisible !== this.getVisible()) this.emit();
+  }
+
+  /** Each acquired lease owns only its own hide reason, even across duplicate surfaces. */
+  acquireHideLease(): () => void {
+    const reason = Symbol('navigation-visibility-lease');
+    this.hide(reason);
+    return () => this.show(reason);
   }
 
   getVisible() {
