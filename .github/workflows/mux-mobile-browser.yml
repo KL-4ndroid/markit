@@ -6,6 +6,13 @@ on:
       - 'components/**'
       - 'tailwind.config.ts'
       - 'scripts/mux-mobile-input-browser.mjs'
+      - 'scripts/mux-mobile-dialog-browser.mjs'
+      - 'scripts/mux-mobile-nested-browser.mjs'
+      - 'lib/date-time-picker/**'
+      - 'public/lib/date-time-picker/**'
+      - 'hooks/useVisibleViewportFrame.ts'
+      - 'lib/layout/visible-viewport-frame.ts'
+      - 'lib/platform/**'
       - '.github/workflows/mux-mobile-browser.yml'
   push:
     branches: [main]
@@ -14,6 +21,13 @@ on:
       - 'components/**'
       - 'tailwind.config.ts'
       - 'scripts/mux-mobile-input-browser.mjs'
+      - 'scripts/mux-mobile-dialog-browser.mjs'
+      - 'scripts/mux-mobile-nested-browser.mjs'
+      - 'lib/date-time-picker/**'
+      - 'public/lib/date-time-picker/**'
+      - 'hooks/useVisibleViewportFrame.ts'
+      - 'lib/layout/visible-viewport-frame.ts'
+      - 'lib/platform/**'
       - '.github/workflows/mux-mobile-browser.yml'
   workflow_dispatch:
 permissions:
@@ -44,5 +58,9 @@ jobs:
           node "$RUNNER_TEMP/mux-playwright/node_modules/playwright/cli.js" install --with-deps chromium webkit
       - name: Run compiled CSS fixture matrix without app credentials
         run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-input-browser.mjs
+      - name: Run dialog layout fixture matrix without app credentials
+        run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-dialog-browser.mjs
+      - name: Run real React nested modal and picker fixture
+        run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-nested-browser.mjs
       - name: Verify no tracked source changes
         run: git diff --exit-code

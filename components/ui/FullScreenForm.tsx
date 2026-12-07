@@ -3,6 +3,8 @@
 import { Dialog, DialogPanel, DialogTitle } from '@headlessui/react';
 import { X } from 'lucide-react';
 import { type ReactNode, useId } from 'react';
+import { useVisibleViewportFrame } from '@/hooks/useVisibleViewportFrame';
+import { cn } from '@/lib/utils';
 
 import { IconButton } from './IconButton';
 
@@ -16,6 +18,8 @@ interface FullScreenFormProps {
   footer: ReactNode;
   dismissible?: boolean;
   desktopWidth?: 'focused' | 'workspace';
+  /** Opt in to the shared visible viewport without changing form state. */
+  fitVisibleViewport?: boolean;
 }
 
 export function FullScreenForm({
@@ -28,8 +32,10 @@ export function FullScreenForm({
   footer,
   dismissible = true,
   desktopWidth = 'focused',
+  fitVisibleViewport = false,
 }: FullScreenFormProps) {
   const descriptionId = useId();
+  const viewportFrame = useVisibleViewportFrame(420);
 
   return (
     <Dialog
@@ -38,13 +44,14 @@ export function FullScreenForm({
       className="relative z-dialog"
     >
       <div className="fixed inset-0 bg-deep/35 backdrop-blur-sm" aria-hidden="true" />
-      <div className="fixed inset-0 overflow-hidden sm:p-4">
-        <div className="flex min-h-full items-center justify-center">
+      <div ref={fitVisibleViewport && open ? viewportFrame : undefined} className={cn("fixed inset-0 overflow-hidden sm:p-4", fitVisibleViewport && "mobile-form-fit-frame")}>
+        <div className={cn("flex min-h-full items-center justify-center", fitVisibleViewport && "mobile-form-fit-position")}>
           <DialogPanel
+            data-mux-picker-host={fitVisibleViewport ? 'true' : undefined}
             aria-describedby={description ? descriptionId : undefined}
-            className={`flex h-[100dvh] w-full flex-col overflow-hidden bg-atelier-canvas shadow-atelier-lift sm:h-auto sm:max-h-[92dvh] sm:rounded-dialog sm:border sm:border-primary/10 ${desktopWidth === 'workspace' ? 'sm:max-w-4xl' : 'sm:max-w-3xl'}`}
+            className={`flex h-[100dvh] w-full flex-col overflow-hidden bg-atelier-canvas shadow-atelier-lift sm:h-auto sm:max-h-[92dvh] sm:rounded-dialog sm:border sm:border-primary/10 ${desktopWidth === 'workspace' ? 'sm:max-w-4xl' : 'sm:max-w-3xl'} ${fitVisibleViewport ? 'mobile-form-fit-panel' : ''}`}
           >
-            <header className="japanese-gradient-header relative flex shrink-0 items-start justify-between gap-4 overflow-hidden rounded-b-[2rem] border-b border-white/15 px-5 pb-6 pt-[calc(1.25rem+env(safe-area-inset-top))] text-white sm:rounded-b-none sm:px-6 sm:pb-5 sm:pt-5">
+            <header className={cn("japanese-gradient-header relative flex shrink-0 items-start justify-between gap-4 overflow-hidden rounded-b-[2rem] border-b border-white/15 px-5 pb-6 pt-[calc(1.25rem+env(safe-area-inset-top))] text-white sm:rounded-b-none sm:px-6 sm:pb-5 sm:pt-5", fitVisibleViewport && "mobile-form-fit-header")}>
               <div className="relative min-w-0">
                 {eyebrow && (
                   <p className="mb-1 text-xs font-medium tracking-[0.12em] text-white">{eyebrow}</p>
@@ -67,11 +74,11 @@ export function FullScreenForm({
               )}
             </header>
 
-            <div className="japanese-form-scroll min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-6">
+            <div className={cn("japanese-form-scroll min-h-0 flex-1 overflow-y-auto px-4 py-5 sm:px-6 sm:py-6", fitVisibleViewport && "mobile-form-fit-body")}>
               {children}
             </div>
 
-            <footer className="japanese-form-footer flex shrink-0 flex-col-reverse gap-3 border-t border-primary/10 bg-atelier-paper/95 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 backdrop-blur-md sm:flex-row sm:justify-end sm:px-6 sm:pb-4">
+            <footer className={cn("japanese-form-footer flex shrink-0 flex-col-reverse gap-3 border-t border-primary/10 bg-atelier-paper/95 px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-4 backdrop-blur-md sm:flex-row sm:justify-end sm:px-6 sm:pb-4", fitVisibleViewport && "mobile-form-fit-footer")}>
               {footer}
             </footer>
           </DialogPanel>

@@ -345,3 +345,18 @@
     -webkit-overflow-scrolling: touch;
   }
 }
+
+/* MUX-02d: scoped pickers remain inside their owning modal's focus boundary.
+   Only opted-in mobile form hosts expose visual viewport coordinates. */
+@media (max-width: 639px), (max-height: 500px) and (pointer: coarse) {
+  .datetime-picker-scoped {
+    --mux-picker-center: calc(var(--workspace-visible-top, 0px) + var(--workspace-visible-height, 100dvh) / 2);
+    --mux-picker-max-height: max(1px, calc(var(--workspace-visible-height, 100dvh) - 24px));
+    overscroll-behavior-y: contain;
+  }
+  .datetime-picker-scoped .datetime-picker-footer {
+    position: sticky;
+    bottom: 0;
+    z-index: 2;
+  }
+}

@@ -137,6 +137,7 @@ export function FixedScheduleForm({ open, onClose, onSuccess }: FixedScheduleFor
 
   return (
     <FullScreenForm
+      fitVisibleViewport
       open={open}
       desktopWidth="focused"
       onClose={onClose}

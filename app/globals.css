@@ -566,3 +566,153 @@ a, button {
     min-height: 48px;
   }
 }
+
+/* MUX-02a: opt-in centered dialog and sheet. Use the same presentation-only
+   viewport samples as the accepted text-import workspace. */
+@media (max-width: 639px), (max-height: 500px) and (pointer: coarse) {
+  .mobile-dialog-fit-frame {
+    inset: auto 0 auto;
+    top: var(--workspace-visible-top, 0px);
+    height: 100vh;
+    height: 100dvh;
+    height: var(--workspace-visible-height, 100dvh);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    padding: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
+  }
+  .mobile-dialog-fit-position {
+    height: 100%;
+    min-height: 0;
+    align-items: center;
+  }
+  .mobile-dialog-fit-panel {
+    min-width: 0;
+    max-height: 100%;
+  }
+  .mobile-dialog-fit-body {
+    min-height: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+  /* A very short visible area must still allow all actions to be reached.
+     Switch to a single outer scroll instead of clipping the header/footer. */
+  .mobile-dialog-fit-frame[data-viewport-compact="true"] .mobile-dialog-fit-position {
+    height: auto;
+    min-height: 100%;
+    align-items: flex-start;
+  }
+  .mobile-dialog-fit-frame[data-viewport-compact="true"] .mobile-dialog-fit-panel {
+    max-height: none;
+    overflow: visible;
+  }
+  .mobile-dialog-fit-frame[data-viewport-compact="true"] .mobile-dialog-fit-body {
+    overflow: visible;
+  }
+}
+
+
+/* MUX-02b: maintain a sheet's bottom placement on narrow phones.
+   The panel already owns its bottom safe-area padding. */
+@media (max-width: 639px) {
+  .mobile-dialog-fit-sheet-frame {
+    padding: max(.75rem, env(safe-area-inset-top)) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  }
+  .mobile-dialog-fit-sheet-frame .mobile-dialog-fit-position {
+    align-items: flex-end;
+  }
+  .mobile-dialog-fit-sheet-frame[data-viewport-compact="true"] .mobile-dialog-fit-position {
+    align-items: flex-start;
+  }
+}
+
+/* Without a viewport sample, a genuinely short layout viewport must also
+   have a scrollable escape hatch. Do not depend on JS being available. */
+@media (max-width: 639px) and (max-height: 319px), (max-height: 319px) and (pointer: coarse) {
+  .mobile-dialog-fit-frame:not([data-viewport-compact]) .mobile-dialog-fit-position {
+    height: auto;
+    min-height: 100%;
+    align-items: flex-start;
+  }
+  .mobile-dialog-fit-frame:not([data-viewport-compact]) .mobile-dialog-fit-panel {
+    max-height: none;
+    overflow: visible;
+  }
+  .mobile-dialog-fit-frame:not([data-viewport-compact]) .mobile-dialog-fit-body {
+    overflow: visible;
+  }
+}
+
+/* MUX-02c: full-screen form opt-in. The header/footer are larger than
+   a short dialog; use a 420px compact threshold for these form shells. */
+@media (max-width: 639px), (max-height: 500px) and (pointer: coarse) {
+  .mobile-form-fit-frame {
+    inset: auto 0 auto;
+    top: var(--workspace-visible-top, 0px);
+    height: 100vh;
+    height: 100dvh;
+    height: var(--workspace-visible-height, 100dvh);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  }
+  .mobile-form-fit-position {
+    height: 100%;
+    min-height: 0;
+    align-items: stretch;
+  }
+  .mobile-form-fit-panel {
+    height: 100%;
+    max-height: 100%;
+    min-width: 0;
+    border-radius: 0;
+  }
+  .mobile-form-fit-header {
+    padding-top: calc(1rem + env(safe-area-inset-top));
+    padding-bottom: 1rem;
+    overflow-wrap: anywhere;
+  }
+  .mobile-form-fit-body {
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scroll-padding-block: .75rem;
+    overflow-wrap: anywhere;
+  }
+  .mobile-form-fit-footer {
+    padding-bottom: calc(.75rem + env(safe-area-inset-bottom));
+    padding-top: .75rem;
+  }
+  .mobile-form-fit-frame[data-viewport-compact="true"] .mobile-form-fit-position {
+    height: auto;
+    min-height: 100%;
+    align-items: flex-start;
+  }
+  .mobile-form-fit-frame[data-viewport-compact="true"] .mobile-form-fit-panel {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+  .mobile-form-fit-frame[data-viewport-compact="true"] .mobile-form-fit-body {
+    flex: 1 0 auto;
+    overflow: visible;
+  }
+}
+@media (max-width: 639px) and (max-height: 419px), (max-height: 419px) and (pointer: coarse) {
+  .mobile-form-fit-frame:not([data-viewport-compact]) .mobile-form-fit-position {
+    height: auto;
+    min-height: 100%;
+    align-items: flex-start;
+  }
+  .mobile-form-fit-frame:not([data-viewport-compact]) .mobile-form-fit-panel {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+  .mobile-form-fit-frame:not([data-viewport-compact]) .mobile-form-fit-body {
+    flex: 1 0 auto;
+    overflow: visible;
+  }
+}
