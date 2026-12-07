@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：MUX-01 正式環境實機待補；PR #29 已合併，正式環境基準 `90d9d70717416cf6cb66aea687f1a02021558d33`。現行 MUX-02c 全螢幕表單共用可視區域適配，PR #30，分支 `codex/mux-02-viewport-foundation`；02a／02b 雙 CI／Preview PASS，02c 已實作待新 HEAD CI／Preview；以遠端 PR HEAD、CI、Vercel 為準。不得把文件內的歷史紀錄當成已合併或已部署證明。
+- 現行工作：MUX-01 正式環境實機待補；PR #29 已合併，正式環境基準 `90d9d70717416cf6cb66aea687f1a02021558d33`。現行 MUX-02d 巢狀視窗／picker／焦點管理，PR #30，分支 `codex/mux-02-viewport-foundation`；02a／02b／02c 雙 CI／Preview PASS，02d 已實作待新 HEAD CI／Preview；以遠端 PR HEAD、CI、Vercel 為準。不得把文件內的歷史紀錄當成已合併或已部署證明。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -19,7 +19,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 |---|---|---|---|
 | MUX-00 | 全站唯讀風險稽核、元件清冊 | 原始碼初步完成；持續補實測 | 路由、元件、證據缺口、優先順序明確 |
 | MUX-01 | 輸入欄位標準化 | 01a／01b 自動化 PASS；PR #29 已合併、Production READY；正式實機待補 | 手機文字控制項至少 16 CSS px；大字、桌面與手動縮放保留 |
-| MUX-02 | 共用視窗框架 2.0 | 02a／02b 自動化 PASS；02c 已實作待驗收；02d 待開發 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
+| MUX-02 | 共用視窗框架 2.0 | 02a–02c 自動化 PASS；02d 已實作待驗收 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
 | MUX-03 | 新增／編輯表單 | 未開始 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
 | MUX-04 | 現場成交與照片 | 未開始 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
 | MUX-05 | 導覽與操作連續性 | 未開始 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
@@ -87,6 +87,14 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - 跨引擎 fixture 新增 full-screen 6 組手機／橫向 ×6 狀態、2 桌面，測試雙按鈕 footer、代表性長說明、草稿 input 值與焦點於模擬 resize 後維持；屬 DOM/CSS fixture，不等於 React 草稿存放、Headless UI 焦點復原或 iOS 真實 OS 鍵盤。新增 419/420 邊界與 opt-in 契約測試。正式環境限定項仍按 6.1 處理。
 - 02d 下一步：精確 HEAD CI、Preview 通過後，驗證 AddMarketForm 的 nested workspace、草稿確認、日期時間 picker、焦點與捲動復原；分批擴展，不改寫入或權限。
 
+### MUX-02d｜巢狀視窗、日期選擇器及焦點（本批）
+
+- 02c 精確 HEAD 91997aa0704a3db3b52e84a07502ec0f9d1134c8：常規 CI 47720514589 PASS、browser fixture 47720514488 PASS（job 146306863532：全螢幕 6/6 組 ×6 狀態、2/2 桌面、02b 及 01 回歸）、Preview PASS。main 90d9d70 不變。
+- AddMarketForm opt-in FullScreenForm、草稿確認 critical AppDialog opt-in；保留 workspace、草稿讀寫、解析 gate、提交、取消及層級原有邏輯。
+- FullScreenForm opt-in panel 加 data-mux-picker-host；legacy DateTimePicker 只在這些 host 內掛載，繼承可視高度，保留其他 callsite 原本 body mount 與 CSS。Scoped picker 具 dialog label、Tab 邊界、Escape 關閉、focus({preventScroll:true})、離場 inert；替換／destroy 不還原焦點。保留日期／時間 selection 與 writer。需以實際瀏覽器測試 HeadlessUI focus/outside-click 相容性，不能由靜態測試推斷。
+- 新增 scripts/mux-mobile-nested-browser.mjs，以已安裝 esbuild bundling 實際 React／HeadlessUI FullScreenForm、AppDialog、DateMultiPicker、TimePicker；注入 viewport port 樣本，攔截全部外部網路，只測合成資料。兩引擎測試日期／時間、Escape、focus、nested workspace／critical close、父草稿與 scroll／無誤提交；不等同實際 AddMarketForm 資料庫 E2E 或實體鍵盤。新 CI 待驗，若失敗優先修正，未合併。
+- 02d 之後：全階段 Preview 可用範圍實機檢查、正式限定 BLOCKED_ENV 依第 6.1 節、再確認是否合併 PR #30；MUX-03 真實表單逐頁回歸。高風險寫入／交易保持不變。
+
 ## 5. 各階段詳細範圍
 
 MUX-02：重用 lib/platform/contracts/viewport.ts 與 viewport-capability；抽共用 frame 生命週期，center/sheet/workspace 分型，逐步 opt-in。先短表單再 nested dialog、日期選擇器及焦點還原。不得改已驗收文字解析狀態機。 
@@ -144,7 +152,7 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 8. 登入／密碼（如可安全測試）、手動雙指縮放與正常復原；不要求登出目前工作帳號。
 9. 文字解析 V2.4.1 回歸：長文貼上、鍵盤、分析、返回原文、底部按鈕及帶入表單（不建立市集）。
 
-未開放的場次／權限／實機模式請標記未驗，不冒充 PASS。若發現輸入字級以外的既有鍵盤遮擋或 overlay 位移，記錄畫面、步驟與影響，分流到 MUX-02／03／04，不將其混同為 01 字級修正失敗；若是新回歸，先修正。本階段 PR #29 已合併；依第 6.1 節保留尚未完成的正式實機驗收，不將整階段視為完全驗收。下一工作：MUX-02c 全螢幕表單試點已實作待驗收，見第 4 節。
+未開放的場次／權限／實機模式請標記未驗，不冒充 PASS。若發現輸入字級以外的既有鍵盤遮擋或 overlay 位移，記錄畫面、步驟與影響，分流到 MUX-02／03／04，不將其混同為 01 字級修正失敗；若是新回歸，先修正。本階段 PR #29 已合併；依第 6.1 節保留尚未完成的正式實機驗收，不將整階段視為完全驗收。下一工作：MUX-02d 巢狀視窗已實作待驗收，見第 4 節。
 
 ### MUX-02a 開發紀錄
 
@@ -153,6 +161,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-07：02a HEAD 58c1f8e 的 [常規 CI](https://github.com/KL-4ndroid/markit/actions/runs/47658522383)、[跨瀏覽器 CI](https://github.com/KL-4ndroid/markit/actions/runs/47658522402)、Preview 均 PASS；02b 提交 f557c631ba09388293091082e02b29f338b6f42a 完成 sheet opt-in 與極短 viewport fallback，本次追加隔離 layout fixture 及 workflow 路徑；新 HEAD 的雙 CI、Preview、實機待驗。main 90d9d70 不變，PR #30 未合併。
 
 - 2026-12-07：02b 精確 HEAD 75365d0 的 [常規 CI](https://github.com/KL-4ndroid/markit/actions/runs/47717087656)、[跨瀏覽器 CI](https://github.com/KL-4ndroid/markit/actions/runs/47717087704)、Preview 均 PASS。02c ce961f93d459979e6708827760599e7a7c5813eb 實作全螢幕 form opt-in、兩處試點、420px compact 保護；本次追加 fixture／契約及交接。新 HEAD 雙 CI／Preview 待驗；登入後實機尚待，main 90d9d70 不變、PR #30 未合併。
+
+- 2026-12-07：02c HEAD 91997aa 的 [常規 CI](https://github.com/KL-4ndroid/markit/actions/runs/47720514589)、[跨瀏覽器 CI](https://github.com/KL-4ndroid/markit/actions/runs/47720514488)、Preview 均 PASS。02d 4b6b6e114fc6dfa76fb0dc0284b84d6705a535a4 已接入新增市集／草稿確認、scoped picker；本次追加鍵盤與實際 React fixture。新 HEAD CI／Preview／實機待驗，PR #30 尚未合併。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 
