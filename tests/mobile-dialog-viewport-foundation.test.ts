@@ -10,13 +10,13 @@ const subscribe: ViewportPort['subscribe'] = listener => {
   listeners.add(listener);
   return () => { listeners.delete(listener); unsubscribeCount++; };
 };
-const makeFrame = () => {
+const makeFrame = (compactHeight = 320) => {
   const values = new Map<string, string>();
   let compact = false;
   const detach = bindVisibleViewportFrame({
     setProperty: (name, value) => { values.set(name, value); },
     removeProperty: name => values.delete(name),
-  }, subscribe, value => { compact = value; });
+  }, subscribe, value => { compact = value; }, compactHeight);
   return { values, detach, compact: () => compact };
 };
 const emit = (value: VisibleViewport | null) => listeners.forEach(listener => listener(value));
@@ -51,6 +51,13 @@ stale({height: 400, top: 20});
 assert.equal(outer.values.size, 0);
 assert.equal(listeners.size, 0);
 assert.equal(unsubscribeCount, 2);
+const formFrame = makeFrame(420);
+emit({height:419,top:0});
+assert.equal(formFrame.compact(), true);
+emit({height:420,top:0});
+assert.equal(formFrame.compact(), false);
+formFrame.detach();
+assert.equal(listeners.size, 0);
 
 const read = (path: string) => readFileSync(join(__dirname, '..', path), 'utf8');
 const css = read('app/globals.css').slice(read('app/globals.css').indexOf('/* MUX-02a:'));
@@ -68,4 +75,17 @@ assert.match(css, /max-height: 100%/);
 assert.match(css, /data-viewport-compact="true"/);
 assert.match(css, /env\(safe-area-inset-bottom\)/);
 assert.doesNotMatch(read('lib/layout/visible-viewport-frame.ts'), /\b(?:window|document|navigator)\s*\./);
-console.log('MUX-02a viewport binding lifecycle, stacked frames, zoom fallback and opt-in contracts passed');
+const form = read('components/ui/FullScreenForm.tsx');
+assert.match(form,/fitVisibleViewport = false/);
+assert.match(form,/useVisibleViewportFrame\(420\)/);
+assert.match(form,/ref=\{fitVisibleViewport && open \? viewportFrame : undefined\}/);
+assert.match(form,/mobile-form-fit-footer/);
+assert.match(form,/onClose=\{dismissible \? onClose : \(\) => \{\}\}/);
+for (const path of ['components/markets/EditMarketForm.tsx','components/recurring-operations/FixedScheduleForm.tsx']) {
+  assert.match(read(path),/<FullScreenForm\s+fitVisibleViewport/);
+}
+assert.doesNotMatch(read('components/markets/AddMarketForm.tsx'),/<FullScreenForm\s+fitVisibleViewport/);
+assert.match(css,/\.mobile-form-fit-frame\s*\{[^}]*height: var\(--workspace-visible-height, 100dvh\)/);
+assert.match(css,/\.mobile-form-fit-frame\[data-viewport-compact="true"\] \.mobile-form-fit-body/);
+assert.match(css,/max-height: 419px/);
+console.log('MUX-02 viewport binding lifecycle, stacked frames, zoom fallback and full-screen opt-in contracts passed');
