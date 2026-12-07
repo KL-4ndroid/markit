@@ -38,7 +38,7 @@ export function QuickAmountCheckout({
       </div>
       <div className="relative mb-4 overflow-hidden rounded-card bg-deep px-4 py-5 shadow-atelier">
         <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0 text-3xl font-semibold tabular-nums text-white sm:text-4xl">
+          <div className="min-w-0 break-words [overflow-wrap:anywhere] text-3xl font-semibold tabular-nums text-white sm:text-4xl">
             NT$ {amount.toLocaleString()}
           </div>
           <button
@@ -53,7 +53,7 @@ export function QuickAmountCheckout({
         </div>
       </div>
 
-      <div className="mb-5 grid grid-cols-3 gap-2.5">
+      <div className="mb-5 grid min-w-0 grid-cols-3 gap-2.5">
         {[1, 2, 3, 4, 5, 6, 7, 8, 9].map(number => (
           <button
             key={number}
@@ -102,10 +102,10 @@ export function QuickAmountCheckout({
         type="button"
         onClick={onComplete}
         disabled={isProcessing || !Number.isSafeInteger(amount) || amount <= 0}
-        className={`${presentation === 'sheet' ? 'sticky bottom-0 z-10 mt-5 shadow-[0_-10px_24px_rgb(255_255_255_/_0.92)]' : 'mt-4'} inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-control bg-primary px-4 text-base font-semibold text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-atelier-line disabled:text-atelier-muted disabled:opacity-100`}
+        className={`${presentation === 'sheet' ? 'sales-checkout-action sticky bottom-0 z-10 mt-5 shadow-[0_-10px_24px_rgb(255_255_255_/_0.92)]' : 'mt-4'} inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-control bg-primary px-4 text-base font-semibold text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-atelier-line disabled:text-atelier-muted disabled:opacity-100`}
       >
-        {isProcessing ? <Loader2 className="h-5 w-5 animate-spin" /> : <Check className="h-5 w-5" aria-hidden="true" />}
-        {isProcessing ? '正在記錄交易' : `完成收款 NT$${amount.toLocaleString()} · ${formatSalesPaymentMethod(selectedPaymentMethod)}`}
+        {isProcessing ? <Loader2 className="h-5 w-5 shrink-0 animate-spin" /> : <Check className="h-5 w-5 shrink-0" aria-hidden="true" />}
+        <span className="min-w-0 break-words [overflow-wrap:anywhere]">{isProcessing ? '正在記錄交易' : `完成收款 NT${amount.toLocaleString()} · ${formatSalesPaymentMethod(selectedPaymentMethod)}`}</span>
       </button>
     </div>
   );

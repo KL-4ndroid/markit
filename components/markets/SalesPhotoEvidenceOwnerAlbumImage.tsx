@@ -3,6 +3,7 @@
 /* eslint-disable @next/next/no-img-element -- Private blob URLs must bypass Next image optimization and caching. */
 
 import { useEffect, useState } from 'react';
+import { useVisibleViewportFrame } from '@/hooks/useVisibleViewportFrame';
 import { Dialog, DialogPanel, DialogTitle } from '@headlessui/react';
 import { ImageOff, Loader2, Maximize2, X } from 'lucide-react';
 import {
@@ -93,6 +94,7 @@ export function SalesPhotoEvidenceOwnerAlbumImage({
   allowFullscreen = true,
 }: SalesPhotoEvidenceOwnerAlbumImageProps) {
   const [isViewerOpen, setIsViewerOpen] = useState(false);
+  const viewportFrame = useVisibleViewportFrame();
   const preview = useOwnerImageObjectUrl(evidenceId, previewVariant, canLoad);
   const fullImage = useOwnerImageObjectUrl(
     evidenceId,
@@ -129,10 +131,10 @@ export function SalesPhotoEvidenceOwnerAlbumImage({
 
         <Dialog open={isViewerOpen} onClose={setIsViewerOpen} className="relative z-[70]">
           <div className="fixed inset-0 bg-black/85" aria-hidden="true" />
-          <div className="fixed inset-0 flex items-center justify-center p-3 sm:p-8">
-            <DialogPanel className="flex h-full w-full max-w-6xl flex-col">
-              <div className="flex min-h-11 items-center justify-between gap-4 text-white">
-                <DialogTitle className="truncate text-sm font-medium sm:text-base">
+          <div ref={isViewerOpen ? viewportFrame : undefined} className="sales-photo-viewer-frame fixed inset-0 flex justify-center overflow-y-auto p-3 sm:p-8">
+            <DialogPanel className="sales-photo-viewer-panel flex h-full min-w-0 w-full max-w-6xl flex-col">
+              <div className="flex min-h-11 shrink-0 items-center justify-between gap-2 text-white sm:gap-4">
+                <DialogTitle className="min-w-0 truncate text-sm font-medium sm:text-base">
                   {alt}
                 </DialogTitle>
                 <button
@@ -145,11 +147,11 @@ export function SalesPhotoEvidenceOwnerAlbumImage({
                 </button>
               </div>
 
-              <div className="relative flex min-h-0 flex-1 items-center justify-center py-3">
+              <div className="relative flex min-h-0 min-w-0 flex-1 items-center justify-center overflow-hidden py-2 sm:py-3">
                 <img
                   src={fullImage.objectUrl ?? preview.objectUrl}
                   alt={alt}
-                  className="max-h-full max-w-full object-contain"
+                  className="h-full w-full min-w-0 object-contain"
                 />
                 {fullImage.isLoading && (
                   <span className="absolute right-3 top-6 flex h-10 w-10 items-center justify-center rounded-full bg-black/60 text-white" role="status" aria-label="原始照片讀取中">
@@ -159,7 +161,7 @@ export function SalesPhotoEvidenceOwnerAlbumImage({
               </div>
 
               {fullImage.errorMessage && (
-                <p className="pb-2 text-center text-sm text-white/80" role="status">
+                <p className="max-h-[30%] shrink-0 overflow-y-auto overscroll-contain break-words [overflow-wrap:anywhere] pb-2 text-center text-sm text-white/80" role="status">
                   {fullImage.errorMessage}
                 </p>
               )}
@@ -172,7 +174,7 @@ export function SalesPhotoEvidenceOwnerAlbumImage({
 
   return (
     <div className="flex h-full w-full items-center justify-center rounded-card border border-dashed border-atelier-line bg-atelier-paper text-center">
-      <div className="px-4">
+      <div className="min-w-0 break-words [overflow-wrap:anywhere] px-3 sm:px-4">
         {preview.isLoading ? (
           <Loader2 className="mx-auto h-7 w-7 animate-spin text-primary" />
         ) : (

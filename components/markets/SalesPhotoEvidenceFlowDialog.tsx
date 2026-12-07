@@ -15,6 +15,7 @@ import {
   X,
 } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { useVisibleViewportFrame } from '@/hooks/useVisibleViewportFrame';
 
 import type { LocalPendingSalesPhotoEvidenceCreation } from '@/lib/sales/photo-evidence-pending-creation';
 import type { SalesPhotoEvidencePendingTaskItem } from '@/lib/sales/photo-evidence-pending-creation-read-model';
@@ -77,6 +78,7 @@ export function SalesPhotoEvidenceFlowDialog({
   onClose,
 }: SalesPhotoEvidenceFlowDialogProps) {
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const viewportFrame = useVisibleViewportFrame(420);
   const payload = activePayload(state);
   const isOpen = state.view !== 'closed';
   const isLocked = state.view === 'uploading';
@@ -103,22 +105,24 @@ export function SalesPhotoEvidenceFlowDialog({
       className="relative z-[1200]"
     >
       <div className="fixed inset-0 bg-black/50" aria-hidden="true" />
-      <div className="fixed inset-0 flex items-end justify-center sm:items-center sm:p-4">
-        <DialogPanel className="relative flex max-h-[92dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-lg bg-background shadow-2xl animate-slide-up sm:rounded-lg">
+      <div ref={isOpen ? viewportFrame : undefined} className="sales-workbench-frame fixed inset-0 overflow-y-auto sm:p-4">
+        <div className="sales-workbench-position flex min-h-full items-end justify-center sm:items-center">
+        <DialogPanel className="sales-workbench-panel relative flex max-h-[92dvh] w-full min-w-0 max-w-lg flex-col overflow-hidden rounded-t-lg bg-background shadow-2xl animate-slide-up sm:rounded-lg">
           <header className="japanese-gradient-header flex shrink-0 items-center justify-between gap-3 px-5 py-5">
             <div className="flex min-w-0 items-center gap-2">
               {canGoBack && (
                 <button
                   type="button"
                   onClick={onBack}
-                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-transparent text-white hover:bg-primary-hover"
+                  disabled={isLocked}
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-transparent text-white hover:bg-primary-hover disabled:opacity-50"
                   aria-label="返回待補照片"
                 >
                   <ArrowLeft className="h-5 w-5" />
                 </button>
               )}
               <div className="min-w-0">
-                <DialogTitle className="truncate text-xl font-medium text-white">
+                <DialogTitle className="break-words [overflow-wrap:anywhere] text-xl font-medium text-white">
                   {titleForState(state)}
                   {state.view === 'pending_list' && pendingItems.length > 0 ? ` (${pendingItems.length})` : ''}
                 </DialogTitle>
@@ -136,7 +140,7 @@ export function SalesPhotoEvidenceFlowDialog({
           </header>
 
           {state.view === 'pending_list' && (
-            <div className="min-h-0 flex-1 overflow-y-auto px-4 py-4 sm:px-5">
+            <div className="sales-workbench-body min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:px-5">
               <p className="mb-2 text-xs leading-5 text-muted-foreground">{pendingScopeMessage}</p>
               <details className="mb-3 rounded-xl border border-border">
                 <summary className="min-h-11 cursor-pointer px-3 py-3 text-sm text-primary">待補照片說明</summary>
@@ -159,7 +163,7 @@ export function SalesPhotoEvidenceFlowDialog({
               )}
               {pendingItemsError ? (
                 <div className="py-10 text-center">
-                  <p className="text-sm text-red-700">{pendingItemsError}</p>
+                  <p className="break-words [overflow-wrap:anywhere] text-sm text-red-700">{pendingItemsError}</p>
                   <button
                     type="button"
                     onClick={onRefresh}
@@ -200,10 +204,10 @@ export function SalesPhotoEvidenceFlowDialog({
 
           {state.view !== 'closed' && state.view !== 'pending_list' && (
             <>
-              <div className="min-h-0 flex-1 overflow-y-auto px-5 py-5 sm:px-6">
+              <div className="sales-workbench-body min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-5 pb-[max(1.25rem,env(safe-area-inset-bottom))] sm:px-6">
                 <div className="mb-5 rounded-lg border border-primary/15 bg-white px-4 py-3">
-                  <div className="flex items-center justify-between gap-3">
-                    <div>
+                  <div className="flex min-w-0 flex-col gap-2 sm:flex-row sm:items-center sm:justify-between sm:gap-3">
+                    <div className="min-w-0 break-words [overflow-wrap:anywhere]">
                       <p className="text-xs text-muted-foreground">本次成交</p>
                       <p className="mt-1 text-xl font-medium text-foreground">
                         {state.summary.totalAmount > 0
@@ -211,7 +215,7 @@ export function SalesPhotoEvidenceFlowDialog({
                           : '成交紀錄'}
                       </p>
                     </div>
-                    <p className="text-right text-xs leading-relaxed text-muted-foreground">
+                    <p className="min-w-0 break-words [overflow-wrap:anywhere] text-xs leading-relaxed text-muted-foreground sm:text-right">
                       {formatSalesPaymentMethod(state.summary.paymentMethod)}<br />
                       {state.summary.itemLabel}
                     </p>
@@ -231,7 +235,7 @@ export function SalesPhotoEvidenceFlowDialog({
                     </div>
 
                     {state.message && (
-                      <div className="mt-4 rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-sm text-red-700">
+                      <div className="mt-4 rounded-lg border border-red-100 bg-red-50 px-4 py-3 break-words [overflow-wrap:anywhere] text-sm text-red-700">
                         {state.message}
                       </div>
                     )}
@@ -290,7 +294,7 @@ export function SalesPhotoEvidenceFlowDialog({
                       {state.view === 'uploading' ? '正在儲存照片，請稍候' : '請確認商品清楚可辨識'}
                     </p>
                     {state.view === 'upload_failed' && (
-                      <div className="mt-4 rounded-lg border border-red-100 bg-red-50 px-4 py-3 text-sm leading-relaxed text-red-700">
+                      <div className="mt-4 rounded-lg border border-red-100 bg-red-50 px-4 py-3 break-words [overflow-wrap:anywhere] text-sm leading-relaxed text-red-700">
                         {state.message || '上傳未完成，照片仍安全保留在此裝置。'}
                       </div>
                     )}
@@ -323,7 +327,7 @@ export function SalesPhotoEvidenceFlowDialog({
                     </button>
                   ) : (
                     <div>
-                      <div className="flex gap-2">
+                      <div className="flex min-w-0 flex-wrap gap-2">
                         <button
                           type="button"
                           onClick={() => onCapture(state.item, 'camera')}
@@ -345,7 +349,7 @@ export function SalesPhotoEvidenceFlowDialog({
                         <button
                           type="button"
                           onClick={() => onUpload(state.item, payload)}
-                          className="inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-white hover:bg-primary-hover"
+                          className="inline-flex min-h-12 min-w-[8rem] flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-3 text-sm font-medium text-white hover:bg-primary-hover"
                         >
                           {state.view === 'upload_failed' ? <RefreshCw className="h-5 w-5" /> : <UploadCloud className="h-5 w-5" />}
                           {state.view === 'upload_failed' ? '重新上傳' : '使用這張照片'}
@@ -365,6 +369,7 @@ export function SalesPhotoEvidenceFlowDialog({
             </>
           )}
         </DialogPanel>
+        </div>
       </div>
     </Dialog>
   );

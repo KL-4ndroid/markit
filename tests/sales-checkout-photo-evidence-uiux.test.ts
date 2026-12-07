@@ -88,4 +88,45 @@ assert.ok(firstBackfillClose > 0 && firstBackfillClose < firstBackfillResult);
 assert.doesNotMatch(addRevenueSource, /toast\.success\(['"]✅ 收入補登成功/);
 assert.match(manifestSource, /tsx tests\/sales-checkout-photo-evidence-uiux\.test\.ts/);
 
+const workbench = read('components/markets/OperatingMarketWorkbench.tsx');
+const globalCss = read('app/globals.css');
+assert.match(workbench, /useVisibleViewportFrame\(420\)/);
+assert.match(workbench, /ref=\{activeTransactionMode !== null \? viewportFrame : undefined\}/);
+assert.match(workbench, /if \(!isTransactionProcessing\) setActiveTransactionMode\(null\)/);
+assert.match(workbench, /disabled=\{isTransactionProcessing\}/);
+assert.match(globalCss, /\.sales-workbench-frame\[data-viewport-compact="true"\] \.sales-checkout-action \{ position: static; \}/);
+assert.match(quickAmountCheckout, /sales-checkout-action sticky bottom-0/);
+assert.match(productSaleSource, /sales-checkout-action sticky bottom-0/);
+assert.match(productSaleSource, /min-h-16 min-w-0 flex-wrap/);
+
+assert.match(addRevenueSource, /useVisibleViewportFrame\(420\)/);
+assert.match(addRevenueSource, /ref=\{viewportFrame\} className="sales-workbench-frame/);
+assert.match(addRevenueSource, /sales-workbench-body min-h-0 min-w-0/);
+assert.match(addRevenueSource, /safe-area-inset-bottom/);
+for (const id of ['backfill-revenue','backfill-cost','backfill-deal-count','backfill-notes','backfill-full-notes']) {
+  assert.ok(addRevenueSource.includes('id="' + id + '"'), id);
+}
+assert.match(addRevenueSource, /onClick=\{\(\) => setMode\('simple'\)\}\s+disabled=\{isSubmitting\}/);
+assert.match(addRevenueSource, /onClick=\{\(\) => setMode\('full'\)\}\s+disabled=\{isSubmitting\}/);
+
+const dailyLogSource = read('components/markets/DailyTransactionLog.tsx');
+assert.match(dailyDealsSource, /useVisibleViewportFrame\(420\)/);
+assert.match(dailyDealsSource, /sales-workbench-body min-h-0 min-w-0/);
+assert.match(dailyLogSource, /if \(isDeleting\) return;\s*setShowDeleteConfirm\(false\)/);
+assert.match(dailyLogSource, /<Dialog open=\{showDeleteConfirm\} onClose=\{requestCloseDelete\}/);
+assert.match(dailyLogSource, /canDeleteDailyLogEntry\(allowDelete\) && showDeleteConfirm && isMounted && selectedLog/);
+assert.match(dailyLogSource, /ownActorId: deleteActorId,\s*sameDayOnly: deleteSameDayOnly/);
+const dealDetailSource = read('components/markets/DealDetailModal.tsx');
+const interactionDetailSource = read('components/markets/InteractionDetailModal.tsx');
+for (const source of [dealDetailSource, interactionDetailSource]) {
+  assert.match(source, /useVisibleViewportFrame\(420\)/);
+  assert.match(source, /sales-workbench-body min-h-0 min-w-0/);
+  assert.match(source, /ref=\{isOpen \? viewportFrame : undefined\}/);
+}
+assert.match(dealDetailSource, /const requestClose = \(\) => \{ if \(!isDeleting\) onClose\(\); \}/);
+assert.match(dealDetailSource, /onClick=\{requestClose\}\s+disabled=\{isDeleting\}/);
+assert.match(dealDetailSource, /disabled=\{isDeleting\}\s+onClick=\{\(\) => onEdit\?\.\(deal\)\}/);
+assert.match(dealDetailSource, /if \(!onDelete \|\| !window.confirm/);
+assert.match(dealDetailSource, /!photoEvidence && expiredPhotoEvidence/);
+assert.match(dealDetailSource, /<SalesPhotoEvidenceOwnerAlbumImage[\s\S]*evidenceId=\{photoEvidence.evidenceId\}[\s\S]*previewVariant=\{photoEvidence.previewVariant\}[\s\S]*fullVariant=\{photoEvidence.fullVariant\}/);
 console.log('PASS sales checkout and photo evidence UI/UX contracts');

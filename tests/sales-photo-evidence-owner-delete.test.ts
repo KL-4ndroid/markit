@@ -289,6 +289,7 @@ runTest('owner UI confirms deletion and updates the shared album state', () => {
   assert.match(shell, /ConfirmDialog/);
   assert.match(shell, /onDelete\?: \(evidenceId: string\)/);
   assert.match(shell, /confirmationText=\{marketRequiresEvidence \? '永久移除' : undefined\}/);
+  assert.match(shell, /fitVisibleViewport/);
   assert.match(shell, /系統目前不會自動建立待補拍任務/);
   assert.match(shell, /成交紀錄、營收及統計不會改變/);
   assert.match(shell, /deleteCapability\?\.status === 'enabled'/);

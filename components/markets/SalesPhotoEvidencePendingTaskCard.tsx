@@ -71,20 +71,20 @@ export function SalesPhotoEvidencePendingTaskCard({
 
   return (
     <article className="overflow-hidden rounded-lg border border-border bg-white">
-      <div className="flex items-start justify-between gap-3 px-4 py-3">
-        <div className="min-w-0">
+      <div className="flex min-w-0 flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
+        <div className="min-w-0 break-words [overflow-wrap:anywhere]">
           <p className="text-sm font-medium text-foreground">
             {transaction?.totalAmount
               ? `NT$${transaction.totalAmount.toLocaleString()}`
               : '成交紀錄'}
           </p>
-          <p className="mt-1 truncate text-xs text-muted-foreground">
+          <p className="mt-1 break-words [overflow-wrap:anywhere] text-xs text-muted-foreground">
             {transaction
               ? `${formatSalesPaymentMethod(transaction.paymentMethod)} · ${transaction.itemLabel}`
               : formatDisplayDateTime(item.saleCompletedAt)}
           </p>
         </div>
-        <div className="shrink-0 text-right">
+        <div className="min-w-0 break-words [overflow-wrap:anywhere] sm:text-right">
           <p className="text-xs text-muted-foreground">{formatDisplayDateTime(item.saleCompletedAt)}</p>
           <p className={`mt-1 text-xs font-medium ${payload ? 'text-primary' : 'text-secondary'}`}>
             {stateLabel}
@@ -119,14 +119,14 @@ export function SalesPhotoEvidencePendingTaskCard({
         </div>
       )}
 
-      <div className="flex gap-2 p-3">
+      <div className="flex min-w-0 flex-wrap gap-2 p-3">
         {payload ? (
           <>
             <button
               type="button"
               onClick={() => onUpload(payload)}
               disabled={!actionable}
-              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-h-11 min-w-[7rem] flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {item.status === 'failed_retryable' ? <RefreshCw className="h-4 w-4" /> : <UploadCloud className="h-4 w-4" />}
               {item.status === 'failed_retryable' ? '重新上傳' : '上傳照片'}
@@ -158,7 +158,7 @@ export function SalesPhotoEvidencePendingTaskCard({
               type="button"
               onClick={() => onCapture('camera')}
               disabled={!actionable}
-              className="inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
+              className="inline-flex min-h-11 min-w-[7rem] flex-1 items-center justify-center gap-2 rounded-lg bg-primary px-4 text-sm font-medium text-white transition-colors hover:bg-primary/90 disabled:cursor-not-allowed disabled:opacity-50"
             >
               <Camera className="h-4 w-4" />
               {actionable ? '拍照' : '稍後再試'}
