@@ -63,7 +63,11 @@ try{
      await page.getByText('更多資訊與操作',{exact:true}).click();
      await action('另建出攤待辦').click();
      const dialog=page.getByRole('dialog',{name:'另建出攤待辦'});
-     await dialog.waitFor({state:'visible'});
+     // Headless UI's role root has fixed-position children and may have a zero-size box.
+     // Test the actual visible panel rather than the portal's logical root.
+     const panel=dialog.locator('.mobile-dialog-fit-panel');
+     await panel.waitFor({state:'visible'});
+     assert.ok(await panel.evaluate(el=>{const r=el.getBoundingClientRect();return r.width>0&&r.height>0;}),label+' rendered panel geometry');
      await page.waitForFunction(()=>window.__muxListeners()===1);
      const custom=dialog.getByRole('textbox',{name:'要記得的事（每行一項）'});
      await custom.fill('帶上行動電源');
@@ -76,12 +80,17 @@ try{
      await page.evaluate(()=>window.__muxSample({height:300,top:25}));
      await page.waitForFunction(()=>{const r=document.querySelector('.mobile-dialog-fit-frame')?.getBoundingClientRect();return r&&Math.abs(r.height-300)<2&&Math.abs(r.top-25)<2;});
      const preview=dialog.getByRole('button',{name:'預覽待辦內容'});
-     await preview.scrollIntoViewIfNeeded();await preview.click();
+     await preview.scrollIntoViewIfNeeded();await preview.click({trial:true});
+     assert.ok(await preview.evaluate(el=>{const r=el.getBoundingClientRect(),f=el.closest('.mobile-dialog-fit-frame').getBoundingClientRect();return r.top>=f.top-2&&r.bottom<=f.bottom+2;}),label+' preview reachable inside compact frame');
+     await preview.click();
      assert.equal(await dialog.getByText('帶上照明設備',{exact:true}).count(),1);
      assert.equal(await dialog.getByText('帶上行動電源',{exact:true}).count(),1);
      assert.equal(await dialog.getByText('絕不分享的私人紀錄',{exact:true}).count(),0,label+' preview excludes unselected private line');
      await dialog.getByRole('button',{name:'返回調整'}).click();
      assert.equal(await custom.inputValue(),'帶上行動電源');
+     // Preview unmounts the native details node; reopen it without changing selection.
+     const disclosure=dialog.locator('details');
+     if(!await disclosure.evaluate(el=>el.open)) await disclosure.locator('summary').click();
      assert.equal(await checked.isChecked(),true);
      assert.equal(await dialog.getByRole('textbox',{name:'待辦文字 1'}).inputValue(),'帶上照明設備');
      await page.keyboard.press('Escape');
@@ -112,6 +121,9 @@ try{
      assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth-document.documentElement.clientWidth<=1),label+' no overflow');
      assert.deepEqual(errors,[],label+' page errors');
      console.log('MUX-03c-2 journal/template PASS '+label+' private draft / help / scoped preview / explicit sharing / discard / no cloud write');
+    }catch(error){
+     console.error('MUX-03c-2 FAIL '+label,await context.pages()[0]?.evaluate(()=>({active:document.activeElement?.tagName,dialogs:[...document.querySelectorAll('[role=dialog],.mobile-dialog-fit-frame,.mobile-dialog-fit-panel')].map(el=>{const r=el.getBoundingClientRect();return {className:el.className,width:r.width,height:r.height,top:r.top};}),listeners:window.__muxListeners?.(),cloudWrites:window.__muxCloudWrites})).catch(()=>null));
+     throw error;
     }finally{await context.close();}
    }
   }finally{await browser.close();}
