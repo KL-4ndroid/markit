@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { useVisibleViewportFrame } from '@/hooks/useVisibleViewportFrame';
 import { Dialog, DialogPanel, DialogTitle } from '@headlessui/react';
 import { X, Calendar, AlertCircle } from 'lucide-react';
 import { useProducts } from '@/lib/db/hooks';
@@ -54,6 +55,7 @@ export function AddRevenueDialog({
   const products = useProducts({ isActive: true });
   const [mode, setMode] = useState<InputMode>('simple');
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const viewportFrame = useVisibleViewportFrame(420);
   
   // 簡化模式狀態
   const [revenue, setRevenue] = useState('');
@@ -255,13 +257,14 @@ export function AddRevenueDialog({
       />
       
       {/* 對話框容器 - 強制鎖定螢幕正中央 */}
-      <div className="fixed inset-0 flex items-end sm:items-center justify-center">
+      <div ref={viewportFrame} className="sales-workbench-frame fixed inset-0 overflow-y-auto sm:p-4">
+        <div className="sales-workbench-position flex min-h-full items-end justify-center sm:items-center">
         <DialogPanel
-          className="bg-white rounded-t-[2rem] sm:rounded-[2rem] w-full sm:max-w-2xl max-h-[90vh] overflow-hidden flex flex-col"
+          className="sales-workbench-panel bg-white rounded-t-[2rem] sm:rounded-[2rem] w-full min-w-0 sm:max-w-2xl max-h-[90dvh] overflow-hidden flex flex-col"
         >
           {/* Header */}
-          <div className="bg-gradient-to-br from-primary to-secondary p-6">
-            <div className="flex items-center justify-between mb-4">
+          <div className="shrink-0 bg-gradient-to-br from-primary to-secondary p-4 sm:p-6">
+            <div className="flex min-w-0 items-center justify-between gap-2 mb-4">
               <div>
                 <DialogTitle className="text-xl font-medium text-white">補登收入</DialogTitle>
                 <p className="text-white/80 text-sm mt-1 flex items-center gap-1">
@@ -282,8 +285,11 @@ export function AddRevenueDialog({
             {/* 模式切換 */}
             <div className="flex gap-2">
               <button
+                type="button"
                 onClick={() => setMode('simple')}
-                className={`flex-1 py-2 px-4 rounded-xl font-medium transition-all ${
+                disabled={isSubmitting}
+                aria-pressed={mode === 'simple'}
+                className={`min-h-11 min-w-0 flex-1 py-2 px-2 sm:px-4 rounded-xl font-medium transition-all ${
                   mode === 'simple'
                     ? 'bg-white text-primary shadow-lg'
                     : 'bg-white/20 text-white hover:bg-white/30'
@@ -292,8 +298,11 @@ export function AddRevenueDialog({
                 簡化輸入
               </button>
               <button
+                type="button"
                 onClick={() => setMode('full')}
-                className={`flex-1 py-2 px-4 rounded-xl font-medium transition-all ${
+                disabled={isSubmitting}
+                aria-pressed={mode === 'full'}
+                className={`min-h-11 min-w-0 flex-1 py-2 px-2 sm:px-4 rounded-xl font-medium transition-all ${
                   mode === 'full'
                     ? 'bg-white text-primary shadow-lg'
                     : 'bg-white/20 text-white hover:bg-white/30'
@@ -305,7 +314,7 @@ export function AddRevenueDialog({
           </div>
 
           {/* Content */}
-          <div className="flex-1 overflow-y-auto p-6">
+          <div className="sales-workbench-body min-h-0 min-w-0 flex-1 overflow-y-auto p-4 sm:p-6">
             {/* 簡化模式 */}
             {mode === 'simple' && (
               <div className="space-y-4">
@@ -318,10 +327,12 @@ export function AddRevenueDialog({
                     <input
                       id="backfill-revenue"
                       type="number"
+                      inputMode="decimal"
+                      disabled={isSubmitting}
                       value={revenue}
                       onChange={(e) => setRevenue(e.target.value)}
                       placeholder="請輸入收入金額"
-                      className="w-full border-2 border-soft-green rounded-xl px-4 py-3 pr-12 text-lg focus:border-primary focus:outline-none"
+                      className="w-full min-w-0 max-w-full border-2 border-soft-green rounded-xl px-4 py-3 pr-12 text-lg focus:border-primary focus:outline-none"
                     />
                     <span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground">
                       元
@@ -344,10 +355,12 @@ export function AddRevenueDialog({
                     <input
                       id="backfill-cost"
                       type="number"
+                      inputMode="decimal"
+                      disabled={isSubmitting}
                       value={cost}
                       onChange={(e) => setCost(e.target.value)}
                       placeholder="請輸入成本金額"
-                      className="w-full border-2 border-soft-green rounded-xl px-4 py-3 pr-12 text-lg focus:border-primary focus:outline-none"
+                      className="w-full min-w-0 max-w-full border-2 border-soft-green rounded-xl px-4 py-3 pr-12 text-lg focus:border-primary focus:outline-none"
                     />
                     <span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground">
                       元
@@ -375,10 +388,12 @@ export function AddRevenueDialog({
                     <input
                       id="backfill-deal-count"
                       type="number"
+                      inputMode="numeric"
+                      disabled={isSubmitting}
                       value={dealCount}
                       onChange={(e) => setDealCount(e.target.value)}
                       min="1"
-                      className="w-full border-2 border-soft-green rounded-xl px-4 py-3 pr-12 text-lg focus:border-primary focus:outline-none"
+                      className="w-full min-w-0 max-w-full border-2 border-soft-green rounded-xl px-4 py-3 pr-12 text-lg focus:border-primary focus:outline-none"
                     />
                     <span className="absolute right-4 top-1/2 -translate-y-1/2 text-muted-foreground">
                       筆
@@ -393,10 +408,11 @@ export function AddRevenueDialog({
                   </label>
                   <textarea
                     id="backfill-notes"
+                    disabled={isSubmitting}
                     value={simpleNotes}
                     onChange={(e) => setSimpleNotes(e.target.value)}
                     placeholder="輸入備註..."
-                    className="w-full border-2 border-soft-green rounded-xl px-4 py-3 resize-none focus:border-primary focus:outline-none"
+                    className="w-full min-w-0 max-w-full border-2 border-soft-green rounded-xl px-4 py-3 text-base resize-y focus:border-primary focus:outline-none"
                     rows={3}
                   />
                 </div>
@@ -417,17 +433,19 @@ export function AddRevenueDialog({
                 {/* 商品選擇 */}
                 <div>
                   <h3 className="text-sm font-medium text-foreground mb-3">選擇商品</h3>
-                  <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                  <div className="grid min-w-0 grid-cols-2 sm:grid-cols-3 gap-3">
                     {products?.map((product) => (
                       <button
                         key={product.id}
+                        type="button"
                         onClick={() => addToCart(product)}
-                        className="bg-neutral-alt hover:bg-soft-green rounded-xl p-3 text-left transition-colors"
+                        disabled={isSubmitting}
+                        className="min-h-11 min-w-0 bg-neutral-alt hover:bg-soft-green rounded-xl p-3 text-left transition-colors"
                       >
-                        <div className="text-sm font-medium text-foreground mb-1">
+                        <div className="break-words [overflow-wrap:anywhere] text-sm font-medium text-foreground mb-1">
                           {product.name}
                         </div>
-                        <div className="text-xs text-primary">
+                        <div className="break-words [overflow-wrap:anywhere] text-xs text-primary">
                           {formatCurrency(product.price)}
                         </div>
                       </button>
@@ -445,29 +463,31 @@ export function AddRevenueDialog({
                           key={item.product.id}
                           className="bg-white border-2 border-soft-green rounded-xl p-4"
                         >
-                          <div className="flex items-center justify-between mb-3">
-                            <div className="font-medium text-foreground">
+                          <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 mb-3">
+                            <div className="min-w-0 flex-1 break-words [overflow-wrap:anywhere] font-medium text-foreground">
                               {item.product.name}
                             </div>
                             <button
                               type="button"
                               aria-label={`移除${item.product.name}`}
                               onClick={() => updateQuantity(item.product.id!, 0)}
+                                  disabled={isSubmitting}
                               className="min-h-11 px-2 text-danger text-sm hover:underline"
                             >
                               移除
                             </button>
                           </div>
                           
-                          <div className="grid gap-3 sm:grid-cols-2">
+                          <div className="grid min-w-0 gap-3 sm:grid-cols-2">
                             {/* 數量 */}
                             <div>
                               <label htmlFor={`backfill-quantity-${item.product.id}`} className="text-xs text-muted-foreground mb-1 block">數量</label>
-                              <div className="flex items-center gap-2">
+                              <div className="flex min-w-0 items-center gap-2">
                                 <button
                                   type="button"
                                   aria-label={`減少${item.product.name}數量`}
                                   onClick={() => updateQuantity(item.product.id!, item.quantity - 1)}
+                                  disabled={isSubmitting}
                                   className="w-11 h-11 shrink-0 rounded-lg bg-neutral-alt hover:bg-soft-green flex items-center justify-center"
                                 >
                                   -
@@ -476,14 +496,17 @@ export function AddRevenueDialog({
                                   id={`backfill-quantity-${item.product.id}`}
                                   aria-label={`${item.product.name}數量`}
                                   type="number"
+                                  inputMode="numeric"
+                                  disabled={isSubmitting}
                                   value={item.quantity}
                                   onChange={(e) => updateQuantity(item.product.id!, parseInt(e.target.value) || 0)}
-                                  className="min-h-11 min-w-0 w-16 text-center border-2 border-soft-green rounded-lg px-2 py-1"
+                                  className="min-h-11 min-w-0 w-16 flex-1 max-w-full text-base text-center border-2 border-soft-green rounded-lg px-2 py-1"
                                 />
                                 <button
                                   type="button"
                                   aria-label={`增加${item.product.name}數量`}
                                   onClick={() => updateQuantity(item.product.id!, item.quantity + 1)}
+                                  disabled={isSubmitting}
                                   className="w-11 h-11 shrink-0 rounded-lg bg-neutral-alt hover:bg-soft-green flex items-center justify-center"
                                 >
                                   +
@@ -498,16 +521,18 @@ export function AddRevenueDialog({
                                 id={`backfill-price-${item.product.id}`}
                                 aria-label={`${item.product.name}單價`}
                                 type="number"
+                                  inputMode="decimal"
+                                  disabled={isSubmitting}
                                 value={item.price}
                                 onChange={(e) => updatePrice(item.product.id!, parseFloat(e.target.value) || 0)}
-                                className="min-h-11 w-full border-2 border-soft-green rounded-lg px-3 py-1"
+                                className="min-h-11 min-w-0 max-w-full w-full text-base border-2 border-soft-green rounded-lg px-3 py-1"
                               />
                             </div>
                           </div>
                           
                           <div className="mt-3 pt-3 border-t border-soft-green text-right">
                             <span className="text-sm text-muted-foreground">小計：</span>
-                            <span className="text-lg font-medium text-primary ml-2">
+                            <span className="break-words [overflow-wrap:anywhere] text-lg font-medium text-primary ml-2">
                               {formatCurrency(item.price * item.quantity)}
                             </span>
                           </div>
@@ -535,10 +560,11 @@ export function AddRevenueDialog({
                     <label htmlFor="backfill-full-notes" className="block text-sm font-medium text-foreground mb-3">備註（可選）</label>
                     <textarea
                       id="backfill-full-notes"
+                    disabled={isSubmitting}
                       value={fullNotes}
                       onChange={(e) => setFullNotes(e.target.value)}
                       placeholder="輸入備註..."
-                      className="w-full border-2 border-soft-green rounded-xl px-4 py-3 resize-none focus:border-primary focus:outline-none"
+                      className="w-full min-w-0 max-w-full border-2 border-soft-green rounded-xl px-4 py-3 text-base resize-y focus:border-primary focus:outline-none"
                       rows={3}
                     />
                   </div>
@@ -557,12 +583,12 @@ export function AddRevenueDialog({
           </div>
 
           {/* Footer */}
-            <div className="border-t border-soft-green p-4 sm:p-6">
+            <div className="shrink-0 border-t border-soft-green p-4 pb-[max(1rem,env(safe-area-inset-bottom))] sm:p-6 sm:pb-[max(1.5rem,env(safe-area-inset-bottom))]">
               {mode === 'simple' ? (
                 <>
-                  <div className="flex items-center justify-between mb-4">
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 mb-4">
                     <span className="text-muted-foreground">收入金額</span>
-                    <span className="text-2xl font-bold text-primary">
+                    <span className="min-w-0 break-words [overflow-wrap:anywhere] text-2xl font-bold text-primary">
                       {formatCurrency(parseFloat(revenue) || 0)}
                     </span>
                   </div>
@@ -577,9 +603,9 @@ export function AddRevenueDialog({
                 </>
               ) : (
                 <>
-                  <div className="flex items-center justify-between mb-4">
+                  <div className="flex min-w-0 flex-wrap items-center justify-between gap-2 mb-4">
                     <span className="text-muted-foreground">總金額</span>
-                    <span className="text-2xl font-bold text-primary">
+                    <span className="min-w-0 break-words [overflow-wrap:anywhere] text-2xl font-bold text-primary">
                       {formatCurrency(totalAmount)}
                     </span>
                   </div>
@@ -595,6 +621,7 @@ export function AddRevenueDialog({
               )}
             </div>
         </DialogPanel>
+        </div>
       </div>
     </Dialog>
   );

@@ -99,4 +99,14 @@ assert.match(quickAmountCheckout, /sales-checkout-action sticky bottom-0/);
 assert.match(productSaleSource, /sales-checkout-action sticky bottom-0/);
 assert.match(productSaleSource, /min-h-16 min-w-0 flex-wrap/);
 
+assert.match(addRevenueSource, /useVisibleViewportFrame\(420\)/);
+assert.match(addRevenueSource, /ref=\{viewportFrame\} className="sales-workbench-frame/);
+assert.match(addRevenueSource, /sales-workbench-body min-h-0 min-w-0/);
+assert.match(addRevenueSource, /safe-area-inset-bottom/);
+for (const id of ['backfill-revenue','backfill-cost','backfill-deal-count','backfill-notes','backfill-full-notes']) {
+  assert.ok(addRevenueSource.includes('id="' + id + '"'), id);
+}
+assert.match(addRevenueSource, /onClick=\{\(\) => setMode\('simple'\)\}\s+disabled=\{isSubmitting\}/);
+assert.match(addRevenueSource, /onClick=\{\(\) => setMode\('full'\)\}\s+disabled=\{isSubmitting\}/);
+
 console.log('PASS sales checkout and photo evidence UI/UX contracts');

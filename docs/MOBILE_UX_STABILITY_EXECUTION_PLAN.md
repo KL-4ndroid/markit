@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：MUX-HF01 首頁正式 main `58f1c775b4ff92a3e2fbfc578e231c9528cbf51b` 雙 CI PASS、使用者實機 4/4 PASS；MUX-01/02/03 其他實機待補。MUX-04b 現場收款／商品銷售（Rev.024），Draft PR #32 分支 `codex/mux-04-sales-photo`。上一 HEAD 快速收款 Chromium/320 已完成取消／鎖定／合成成功，商品定位 timeout；本批分離 CTA 與卡片貨幣文字定位並補安全斷言，待精確 HEAD CI／Preview。不得修改交易／付款／庫存／照片 writer。
+- 現行工作：MUX-HF01 首頁正式 main `58f1c775b4ff92a3e2fbfc578e231c9528cbf51b` 雙 CI PASS、使用者實機 4/4 PASS；MUX-01/02/03 其他實機待補。MUX-04b 精確 HEAD 2d75ea1 雙 CI／6 profiles／Preview PASS，現行 MUX-04c-1 補登表單（Rev.025），Draft PR #32 分支 `codex/mux-04-sales-photo`。本批 UI 與 fixture 實作待精確 HEAD CI／Preview；04c-2 歷史／刪除確認待開發。不得修改交易／付款／庫存／照片 writer。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -21,7 +21,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | MUX-01 | 輸入欄位標準化 | 01a／01b 自動化 PASS；PR #29 已合併、Production READY；正式實機待補 | 手機文字控制項至少 16 CSS px；大字、桌面與手動縮放保留 |
 | MUX-02 | 共用視窗框架 2.0 | 02a–02d 自動化 PASS；PR #30 已合併；正式部署及實機待核對 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
 | MUX-03 | 新增／編輯表單 | 34/34 自動化 PASS；PR #31 已合併、Production READY；03-P1–P7 實機待補 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
-| MUX-04 | 現場成交與照片 | 04a 初步稽核完成；04b UI 已實作；快速收款 Chromium/320 checkpoint 已執行，商品定位修正待驗；04c–e 待開始 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
+| MUX-04 | 現場成交與照片 | 04a 初步稽核完成；04b 6/6 自動化及 Preview PASS；04c-1 補登 UI／fixture 實作待驗；04c-2／04d–e 待開始 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
 | MUX-05 | 導覽與操作連續性 | 未開始 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
 | MUX-06 | 圖表／報表響應式 | 未開始 | 320px 無文件級溢出；圖表尺寸、數字與表格可讀 |
 | MUX-07 | 登入／團隊／設定／輔助功能 | 未開始 | 焦點、可觸及控制、角色與方案邊界不退步 |
@@ -216,6 +216,13 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - 修正 Rev.023 過度泛化的判斷：CTA 使用 template literal（NT + 金額），商品卡片為 JSX literal NT$ 加 expression（NT$300）。商品定位改用合成商品名稱＋顯示價，獨立 assert 價格；新增快速收款 checkpoint 日誌、空商品 cart disabled、數量控制後總額、失敗後按鈕解鎖且不自動重新提交／不觸發完成 callback。保留原所有安全驗收，僅修改 fixture 與本文件，未修改任何產品程式或 writer。
 - 6/6 profile 與最新完整 CI／Preview 仍待驗，正式 main 未改、PR #32 不合併。04c 待 04b 通過後開發。
 
+### MUX-04c-1｜收入補登簡化／完整表單（Rev.025）
+
+- 04b 精確 HEAD `2d75ea12f48a9e706b5652446c3e8d6fa4a216b6`：[常規 CI 47816414366](https://github.com/KL-4ndroid/markit/actions/runs/47816414366) 3/3 PASS；[browser CI 47816414419](https://github.com/KL-4ndroid/markit/actions/runs/47816414419) PASS，job 146619624156 確認 6/6（Chromium/WebKit × 320/390/844），快速收款／商品銷售、取消、processing lock、精確 payload、失敗重試與零真實寫入；Preview AUACX6m6nK69dWv8yiLya74emKGN READY 精確 SHA。正式 main 58f1c77 未變。
+- AddRevenueDialog 接入同一 sales-workbench-* scoped frame 與 useVisibleViewportFrame(420)，原漸層 header、footer 與兩模式保留；正常高度內層 scroll，短高度外層單一 scroll；底部安全區、數量列 min-width／flex、長商品與金額換行、數值 inputMode decimal/numeric、備註 16px 與 resize-y。處理中補齊原本缺漏的模式、商品、數值、備註 UI disabled；不改既有 submit handler、金額計算、驗證、isBackfill/isManualEntry、資料日期、writer、照片 context 或後續 callback。此 UI 操作鎖定是有意的局部行為調整，不代表新增 domain idempotency。
+- 新 scripts/mux-mobile-backfill-browser.mjs 實際 AddRevenueDialog＋PaymentMethodSelector，隔離產品讀取、toast、writer、viewport port；外部網路攔截；Chromium/WebKit × 320/390/844×390 六組。測取消零寫入、模式切換保留草稿、縮短 viewport、輸入字級／inputMode、數量、支付方式、disabled／Escape、導航恢復、簡化失敗保留及明確重試、完整模式成功、兩種模式精確 payload 與原選定日期；合成 writer，不是真實補登／庫存驗證或原生鍵盤。
+- 04c 拆為 04c-1 表單及 04c-2 歷史紀錄／刪除確認，先驗收本批，再處理 DailyDealsModal、DealItem、DailyTransactionLog 等實際引用入口；不得真實刪除交易。PR #32 保持 Draft，尚未合併，精確新 HEAD 待雙 CI／Preview。
+
 ## 5. 各階段詳細範圍
 
 MUX-02：重用 lib/platform/contracts/viewport.ts 與 viewport-capability；抽共用 frame 生命週期，center/sheet/workspace 分型，逐步 opt-in。先短表單再 nested dialog、日期選擇器及焦點還原。不得改已驗收文字解析狀態機。 
@@ -339,6 +346,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-07｜Rev.023：9563e4f 常規 CI PASS、browser 47790634018 FAIL（Chromium/320 CTA 定位 timeout）；修正三處 NT 顯示 regex、空單標籤、gate 等待及診斷，無產品修改；最新 HEAD 待驗，04c 未開始。
 
 - 2026-12-07｜Rev.024：e2ca82c 常規 CI PASS、browser 47792242187 FAIL（Chromium/320 商品卡片 NT$300 selector）；快速收款前序流程通過、尚無完整 profile PASS。修正商品定位及獨立價格 assertion，補空 cart／數量／失敗後解鎖與無自動重送檢查，無產品修改。最新 HEAD 待驗，04c 尚未開始。
+
+- 2026-12-07｜Rev.025：04b 2d75ea1 雙 CI、6/6 fixture、Preview READY；04c-1 補登 frame、欄位／數量、處理中控制鎖定與隔離六組 fixture 已實作，待新 HEAD 驗收。04c-2 歷史與刪除確認待開發；正式 main 不變。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 
