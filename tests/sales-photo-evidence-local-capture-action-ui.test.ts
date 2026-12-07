@@ -56,7 +56,12 @@ runTest('single flow dialog delegates capture and upload without owning runtime 
 
 runTest('capture flow stays in one responsive accessible dialog with preview and retry actions', () => {
   assert.match(dialogSource, /import \{ Dialog, DialogPanel, DialogTitle \} from '@headlessui\/react'/);
-  assert.match(dialogSource, /fixed inset-0 flex items-end justify-center sm:items-center sm:p-4/);
+  assert.match(dialogSource, /useVisibleViewportFrame\(420\)/);
+  assert.match(dialogSource, /ref=\{isOpen \? viewportFrame : undefined\}/);
+  assert.match(dialogSource, /sales-workbench-position flex min-h-full items-end justify-center sm:items-center/);
+  assert.match(dialogSource, /sales-workbench-body min-h-0 min-w-0/);
+  assert.match(dialogSource, /onClick=\{onBack\}\s+disabled=\{isLocked\}/);
+  assert.match(dialogSource, /onClose=\{isLocked \? \(\) => undefined : onClose\}/);
   assert.match(dialogSource, /rounded-t-lg[\s\S]*sm:rounded-lg/);
   assert.match(dialogSource, /URL\.createObjectURL\(payload\.image\.blob\)/);
   assert.match(dialogSource, /拍照/);

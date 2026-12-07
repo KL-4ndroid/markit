@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：MUX-HF01 首頁正式 main `58f1c775b4ff92a3e2fbfc578e231c9528cbf51b` 雙 CI PASS、使用者實機 4/4 PASS；MUX-01/02/03 其他實機待補。MUX-04b、04c-1、04c-2a 共 18/18 自動化 PASS／Preview READY；現行 MUX-04c-2b 成交及互動詳情（Rev.028），Draft PR #32 分支 `codex/mux-04-sales-photo`。本批 UI／fixture 實作待精確 HEAD CI／Preview，04d 照片待開始；不修改 writer、刪除 service、權限或照片存取。
+- 現行工作：MUX-HF01 首頁正式 main `58f1c775b4ff92a3e2fbfc578e231c9528cbf51b` 雙 CI PASS、使用者實機 4/4 PASS；MUX-01/02/03 其他實機待補。MUX-04b、04c-1、04c-2a、04c-2b 共 24/24 自動化 PASS；現行 MUX-04d-1 照片主流程及待補卡片（Rev.029），Draft PR #32 分支 `codex/mux-04-sales-photo`。新 HEAD CI／Preview 待驗；04d-2 其他照片顯示／入口核對待開始，不修改媒體或資料 writer。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -21,7 +21,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | MUX-01 | 輸入欄位標準化 | 01a／01b 自動化 PASS；PR #29 已合併、Production READY；正式實機待補 | 手機文字控制項至少 16 CSS px；大字、桌面與手動縮放保留 |
 | MUX-02 | 共用視窗框架 2.0 | 02a–02d 自動化 PASS；PR #30 已合併；正式部署及實機待核對 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
 | MUX-03 | 新增／編輯表單 | 34/34 自動化 PASS；PR #31 已合併、Production READY；03-P1–P7 實機待補 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
-| MUX-04 | 現場成交與照片 | 04a 初步稽核完成；04b／04c-1／04c-2a 共 18/18 PASS；04c-2b UI／fixture 待驗；04d–e 待開始 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
+| MUX-04 | 現場成交與照片 | 04a 初步稽核完成；04b／04c-1／04c-2a 共 18/18 PASS；04c-2b 6/6 PASS；04d-1 UI／fixture 待驗；04d-2／04e 待開始 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
 | MUX-05 | 導覽與操作連續性 | 未開始 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
 | MUX-06 | 圖表／報表響應式 | 未開始 | 320px 無文件級溢出；圖表尺寸、數字與表格可讀 |
 | MUX-07 | 登入／團隊／設定／輔助功能 | 未開始 | 焦點、可觸及控制、角色與方案邊界不退步 |
@@ -246,6 +246,13 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - 新 scripts/mux-mobile-detail-browser.mjs 實際兩詳情及既有照片 AlbumImage；mock private image client 使用本地合成 blob、mock deletion/edit callback、viewport port、攔截外部網路。雙引擎三尺寸六組：只讀無操作入口、照片 preview／full variant 與 viewer 返回、過期不讀取、短視窗／長備註、原確認取消零刪除、處理中 close/edit/Escape/背景 lock、合成拒絕解鎖／明確重試、互動篩選與排序。未改照片檔案存取或全屏 viewer layout；全屏 viewport 與真實照片驗收留 04d。非正式資料刪除、授權 E2E 或原生觸控。
 - 04c-2b 待精確 HEAD 雙 CI／Preview 及六組測試，再進入 04d 照片；PR #32 Draft，main 不變。
 
+### MUX-04d-1｜成交照片主流程與待補卡片（Rev.029）
+
+- 04c-2b 精確 HEAD `8c60400d68dcbb4a957003457ebcd4ef956db409`：[常規 CI 47846758899](https://github.com/KL-4ndroid/markit/actions/runs/47846758899) PASS、[browser CI 47846758932](https://github.com/KL-4ndroid/markit/actions/runs/47846758932) PASS，job 146724464209 04b／04c-1／04c-2a／04c-2b 各 6/6，共 24/24。Vercel GitHub status success，deployment 詳細核對服務當次連線失敗，不聲稱精確 Preview READY。正式 main 不變。
+- 現行 owner/staff 入口使用 SalesPhotoEvidenceFlowDialog；舊獨立 PostSalePrompt／PendingListDialog／CapturePreviewDialog 不在這兩個現行路徑，保留原碼。主 Dialog 沿用原層級、狀態、blob URL 生命週期與 callback；接入既有 420px viewport port、sales-workbench frame/position/panel/body，窄高／短高可捲至 footer，安全區及長金額／商品名稱換行。上傳時返回鈕 disabled 對齊 reducer 已有 BACK/CLOSE 拒絕規則；不改 reducer、權限、相機／選圖、壓縮、上傳、R2、metadata、expiry 或本機資料。PendingTaskCard 長字及操作列換行，既有 actionable/status/payload read 不變。
+- 新六組實際 React fixture 使用正式 reducer、假 payload read／camera／upload callbacks、外部網路攔截，檢查稍後補零 capture/upload、禁止處理項目、待補清單刷新、長文字、短高、預覽、重拍取消／相簿選擇、上傳鎖、失敗重試原 payload、成功返回、viewport cleanup。保留既有全 CI，更新舊固定容器契約為新 viewport 契約。未實測真實拍照、原生相簿、正式上傳、登入或雲端照片。
+- 下批先核對精確新 HEAD 雙 CI／Preview、六組 fixture；再查現行相片檢視／其他照片入口與短高適配（04d-2），不刪舊元件、不啟用新功能。04e 全階段候選驗收及使用者發布同意；本批不合併。
+
 ## 5. 各階段詳細範圍
 
 MUX-02：重用 lib/platform/contracts/viewport.ts 與 viewport-capability；抽共用 frame 生命週期，center/sheet/workspace 分型，逐步 opt-in。先短表單再 nested dialog、日期選擇器及焦點還原。不得改已驗收文字解析狀態機。 
@@ -377,6 +384,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-07｜Rev.027：d2a5b54 雙 CI／04b 6/6／04c-1 6/6／Preview READY；04c-2a 歷史列表、流水帳與刪除確認 viewport／UI lock、6 profiles fixture 已實作，待新 HEAD 驗收。04c-2b 詳情待開發；main 不變。
 
 - 2026-12-07｜Rev.028：e790633 雙 CI／04b、04c-1、04c-2a 共 18/18／Preview READY；04c-2b 詳情 UI／六組 fixture 已實作，精確 HEAD 待驗。記錄既存父層刪除 callback 失敗 resolve 缺口，未改 service／parent。04d 待開始，main 不變。
+
+- 2026-12-07｜Rev.029：8c60400 雙 CI／24/24 PASS；Vercel status success（詳細連線失敗）。04d-1 成交照片主流程 viewport、待補卡片換行、上傳返回鎖及六組 fixture 已實作；新 HEAD CI／Preview 待驗，04d-2 待開始，main 不變。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 
