@@ -47,6 +47,7 @@ export function FullScreenForm({
       <div ref={fitVisibleViewport && open ? viewportFrame : undefined} className={cn("fixed inset-0 overflow-hidden sm:p-4", fitVisibleViewport && "mobile-form-fit-frame")}>
         <div className={cn("flex min-h-full items-center justify-center", fitVisibleViewport && "mobile-form-fit-position")}>
           <DialogPanel
+            data-mux-picker-host={fitVisibleViewport ? 'true' : undefined}
             aria-describedby={description ? descriptionId : undefined}
             className={`flex h-[100dvh] w-full flex-col overflow-hidden bg-atelier-canvas shadow-atelier-lift sm:h-auto sm:max-h-[92dvh] sm:rounded-dialog sm:border sm:border-primary/10 ${desktopWidth === 'workspace' ? 'sm:max-w-4xl' : 'sm:max-w-3xl'} ${fitVisibleViewport ? 'mobile-form-fit-panel' : ''}`}
           >

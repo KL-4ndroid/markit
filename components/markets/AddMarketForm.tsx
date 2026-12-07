@@ -407,6 +407,7 @@ export function AddMarketForm({ isOpen, onClose, onSuccess }: AddMarketFormProps
   return (
     <>
       <FullScreenForm
+        fitVisibleViewport
         open={isOpen}
         desktopWidth="workspace"
         onClose={handleRequestClose}
@@ -569,6 +570,7 @@ export function AddMarketForm({ isOpen, onClose, onSuccess }: AddMarketFormProps
         open={showDraftCloseConfirm}
         onClose={() => setShowDraftCloseConfirm(false)}
         title="保留尚未完成的市集草稿？"
+        fitVisibleViewport
         description="可先離開，稍後再次新增市集時會接續目前內容。"
         size="sm"
         layer="critical"

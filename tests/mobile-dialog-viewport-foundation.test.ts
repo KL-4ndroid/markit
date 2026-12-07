@@ -84,7 +84,12 @@ assert.match(form,/onClose=\{dismissible \? onClose : \(\) => \{\}\}/);
 for (const path of ['components/markets/EditMarketForm.tsx','components/recurring-operations/FixedScheduleForm.tsx']) {
   assert.match(read(path),/<FullScreenForm\s+fitVisibleViewport/);
 }
-assert.doesNotMatch(read('components/markets/AddMarketForm.tsx'),/<FullScreenForm\s+fitVisibleViewport/);
+const add = read('components/markets/AddMarketForm.tsx');
+assert.match(add,/<FullScreenForm\s+fitVisibleViewport/);
+assert.match(add,/title="保留尚未完成的市集草稿？"\s+fitVisibleViewport/);
+assert.match(add,/presentation="workspace"/);
+assert.match(form,/data-mux-picker-host=\{fitVisibleViewport \? 'true' : undefined\}/);
+assert.match(read('lib/date-time-picker/DateTimePicker.js'),/closest\?\.\('\[data-mux-picker-host="true"\]'\)/);
 assert.match(css,/\.mobile-form-fit-frame\s*\{[^}]*height: var\(--workspace-visible-height, 100dvh\)/);
 assert.match(css,/\.mobile-form-fit-frame\[data-viewport-compact="true"\] \.mobile-form-fit-body/);
 assert.match(css,/max-height: 419px/);
