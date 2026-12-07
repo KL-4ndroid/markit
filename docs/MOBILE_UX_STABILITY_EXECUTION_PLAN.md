@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：MUX-HF01 首頁正式 main `58f1c775b4ff92a3e2fbfc578e231c9528cbf51b` 雙 CI PASS、使用者實機 4/4 PASS；MUX-01/02/03 其他實機待補。MUX-04b、04c-1、04c-2a、04c-2b 共 24/24 自動化 PASS。MUX-04d-1 5dc0f10 常規 CI／Preview PASS，但 browser 新 fixture 初始入口 timeout；本批 Rev.030 僅隔離 fixture 修正、增加診斷／blob decode 驗收，待精確新 HEAD CI／Preview。Draft PR #32 分支 `codex/mux-04-sales-photo`；04d-2／04e 未開始。
+- 現行工作：MUX-HF01 正式 main `58f1c775b4ff92a3e2fbfc578e231c9528cbf51b` 雙 CI PASS、使用者實機 4/4 PASS；MUX-01/02/03 其他實機待補。MUX-04b／04c-1／04c-2a／04c-2b 共 24/24 PASS。04d-1 Rev.030 f59e54f 常規 CI／Preview READY、Chromium 3/3 PASS，WebKit/320 待補縮圖 decode timeout；Rev.031 只修 fixture raster／network route／scroll／診斷，精確新 HEAD 待驗。Draft PR #32 `codex/mux-04-sales-photo`，04d-2／04e 未開始。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -21,7 +21,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | MUX-01 | 輸入欄位標準化 | 01a／01b 自動化 PASS；PR #29 已合併、Production READY；正式實機待補 | 手機文字控制項至少 16 CSS px；大字、桌面與手動縮放保留 |
 | MUX-02 | 共用視窗框架 2.0 | 02a–02d 自動化 PASS；PR #30 已合併；正式部署及實機待核對 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
 | MUX-03 | 新增／編輯表單 | 34/34 自動化 PASS；PR #31 已合併、Production READY；03-P1–P7 實機待補 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
-| MUX-04 | 現場成交與照片 | 04a 初步稽核完成；04b／04c-1／04c-2a 共 18/18 PASS；04c-2b 6/6 PASS；04d-1 UI 已實作、browser 初始掛載失敗，fixture 修正待驗；04d-2／04e 待開始 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
+| MUX-04 | 現場成交與照片 | 04a 初步稽核完成；04b／04c-1／04c-2a 共 18/18 PASS；04c-2b 6/6 PASS；04d-1 UI 已實作、Chromium 3/3 PASS、WebKit 首組縮圖 decode timeout；fixture 修正待驗；04d-2／04e 待開始 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
 | MUX-05 | 導覽與操作連續性 | 未開始 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
 | MUX-06 | 圖表／報表響應式 | 未開始 | 320px 無文件級溢出；圖表尺寸、數字與表格可讀 |
 | MUX-07 | 登入／團隊／設定／輔助功能 | 未開始 | 焦點、可觸及控制、角色與方案邊界不退步 |
@@ -260,6 +260,12 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - 新增初始掛載 readiness、pageerror 即時輸出與失敗狀態診斷；強化縮圖及全圖解碼、禁止處理項目的相簿按鈕、上傳錯誤提示及無自動重試驗收。保留原 6 profiles、compact、取消、上傳鎖定、同 payload、成功返回、無真實寫入及訂閱解除檢查。若仍 FAIL，依具體診斷修正，不降低驗收標準。
 - 此次兩檔（fixture、執行計畫）提交，精確新 HEAD CI／Preview 待核對，04d-2 尚未開始，main 不變。實機相機、相簿及上傳待後續授權驗收。
 
+### MUX-04d-1｜WebKit 圖片解碼隔離修正（Rev.031）
+
+- Rev.030 精確 HEAD `f59e54f11c171f94021ba856ccd7ecacd616b25c`：[常規 CI 47861278941](https://github.com/KL-4ndroid/markit/actions/runs/47861278941) PASS；Preview READY（2Yrq3prZUjMWyu9TeUDyoRj6QX67，精確 SHA）。[browser CI 47861278928](https://github.com/KL-4ndroid/markit/actions/runs/47861278928) FAIL，job 146775732986。既有 24/24 PASS；04d-1 Chromium 320/390/844 三組完整 PASS；WebKit/320 初始掛載、稍後補、待補清單及 compact frame 前序通過，停於 fixture line 56 img.complete / naturalWidth===160，畫面已有本機照片卡及操作。WebKit 390/844 未執行，不能宣稱完整 PASS。
+- 失敗集中於 synthetic SVG blob 的解碼／載入；原全 URL route 可能攔截 WebKit 本機 blob，SVG 內在尺寸及 offscreen 載入亦為候選原因，未證明正式產品故障。改用 Node 內建 zlib 生成真實 160×120 PNG raster（不引入依賴），fixture 攔截全部 HTTP(S) 網路且僅允許 fixture 資源；blob URL 不走網路攔截。先使圖片可見並捲入，再嚴格驗證實際 complete／160×120／blob currentSrc；縮圖、首次預覽、重選後預覽均驗。解碼失敗記錄尺寸、完成狀態、來源 scheme、幾何、失敗請求，不刪除原回調／鎖定／權限／無重送斷言。測試真實元件及 reducer，媒體內容／callback／Next Image adapter 仍隔離。
+- 本批只修改 browser fixture 與永久計畫，不改產品 UI、媒體、上傳或交易。新 HEAD 雙 CI／Preview 待核對；若 WebKit 仍失敗依新診斷定位實際原因，04d-2 待 04d-1 六組通過。正式 main 不變，PR #32 未合併。
+
 ## 5. 各階段詳細範圍
 
 MUX-02：重用 lib/platform/contracts/viewport.ts 與 viewport-capability；抽共用 frame 生命週期，center/sheet/workspace 分型，逐步 opt-in。先短表單再 nested dialog、日期選擇器及焦點還原。不得改已驗收文字解析狀態機。 
@@ -395,6 +401,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-07｜Rev.029：8c60400 雙 CI／24/24 PASS；Vercel status success（詳細連線失敗）。04d-1 成交照片主流程 viewport、待補卡片換行、上傳返回鎖及六組 fixture 已實作；新 HEAD CI／Preview 待驗，04d-2 待開始，main 不變。
 
 - Rev.030：5dc0f10 常規 CI／Preview READY、既有 24/24 PASS；04d-1 browser 47852324420 FAIL（初始入口 timeout）；隔離 Next Image wrapper、初始掛載及 pageerror 診斷、blob decode 與 retry assertion 加強，僅 fixture／文件；最新 HEAD 待驗，04d-2 未開始。
+
+- 2026-12-08｜Rev.031：f59e54f 常規 CI／Preview READY、既有 24/24 PASS、04d-1 Chromium 3/3 PASS、WebKit/320 縮圖 decode timeout。只修隔離 PNG、HTTP(S) route、可視捲動及 decode 診斷；新 HEAD 待驗，04d-2 未開始。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 
