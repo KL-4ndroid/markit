@@ -100,7 +100,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - PR #30 精確 HEAD 0ffc4e6ab16de78b513b1a3ea8c51dff9f17315a 常規 CI 47725084680 PASS、跨瀏覽器 CI 47725084713 PASS、Vercel PASS；相對 e82d520 僅文件變更。依使用者接續指示及 6.1 分層驗收政策完成 merge 98056b44ddbbe88ac6d03f507edf64aad9503de4；正式部署與 02-F1–F6 實機待驗，回退基準 90d9d70。
 - AddProductForm／EditProductForm 採 AppDialog fitVisibleViewport，四個商品專用 ConfirmDialog opt-in（零庫存新增／儲存、停用、刪除）。ConfirmDialog prop 預設 false，其他呼叫點不變。ProductFormFields 輸入 text-base md:text-sm、min-w-0/max-w-full 與分類寬度保護。金額 decimal、庫存 numeric、數值轉換、步進、驗證及權限不變。
 - 不改 writer、零庫存確認、啟停／刪除條件、成本隱藏、manager field allowlist、同步差異、照片佇列。既有新增草稿僅元件生命週期內保留，未新增持久草稿；編輯保留 initializedFor 防同步覆蓋。
-- tests/product-form-ui.test.ts 加入 opt-in、字級／inputMode、初始化與角色契約。下一批驗證實際 ProductFormFields／AppDialog／ConfirmDialog owner/manager、長內容、零庫存取消、短高度、焦點與不誤提交。真實相機／資料庫 E2E 與正式限定功能另驗。
+- tests/product-form-ui.test.ts 加入 opt-in、字級／inputMode、初始化與角色契約。本批新增 scripts/mux-mobile-product-browser.mjs，以實際 ProductFormFields／AppDialog／ConfirmDialog 與共享 validateProductForm、合成 writer，測 Chromium/WebKit × 320/390/844×390 共 6 profiles：owner/manager、金額與庫存 inputMode、錯誤焦點、不限庫存切換、短高度、草稿、零庫存取消與確認。尚待新 CI 結果；不等於實際 Add/EditProductForm writer E2E。真實相機／資料庫 E2E 與正式限定功能另驗。
 
 ## 5. 各階段詳細範圍
 
@@ -193,6 +193,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 ### MUX-03a 開發紀錄
 
 - 2026-12-07：PR #30 精確 HEAD 0ffc4e6 的 [常規 CI](https://github.com/KL-4ndroid/markit/actions/runs/47725084680)、[跨瀏覽器 CI](https://github.com/KL-4ndroid/markit/actions/runs/47725084713)、Vercel PASS；已合併 main 98056b44ddbbe88ac6d03f507edf64aad9503de4，查詢時正式部署 pending，實機未驗。新分支 03a 商品表單／確認視窗 opt-in、欄位樣式與靜態契約已實作，新 CI／Preview 待驗。
+
+- 2026-12-07：03a ce147418bf01fbe2754e97ee342ef28eaa6335a0 已接入兩商品表單與四個確認視窗、欄位與契約。追加真實共用 React 欄位／確認視窗隔離 fixture 與 CI，不連正式資料；待精確 HEAD CI／Preview。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 
