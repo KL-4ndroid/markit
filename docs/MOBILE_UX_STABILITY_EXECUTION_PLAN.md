@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：MUX-HF01 首頁正式 main `58f1c775b4ff92a3e2fbfc578e231c9528cbf51b` 雙 CI PASS、使用者實機 4/4 PASS；MUX-01/02/03 其他實機待補。MUX-04b 精確 HEAD 2d75ea1 雙 CI／6 profiles／Preview PASS，現行 MUX-04c-1 補登表單（Rev.025），Draft PR #32 分支 `codex/mux-04-sales-photo`。本批 UI 與 fixture 實作待精確 HEAD CI／Preview；04c-2 歷史／刪除確認待開發。不得修改交易／付款／庫存／照片 writer。
+- 現行工作：MUX-HF01 首頁正式 main `58f1c775b4ff92a3e2fbfc578e231c9528cbf51b` 雙 CI PASS、使用者實機 4/4 PASS；MUX-01/02/03 其他實機待補。MUX-04b 6/6 回歸 PASS；現行 MUX-04c-1 補登表單 fixture 定位修正（Rev.026），Draft PR #32 分支 `codex/mux-04-sales-photo`。上一 HEAD 簡化補登 Chromium/320 已完成，完整補登 product locator strict mode 衝突；本批修正定位及補鎖定斷言，待精確 HEAD CI／Preview。04c-2 歷史／刪除確認已完成入口初審，尚未實作。不得修改交易／付款／庫存／照片 writer。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -21,7 +21,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | MUX-01 | 輸入欄位標準化 | 01a／01b 自動化 PASS；PR #29 已合併、Production READY；正式實機待補 | 手機文字控制項至少 16 CSS px；大字、桌面與手動縮放保留 |
 | MUX-02 | 共用視窗框架 2.0 | 02a–02d 自動化 PASS；PR #30 已合併；正式部署及實機待核對 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
 | MUX-03 | 新增／編輯表單 | 34/34 自動化 PASS；PR #31 已合併、Production READY；03-P1–P7 實機待補 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
-| MUX-04 | 現場成交與照片 | 04a 初步稽核完成；04b 6/6 自動化及 Preview PASS；04c-1 補登 UI／fixture 實作待驗；04c-2／04d–e 待開始 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
+| MUX-04 | 現場成交與照片 | 04a 初步稽核完成；04b 6/6 回歸 PASS；04c-1 fixture 定位修正待驗；04c-2 入口初審，04d–e 待開始 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
 | MUX-05 | 導覽與操作連續性 | 未開始 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
 | MUX-06 | 圖表／報表響應式 | 未開始 | 320px 無文件級溢出；圖表尺寸、數字與表格可讀 |
 | MUX-07 | 登入／團隊／設定／輔助功能 | 未開始 | 焦點、可觸及控制、角色與方案邊界不退步 |
@@ -223,6 +223,13 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - 新 scripts/mux-mobile-backfill-browser.mjs 實際 AddRevenueDialog＋PaymentMethodSelector，隔離產品讀取、toast、writer、viewport port；外部網路攔截；Chromium/WebKit × 320/390/844×390 六組。測取消零寫入、模式切換保留草稿、縮短 viewport、輸入字級／inputMode、數量、支付方式、disabled／Escape、導航恢復、簡化失敗保留及明確重試、完整模式成功、兩種模式精確 payload 與原選定日期；合成 writer，不是真實補登／庫存驗證或原生鍵盤。
 - 04c 拆為 04c-1 表單及 04c-2 歷史紀錄／刪除確認，先驗收本批，再處理 DailyDealsModal、DealItem、DailyTransactionLog 等實際引用入口；不得真實刪除交易。PR #32 保持 Draft，尚未合併，精確新 HEAD 待雙 CI／Preview。
 
+### MUX-04c-1 fixture 定位修正／04c-2 入口初審（Rev.026）
+
+- 精確 HEAD `3c19a60192c77fdcbfc0b3fe953779712a7134b3`：[browser CI 47817931859](https://github.com/KL-4ndroid/markit/actions/runs/47817931859) FAIL，job 146624747364 第 16 步，Chromium/320，第 89 行 product.isDisabled() strict mode violation；商品名稱同時匹配商品卡片、移除、增加、減少四個按鈕。診斷 calls=3，已完成簡化取消／草稿／鎖定／失敗重試／精確 payload／成功及完整補登提交至 busy 狀態；未執行完整模式後續 payload assertion，不報完整 profile PASS。04b 六組及所有前序 fixture 回歸 PASS。Preview CBNH5rqhCTaKegjhksqwVRsa1bH4 READY 精確 SHA；常規 CI 47817931900 查詢時 in_progress（Windows、Hex PASS），需核對最後結果。
+- 修正商品卡片 accessible name 首字錨定，獨立檢驗加入購物車前後唯一性；額外驗證移除按鈕 disabled 與完整模式提交期間 Escape 不關閉，增加簡化模式 checkpoint。僅測試及文件，未修改任何產品程式或 writer，不以 first() 掩蓋多重匹配，不減少安全斷言。
+- 04c-2 唯讀入口稽核（3c19a60）：MarketDetailScreen 2050–2098 引用 DealDetailModal、DailyDealsModal、InteractionDetailModal，1471/1515 引用 DailyTransactionLog；StaffMarketDetailView 412/468/487、734–740 引用流水帳及 DailyDealsModal，員工不開 DealDetailModal；現行 canDeleteOwnRecord、deleteActorId、deleteSameDayOnly 必須維持。DailyDealsModal 54–108 固定 85vh/80vh，header/footer 無 shrink-0；DealItem 69–93 長金額/商品可能擠壓；DailyTransactionLog 344–426 自訂 portal 確認框沒有短視窗逃生捲動，遮罩在 deleting 時仍可關閉（待針對 UI dismiss guard 驗證）；DealDetailModal 98–264 60vh 內層列表及刪除按鈕；InteractionDetailModal 88–177 固定 80vh。後續將以 04c-2a 列表與流水帳確認、04c-2b 交易／互動詳情拆驗（實際引用、現行刪除權限、確認取消及 mock deletion，禁止真實刪除），不改刪除 service 或角色邏輯。此為原始碼風險，不是實機重現；04c-1 通過後才實作。
+- 新 HEAD 雙 CI／Preview 未驗；PR #32 保持 Draft，正式 main 不變。
+
 ## 5. 各階段詳細範圍
 
 MUX-02：重用 lib/platform/contracts/viewport.ts 與 viewport-capability；抽共用 frame 生命週期，center/sheet/workspace 分型，逐步 opt-in。先短表單再 nested dialog、日期選擇器及焦點還原。不得改已驗收文字解析狀態機。 
@@ -348,6 +355,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-07｜Rev.024：e2ca82c 常規 CI PASS、browser 47792242187 FAIL（Chromium/320 商品卡片 NT$300 selector）；快速收款前序流程通過、尚無完整 profile PASS。修正商品定位及獨立價格 assertion，補空 cart／數量／失敗後解鎖與無自動重送檢查，無產品修改。最新 HEAD 待驗，04c 尚未開始。
 
 - 2026-12-07｜Rev.025：04b 2d75ea1 雙 CI、6/6 fixture、Preview READY；04c-1 補登 frame、欄位／數量、處理中控制鎖定與隔離六組 fixture 已實作，待新 HEAD 驗收。04c-2 歷史與刪除確認待開發；正式 main 不變。
+
+- 2026-12-07｜Rev.026：3c19a60 Preview READY、04b 6/6 回歸 PASS、04c-1 browser FAIL（商品名稱四重匹配）；簡化流程已通過前序檢查，完整模式未全驗。修正唯一卡片定位、移除及 Escape 鎖定檢查，無產品修改；04c-2 入口初審與拆片，待 04c-1 通過。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 

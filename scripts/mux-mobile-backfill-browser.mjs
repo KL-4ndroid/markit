@@ -74,20 +74,26 @@ try{
      assert.equal(await page.evaluate(()=>window.__calls.length),1);assert.equal(await page.evaluate(()=>window.__results.length),0);
      await fit(confirm());await confirm().click();await busy().waitFor();assert.deepEqual(await page.evaluate(()=>window.__calls[1]),expectedSimple);
      await page.evaluate(()=>window.__settle(true));await closed();await page.waitForFunction(()=>window.__results.length===1);
+     console.log('MUX-04c-1 simple backfill checkpoint PASS '+label+' cancel / draft / lock / retry / exact payload');
      await restore();await open();await full.click();
-     const product=dialog.getByRole('button',{name:/測試商品超長名稱ABCDEFGHIJKLMN/});await product.click();
+     // Anchor to the product card: cart actions prepend 移除/增加/減少 to the same name.
+     const product=dialog.getByRole('button',{name:/^測試商品超長名稱ABCDEFGHIJKLMN(?:\s|$)/});
+     assert.equal(await product.count(),1,label+' unique product card');await product.click();
      const quantity=field('backfill-quantity-p1'),price=field('backfill-price-p1'),fullNotes=field('backfill-full-notes');
      await quantity.fill('3');await price.fill('250.5');await fullNotes.fill('完整補登測試');
      const plus=dialog.getByRole('button',{name:'增加測試商品超長名稱ABCDEFGHIJKLMN數量',exact:true});
      const minus=dialog.getByRole('button',{name:'減少測試商品超長名稱ABCDEFGHIJKLMN數量',exact:true});
+     const remove=dialog.getByRole('button',{name:'移除測試商品超長名稱ABCDEFGHIJKLMN',exact:true});
      await plus.click();await minus.click();
      assert.equal(await quantity.inputValue(),'3');assert.equal(await price.inputValue(),'250.5');
      for(const loc of [plus,minus])assert.ok(await loc.evaluate(el=>{const r=el.getBoundingClientRect();return r.width>=44&&r.height>=44;}));
      await shrink();await noOverflow();assert.equal(await quantity.inputValue(),'3');assert.equal(await fullNotes.inputValue(),'完整補登測試');
      const card=dialog.getByRole('radio',{name:'信用卡／轉帳',exact:true});await fit(card);await card.click();
      await fit(confirm());await confirm().click();await busy().waitFor();
-     for(const loc of [busy(),close,simple,full,quantity,price,fullNotes,product,plus,minus,card])assert.equal(await loc.isDisabled(),true,label+' full controls locked');
+     assert.equal(await product.count(),1,label+' product card stays distinct from cart controls');
+     for(const loc of [busy(),close,simple,full,quantity,price,fullNotes,product,plus,minus,remove,card])assert.equal(await loc.isDisabled(),true,label+' full controls locked');
      const expectedFull={payload:{marketId:'fixture-market',isBackfill:true,isManualEntry:false,items:[{productId:'p1',quantity:3,price:250.5}],totalAmount:751.5,paymentMethod:'card',notes:'完整補登測試'},date:'2026-12-01',evidenceContext:null};
+     await page.keyboard.press('Escape');assert.equal(await panel.isVisible(),true,label+' full busy Escape does not dismiss');
      assert.deepEqual(await page.evaluate(()=>window.__calls[2]),expectedFull);
      await page.evaluate(()=>window.__settle(true));await closed();await page.waitForFunction(()=>window.__results.length===2);
      assert.equal(await page.evaluate(()=>window.__calls.length),3,label+' explicit attempts only');
