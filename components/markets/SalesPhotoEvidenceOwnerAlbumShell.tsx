@@ -149,7 +149,7 @@ function ExpiredPhotoHistory({
 
               return (
                 <details key={item.id} className="group py-1">
-                  <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 py-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 [&::-webkit-details-marker]:hidden">
+                  <summary className="flex min-h-14 min-w-0 flex-wrap cursor-pointer list-none items-center gap-2 py-2 sm:gap-3 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/35 [&::-webkit-details-marker]:hidden">
                     <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-control bg-gray-100 text-muted-foreground">
                       <ImageOff className="h-4 w-4" aria-hidden="true" />
                     </span>
@@ -160,13 +160,13 @@ function ExpiredPhotoHistory({
                       </span>
                     </span>
                     {transaction && (
-                      <strong className="shrink-0 text-sm font-semibold tabular-nums text-foreground">
+                      <strong className="min-w-0 max-w-full break-words [overflow-wrap:anywhere] text-sm font-semibold tabular-nums text-foreground">
                         NT$ {transaction.amount.toLocaleString()}
                       </strong>
                     )}
                     <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
                   </summary>
-                  <div className="pb-3 pl-12 pr-7">
+                  <div className="min-w-0 break-words [overflow-wrap:anywhere] pb-3 px-2 sm:pl-12 sm:pr-7">
                     <p className="text-xs leading-relaxed text-muted-foreground">{getItemCaption(item)}</p>
                     <dl className="mt-3 grid gap-2 text-xs text-muted-foreground sm:grid-cols-3">
                       <div>
@@ -314,8 +314,8 @@ export function SalesPhotoEvidenceOwnerAlbumShell({
     : '';
 
   return (
-    <section className={`rounded-card border border-atelier-line bg-atelier-paper p-4 sm:p-5 ${className}`}>
-      <div className="mb-5 flex items-start justify-between gap-4">
+    <section className={`min-w-0 rounded-card border border-atelier-line bg-atelier-paper p-3 sm:p-5 ${className}`}>
+      <div className="mb-5 flex min-w-0 flex-wrap items-start justify-between gap-3 sm:gap-4">
         <div className="flex min-w-0 items-start gap-3">
           <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-control bg-primary/10 text-primary">
             <Camera className="h-5 w-5" />
@@ -385,7 +385,7 @@ export function SalesPhotoEvidenceOwnerAlbumShell({
           </p>
         </div>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
           {filteredItems.filter(item => item.displayStatus !== 'expired').map(item => {
             const transaction = item.saleId ? transactionBySaleId.get(item.saleId) : undefined;
             const PaymentMethodIcon = transaction
@@ -398,11 +398,11 @@ export function SalesPhotoEvidenceOwnerAlbumShell({
               <article
                 key={item.id}
                 aria-busy={deletingEvidenceId === item.id}
-                className={`overflow-hidden rounded-card border border-atelier-line bg-atelier-canvas p-3 transition-opacity ${
+                className={`min-w-0 overflow-hidden rounded-card border border-atelier-line bg-atelier-canvas p-3 transition-opacity ${
                   deletingEvidenceId === item.id ? 'pointer-events-none opacity-60' : ''
                 }`}
               >
-                <div className="mb-3 flex items-start justify-between gap-3">
+                <div className="mb-3 flex min-w-0 flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0">
                     <p className="truncate text-sm font-medium text-foreground">
                       成交紀錄
@@ -411,7 +411,7 @@ export function SalesPhotoEvidenceOwnerAlbumShell({
                       {formatDateTime(item.saleCompletedAt)}
                     </p>
                   </div>
-                  <div className="flex shrink-0 items-center gap-1">
+                  <div className="flex min-w-0 flex-wrap items-center gap-1">
                     <span
                       className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 text-xs font-medium ${DISPLAY_STATUS_STYLES[item.displayStatus]}`}
                     >
@@ -423,7 +423,7 @@ export function SalesPhotoEvidenceOwnerAlbumShell({
                         type="button"
                         onClick={() => setDeleteItem(item)}
                         disabled={!canDelete || deletingEvidenceId !== null}
-                        className="flex h-11 w-11 items-center justify-center rounded-control text-danger transition-colors hover:bg-status-danger-bg focus-visible:ring-2 focus-visible:ring-danger disabled:cursor-not-allowed disabled:opacity-40"
+                        className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control text-danger transition-colors hover:bg-status-danger-bg focus-visible:ring-2 focus-visible:ring-danger disabled:cursor-not-allowed disabled:opacity-40"
                         aria-label="刪除成交照片"
                         title={canDelete ? '刪除成交照片' : (deleteCapabilityMessage ?? '正在確認刪除功能')}
                       >
@@ -444,11 +444,11 @@ export function SalesPhotoEvidenceOwnerAlbumShell({
                 </div>
 
                 {transaction && PaymentMethodIcon && (
-                  <div className="mt-3 flex items-center justify-between gap-3 border-b border-atelier-line pb-3">
-                    <strong className="text-lg font-semibold tabular-nums text-foreground">
+                  <div className="mt-3 flex min-w-0 flex-wrap items-center justify-between gap-2 border-b border-atelier-line pb-3">
+                    <strong className="min-w-0 max-w-full break-words [overflow-wrap:anywhere] text-lg font-semibold tabular-nums text-foreground">
                       NT$ {transaction.amount.toLocaleString()}
                     </strong>
-                    <span className="inline-flex items-center gap-1.5 text-sm text-muted-foreground">
+                    <span className="inline-flex min-w-0 flex-wrap items-center gap-1.5 text-sm text-muted-foreground">
                       <PaymentMethodIcon className="h-4 w-4" aria-hidden="true" />
                       {SALES_PAYMENT_METHOD_LABELS[transaction.paymentMethod]}
                     </span>
@@ -461,7 +461,7 @@ export function SalesPhotoEvidenceOwnerAlbumShell({
                   </p>
                 )}
 
-                <dl className="mt-3 grid grid-cols-2 gap-2 text-xs text-muted-foreground">
+                <dl className="mt-3 grid min-w-0 grid-cols-1 gap-2 break-words [overflow-wrap:anywhere] text-xs text-muted-foreground sm:grid-cols-2">
                   <div>
                     <dt>上傳時間</dt>
                     <dd className="mt-0.5 font-medium text-foreground">{formatDateTime(item.uploadedAt)}</dd>
@@ -499,6 +499,7 @@ export function SalesPhotoEvidenceOwnerAlbumShell({
         description={deleteDescription}
         confirmLabel="永久移除照片"
         tone="danger"
+        fitVisibleViewport
         confirmationText={marketRequiresEvidence ? '永久移除' : undefined}
       />
     </section>

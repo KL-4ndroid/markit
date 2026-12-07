@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：MUX-HF01 正式 main `58f1c775b4ff92a3e2fbfc578e231c9528cbf51b` 雙 CI PASS、使用者實機 4/4 PASS；MUX-01/02/03 其他實機待補。MUX-04b／04c-1／04c-2a／04c-2b 共 24/24 PASS。04d-1 Rev.030 f59e54f 常規 CI／Preview READY、Chromium 3/3 PASS，WebKit/320 待補縮圖 decode timeout；Rev.031 只修 fixture raster／network route／scroll／診斷，精確新 HEAD 待驗。Draft PR #32 `codex/mux-04-sales-photo`，04d-2／04e 未開始。
+- 現行工作：MUX-HF01 正式 main `58f1c775b4ff92a3e2fbfc578e231c9528cbf51b` 雙 CI PASS、使用者實機 4/4 PASS；MUX-01/02/03 其他實機待補。MUX-04b／04c-1／04c-2a／04c-2b／04d-1 共 30/30 自動化 PASS、精確 HEAD 02bf395 雙 CI／Preview READY。現行 04d-2 私有照片檢視及相簿（Rev.032），已實作 UI／六組 fixture，最新 HEAD 待驗；Draft PR #32 未合併，04e 待開始。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -21,7 +21,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | MUX-01 | 輸入欄位標準化 | 01a／01b 自動化 PASS；PR #29 已合併、Production READY；正式實機待補 | 手機文字控制項至少 16 CSS px；大字、桌面與手動縮放保留 |
 | MUX-02 | 共用視窗框架 2.0 | 02a–02d 自動化 PASS；PR #30 已合併；正式部署及實機待核對 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
 | MUX-03 | 新增／編輯表單 | 34/34 自動化 PASS；PR #31 已合併、Production READY；03-P1–P7 實機待補 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
-| MUX-04 | 現場成交與照片 | 04a 初步稽核完成；04b／04c-1／04c-2a 共 18/18 PASS；04c-2b 6/6 PASS；04d-1 UI 已實作、Chromium 3/3 PASS、WebKit 首組縮圖 decode timeout；fixture 修正待驗；04d-2／04e 待開始 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
+| MUX-04 | 現場成交與照片 | 04a 初步稽核完成；04b／04c-1／04c-2a 共 18/18 PASS；04c-2b 6/6 PASS；04d-1 6/6 PASS；04d-2 UI／fixture 已實作待驗；04e 待開始 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
 | MUX-05 | 導覽與操作連續性 | 未開始 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
 | MUX-06 | 圖表／報表響應式 | 未開始 | 320px 無文件級溢出；圖表尺寸、數字與表格可讀 |
 | MUX-07 | 登入／團隊／設定／輔助功能 | 未開始 | 焦點、可觸及控制、角色與方案邊界不退步 |
@@ -266,6 +266,13 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - 失敗集中於 synthetic SVG blob 的解碼／載入；原全 URL route 可能攔截 WebKit 本機 blob，SVG 內在尺寸及 offscreen 載入亦為候選原因，未證明正式產品故障。改用 Node 內建 zlib 生成真實 160×120 PNG raster（不引入依賴），fixture 攔截全部 HTTP(S) 網路且僅允許 fixture 資源；blob URL 不走網路攔截。先使圖片可見並捲入，再嚴格驗證實際 complete／160×120／blob currentSrc；縮圖、首次預覽、重選後預覽均驗。解碼失敗記錄尺寸、完成狀態、來源 scheme、幾何、失敗請求，不刪除原回調／鎖定／權限／無重送斷言。測試真實元件及 reducer，媒體內容／callback／Next Image adapter 仍隔離。
 - 本批只修改 browser fixture 與永久計畫，不改產品 UI、媒體、上傳或交易。新 HEAD 雙 CI／Preview 待核對；若 WebKit 仍失敗依新診斷定位實際原因，04d-2 待 04d-1 六組通過。正式 main 不變，PR #32 未合併。
 
+### MUX-04d-2｜私有照片檢視與店主相簿（Rev.032）
+
+- Rev.031 精確 HEAD `02bf395437283fc15edd71d834f3c254dc963733`：[常規 CI 47869470979](https://github.com/KL-4ndroid/markit/actions/runs/47869470979) 3/3 PASS、[browser CI 47869470886](https://github.com/KL-4ndroid/markit/actions/runs/47869470886) PASS（job 146804687138，04d-1 Chromium/WebKit 各 3/3，全 30/30）。Preview READY dpl_8rQ2UPwWoV1r9yWDV33S44TaYYSm 精確 SHA。先前 WebKit PNG/blob 問題已通過修正後 fixture，未測真實拍照／上傳。
+- 依 [PR #32 preflight](https://github.com/KL-4ndroid/markit/pull/32#issuecomment-7489148887)：owner route 與成交詳情共用 OwnerAlbumImage。新增專屬 sales-photo-viewer-frame/panel + 既有 viewport port，安全區、短高 144px 最小 panel／外層 scroll、44px 關閉、圖片 contain、長錯誤獨立捲動；保留 z70、Dialog、thumbnail/full lazy access、fallback、blob cleanup。OwnerAlbumShell 長金額、日期、狀態與按鈕換行、窄版格、過期詳細資訊；ConfirmDialog opt-in fitVisibleViewport，保留 typed 永久移除、capability、onDelete/processing guard。未改權限、照片 reader/client、到期、刪除 service、交易、資料或平台契約；不碰舊獨立對話框。
+- 新六組 Chromium/WebKit 實際 OwnerAlbumRouteSection/AlbumShell/AlbumImage/ConfirmDialog 隔離 fixture：staff deny、owner scope、只讀有效縮圖、full error fallback、短高、關閉、blob revoke、過期篩選不 fetch、capability disabled、輸入確認、取消零 callback、合成失敗與重試及精確 id。HTTP(S) 全攔截，使用真實 PNG blob、合成刪除，不接真實服務。保留之前 30 組與 nested detail viewer regression。
+- 最新 HEAD 待雙 CI／Preview；04e 進行 diff、角色／資料安全、fixture 總驗、實機清單與正式發布條件。不得聲稱真實相機、登入、刪除或正式交易已驗；PR #32 未合併，main 不變。
+
 ## 5. 各階段詳細範圍
 
 MUX-02：重用 lib/platform/contracts/viewport.ts 與 viewport-capability；抽共用 frame 生命週期，center/sheet/workspace 分型，逐步 opt-in。先短表單再 nested dialog、日期選擇器及焦點還原。不得改已驗收文字解析狀態機。 
@@ -403,6 +410,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - Rev.030：5dc0f10 常規 CI／Preview READY、既有 24/24 PASS；04d-1 browser 47852324420 FAIL（初始入口 timeout）；隔離 Next Image wrapper、初始掛載及 pageerror 診斷、blob decode 與 retry assertion 加強，僅 fixture／文件；最新 HEAD 待驗，04d-2 未開始。
 
 - 2026-12-08｜Rev.031：f59e54f 常規 CI／Preview READY、既有 24/24 PASS、04d-1 Chromium 3/3 PASS、WebKit/320 縮圖 decode timeout。只修隔離 PNG、HTTP(S) route、可視捲動及 decode 診斷；新 HEAD 待驗，04d-2 未開始。
+
+- 2026-12-08｜Rev.032：02bf395 雙 CI／30/30 PASS、Preview READY；04d-2 私有照片檢視 viewport、相簿換行、刪除確認 opt-in 與六組隔離 fixture 已實作；精確新 HEAD 待驗，04e 待開始。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 

@@ -756,3 +756,17 @@ a, button {
   .sales-workbench-frame:not([data-viewport-compact]) .sales-workbench-body { overflow: visible; }
   .sales-workbench-frame:not([data-viewport-compact]) .sales-checkout-action { position: static; }
 }
+
+/* MUX-04d-2: private photo viewer only; geometry comes from the existing viewport port. */
+@media (max-width: 1023px), (max-height: 500px) and (pointer: coarse) {
+  .sales-photo-viewer-frame {
+    inset: auto 0 auto;
+    top: var(--workspace-visible-top, 0px);
+    height: 100vh;
+    height: 100dvh;
+    height: var(--workspace-visible-height, 100dvh);
+    padding: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
+    overscroll-behavior-y: contain;
+  }
+  .sales-photo-viewer-panel { min-height: 144px; }
+}
