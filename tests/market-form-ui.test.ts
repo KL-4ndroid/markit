@@ -37,6 +37,7 @@ const freeWorkspace = readFileSync(join(root, 'components/markets/FreeMarketWork
 assert.match(freeWorkspace, /主辦抽成比例/);
 assert.match(freeWorkspace, /設備準備/);
 assert.doesNotMatch(freeWorkspace, /totalRevenue|totalProfit|calculate.*FixedCost/);
+assert.match(sharedFields, /min-h-12 w-full min-w-0 max-w-full/);
 assert.match(sharedFields, /label="市集名稱"/);
 assert.match(sharedFields, /label="市集日期（可複選）"/);
 assert.match(sharedFields, /mode\?: 'owner' \| 'manager'/);

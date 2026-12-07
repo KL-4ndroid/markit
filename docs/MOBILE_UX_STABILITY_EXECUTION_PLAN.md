@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：MUX-01／MUX-02 正式環境實機待補；PR #30 已合併，main `98056b44ddbbe88ac6d03f507edf64aad9503de4`，正式部署待核對。現行 MUX-03a 商品新增／編輯表單，分支 `codex/mux-03-product-forms`；本批共用框架 opt-in 及欄位呈現已實作待驗收；以遠端 PR HEAD、CI、Vercel 為準。不得把文件內的歷史紀錄當成已合併或已部署證明。
+- 現行工作：MUX-01／MUX-02 正式環境實機待補；PR #30 已合併，main `98056b44ddbbe88ac6d03f507edf64aad9503de4`，正式部署待核對。現行 MUX-03b-1 市集／固定安排欄位穩定性，03a 精確 HEAD 自動化 PASS，分支 `codex/mux-03-product-forms`；本批共用星期控制與欄位寬度／數字鍵盤提示已實作待驗收；以遠端 PR HEAD、CI、Vercel 為準。不得把文件內的歷史紀錄當成已合併或已部署證明。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -20,7 +20,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | MUX-00 | 全站唯讀風險稽核、元件清冊 | 原始碼初步完成；持續補實測 | 路由、元件、證據缺口、優先順序明確 |
 | MUX-01 | 輸入欄位標準化 | 01a／01b 自動化 PASS；PR #29 已合併、Production READY；正式實機待補 | 手機文字控制項至少 16 CSS px；大字、桌面與手動縮放保留 |
 | MUX-02 | 共用視窗框架 2.0 | 02a–02d 自動化 PASS；PR #30 已合併；正式部署及實機待核對 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
-| MUX-03 | 新增／編輯表單 | 03a 自動化驗收修正中；03b–03d 待開發 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
+| MUX-03 | 新增／編輯表單 | 03a 自動化 PASS；03b-1 實作待 CI；03b 後續／03c–03d 待開發 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
 | MUX-04 | 現場成交與照片 | 未開始 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
 | MUX-05 | 導覽與操作連續性 | 未開始 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
 | MUX-06 | 圖表／報表響應式 | 未開始 | 320px 無文件級溢出；圖表尺寸、數字與表格可讀 |
@@ -101,6 +101,13 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - AddProductForm／EditProductForm 採 AppDialog fitVisibleViewport，四個商品專用 ConfirmDialog opt-in（零庫存新增／儲存、停用、刪除）。ConfirmDialog prop 預設 false，其他呼叫點不變。ProductFormFields 輸入 text-base md:text-sm、min-w-0/max-w-full 與分類寬度保護。金額 decimal、庫存 numeric、數值轉換、步進、驗證及權限不變。
 - 不改 writer、零庫存確認、啟停／刪除條件、成本隱藏、manager field allowlist、同步差異、照片佇列。既有新增草稿僅元件生命週期內保留，未新增持久草稿；編輯保留 initializedFor 防同步覆蓋。
 - tests/product-form-ui.test.ts 加入 opt-in、字級／inputMode、初始化與角色契約。本批新增 scripts/mux-mobile-product-browser.mjs，以實際 ProductFormFields／AppDialog／ConfirmDialog 與共享 validateProductForm、合成 writer，測 Chromium/WebKit × 320/390/844×390 共 6 profiles：owner/manager、金額與庫存 inputMode、錯誤焦點、不限庫存切換、短高度、草稿、零庫存取消與確認。尚待新 CI 結果；不等於實際 Add/EditProductForm writer E2E。真實相機／資料庫 E2E 與正式限定功能另驗。
+
+### MUX-03b-1｜市集／固定安排欄位穩定性（本批，交接 Rev.013）
+
+- 03a 精確 HEAD `b4ebb2fa837c9eee5b69b467d0e5f4002458c7fc`：[常規 CI 47736805328](https://github.com/KL-4ndroid/markit/actions/runs/47736805328) 3/3 PASS；[跨瀏覽器 CI 47736805343](https://github.com/KL-4ndroid/markit/actions/runs/47736805343) PASS，job 146358640185 日誌確認商品 6/6 profiles（Chromium/WebKit × 320、390、844×390）及 MUX-01／02 回歸 PASS。Preview READY，部署 CU3WBpzhq8Qu4aQDknHgXoDHCwpb，精確 SHA。main 98056b44 的常規 CI 47728762565、browser CI 47728762553 均 PASS；Production READY，部署 EBmZgVjWh9cNZB8tEMHYjvqrfjEE，正式 alias markit-app-mocha.vercel.app。PR #31 保持未合併，03a 實機待驗，不將 fixture 視為正式寫入測試。
+- 市集 MarketFormFields、MarketRegionField、FixedScheduleForm 與 FutureScheduleEditDialog 加上欄位寬度保護；固定安排兩處數字輸入補 decimal 鍵盤提示，不修改值、步進、資料型態、寫入或權限。
+- 新共用 WeekdaySelector 保留週一至週日順序、aria-pressed、button type=button；窄版四欄、桌面七欄，避免七個星期按鈕在 320px 擠成過窄目標。新增／未來安排均使用；保留原選取、取消與提交行為。現有 nested 真實 React fixture 增加 7 個目標至少 44×44 CSS px、切換及無誤提交斷言（雙引擎 320/390），不減少原測試；靜態契約同步更新。新 HEAD 待完整 CI、Preview 及實機。
+- 下一切片 03b-2：FutureScheduleEditDialog 可視高度與 scoped picker 專項驗收、固定安排錯誤定位、市集實際共用欄位／日期時間／草稿回歸。不得擅改 V2.4.1 或正式 writer。之後 03c、03d；仍依 6.1 驗收及整合。
 
 ## 5. 各階段詳細範圍
 
@@ -197,6 +204,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-07：03a ce147418bf01fbe2754e97ee342ef28eaa6335a0 已接入兩商品表單與四個確認視窗、欄位與契約。追加真實共用 React 欄位／確認視窗隔離 fixture 與 CI，不連正式資料；待精確 HEAD CI／Preview。
 
 - 2026-12-07：PR #31 HEAD a5f5a3670e233a3d3e2a97225d46410dc6c050a3 的 [常規 CI 47729309708](https://github.com/KL-4ndroid/markit/actions/runs/47729309708) PASS（3/3 jobs），Preview PASS；[跨瀏覽器 CI 47729309680](https://github.com/KL-4ndroid/markit/actions/runs/47729309680) FAIL（job 146334776104）。MUX-01／02 幾何及 React nested 回歸均 PASS；03a 在 chromium/320 零庫存確認等待 role=dialog 根容器 visible 逾時，日誌顯示根容器已 open，但固定定位子元素不撐開根容器。此為高度為零的外層 locator 問題之初步判斷，不能據此判定真實面板可用。本次只修改測試及文件：等待 attached root 與 visible panel；兩個確認 action 各自捲入可視範圍、trial click（不提交）與可視 frame 幾何斷言、取消前零寫入；保留所有原測試與確認／取消流程，新增失敗時合成 DOM 診斷。新 HEAD 待雙 CI／Preview；未合併 #31、03b 未啟動。MUX-02 main 98056b44ddbbe88ac6d03f507edf64aad9503de4 已在上一輪核對 Production READY（正式 alias markit-app-mocha.vercel.app），實機仍待補。
+
+- 2026-12-07｜Rev.013：核對 03a 精確 HEAD b4ebb2fa，完整雙 CI／Preview 均 PASS；商品實際共用元件 fixture 6/6，main 雙 CI 及正式部署 READY。開始 03b-1：共用星期選擇器、四處欄位寬度、固定安排數字鍵盤提示、既有瀏覽器 fixture 與靜態契約擴充；新 HEAD CI／Preview 待驗，PR #31 未合併，正式／實機項目未驗，下一步 03b-2。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 

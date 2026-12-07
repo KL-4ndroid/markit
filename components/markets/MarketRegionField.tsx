@@ -23,7 +23,7 @@ export function MarketRegionField({ id, value, onChange, disabled, error }: Mark
             const code = event.target.value;
             if (code === '' || isMarketRegionCode(code)) onChange(code === '' ? null : code);
           }}
-          className="min-h-12 w-full min-w-0 rounded-2xl border border-primary/15 bg-atelier-paper px-4 text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:bg-muted/40 disabled:text-muted-foreground">
+          className="min-h-12 w-full min-w-0 max-w-full rounded-2xl border border-primary/15 bg-atelier-paper px-4 text-foreground outline-none focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:bg-muted/40 disabled:text-muted-foreground">
           <option value="">未分類（可稍後選擇）</option>
           {MARKET_REGIONS.map(region => <option key={region.code} value={region.code}>{region.label}</option>)}
         </select>

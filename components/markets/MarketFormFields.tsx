@@ -23,7 +23,7 @@ import type { MarketRegionCode } from '@/lib/markets/market-region';
 import { MarketRegionField } from './MarketRegionField';
 
 const inputClassName =
-  'min-h-12 w-full rounded-2xl border border-primary/15 bg-atelier-paper px-4 text-foreground shadow-sm outline-none transition-all placeholder:text-muted-foreground/65 hover:border-primary/30 focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:bg-muted/40 disabled:text-muted-foreground';
+  'min-h-12 w-full min-w-0 max-w-full rounded-2xl border border-primary/15 bg-atelier-paper px-4 text-foreground shadow-sm outline-none transition-all placeholder:text-muted-foreground/65 hover:border-primary/30 focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:bg-muted/40 disabled:text-muted-foreground';
 
 interface MarketBasicFieldsProps {
   idPrefix: string;

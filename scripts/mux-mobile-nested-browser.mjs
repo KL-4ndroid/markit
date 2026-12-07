@@ -18,6 +18,7 @@ import {FullScreenForm} from './components/ui/FullScreenForm';
 import {AppDialog} from './components/ui/AppDialog';
 import {DateMultiPicker} from './components/ui/DateMultiPicker';
 import {TimePicker} from './components/ui/TimePicker';
+import {WeekdaySelector} from './components/recurring-operations/WeekdaySelector';
 import {installViewportPort} from './lib/platform/viewport-capability';
 const listeners=new Set();
 let current={height:844,top:0};
@@ -27,6 +28,7 @@ window.__muxListeners=()=>listeners.size;
 function Fixture(){
   const [open,setOpen]=useState(false),[nested,setNested]=useState(false),[confirm,setConfirm]=useState(false);
   const [draft,setDraft]=useState(''),[dates,setDates]=useState(['2026-12-07']),[time,setTime]=useState('10:25'),[submits,setSubmits]=useState(0);
+  const [weekdays,setWeekdays]=useState([1]);
   return <>
     <button id="launch" onClick={()=>setOpen(true)}>開啟表單</button>
     <output id="counts">{submits}</output>
@@ -37,6 +39,7 @@ function Fixture(){
         <label>日期<DateMultiPicker id="dates" value={dates} onChange={setDates} className="w-full text-base"/></label>
         <label>時間<TimePicker id="time" value={time} onChange={setTime} className="w-full text-base"/></label>
         <output id="selected-dates">{dates.join(',')}</output><output id="selected-time">{time}</output>
+        <section className="p-5"><WeekdaySelector label="每週營業日測試" weekdays={weekdays} onToggle={day=>setWeekdays(values=>values.includes(day)?values.filter(value=>value!==day):[...values,day])}/></section>
         {Array.from({length:20},(_,i)=><p key={i} className="min-h-11">測試內容 {i+1}</p>)}
       </form>
     </FullScreenForm>
@@ -113,7 +116,19 @@ try{
           await page.locator('#continue').click();
           await page.waitForFunction(()=>window.__muxListeners()===1);
           assert.equal(await page.locator('#draft').inputValue(),'保留草稿',label+' continue retains draft');
+          const weekdayGroup=page.getByRole('group',{name:'每週營業日測試'});
+          const days=weekdayGroup.getByRole('button');
+          assert.equal(await days.count(),7,label+' all weekdays');
+          await weekdayGroup.scrollIntoViewIfNeeded();
+          const sizes=await days.evaluateAll(nodes=>nodes.map(node=>{const r=node.getBoundingClientRect();return {width:r.width,height:r.height};}));
+          assert.ok(sizes.every(size=>size.width>=44&&size.height>=44),label+' weekday target geometry '+JSON.stringify(sizes));
+          await days.nth(1).click();
+          assert.equal(await days.nth(1).getAttribute('aria-pressed'),'true',label+' weekday selection');
+          await days.nth(1).click();
+          assert.equal(await days.nth(1).getAttribute('aria-pressed'),'false',label+' weekday deselection');
+          assert.equal(await days.nth(0).getAttribute('aria-pressed'),'true',label+' prior day retained');
           assert.equal(await page.locator('#counts').textContent(),'0',label+' no accidental submit');
+          console.log('MUX-03b-1 weekday selector PASS '+label+' seven targets >=44px / toggle / no-submit');
           assert.deepEqual(errors,[],label+' page errors');
           console.log('MUX-02d real React fixture PASS '+label+' picker/escape/focus/nested/draft/no-submit');
         }finally{await context.close();}
