@@ -86,9 +86,9 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
           <SubscriptionExperienceProvider>
           <RecurringOperationsMaterializationGate />
           <div className="japanese-app min-h-screen bg-background">
-            <div className="lg:grid lg:min-h-dvh lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)]">
+            <div className="app-chrome-layout lg:grid lg:min-h-dvh lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)]">
               <BottomNavigation />
-              <main className="min-w-0 pb-[calc(6rem+env(safe-area-inset-bottom))] lg:pb-0">
+              <main className="app-chrome-content min-w-0 lg:pb-0">
                 <SubscriptionSurfaceGate>{children}</SubscriptionSurfaceGate>
               </main>
             </div>

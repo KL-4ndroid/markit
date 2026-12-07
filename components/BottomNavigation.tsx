@@ -41,7 +41,7 @@ function ProtectedBottomNavigation() {
 
   return (
     <>
-      <AppBottomNavigationBar items={navItems} activeItemId={activeItemId} visible={isNavVisible} />
+      <AppBottomNavigationBar items={navItems} activeItemId={activeItemId} visible={isNavVisible} fitMobileShell />
       <AppDesktopNavigation items={navItems} activeItemId={activeItemId} />
     </>
   );

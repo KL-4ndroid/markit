@@ -14,6 +14,8 @@ interface AppBottomNavigationBarProps {
   onSelect?: (itemId: AppNavigationItemId) => void;
   visible?: boolean;
   showOnDesktop?: boolean;
+  /** Opt in only for the authenticated AppChrome layout. */
+  fitMobileShell?: boolean;
 }
 
 function NavigationItemContent({
@@ -48,17 +50,21 @@ export function AppBottomNavigationBar({
   onSelect,
   visible = true,
   showOnDesktop = false,
+  fitMobileShell = false,
 }: AppBottomNavigationBarProps) {
   const itemClassName = 'group relative flex min-h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-control transition-colors';
 
   return (
     <nav
       aria-label="主要導覽"
-      className={`fixed bottom-0 left-0 right-0 z-navigation border-t border-primary/10 bg-atelier-paper/95 px-2 pb-[calc(0.6rem+env(safe-area-inset-bottom))] pt-2.5 shadow-[0_-10px_30px_rgb(123_159_166_/_0.10)] backdrop-blur-md ease-in-out ${showOnDesktop ? '' : 'lg:hidden'} ${
-        visible ? 'bottom-0 translate-y-0' : '-bottom-24 translate-y-24'
-      }`}
+      aria-hidden={!visible || undefined}
+      inert={!visible}
+      data-navigation-visible={visible ? 'true' : 'false'}
+      className={`fixed bottom-0 left-0 right-0 z-navigation border-t border-primary/10 bg-atelier-paper/95 shadow-[0_-10px_30px_rgb(123_159_166_/_0.10)] backdrop-blur-md ${showOnDesktop ? '' : 'lg:hidden'} ${
+        fitMobileShell ? 'app-bottom-navigation-fit' : 'px-2 pb-[calc(0.6rem+env(safe-area-inset-bottom))] pt-2.5'
+      } ${visible ? '' : 'invisible pointer-events-none'}`}
     >
-      <div className="mx-auto flex max-w-lg items-stretch justify-around">
+      <div className="app-bottom-navigation-items mx-auto flex max-w-lg items-stretch justify-around">
         {items.map(item => {
           const active = activeItemId === item.id;
 

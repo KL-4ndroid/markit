@@ -11,6 +11,7 @@ const plan = read('docs/APP_WIDE_UIUX_REMEDIATION_EXECUTION_PLAN_2026_08_12.md')
 const appChrome = read('components/AppChrome.tsx');
 const navigation = read('components/BottomNavigation.tsx');
 const bottomBar = read('components/navigation/AppBottomNavigationBar.tsx');
+const css = read('app/globals.css');
 const desktopNavigation = read('components/navigation/AppDesktopNavigation.tsx');
 const navigationIcon = read('components/navigation/AppNavigationIcon.tsx');
 const pageShell = read('components/layout/AppPageShell.tsx');
@@ -20,7 +21,16 @@ assert.match(plan, /UX-R3 - Responsive Authenticated Shell/);
 
 assert.match(appChrome, /lg:grid-cols-\[15rem_minmax\(0,1fr\)\]/);
 assert.match(appChrome, /xl:grid-cols-\[16rem_minmax\(0,1fr\)\]/);
-assert.match(appChrome, /pb-\[calc\(6rem\+env\(safe-area-inset-bottom\)\)\]\s+lg:pb-0/);
+assert.match(appChrome, /app-chrome-layout/);
+assert.match(appChrome, /app-chrome-content min-w-0 lg:pb-0/);
+assert.match(css, /\.app-chrome-content\s*\{\s*padding-bottom: calc\(var\(--app-nav-content-size, 5rem\)/);
+assert.match(css, /\.app-bottom-navigation-fit\s*\{\s*height: calc\(var\(--app-nav-content-size, 5rem\)/);
+assert.match(css, /safe-area-inset-left/);
+assert.match(css, /safe-area-inset-right/);
+assert.match(bottomBar, /inert=\{!visible\}/);
+assert.match(bottomBar, /aria-hidden=\{!visible \|\| undefined\}/);
+assert.match(bottomBar, /invisible pointer-events-none/);
+assert.match(navigation, /visible=\{isNavVisible\} fitMobileShell/);
 assert.equal(appChrome.match(/<BottomNavigation\s*\/>/g)?.length, 1);
 assert.equal(appChrome.match(/<main(?:\s|>)/g)?.length, 3);
 

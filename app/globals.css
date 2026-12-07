@@ -770,3 +770,57 @@ a, button {
   }
   .sales-photo-viewer-panel { min-height: 144px; }
 }
+
+/* MUX-05b-2: shared, stable sizing for the authenticated shell and its dock.
+   No visualViewport/resize listeners or global scroll reset. Keep the reserved
+   space while a modal hides navigation to avoid moving the underlying page. */
+.app-chrome-layout {
+  --app-nav-content-size: 5rem;
+}
+@media (max-width: 1023px) {
+  .app-chrome-content {
+    padding-bottom: calc(var(--app-nav-content-size, 5rem) + var(--app-nav-safe-bottom, env(safe-area-inset-bottom)) + 1rem);
+  }
+  .app-bottom-navigation-fit {
+    height: calc(var(--app-nav-content-size, 5rem) + var(--app-nav-safe-bottom, env(safe-area-inset-bottom)));
+    padding: .5rem max(.5rem, var(--app-nav-safe-right, env(safe-area-inset-right))) calc(.5rem + var(--app-nav-safe-bottom, env(safe-area-inset-bottom))) max(.5rem, var(--app-nav-safe-left, env(safe-area-inset-left)));
+  }
+  .app-bottom-navigation-fit .app-bottom-navigation-items { height: 100%; }
+  .app-bottom-navigation-fit .app-bottom-navigation-items > :is(a, button) {
+    min-height: 44px;
+    min-width: 0;
+    padding-inline: 2px;
+    text-align: center;
+  }
+  .app-bottom-navigation-fit .app-bottom-navigation-items > :is(a, button) > span:first-child {
+    min-width: 0;
+    width: 2.5rem;
+    max-width: 100%;
+    flex-shrink: 0;
+    padding-inline: .125rem;
+    transform: none;
+  }
+  .app-bottom-navigation-fit .app-bottom-navigation-items > :is(a, button) > span:nth-child(2) {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    line-height: 1rem;
+  }
+}
+/* Compact landscape only: keep all five destinations and 44px targets. */
+@media (max-width: 1023px) and (max-height: 500px) and (orientation: landscape) {
+  .app-chrome-layout { --app-nav-content-size: 3.5rem; }
+  .app-bottom-navigation-fit {
+    height: calc(var(--app-nav-content-size, 3.5rem) + var(--app-nav-safe-bottom, env(safe-area-inset-bottom)));
+    padding-block: .25rem calc(.25rem + var(--app-nav-safe-bottom, env(safe-area-inset-bottom)));
+  }
+  .app-bottom-navigation-fit .app-bottom-navigation-items { max-width: 42rem; }
+  .app-bottom-navigation-fit .app-bottom-navigation-items > :is(a, button) {
+    flex-direction: row;
+    gap: .25rem;
+  }
+  .app-bottom-navigation-fit .app-bottom-navigation-items > :is(a, button) > span:first-child {
+    width: 2rem;
+    height: 2rem;
+  }
+}
