@@ -136,14 +136,15 @@ export function ChecklistPanel({ marketId, canManage, canToggle, onRemainingChan
             value={text}
             onChange={(event) => setText(event.target.value)}
             disabled={isSaving}
-            className="min-w-0 flex-1 rounded-lg border border-primary/15 bg-background px-3 py-2 text-base md:text-sm text-foreground outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
+            className="min-h-11 min-w-0 max-w-full flex-1 rounded-lg border border-primary/15 bg-background px-3 py-2 text-base md:text-sm text-foreground outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
             placeholder="新增待辦事項"
+            aria-label="新增待辦事項"
           />
           <button
             type="button"
             onClick={handleCreate}
             disabled={isSaving || text.trim().length === 0}
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary text-white disabled:cursor-not-allowed disabled:opacity-50"
+            className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary text-white disabled:cursor-not-allowed disabled:opacity-50"
             aria-label="新增現場待辦"
           >
             <Plus className="h-4 w-4" />
@@ -172,18 +173,19 @@ export function ChecklistPanel({ marketId, canManage, canToggle, onRemainingChan
                 className="rounded-lg border border-primary/10 p-3"
               >
                 {isEditing ? (
-                  <div className="flex gap-2">
+                  <div className="flex flex-wrap gap-2 sm:flex-nowrap">
                     <input
                       value={editingText}
                       onChange={(event) => setEditingText(event.target.value)}
                       disabled={isSaving}
-                      className="min-w-0 flex-1 rounded-lg border border-primary/15 bg-background px-3 py-2 text-base md:text-sm text-foreground outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-60"
+                      aria-label="編輯現場待辦內容"
+                      className="min-h-11 w-full min-w-0 max-w-full rounded-lg border border-primary/15 bg-background px-3 py-2 text-base md:text-sm text-foreground outline-none focus:border-primary disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:flex-1"
                     />
                     <button
                       type="button"
                       onClick={handleUpdate}
                       disabled={isSaving || editingText.trim().length === 0}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-primary text-white disabled:cursor-not-allowed disabled:opacity-50"
+                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-primary text-white disabled:cursor-not-allowed disabled:opacity-50"
                       aria-label="儲存現場待辦"
                     >
                       <Save className="h-4 w-4" />
@@ -192,7 +194,7 @@ export function ChecklistPanel({ marketId, canManage, canToggle, onRemainingChan
                       type="button"
                       onClick={resetEditing}
                       disabled={isSaving}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-background text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+                      className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-background text-foreground disabled:cursor-not-allowed disabled:opacity-50"
                       aria-label="取消編輯現場待辦"
                     >
                       <X className="h-4 w-4" />
@@ -204,21 +206,24 @@ export function ChecklistPanel({ marketId, canManage, canToggle, onRemainingChan
                       type="button"
                       onClick={() => handleToggle(item)}
                       disabled={!canToggleItems || isSaving}
-                      className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border transition-colors disabled:cursor-not-allowed disabled:opacity-50 ${
+                      className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary disabled:cursor-not-allowed disabled:opacity-50"
+                      aria-pressed={item.completed}
+                      aria-label={item.completed ? '取消完成現場待辦' : '完成現場待辦'}
+                    >
+                      <span aria-hidden="true" className={`flex h-5 w-5 items-center justify-center rounded border transition-colors ${
                         item.completed
                           ? 'border-primary bg-primary text-white'
                           : 'border-primary/30 bg-white'
-                      }`}
-                      aria-label={item.completed ? '取消完成現場待辦' : '完成現場待辦'}
-                    >
-                      {item.completed && <Check className="h-3.5 w-3.5" />}
+                      }`}>
+                        {item.completed && <Check className="h-3.5 w-3.5" />}
+                      </span>
                     </button>
 
                     <button
                       type="button"
                       onClick={() => canManage && startEditing(item)}
                       disabled={!canManage || isSaving}
-                      className={`min-w-0 flex-1 text-left text-sm leading-relaxed disabled:cursor-default ${
+                      className={`min-h-11 min-w-0 flex-1 break-words [overflow-wrap:anywhere] py-2 text-left text-sm leading-relaxed disabled:cursor-default ${
                         item.completed
                           ? 'text-muted-foreground line-through'
                           : 'text-foreground'
@@ -232,7 +237,7 @@ export function ChecklistPanel({ marketId, canManage, canToggle, onRemainingChan
                         type="button"
                         onClick={() => handleDelete(item)}
                         disabled={isSaving}
-                        className="rounded-md p-1.5 text-danger hover:bg-soft-pink disabled:cursor-not-allowed disabled:opacity-50"
+                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-md text-danger hover:bg-soft-pink disabled:cursor-not-allowed disabled:opacity-50"
                         aria-label="刪除現場待辦"
                       >
                         <Trash2 className="h-4 w-4" />

@@ -1,11 +1,13 @@
 'use client';
 
 import { MapPin, SlidersHorizontal } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { focusFirstInvalidField } from '@/components/ui/focusFirstInvalidField';
 import { Button } from '@/components/ui/Button';
 import { DatePicker } from '@/components/ui/DatePicker';
 import { FormField } from '@/components/ui/FormField';
 import { FormSectionDisclosure } from '@/components/ui/FormSectionDisclosure';
+import { WeekdaySelector } from './WeekdaySelector';
 import { FullScreenForm } from '@/components/ui/FullScreenForm';
 import { TimePicker } from '@/components/ui/TimePicker';
 import { MarketRegionField } from '@/components/markets/MarketRegionField';
@@ -27,13 +29,7 @@ interface FixedScheduleFormProps {
 
 type FieldErrors = Partial<Record<'venueName' | 'weekdays' | 'startTime' | 'endTime' | 'startDate' | 'endDate', string>>;
 
-const WEEKDAYS = [
-  { value: 1, label: '一' }, { value: 2, label: '二' }, { value: 3, label: '三' },
-  { value: 4, label: '四' }, { value: 5, label: '五' }, { value: 6, label: '六' },
-  { value: 0, label: '日' },
-] as const;
-
-const inputClass = 'min-h-12 w-full rounded-2xl border border-primary/15 bg-atelier-paper px-4 text-foreground shadow-sm outline-none transition hover:border-primary/30 focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:bg-muted/40';
+const inputClass = 'min-h-12 w-full min-w-0 max-w-full rounded-2xl border border-primary/15 bg-atelier-paper px-4 text-foreground shadow-sm outline-none transition hover:border-primary/30 focus:border-primary focus:ring-2 focus:ring-primary/20 disabled:cursor-not-allowed disabled:bg-muted/40';
 const numberFields = [
   ['boothCost', '攤位費'], ['deposit', '保證金'],
   ['tableRental', '桌子租金'], ['chairRental', '椅子租金'], ['umbrellaRental', '傘具租金'],
@@ -61,6 +57,11 @@ export function FixedScheduleForm({ open, onClose, onSuccess }: FixedScheduleFor
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  // Run after React commits the inline validation messages and aria-invalid.
+  useEffect(() => {
+    if (Object.keys(errors).length > 0) focusFirstInvalidField(formRef.current);
+  }, [errors]);
 
   const reset = () => {
     setRegionCode(null);
@@ -151,7 +152,7 @@ export function FixedScheduleForm({ open, onClose, onSuccess }: FixedScheduleFor
         </>
       )}
     >
-      <form id="fixed-schedule-form" onSubmit={submit} noValidate>
+      <form ref={formRef} id="fixed-schedule-form" onSubmit={submit} noValidate>
         <section className="japanese-surface-card space-y-5 p-5 sm:p-6" aria-labelledby="fixed-required-heading">
           <div className="flex items-start gap-3">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-soft-pink text-primary">
@@ -176,18 +177,8 @@ export function FixedScheduleForm({ open, onClose, onSuccess }: FixedScheduleFor
 
           <FormField id="fixed-weekdays" label="每週星期" required error={errors.weekdays}>
             {props => (
-              <div {...props} className="grid grid-cols-7 gap-2" role="group" aria-label="每週營業日">
-                {WEEKDAYS.map(day => {
-                  const selected = weekdays.includes(day.value);
-                  return (
-                    <button key={day.value} type="button" aria-pressed={selected} disabled={isSubmitting}
-                      onClick={() => setWeekdays(current => selected ? current.filter(value => value !== day.value) : [...current, day.value])}
-                      className={`min-h-11 rounded-xl border text-sm font-medium transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${selected ? 'border-primary bg-primary text-white' : 'border-primary/15 bg-atelier-paper text-foreground hover:bg-soft-green/30'}`}>
-                      {day.label}
-                    </button>
-                  );
-                })}
-              </div>
+              <WeekdaySelector fieldProps={props} label="每週營業日" weekdays={weekdays} disabled={isSubmitting}
+                onToggle={day => setWeekdays(current => current.includes(day) ? current.filter(value => value !== day) : [...current, day])} />
             )}
           </FormField>
 
@@ -212,7 +203,7 @@ export function FixedScheduleForm({ open, onClose, onSuccess }: FixedScheduleFor
             <div className="grid gap-4 sm:grid-cols-2">
               {numberFields.map(([field, label]) => (
                 <FormField key={field} id={`fixed-${field}`} label={label}>
-                  {props => <input {...props} type="number" min="0" step={field === 'commissionRate' ? '0.1' : '1'} value={Number(defaults[field] || 0)} onChange={event => setDefaults(current => ({ ...current, [field]: Number(event.target.value) }))} className={inputClass} disabled={isSubmitting} />}
+                  {props => <input {...props} type="number" inputMode="decimal" min="0" step={field === 'commissionRate' ? '0.1' : '1'} value={Number(defaults[field] || 0)} onChange={event => setDefaults(current => ({ ...current, [field]: Number(event.target.value) }))} className={inputClass} disabled={isSubmitting} />}
                 </FormField>
               ))}
             </div>

@@ -9,18 +9,13 @@ import { AppDialog } from '@/components/ui/AppDialog';
 import { Button } from '@/components/ui/Button';
 import { TimePicker } from '@/components/ui/TimePicker';
 import { FormSectionDisclosure } from '@/components/ui/FormSectionDisclosure';
+import { WeekdaySelector } from './WeekdaySelector';
 import { SlidersHorizontal } from 'lucide-react';
 import { db } from '@/lib/db';
 import { reviseOperationScheduleFromDate } from '@/lib/recurring-operations';
 import { useRoleContext } from '@/lib/role-context';
 import { useAuth } from '@/lib/supabase/auth-context';
 import type { OperationScheduleDefaults } from '@/lib/recurring-operations';
-
-const WEEKDAYS = [
-  { value: 1, label: '一' }, { value: 2, label: '二' }, { value: 3, label: '三' },
-  { value: 4, label: '四' }, { value: 5, label: '五' }, { value: 6, label: '六' },
-  { value: 0, label: '日' },
-] as const;
 
 interface FutureScheduleEditDialogProps {
   open: boolean;
@@ -78,6 +73,8 @@ export function FutureScheduleEditDialog({ open, scheduleId, effectiveDate, onCl
 
   return (
     <AppDialog
+      fitVisibleViewport
+      scopeDateTimePicker
       open={open}
       onClose={onClose}
       title="從這次開始都修改"
@@ -94,24 +91,20 @@ export function FutureScheduleEditDialog({ open, scheduleId, effectiveDate, onCl
           </div>}
           <div>
             <p className="mb-2 text-sm font-medium text-foreground">每週星期</p>
-            <div className="grid grid-cols-7 gap-1.5" role="group" aria-label="未來每週營業日">
-              {WEEKDAYS.map(day => {
-                const selected = weekdays.includes(day.value);
-                return <button key={day.value} type="button" aria-pressed={selected} onClick={() => setWeekdays(values => selected ? values.filter(value => value !== day.value) : [...values, day.value])} className={`min-h-11 rounded-xl border text-sm ${selected ? 'border-primary bg-primary text-white' : 'border-primary/15 bg-white text-foreground'}`}>{day.label}</button>;
-              })}
-            </div>
+            <WeekdaySelector label="未來每週營業日" weekdays={weekdays}
+              onToggle={day => setWeekdays(values => values.includes(day) ? values.filter(value => value !== day) : [...values, day])} />
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
-            <label className="text-sm font-medium text-foreground">開始時間<TimePicker value={startTime} onChange={setStartTime} className="mt-2 min-h-11 w-full rounded-xl border border-primary/15 bg-white px-3" /></label>
-            <label className="text-sm font-medium text-foreground">結束時間<TimePicker value={endTime} onChange={setEndTime} className="mt-2 min-h-11 w-full rounded-xl border border-primary/15 bg-white px-3" /></label>
+            <label className="text-sm font-medium text-foreground">開始時間<TimePicker value={startTime} onChange={setStartTime} className="mt-2 min-h-11 w-full min-w-0 max-w-full rounded-xl border border-primary/15 bg-white px-3" /></label>
+            <label className="text-sm font-medium text-foreground">結束時間<TimePicker value={endTime} onChange={setEndTime} className="mt-2 min-h-11 w-full min-w-0 max-w-full rounded-xl border border-primary/15 bg-white px-3" /></label>
           </div>
           <FormSectionDisclosure title="更多預設" description="從這次之後使用的費用與備註" icon={SlidersHorizontal} tone="yellow">
             <div className="grid gap-3 sm:grid-cols-2">
               {([['boothCost', '攤位費'], ['deposit', '保證金'], ['tableRental', '桌子租金'], ['chairRental', '椅子租金'], ['umbrellaRental', '傘具租金'], ['tableclothRental', '桌巾租金'], ['commissionRate', '營業額抽成（%）']] as const).map(([field, label]) => (
-                <label key={field} className="text-sm font-medium text-foreground">{label}<input type="number" min="0" value={defaults[field] ?? 0} onChange={event => setDefaults(current => ({ ...current, [field]: Number(event.target.value) }))} className="mt-2 min-h-11 w-full rounded-xl border border-primary/15 bg-white px-3" /></label>
+                <label key={field} className="text-sm font-medium text-foreground">{label}<input type="number" inputMode="decimal" min="0" value={defaults[field] ?? 0} onChange={event => setDefaults(current => ({ ...current, [field]: Number(event.target.value) }))} className="mt-2 min-h-11 w-full min-w-0 max-w-full rounded-xl border border-primary/15 bg-white px-3" /></label>
               ))}
             </div>
-            <label className="mt-4 block text-sm font-medium text-foreground">備註模板<textarea rows={3} value={defaults.notes ?? ''} onChange={event => setDefaults(current => ({ ...current, notes: event.target.value }))} className="mt-2 w-full rounded-xl border border-primary/15 bg-white p-3" /></label>
+            <label className="mt-4 block text-sm font-medium text-foreground">備註模板<textarea rows={3} value={defaults.notes ?? ''} onChange={event => setDefaults(current => ({ ...current, notes: event.target.value }))} className="mt-2 w-full min-w-0 max-w-full rounded-xl border border-primary/15 bg-white p-3" /></label>
           </FormSectionDisclosure>
         </div>
       )}

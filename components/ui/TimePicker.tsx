@@ -11,6 +11,7 @@ interface TimePickerProps {
   id?: string;
   disabled?: boolean;
   'aria-describedby'?: string;
+  'aria-invalid'?: boolean | 'true' | 'false';
 }
 
 /**
@@ -27,6 +28,7 @@ export function TimePicker({
   id,
   disabled = false,
   'aria-describedby': ariaDescribedBy,
+  'aria-invalid': ariaInvalid,
 }: TimePickerProps) {
   const { inputRef, pickerRef } = useDateTimePicker({
     type: 'time', value, disabled,
@@ -51,6 +53,7 @@ export function TimePicker({
       required={required}
       disabled={disabled}
       aria-describedby={ariaDescribedBy}
+      aria-invalid={ariaInvalid}
       className={className}
     />
   );

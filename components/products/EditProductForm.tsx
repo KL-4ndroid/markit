@@ -204,6 +204,7 @@ export function EditProductForm({
         open={isOpen}
         onClose={handleClose}
         title="編輯商品"
+        fitVisibleViewport
         size="lg"
         dismissible={!isSubmitting}
         footer={(
@@ -278,6 +279,7 @@ export function EditProductForm({
       </AppDialog>
 
       <ConfirmDialog
+        fitVisibleViewport
         open={showZeroStockConfirm}
         onClose={() => setShowZeroStockConfirm(false)}
         onConfirm={updateValidatedProduct}
@@ -287,6 +289,7 @@ export function EditProductForm({
       />
 
       <ConfirmDialog
+        fitVisibleViewport
         open={showStatusConfirm}
         onClose={() => setShowStatusConfirm(false)}
         onConfirm={handleToggleActive}
@@ -296,6 +299,7 @@ export function EditProductForm({
       />
 
       <ConfirmDialog
+        fitVisibleViewport
         open={showDeleteConfirm}
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDelete}
