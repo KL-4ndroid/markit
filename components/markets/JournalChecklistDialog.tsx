@@ -95,6 +95,7 @@ export function JournalChecklistDialog({
   };
   return (
     <AppDialog
+      fitVisibleViewport
       open
       onClose={onClose}
       dismissible={!busy}
@@ -134,7 +135,7 @@ export function JournalChecklistDialog({
           </div>
         ) : request ? (
           <div className="space-y-3">
-            <h3 className="font-semibold">
+            <h3 className="min-w-0 break-words [overflow-wrap:anywhere] font-semibold">
               加入「
               {targets.find((m) => m.id === request.marketId)?.name ??
                 "所選市集"}
@@ -142,7 +143,7 @@ export function JournalChecklistDialog({
             </h3>
             <ul className="list-disc space-y-2 pl-5 text-sm">
               {request.texts.map((text, index) => (
-                <li key={index} className="break-words">
+                <li key={index} className="min-w-0 break-words [overflow-wrap:anywhere]">
                   {text}
                 </li>
               ))}
@@ -178,14 +179,14 @@ export function JournalChecklistDialog({
                 rows={3}
                 value={custom}
                 onChange={(e) => setCustom(e.target.value)}
-                className="mt-1 w-full rounded-xl border p-3 text-base sm:text-sm"
+                className="mt-1 w-full min-w-0 max-w-full resize-y rounded-xl border p-3 text-base sm:text-sm"
                 placeholder="例如：帶照明設備、提早半小時到場"
               />
             </label>
             <label className="block text-sm">
               目標市集
               <select
-                className="mt-1 min-h-11 w-full min-w-0 rounded-xl border px-3 text-base sm:text-sm"
+                className="mt-1 min-h-11 w-full min-w-0 max-w-full rounded-xl border px-3 text-base sm:text-sm"
                 value={target}
                 onChange={(e) => setTarget(e.target.value)}
               >
@@ -229,7 +230,7 @@ export function JournalChecklistDialog({
                           setChecked({ ...checked, [index]: e.target.checked })
                         }
                       />
-                      <span className="break-words">{line}</span>
+                      <span className="min-w-0 break-words [overflow-wrap:anywhere]">{line}</span>
                     </label>
                     {checked[index] && (
                       <label className="mt-2 block text-xs">
@@ -240,7 +241,7 @@ export function JournalChecklistDialog({
                           onChange={(e) =>
                             setEdits({ ...edits, [index]: e.target.value })
                           }
-                          className="mt-1 w-full rounded-xl border p-3 text-base sm:text-sm"
+                          className="mt-1 w-full min-w-0 max-w-full resize-y rounded-xl border p-3 text-base sm:text-sm"
                         />
                       </label>
                     )}

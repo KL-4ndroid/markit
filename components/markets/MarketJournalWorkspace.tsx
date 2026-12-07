@@ -257,10 +257,10 @@ function OwnerJournalWorkspace({
       )}
       {!marketId && (
         <div className="space-y-3">
-          <div className="flex items-end gap-2">
-            <label className="min-w-0 flex-1 text-sm font-medium">
+          <div className="flex flex-wrap items-end gap-2 sm:flex-nowrap">
+            <label className="min-w-0 flex-1 basis-44 text-sm font-medium">
               搜尋心得
-              <input type="search" className="mt-1 min-h-12 w-full rounded-2xl border border-primary/20 bg-white px-3 text-base" value={query} onChange={e => setQuery(e.target.value)} placeholder="市集、地點或心得關鍵字" />
+              <input type="search" className="mt-1 min-h-12 w-full min-w-0 max-w-full rounded-2xl border border-primary/20 bg-white px-3 text-base" value={query} onChange={e => setQuery(e.target.value)} placeholder="市集、地點或心得關鍵字" />
             </label>
             <button type="button" disabled={Boolean(dateError)} aria-expanded={filtersOpen || Boolean(dateError)} aria-controls="journal-collection-filters" onClick={() => setFiltersOpen(value => !value)} className={`${actionClass} inline-flex min-h-12 shrink-0 items-center gap-2 bg-white`}>
               <SlidersHorizontal className="h-4 w-4" aria-hidden="true" />{dateError ? '請修正日期' : filtersOpen ? '收起篩選' : '篩選'}
@@ -271,7 +271,7 @@ function OwnerJournalWorkspace({
           <label className="text-sm">
             縣市
             <select
-              className="mt-1 min-h-11 w-full rounded-xl border border-primary/20 px-3 text-base sm:text-sm"
+              className="mt-1 min-h-11 w-full min-w-0 max-w-full rounded-xl border border-primary/20 px-3 text-base sm:text-sm"
               value={region}
               onChange={(e) => setRegion(e.target.value)}
             >
@@ -293,7 +293,7 @@ function OwnerJournalWorkspace({
               type="date"
               value={fromDate}
               onChange={(e) => { setFromDate(e.target.value); setFiltersOpen(true); }}
-              className="mt-1 min-h-11 w-full min-w-0 rounded-xl border border-primary/20 px-3 text-base sm:text-sm"
+              className="mt-1 min-h-11 w-full min-w-0 max-w-full rounded-xl border border-primary/20 px-3 text-base sm:text-sm"
               aria-invalid={Boolean(dateError)}
             />
           </label>
@@ -303,7 +303,7 @@ function OwnerJournalWorkspace({
               type="date"
               value={toDate}
               onChange={(e) => { setToDate(e.target.value); setFiltersOpen(true); }}
-              className="mt-1 min-h-11 w-full min-w-0 rounded-xl border border-primary/20 px-3 text-base sm:text-sm"
+              className="mt-1 min-h-11 w-full min-w-0 max-w-full rounded-xl border border-primary/20 px-3 text-base sm:text-sm"
               aria-invalid={Boolean(dateError)}
             />
           </label>
@@ -372,11 +372,11 @@ function OwnerJournalWorkspace({
       )}
       {editor && editedMarket && (
         <div className="space-y-3 rounded-2xl border border-primary/20 bg-background p-4">
-          <h3 className="font-semibold">{editedMarket.name}</h3>
+          <h3 className="min-w-0 break-words [overflow-wrap:anywhere] font-semibold">{editedMarket.name}</h3>
           <label className="block text-sm">
             心得範圍
             <select
-              className="mt-1 min-h-11 w-full rounded-xl border border-primary/20 bg-white px-3"
+              className="mt-1 min-h-11 w-full min-w-0 max-w-full rounded-xl border border-primary/20 bg-white px-3 text-base sm:text-sm"
               disabled={saving}
               value={editor.businessDate ?? ""}
               onChange={(e) =>
@@ -419,7 +419,7 @@ function OwnerJournalWorkspace({
               rows={7}
               maxLength={JOURNAL_MAX_LENGTH * 2}
               disabled={saving || editor.deleted}
-              className="mt-1 w-full resize-y rounded-xl border border-primary/20 bg-white p-3 leading-6"
+              className="mt-1 w-full min-w-0 max-w-full resize-y rounded-xl border border-primary/20 bg-white p-3 text-base leading-6"
               value={editor.body}
               onChange={(e) =>
                 persist({
@@ -441,7 +441,7 @@ function OwnerJournalWorkspace({
                 雲端已有第 {cloudVersion.revision}{" "}
                 版。請先比較下方的雲端內容，再決定是否合併。
               </p>
-              <p className="whitespace-pre-wrap break-words">
+              <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
                 {cloudVersion.body}
               </p>
               <button
@@ -514,7 +514,7 @@ function OwnerJournalWorkspace({
               key={id}
               className="space-y-3 rounded-3xl border border-primary/10 bg-white p-4 sm:p-5"
             >
-              <h3 className="break-words text-lg font-semibold leading-7">{m.name}</h3>
+              <h3 className="break-words [overflow-wrap:anywhere] text-lg font-semibold leading-7">{m.name}</h3>
               <p className="text-xs text-muted-foreground">
                 {(journal ? journal.businessDate : draft?.businessDate) ??
                   `${m.endDate}・整場總結`}{" "}

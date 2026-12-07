@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：MUX-01／MUX-02 正式環境實機待補；PR #30 已合併，main `98056b44ddbbe88ac6d03f507edf64aad9503de4`，正式部署 READY。現行 MUX-03c-1 現場待辦／交接筆記觸控與編輯穩定性，03a／03b 全切片精確 HEAD 自動化 PASS，分支 `codex/mux-03-product-forms`；本批現場待辦與交接筆記的觸控／寬度／取消 fixture 已實作待驗收；以遠端 PR HEAD、CI、Vercel 為準。不得把文件內的歷史紀錄當成已合併或已部署證明。
+- 現行工作：MUX-01／MUX-02 正式環境實機待補；PR #30 已合併，main `98056b44ddbbe88ac6d03f507edf64aad9503de4`，正式部署 READY。現行 MUX-03c-2 私人心得／另建待辦／準備模板，03a／03b／03c-1 精確 HEAD 自動化 PASS，分支 `codex/mux-03-product-forms`；本批心得與模板欄位、另建待辦視窗及隔離 fixture 已實作待驗收；以遠端 PR HEAD、CI、Vercel 為準。不得把文件內的歷史紀錄當成已合併或已部署證明。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -20,7 +20,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | MUX-00 | 全站唯讀風險稽核、元件清冊 | 原始碼初步完成；持續補實測 | 路由、元件、證據缺口、優先順序明確 |
 | MUX-01 | 輸入欄位標準化 | 01a／01b 自動化 PASS；PR #29 已合併、Production READY；正式實機待補 | 手機文字控制項至少 16 CSS px；大字、桌面與手動縮放保留 |
 | MUX-02 | 共用視窗框架 2.0 | 02a–02d 自動化 PASS；PR #30 已合併；正式部署及實機待核對 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
-| MUX-03 | 新增／編輯表單 | 03a／03b 自動化 PASS；03c-1 實作待 CI；03c-2／03d 待開發 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
+| MUX-03 | 新增／編輯表單 | 03a／03b／03c-1 自動化 PASS；03c-2 實作待 CI；03d 待開發 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
 | MUX-04 | 現場成交與照片 | 未開始 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
 | MUX-05 | 導覽與操作連續性 | 未開始 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
 | MUX-06 | 圖表／報表響應式 | 未開始 | 320px 無文件級溢出；圖表尺寸、數字與表格可讀 |
@@ -131,6 +131,13 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - 新 scripts/mux-mobile-field-ops-browser.mjs 使用實際 ChecklistPanel／FieldNotesPanel，隔離替代資料查詢、writer、toast 及模板子元件，外部網路全部攔截。雙引擎 320/390/844×390 共 6 profiles；測觸控尺寸、縮短 layout viewport、未儲存輸入、取消不寫入、長文字／字級／溢出、manage/toggle/read props。非真實 OS 鍵盤、正式資料或角色授權測試。新增靜態契約，不移除既有 CI。
 - 下一切片 03c-2：私人心得編輯、另建出攤待辦視窗及準備模板；保留私人／共享隔離、草稿保存與放棄語意。完成 03c 再進 03d；新 HEAD 完整 CI／Preview／實機待驗。
 
+### MUX-03c-2｜私人心得、另建待辦與準備模板（本批，交接 Rev.017）
+
+- 03c-1 精確 HEAD `594241cc259dbe0bc215ff8e9a66d84b2aa483d9`：[常規 CI 47758917490](https://github.com/KL-4ndroid/markit/actions/runs/47758917490) 3/3 PASS；[跨瀏覽器 CI 47758917427](https://github.com/KL-4ndroid/markit/actions/runs/47758917427) PASS，job 146428561680 日誌確認 field ops 6/6（Chromium/WebKit × 320/390/844×390）。Preview READY，部署 2comhEb8moST1XoXeZUfXZiqS74t 精確 SHA；main 98056b44 不變，PR #31 未合併，實機未驗。
+- MarketJournalWorkspace：搜尋列可換行、日期／範圍／長文欄位寬度、心得字級、長標題與衝突內容換行。JournalReadingBody 長無空白文字防溢出。JournalChecklistDialog 顯式啟用既有 fitVisibleViewport；保留 busy 不可關閉、原預覽／返回／取消語意，長文與目標選單寬度補強。PreparationTemplatePanel 欄位寬度、垂直 resize、長項目換行。不變更私人草稿 stage/save/discard、權限／共享選擇、重試、雲端 writer、資料庫或 rollout。
+- 新 scripts/mux-mobile-journal-browser.mjs 使用實際 MarketJournalWorkspace、JournalChecklistDialog、PreparationTemplatePanel，隔離身份／Dexie query／私人草稿與雲端 repository、Link，合成 flags，外部網路全部攔截；雙引擎 320/390/844×390 共 6 profiles。驗收長文 resize、說明返回、合成草稿續寫、選擇性分享預覽、短可視高度、返回調整、Escape、模板重複項目／放棄、零雲端寫入。不是正式資料或真實持久化／權限／原生鍵盤驗收，舊 CI 保留。
+- 下一步 03d 整合驗收：精確 HEAD 完整 CI、各 fixture 矩陣、變更安全差異、Preview／正式環境限定流程與實機證據，依 6.1 決定整合。若 CI 失敗先修，不合併未驗版本。
+
 ## 5. 各階段詳細範圍
 
 MUX-02：重用 lib/platform/contracts/viewport.ts 與 viewport-capability；抽共用 frame 生命週期，center/sheet/workspace 分型，逐步 opt-in。先短表單再 nested dialog、日期選擇器及焦點還原。不得改已驗收文字解析狀態機。 
@@ -236,6 +243,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-07｜Rev.016：03b-3 精確 HEAD c224e4b 雙 CI PASS、Preview READY、8/8 市集欄位 fixture PASS。03c-1 現場待辦及交接筆記觸控、欄位、長文字與隔離 fixture 已實作，PR #31 未合併，新 HEAD CI／Preview／實機待驗；下一步 03c-2 心得、另建待辦及模板。
 
 - 2026-12-07：03c-1 提交 76c94c6 後即時原始碼覆核發現完成圖示 span 開始標籤漏結束符號；本次修正 JSX，不改行為。以最新 HEAD CI 為準。
+
+- 2026-12-07｜Rev.017：03c-1 精確 HEAD 594241c 雙 CI PASS、Preview READY、6/6 field ops fixture PASS；03c-2 心得與模板寬度／長文字、另建待辦 viewport、實際元件隔離 fixture 已實作。新 HEAD 待 CI／Preview、實機未驗；PR #31 未合併，下一步 03d 整合驗收。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 
