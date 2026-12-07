@@ -214,7 +214,7 @@ export function ChecklistPanel({ marketId, canManage, canToggle, onRemainingChan
                         item.completed
                           ? 'border-primary bg-primary text-white'
                           : 'border-primary/30 bg-white'
-                      }`}
+                      }`}>
                         {item.completed && <Check className="h-3.5 w-3.5" />}
                       </span>
                     </button>

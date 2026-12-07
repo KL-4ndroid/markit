@@ -235,6 +235,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 
 - 2026-12-07｜Rev.016：03b-3 精確 HEAD c224e4b 雙 CI PASS、Preview READY、8/8 市集欄位 fixture PASS。03c-1 現場待辦及交接筆記觸控、欄位、長文字與隔離 fixture 已實作，PR #31 未合併，新 HEAD CI／Preview／實機待驗；下一步 03c-2 心得、另建待辦及模板。
 
+- 2026-12-07：03c-1 提交 76c94c6 後即時原始碼覆核發現完成圖示 span 開始標籤漏結束符號；本次修正 JSX，不改行為。以最新 HEAD CI 為準。
+
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 
 ## 8. 新對話交接指令（可直接複製）
