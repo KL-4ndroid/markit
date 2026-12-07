@@ -12,6 +12,7 @@ export function bindVisibleViewportFrame(
   style: FrameStyle,
   subscribe: ViewportPort['subscribe'],
   setCompact: SetCompact = () => {},
+  compactHeight = 320,
 ): () => void {
   let active = true;
   const clear = () => {
@@ -24,7 +25,7 @@ export function bindVisibleViewportFrame(
     if (!viewport) { clear(); return; }
     style.setProperty('--workspace-visible-height', viewport.height + 'px');
     style.setProperty('--workspace-visible-top', viewport.top + 'px');
-    setCompact(viewport.height < 320);
+    setCompact(viewport.height < compactHeight);
   });
   return () => {
     if (!active) return;

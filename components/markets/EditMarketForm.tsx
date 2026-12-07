@@ -260,6 +260,7 @@ export function EditMarketForm({
 
   return (
     <FullScreenForm
+      fitVisibleViewport
       open={isOpen}
       desktopWidth="workspace"
       onClose={onClose}
