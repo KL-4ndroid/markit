@@ -43,7 +43,7 @@ try{
      const dialog=page.getByRole('dialog');
      const panel=dialog.locator('.sales-workbench-panel');
      const frame=dialog.locator('.sales-workbench-frame');
-     // The existing JSX template interpolates NT followed by the amount; it does not render a literal dollar sign.
+     // Checkout CTA uses a template literal (NT + amount); product cards use JSX text NT$ followed by an expression.
      const quickDone=()=>dialog.getByRole('button',{name:/^完成收款 NT\d/});
      const productDone=()=>dialog.getByRole('button',{name:/^完成交易 NT\d/});
      const open=async name=>{await action(name).click();await panel.waitFor({state:'visible'});await page.waitForFunction(()=>window.__listeners()===1);};
@@ -81,13 +81,18 @@ try{
      assert.deepEqual(await page.evaluate(()=>window.__calls),[{marketId:'fixture-market',items:[],totalAmount:300,paymentMethod:'mobile',isManualEntry:true,manualRevenue:300,manualDealCount:1}]);
      await page.evaluate(()=>window.__settle(true));await panel.waitFor({state:'detached'});
      await page.waitForFunction(()=>window.__results.length===1&&window.__listeners()===0);
+     console.log('MUX-04b quick checkout checkpoint PASS '+label+' cancel / compact / lock / exact payload / callback');
      await restore();await open('商品銷售');
-     const product=dialog.getByRole('button',{name:/測試商品超長名稱.*NT300/});
+     // Select by stable product identity; independently verify the literal currency text.
+     const product=dialog.getByRole('button',{name:/測試商品超長名稱ABCDEFGHIJKLMN/}).filter({hasText:'NT$300'});
+     assert.match(await product.innerText(),/NT\$300/,label+' product unit price');
+     assert.equal(await productDone().isDisabled(),true,label+' empty product cart disabled');
      await product.click();
      const plus=dialog.getByRole('button',{name:/^增加 測試商品超長名稱.* 數量$/});
      const minus=dialog.getByRole('button',{name:/^減少 測試商品超長名稱.* 數量$/});
      await plus.click();await plus.click();await minus.click();
      for(const button of [plus,minus])assert.ok(await button.evaluate(el=>{const r=el.getBoundingClientRect();return r.width>=44&&r.height>=44;}));
+     assert.match(await productDone().innerText(),/600.*現金/,label+' quantity controls produce expected total');
      await shrink();await noOverflow();
      const card=dialog.getByRole('radio',{name:'信用卡／轉帳',exact:true});
      await fit(card);await card.click();
@@ -99,6 +104,11 @@ try{
      assert.deepEqual(await page.evaluate(()=>window.__calls[1]),expected);
      await page.evaluate(()=>window.__settle(false));
      await productDone().waitFor();
+     assert.equal(await productDone().isEnabled(),true,label+' retry unlocked');
+     assert.equal(await action('關閉收款面板').isEnabled(),true,label+' close unlocked after failure');
+     assert.equal(await plus.isEnabled(),true,label+' quantity unlocked after failure');
+     assert.equal(await page.evaluate(()=>window.__calls.length),2,label+' failure does not automatically resubmit');
+     assert.equal(await page.evaluate(()=>window.__results.length),1,label+' failure does not emit completion');
      assert.equal(await card.getAttribute('aria-checked'),'true',label+' retry retains payment');
      assert.match(await productDone().innerText(),/600.*信用卡／轉帳/,label+' retry retains cart');
      await restore();await productDone().click();await busy.waitFor();
