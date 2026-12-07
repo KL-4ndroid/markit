@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：MUX-01 正式環境實機待補；PR #29 已合併，正式環境基準 `90d9d70717416cf6cb66aea687f1a02021558d33`。現行 MUX-02d 巢狀視窗／picker／焦點管理，PR #30，分支 `codex/mux-02-viewport-foundation`；02a／02b／02c 雙 CI／Preview PASS，02d 已實作待新 HEAD CI／Preview；以遠端 PR HEAD、CI、Vercel 為準。不得把文件內的歷史紀錄當成已合併或已部署證明。
+- 現行工作：MUX-01 正式環境實機待補；PR #29 已合併，正式環境基準 `90d9d70717416cf6cb66aea687f1a02021558d33`。現行 MUX-02 FINAL 發布候選驗收，PR #30，分支 `codex/mux-02-viewport-foundation`；02a–02d 自動化 PASS（產品 HEAD e82d520），Preview READY，實機／正式整合待完成；以遠端 PR HEAD、CI、Vercel 為準。不得把文件內的歷史紀錄當成已合併或已部署證明。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -19,7 +19,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 |---|---|---|---|
 | MUX-00 | 全站唯讀風險稽核、元件清冊 | 原始碼初步完成；持續補實測 | 路由、元件、證據缺口、優先順序明確 |
 | MUX-01 | 輸入欄位標準化 | 01a／01b 自動化 PASS；PR #29 已合併、Production READY；正式實機待補 | 手機文字控制項至少 16 CSS px；大字、桌面與手動縮放保留 |
-| MUX-02 | 共用視窗框架 2.0 | 02a–02c 自動化 PASS；02d 已實作待驗收 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
+| MUX-02 | 共用視窗框架 2.0 | 02a–02d 自動化 PASS；發布候選 READY，實機／合併待完成 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
 | MUX-03 | 新增／編輯表單 | 未開始 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
 | MUX-04 | 現場成交與照片 | 未開始 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
 | MUX-05 | 導覽與操作連續性 | 未開始 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
@@ -152,7 +152,7 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 8. 登入／密碼（如可安全測試）、手動雙指縮放與正常復原；不要求登出目前工作帳號。
 9. 文字解析 V2.4.1 回歸：長文貼上、鍵盤、分析、返回原文、底部按鈕及帶入表單（不建立市集）。
 
-未開放的場次／權限／實機模式請標記未驗，不冒充 PASS。若發現輸入字級以外的既有鍵盤遮擋或 overlay 位移，記錄畫面、步驟與影響，分流到 MUX-02／03／04，不將其混同為 01 字級修正失敗；若是新回歸，先修正。本階段 PR #29 已合併；依第 6.1 節保留尚未完成的正式實機驗收，不將整階段視為完全驗收。下一工作：MUX-02d 巢狀視窗已實作待驗收，見第 4 節。
+未開放的場次／權限／實機模式請標記未驗，不冒充 PASS。若發現輸入字級以外的既有鍵盤遮擋或 overlay 位移，記錄畫面、步驟與影響，分流到 MUX-02／03／04，不將其混同為 01 字級修正失敗；若是新回歸，先修正。本階段 PR #29 已合併；依第 6.1 節保留尚未完成的正式實機驗收，不將整階段視為完全驗收。下一工作：MUX-02 FINAL 發布候選驗收，見下方清單；未合併。
 
 ### MUX-02a 開發紀錄
 
@@ -163,6 +163,25 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-07：02b 精確 HEAD 75365d0 的 [常規 CI](https://github.com/KL-4ndroid/markit/actions/runs/47717087656)、[跨瀏覽器 CI](https://github.com/KL-4ndroid/markit/actions/runs/47717087704)、Preview 均 PASS。02c ce961f93d459979e6708827760599e7a7c5813eb 實作全螢幕 form opt-in、兩處試點、420px compact 保護；本次追加 fixture／契約及交接。新 HEAD 雙 CI／Preview 待驗；登入後實機尚待，main 90d9d70 不變、PR #30 未合併。
 
 - 2026-12-07：02c HEAD 91997aa 的 [常規 CI](https://github.com/KL-4ndroid/markit/actions/runs/47720514589)、[跨瀏覽器 CI](https://github.com/KL-4ndroid/markit/actions/runs/47720514488)、Preview 均 PASS。02d 4b6b6e114fc6dfa76fb0dc0284b84d6705a535a4 已接入新增市集／草稿確認、scoped picker；本次追加鍵盤與實際 React fixture。新 HEAD CI／Preview／實機待驗，PR #30 尚未合併。
+
+### MUX-02 FINAL｜發布候選與驗收（2026-12-07）
+
+- 精確產品 HEAD e82d52051dfcb1ef57be1ef6b60945742fe0fac5；[常規 CI 47724016403](https://github.com/KL-4ndroid/markit/actions/runs/47724016403) PASS（3/3 jobs），[跨瀏覽器 CI 47724016307](https://github.com/KL-4ndroid/markit/actions/runs/47724016307) PASS（job 146317971473：MUX-01 272 項控制項／portal 字級；center/sheet 12×6 狀態、fullscreen 6×6 狀態、共 4 組桌面回歸、真實 React/Headless UI nested fixture 4/4 profiles；不是登入後 app E2E 或原生鍵盤）。Gold、V2.4.1 viewport contract、picker adapter external values/bounds/disabled/reset 亦 PASS。
+- Vercel Preview READY，deployment 5zGAiCXDYxSeb1VUXzk2KKqK5pKf，固定 [驗收網址](https://markit-2zf075n1y-masons-projects-1db534c5.vercel.app)，Git source SHA 已核對。PR #30 open/mergeable，main 90d9d70717416cf6cb66aea687f1a02021558d33 未變；此提交僅更新文件。合併前須再次核對精確新 HEAD CI／Preview。
+- PR 19 檔變更清單已核對：共用視窗、CSS、picker、表單 opt-in、測試與文件，無 migration、依賴版本、業務 writer、方案／權限或 release gate 修改。實體瀏覽器工具無 originating browser context，尚無可用的登入後 Preview／PWA 操作證據。不得將合成 fixture 的草稿、焦點、捲動測試誤稱正式新增市集 E2E。R02/R07/R09 自動化部分改善，實機仍待驗。
+- 回退基準：目前 main 90d9d70／正式 MUX-01；若發布後新增影響正常操作的回歸，停止下一批高風險推進，先修復或依核准流程回退，保留所有資料。未執行回退或發布。
+- 實機清單（先在 Preview 做可操作項目；正式限定功能標記 BLOCKED_ENV，依 6.1 待使用者同意後補正式驗收）：
+
+| ID | 操作（不建立真實市集、成交或覆寫資料） | 預期 | 實機狀態 |
+|---|---|---|---|
+| 02-F1 | 新增營業、補充說明開關、直橫切換 | 視窗完整、可捲動、可關閉 | 未驗 |
+| 02-F2 | 編輯市集／固定安排、文字與數字欄位聚焦和關鍵盤 | 不異常縮放、底部操作可觸及 | 未驗 |
+| 02-F3 | 新增市集的多選日期、時間選擇、取消及返回 | 無誤提交、取消不改原值 | 未驗 |
+| 02-F4 | 新增市集文字解析長文、分析、回原文、返回父表單 | V2.4.1 八項基準不退步 | 未驗 |
+| 02-F5 | 使用隔離草稿測試「繼續編輯」及保留草稿；不可捨棄現有工作草稿 | 父表單內容及合理捲動位置保留 | 未驗 |
+| 02-F6 | 手動縮放、背景返回、橫向、不同可視高度 | 不強制禁用 zoom、可恢復操作 | 未驗 |
+
+- 下一階段 MUX-03 分批：03a 商品 Add/EditProductForm opt-in 與金額／數量欄位、草稿與取消測試；03b 新增／編輯市集與固定安排完整欄位、日期時間及錯誤定位；03c 心得／備註／準備模板；03d 真實流程回歸與整合。這是規劃，未開始程式實作；不可越過 PR #30 release gates。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 
