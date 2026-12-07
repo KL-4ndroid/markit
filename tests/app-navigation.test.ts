@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { navigationStore, hideNavigation, showNavigation } from '../lib/navigation-store';
 
 import {
   getActiveAppNavigationItemId,
@@ -39,3 +40,37 @@ assert.equal(getActiveAppNavigationItemId('/reports/settlement', ownerItems), 'a
 assert.equal(getActiveAppNavigationItemId('/analytics', unresolvedItems), 'today');
 
 console.log('PASS role-aware app navigation');
+
+// MUX-05b-1 baseline: the existing store already supports independent named
+// reasons. Prove this contract before changing how React surfaces own them.
+const visibilityEvents: boolean[] = [];
+const unsubscribe = navigationStore.subscribe(visible => visibilityEvents.push(visible));
+try {
+  assert.equal(navigationStore.getVisible(), true);
+  hideNavigation('fixture-market-form');
+  assert.equal(navigationStore.getVisible(), false);
+  hideNavigation('fixture-market-form');
+  hideNavigation('fixture-revenue-dialog');
+  assert.deepEqual(visibilityEvents, [false], 'duplicate hide and additional reason must not emit another transition');
+  showNavigation('fixture-market-form');
+  assert.equal(navigationStore.getVisible(), false, 'closing one surface cannot reveal navigation under another');
+  showNavigation('fixture-market-form');
+  showNavigation('unrelated-fixture');
+  assert.deepEqual(visibilityEvents, [false]);
+  hideNavigation();
+  showNavigation('fixture-revenue-dialog');
+  assert.equal(navigationStore.getVisible(), false, 'legacy reason cannot be released by another owner');
+  showNavigation();
+  assert.equal(navigationStore.getVisible(), true);
+  assert.deepEqual(visibilityEvents, [false, true], 'emit only on actual visibility transitions');
+} finally {
+  unsubscribe();
+  showNavigation('fixture-market-form');
+  showNavigation('fixture-revenue-dialog');
+  showNavigation();
+}
+hideNavigation('fixture-unsubscribed');
+showNavigation('fixture-unsubscribed');
+assert.deepEqual(visibilityEvents, [false, true], 'unsubscribed listener must not receive updates');
+assert.equal(navigationStore.getVisible(), true);
+console.log('PASS independent navigation hide reasons, idempotent transitions and subscriber cleanup');

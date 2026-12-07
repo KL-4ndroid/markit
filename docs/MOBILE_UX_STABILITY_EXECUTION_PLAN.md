@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：MUX-04 PR #32 已依使用者授權合併 main `01bde80779703adcd40cc3a4f4dadd7a5e42ac90`，正式部署 READY／alias 精確核對；候選雙 CI／36/36 PASS，main CI 仍待最終核對。HF01 首頁實機 4/4 PASS；MUX-01/02/03/04-P1–P7 其餘實機未驗。現行 MUX-05a 導覽與操作連續性唯讀初審（Rev.034），分支 `codex/mux-05-navigation`，本批僅文件，05b 待開始；不得修改角色／同步／交易或 session 安全契約。
+- 現行工作：MUX-04 PR #32 已正式 main `01bde80779703adcd40cc3a4f4dadd7a5e42ac90`、Production READY／alias 精確核對；main 常規 CI 47888054264 PASS、browser CI 47888054002 仍執行中（瀏覽器安裝階段）。HF01 首頁實機 4/4 PASS，MUX-01/02/03/04 其餘實機待補。MUX-05a 初審完成；Rev.035 05b-1 生命週期接入點／現有 store 回歸契約已補強（僅 tests/docs），Draft PR #34；產品變更待 main browser CI 完成。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -22,7 +22,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | MUX-02 | 共用視窗框架 2.0 | 02a–02d 自動化 PASS；PR #30 已合併；正式部署及實機待核對 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
 | MUX-03 | 新增／編輯表單 | 34/34 自動化 PASS；PR #31 已合併、Production READY；03-P1–P7 實機待補 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
 | MUX-04 | 現場成交與照片 | 04a 初步稽核完成；04b／04c-1／04c-2a 共 18/18 PASS；04c-2b 6/6 PASS；04d-1 6/6 PASS；04d-2 6/6 PASS；04e 36/36 PASS；PR #32 已合併、Production READY；04-P1–P7 實機待補 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
-| MUX-05 | 導覽與操作連續性 | 05a 初步唯讀稽核完成；05b 待開始 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
+| MUX-05 | 導覽與操作連續性 | 05a 初步唯讀稽核完成；05b-1 生命週期詳審／store baseline 測試已提交，產品實作待 main CI | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
 | MUX-06 | 圖表／報表響應式 | 未開始 | 320px 無文件級溢出；圖表尺寸、數字與表格可讀 |
 | MUX-07 | 登入／團隊／設定／輔助功能 | 未開始 | 焦點、可觸及控制、角色與方案邊界不退步 |
 | MUX-08 | 效能與渲染穩定 | 未開始 | 有前後量測，CLS 目標 ≤ 0.1，無不必要頁面重掛載 |
@@ -309,6 +309,14 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 
 - 05b-1 優先：檢查 app/markets/page.tsx（add choice、單次/固定表單、deep link）、app/products/page.tsx（新增及 deep link）、AddRevenueDialog、ProductDetailScreen、MarketDetailScreen 的完整生命週期與既有 tests；不要改 onSuccess/writer、開啟權限或其他未授權功能。先核對 main CI 最終結果，若失敗優先處理，不推進新產品切片。05a 本批只寫計畫，無程式變更；新 Draft PR 待建立/驗證。每批依 6.1 及 AGENTS.md 維護精確證據。
 
+### MUX-05b-1｜獨立導航隱藏原因 baseline（Rev.035）
+
+- main `01bde80779703adcd40cc3a4f4dadd7a5e42ac90` 常規 CI [47888054264](https://github.com/KL-4ndroid/markit/actions/runs/47888054264) PASS；[browser CI 47888054002](https://github.com/KL-4ndroid/markit/actions/runs/47888054002) job 146870425216 仍在 Install isolated pinned browser test dependency，未報 failure 或 PASS。依 Rev.034 不先修改產品。PR #34 分支 codex/mux-05-navigation。
+- 已逐一核對五處 legacy hide/show、render guard、成功及取消 callback。AddMarketForm / AddProductForm / EditMarketForm / FixedScheduleForm 成功先 onClose 再 onSuccess；EditProductForm 商品狀態切換會 onSuccess 但不關閉，故後續不得用 onSuccess 釋放隱藏。市場選單轉單次／固定表單屬同一流程，應保持隱藏；deep-link 權限 guard 保持。AddRevenueDialog 現有 useEffect reset 行為不改，只有導航生命週期需分離。所有父頁 early-return loading/error/role gate 的實際 surface unmount 亦必須釋放，不能只用可能殘留的 open state。
+- 本批 tests/app-navigation.test.ts 新增既有 navigationStore baseline：獨立原因重疊、重複 hide/show、未知原因、legacy coexistence、只有實際可見狀態改變才通知、unsubscribe cleanup、finally 清除測試原因。測試已提交，尚未聲稱新 HEAD PASS；原 role-aware navigation assertions 保留，未修改 store 或產品。
+- 下批在 main 雙 CI PASS 後：以 scoped lease / React effect cleanup 實作，每次 acquire 使用獨立 token（可選 Symbol，legacy string 相容），同一元件或同類多 instance 不互相釋放。以實際渲染的 surface 管理生命週期；市集選單／單次／固定切換保持同一流程 lease，勿更動 onSuccess 行為與 permission/route guard。專項實際 React fixture（包含 AddRevenueDialog、共用 lease、導航訂閱；mock DB/writer、外網封鎖），驗證 nested close、unmount、reopen、StrictMode cleanup；若不能真正 render 全頁，明記 fixture 範圍，以 static wiring 契約補強。05b-2 幾何／hidden focus 留下批。
+- 正式 main 不變，無寫入或實機測試。本批僅測試與文件，不將 baseline 等同生命週期修正。
+
 ## 5. 各階段詳細範圍
 
 MUX-02：重用 lib/platform/contracts/viewport.ts 與 viewport-capability；抽共用 frame 生命週期，center/sheet/workspace 分型，逐步 opt-in。先短表單再 nested dialog、日期選擇器及焦點還原。不得改已驗收文字解析狀態機。 
@@ -452,6 +460,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-08｜Rev.033：dc2d554 雙 CI／36/36 PASS、精確 Preview READY，27 檔範圍及安全差異覆核、04-P1–P7 實機清單、既存 callback 缺口及回退基準封存；Browser 無 originating context，登入後實機未驗。本批僅文件，最新 HEAD 待驗及使用者正式發布同意，未合併 PR #32。
 
 - 2026-12-08｜Rev.034：使用者同意 MUX-04 發布；018cafd 雙 CI／36/36／Preview READY，PR #32 合併 main 01bde80、Production READY／alias 精確核對；main CI 待最終核對、實機待補。MUX-05a 導覽初審與 05b–e 切片計畫，僅文件；05b-1 下一批。
+
+- 2026-12-08｜Rev.035：MUX-04 main 常規 CI PASS、browser 安裝中；05b-1 五處生命週期與 callback 詳審、既有 store 獨立原因 baseline test，產品未改，新 HEAD 待驗；05b-1 實作仍待 main browser 結果。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 
