@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：MUX-03 PR #31 已合併；MUX-HF01 PR #33 已正式部署、main `58f1c775b4ff92a3e2fbfc578e231c9528cbf51b` 雙 CI PASS，使用者回報首頁手機實機 4/4 PASS。MUX-01/02/03 其他實機待補。現行 MUX-04b 現場收款／商品銷售（Rev.022），Draft PR #32 分支 `codex/mux-04-sales-photo`，本批 UI 實作與隔離 fixture 待精確 HEAD CI／Preview。不得修改交易／付款／庫存／照片 writer。
+- 現行工作：MUX-03 PR #31 已合併；MUX-HF01 PR #33 已正式部署、main `58f1c775b4ff92a3e2fbfc578e231c9528cbf51b` 雙 CI PASS，使用者回報首頁手機實機 4/4 PASS。MUX-01/02/03 其他實機待補。現行 MUX-04b 現場收款／商品銷售（Rev.022），Draft PR #32 分支 `codex/mux-04-sales-photo`，04b 首次 CI 常規 PASS、browser fixture 定位 FAIL；本批修正 fixture 待精確 HEAD CI／Preview。不得修改交易／付款／庫存／照片 writer。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -21,7 +21,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | MUX-01 | 輸入欄位標準化 | 01a／01b 自動化 PASS；PR #29 已合併、Production READY；正式實機待補 | 手機文字控制項至少 16 CSS px；大字、桌面與手動縮放保留 |
 | MUX-02 | 共用視窗框架 2.0 | 02a–02d 自動化 PASS；PR #30 已合併；正式部署及實機待核對 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
 | MUX-03 | 新增／編輯表單 | 34/34 自動化 PASS；PR #31 已合併、Production READY；03-P1–P7 實機待補 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
-| MUX-04 | 現場成交與照片 | 04a 初步稽核完成；04b 工作台／快速收款／商品銷售 UI 實作待驗；04c–e 待開始 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
+| MUX-04 | 現場成交與照片 | 04a 初步稽核完成；04b UI 已實作，fixture 定位修正待驗；04c–e 待開始 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
 | MUX-05 | 導覽與操作連續性 | 未開始 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
 | MUX-06 | 圖表／報表響應式 | 未開始 | 320px 無文件級溢出；圖表尺寸、數字與表格可讀 |
 | MUX-07 | 登入／團隊／設定／輔助功能 | 未開始 | 焦點、可觸及控制、角色與方案邊界不退步 |
@@ -204,6 +204,12 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - 新 scripts/mux-mobile-sales-browser.mjs 實際 OperatingMarketWorkbench → TransactionWorkspace → QuickAmountCheckout／QuickTransactionGrid／PaymentMethodSelector，隔離 Link、產品讀取、toast、writer，synthetic viewport port、攔截所有外部網路。雙引擎 320/390/844×390 共 6 profiles；檢驗長金額不溢出、空單 disabled、短 frame／付款／CTA、取消零寫入、重新開啟 reset、processing 禁止關閉/Escape/輸入、精確快速收款及商品數量 payload、失敗保留 cart/payment、明確重試、成功 callback、canRecordDeal 關閉。合成 writer 並非正式交易；不會建立真實成交。新增靜態契約，保留所有既有安全 gate。
 - 04b 最新 HEAD CI／Preview 未驗；先驗收 6/6 及完整回歸，再 04c 補登／歷史視窗。03-P1–P7 實機仍待補；本輪未合併 main。
 
+### MUX-04b fixture 定位修正（Rev.023）
+
+- 精確 HEAD `9563e4f3b2bca1e88ed164f713854df44a6a99f3`：[常規 CI 47790633902](https://github.com/KL-4ndroid/markit/actions/runs/47790633902) 3/3 PASS，Vercel GitHub status PASS；[browser CI 47790634018](https://github.com/KL-4ndroid/markit/actions/runs/47790634018) FAIL，job 146531702511 第 15 步，Chromium/320 在第 55 行 quickDone.isDisabled() locator timeout，尚未執行後續安全情境。之前 MUX-01/02/03 及首頁 fixture 已通過該 run 的前置步驟。
+- 原因：實際 JSX template literal `NT${amount.toLocaleString()}` 的 $ 屬於插值語法，輸出 NT300，不含字面 $；fixture 三處使用了要求字面 $ 的 regex。修正定位符合現行文字，空單額外檢驗 NT0／現金、保持 disabled、付款、金額、購物車、處理中、取消、成功／失敗、精確 payload 等全部原條件。新增失敗診斷（只輸出合成畫面文字、幾何與計數），等待 capability gate 卸載；沒有改產品、寫入或交易規則。根因與其他情境仍待新 CI 證實。
+- PR #32 繼續 Draft，正式 main 58f1c77 不變；最新 HEAD 雙 CI／Preview 待驗。先完成 04b 六組，再進入 04c。
+
 ## 5. 各階段詳細範圍
 
 MUX-02：重用 lib/platform/contracts/viewport.ts 與 viewport-capability；抽共用 frame 生命週期，center/sheet/workspace 分型，逐步 opt-in。先短表單再 nested dialog、日期選擇器及焦點還原。不得改已驗收文字解析狀態機。 
@@ -323,6 +329,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-07｜Rev.021：HF01 PR #33 精確候選雙 CI PASS、首頁 12/12 PASS、正式 main 58f1c77 Production READY／alias 確認；main CI 待核對，實機待回報。PR #32 同步 main 並保留兩份計畫紀錄，04b 待開始。
 
 - 2026-12-07｜Rev.022：HF01 首頁使用者實機 4/4 PASS，正式 main 雙 CI PASS；MUX-04b 工作台 viewport、快速金額／商品格／付款標籤 UI 與 6 profiles 隔離 fixture 已實作；精確新 HEAD CI／Preview 待驗，PR #32 未合併。
+
+- 2026-12-07｜Rev.023：9563e4f 常規 CI PASS、browser 47790634018 FAIL（Chromium/320 CTA 定位 timeout）；修正三處 NT 顯示 regex、空單標籤、gate 等待及診斷，無產品修改；最新 HEAD 待驗，04c 未開始。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 

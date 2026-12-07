@@ -43,8 +43,9 @@ try{
      const dialog=page.getByRole('dialog');
      const panel=dialog.locator('.sales-workbench-panel');
      const frame=dialog.locator('.sales-workbench-frame');
-     const quickDone=()=>dialog.getByRole('button',{name:/^完成收款 NT\$/});
-     const productDone=()=>dialog.getByRole('button',{name:/^完成交易 NT\$/});
+     // The existing JSX template interpolates NT followed by the amount; it does not render a literal dollar sign.
+     const quickDone=()=>dialog.getByRole('button',{name:/^完成收款 NT\d/});
+     const productDone=()=>dialog.getByRole('button',{name:/^完成交易 NT\d/});
      const open=async name=>{await action(name).click();await panel.waitFor({state:'visible'});await page.waitForFunction(()=>window.__listeners()===1);};
      const close=async()=>{await action('關閉收款面板').click();await panel.waitFor({state:'detached'});await page.waitForFunction(()=>window.__listeners()===0);};
      const shrink=async()=>{await page.evaluate(()=>window.__sample({height:300,top:20}));await page.waitForFunction(()=>{const el=document.querySelector('.sales-workbench-frame');if(!el)return false;const r=el.getBoundingClientRect();return Math.abs(r.height-300)<2&&Math.abs(r.top-20)<2&&el.dataset.viewportCompact==='true';});};
@@ -53,6 +54,7 @@ try{
      const noOverflow=async()=>{assert.ok(await frame.evaluate(el=>el.scrollWidth<=el.clientWidth+1),label+' frame width');assert.ok(await panel.evaluate(el=>el.scrollWidth<=el.clientWidth+1),label+' panel width');};
      await open('快速收款');
      assert.equal(await quickDone().isDisabled(),true,label+' empty disabled');
+     assert.match(await quickDone().innerText(),/完成收款 NT0 · 現金/,label+' empty amount label');
      await action('9').click();for(let i=0;i<6;i++)await action('00').click();
      await noOverflow();
      await action('清除金額').click();
@@ -80,7 +82,7 @@ try{
      await page.evaluate(()=>window.__settle(true));await panel.waitFor({state:'detached'});
      await page.waitForFunction(()=>window.__results.length===1&&window.__listeners()===0);
      await restore();await open('商品銷售');
-     const product=dialog.getByRole('button',{name:/測試商品超長名稱.*NT\$300/});
+     const product=dialog.getByRole('button',{name:/測試商品超長名稱.*NT300/});
      await product.click();
      const plus=dialog.getByRole('button',{name:/^增加 測試商品超長名稱.* 數量$/});
      const minus=dialog.getByRole('button',{name:/^減少 測試商品超長名稱.* 數量$/});
@@ -104,9 +106,12 @@ try{
      await page.evaluate(()=>window.__settle(true));await panel.waitFor({state:'detached'});
      await page.waitForFunction(()=>window.__results.length===2&&window.__listeners()===0);
      assert.equal(await page.evaluate(()=>window.__calls.length),3,label+' one call per explicit attempt');
-     await action('停止營業權限').click();assert.equal(await action('快速收款').count(),0,label+' capability gate unchanged');
+     await action('停止營業權限').click();await action('快速收款').waitFor({state:'detached'});assert.equal(await action('商品銷售').count(),0,label+' capability gate unchanged');
      assert.deepEqual(errors,[],label+' page errors');
      console.log('MUX-04b sales fixture PASS '+label+' compact / cancel / processing / exact payload / retry / no real writes');
+    }catch(error){
+     console.error('MUX-04b fixture failure '+label,await context.pages()[0]?.evaluate(()=>({frame:[...document.querySelectorAll('.sales-workbench-frame,.sales-workbench-panel,.sales-workbench-body')].map(el=>{const r=el.getBoundingClientRect();return {className:el.className,width:r.width,height:r.height,top:r.top,scrollWidth:el.scrollWidth,clientWidth:el.clientWidth};}),buttons:[...document.querySelectorAll('.sales-workbench-panel button')].filter(el=>el.getClientRects().length>0).map(el=>({label:el.getAttribute('aria-label')||el.textContent.trim(),disabled:el.disabled})),calls:window.__calls?.length,listeners:window.__listeners?.()})).catch(()=>null));
+     throw error;
     }finally{await context.close();}
    }
   }finally{await browser.close();}
