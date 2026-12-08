@@ -140,12 +140,22 @@ try{
      await patch({small:true});
      await page.getByRole('link',{name:'返回市集'}).click();await ready();
      await page.waitForFunction(y=>{const root=document.scrollingElement;return Math.abs(scrollY-Math.max(0,Math.min(y,root.scrollHeight-root.clientHeight)))<=3;},beforeShort.scrollY);
-     await patch({small:false});
-     // Same actor background refresh keeps filters; unresolved identity
-     // must not expose the preceding actor's list or query.
+     await patch({small:false});await card.waitFor();
+     const frames=async()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))));
+     // Same actor refresh keeps exact position and filters; skeleton/error
+     // must not consume the previous ready position or overwrite session.
+     const refreshY=await scrollToCard();await frames();
+     const beforeRefresh=await page.evaluate(()=>window.__read());
      await patch({stage:'background_refreshing'});
+     await search.waitFor({state:'hidden'});await frames();
+     assert.deepEqual(await page.evaluate(()=>window.__read()),beforeRefresh);
+     await patch({stage:'ready',query:'loading'});await frames();
      await search.waitFor({state:'hidden'});
-     await patch({stage:'ready'});await ready();assert.equal(await search.inputValue(),'聖誕');
+     await patch({query:'error'});await frames();
+     assert.deepEqual(await page.evaluate(()=>window.__read()),beforeRefresh);
+     await patch({query:'ready'});await ready();await expectScroll(refreshY);
+     assert.equal(await search.inputValue(),'聖誕');
+     console.log('MUX-05d-3 market refresh PASS '+label+' '+JSON.stringify({refreshY,restored:await page.evaluate(()=>scrollY)}));
      await patch({actor:'b',owner:'b',stage:'initial_loading'});
      await search.waitFor({state:'hidden'});
      await patch({stage:'ready'});await ready();

@@ -156,11 +156,20 @@ try{
      console.log('MUX-05c-2b empty restore '+label+' '+JSON.stringify({saved:emptySaved.scrollY,emptyBounds,expandedY}));
      assert.ok(Math.abs(expandedY-emptyBounds.scrollY)<=3,'empty return must retain the measured clamped offset after expansion');
      assert.ok(Math.abs(expandedY-emptySaved.scrollY)>3,'empty return must not replay old long-list position');
-     // Same actor background refresh preserves the view, but unresolved
-     // identity and role changes must not expose prior scope state.
-     await patch({stage:'background_refreshing'});await search.waitFor({state:'hidden'});
-     await patch({stage:'ready'});await ready();await count(25);
+     // Same actor refresh preserves the exact ready scroll, not a clamped
+     // skeleton/error scroll. No state is written while unresolved.
+     await scrollToCard();await frames();
+     const refreshY=await page.evaluate(()=>scrollY);
+     const beforeRefresh=await page.evaluate(()=>window.__read());
+     await patch({stage:'background_refreshing'});await search.waitFor({state:'hidden'});await frames();
+     assert.deepEqual(await page.evaluate(()=>window.__read()),beforeRefresh);
+     await patch({stage:'ready',query:'loading'});await frames();
+     await search.waitFor({state:'hidden'});
+     await patch({query:'error'});await frames();
+     assert.deepEqual(await page.evaluate(()=>window.__read()),beforeRefresh);
+     await patch({query:'ready'});await ready();await count(25);await expectScroll(refreshY);
      assert.equal(await search.inputValue(),'海洋');assert.equal(await inactive.isChecked(),true);
+     console.log('MUX-05d-3 product refresh PASS '+label+' '+JSON.stringify({refreshY,restored:await page.evaluate(()=>scrollY)}));
      await patch({actor:'b',owner:'b',stage:'initial_loading'});await search.waitFor({state:'hidden'});
      await patch({stage:'ready'});await ready();await page.getByRole('heading',{name:'乙工作室商品'}).waitFor();
      assert.equal(await search.inputValue(),'');assert.equal(await article.count(),0);

@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：使用者 2026-12-08 授權合併外觀主題 PR #36 並恢復原 MUX 計畫。正式 main `c5a4f36768f55d0c76cfb31adc8b15adc63361d6`／Production READY／alias 精確核對；main push CI 47979988314／47979988372 均 PASS。PR #34 以兩父 commit 同步最新 main，保留兩套可選主題及 Skills，不帶入 PR #35 首頁大改版。Rev.054：c159c07 雙 CI 查詢時仍執行（常規 manifest 已過、build 中；browser 既有回歸中），同 draft 加入獨立 05d-2 foreground clock 與六 profiles 跨日 fixture，05d-1/2 精確新 HEAD 一併待驗，不提前結案；集中人工驗收及不主動部署維持。既有實機待補，FDR 全站改版擱置。
+- 現行工作：使用者 2026-12-08 授權合併外觀主題 PR #36 並恢復原 MUX 計畫。正式 main `c5a4f36768f55d0c76cfb31adc8b15adc63361d6`／Production READY／alias 精確核對；main push CI 47979988314／47979988372 均 PASS。PR #34 以兩父 commit 同步最新 main，保留兩套可選主題及 Skills，不帶入 PR #35 首頁大改版。Rev.055：c159c07／6021288 雙 CI PASS、05d-1b 6/6 ×3 themes 與 05d-2 clock 6/6 PASS；05d-3a 市集／商品 same-scope refresh scroll 實作及 12 profiles 擴充待驗；集中人工驗收及不主動部署維持。既有實機待補，FDR 全站改版擱置。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -22,7 +22,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | MUX-02 | 共用視窗框架 2.0 | 02a–02d 自動化 PASS；PR #30 已合併；正式部署及實機待核對 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
 | MUX-03 | 新增／編輯表單 | 34/34 自動化 PASS；PR #31 已合併、Production READY；03-P1–P7 實機待補 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
 | MUX-04 | 現場成交與照片 | 04a 初步稽核完成；04b／04c-1／04c-2a 共 18/18 PASS；04c-2b 6/6 PASS；04d-1 6/6 PASS；04d-2 6/6 PASS；04e 36/36 PASS；PR #32 已合併、Production READY；04-P1–P7 實機待補 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
-| MUX-05 | 導覽與操作連續性 | 05a 初步唯讀稽核完成；05b-1 6/6 PASS；05b-2 14/14 PASS；05c-1a 雙 CI／Preview PASS；05c-1b 6/6 PASS；05c-2a 雙 CI／Preview PASS；05c-2b 6/6 PASS；05d-1a 常規 PASS；05d-1b staff header 修正待驗；05d-2 foreground clock 實作／fixture 待驗 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
+| MUX-05 | 導覽與操作連續性 | 05a 初步唯讀稽核完成；05b-1 6/6 PASS；05b-2 14/14 PASS；05c-1a 雙 CI／Preview PASS；05c-1b 6/6 PASS；05c-2a 雙 CI／Preview PASS；05c-2b 6/6 PASS；05d-1a/b 6/6 ×3 themes PASS；05d-2 6/6 PASS；05d-3a refresh scroll 實作待驗 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
 | MUX-06 | 圖表／報表響應式 | 未開始 | 320px 無文件級溢出；圖表尺寸、數字與表格可讀 |
 | MUX-07 | 登入／團隊／設定／輔助功能 | 未開始 | 焦點、可觸及控制、角色與方案邊界不退步 |
 | MUX-08 | 效能與渲染穩定 | 未開始 | 有前後量測，CLS 目標 ≤ 0.1，無不必要頁面重掛載 |
@@ -306,7 +306,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | 05b-2 | AppBottomNavigationBar fixed bottom-0 與條件 -bottom-24/translate-y-24 並存，hidden CSS 仍可能保留 focus/click；AppChrome main 固定 6rem + safe-area padding，nav 實際高度受大字及寬度影響。 | 先量測 320/390/844×390、大字、safe area、hidden/restored、桌面 sidebar；只修 scoped nav/留白/可觸及，不修改 public/auth/subscription guard 或使用者縮放。 |
 | 05c-1 | markets list 保存 stage/filter/query/scroll，固定 v1 session key，未依 actor/owner scope；還原靠 80ms timer，資料與篩選未完全就緒可能提前消耗。 | 先確認 session port 既有資料／切換帳號安全規則；不得讀取未授權資料。保留明確 returnTo allowlist；設計最小可驗證狀態隔離與恢復，單獨審查涉及私隱的 key 變更。 |
 | 05c-2 | products list 已有 actor/owner/role scoped key、deferred query 等待；80ms timer、頁面縮短／背景恢復仍需驗證。 | 保留分類、搜尋、inactive 角色限制與 fromMarket；測試返回、空清單、延遲資料及取消，無全站任意 scroll reset。 |
-| 05d | 05d-1a 首頁 frame/loading 實作待驗；1b browser fixture；2 foreground clock；3 list refresh；4 sync/overlay；5 matrix。 | 使用既有 lifecycle port，測量連續性和 loading 版面，不更改 sync/認證/角色 gating。 |
+| 05d | 05d-1a/b、2 雙 CI／專項 PASS；3a list refresh scroll 實作待驗；3b 縮短／取消及照片提示幾何覆核；4 sync/overlay；5 matrix。 | 使用既有 lifecycle port，測量連續性和 loading 版面，不更改 sync/認證/角色 gating。 |
 | 05e | 整合 | 既有 V2.4.1、MUX-01–04 回歸、三尺寸雙引擎、桌面、iOS/Android 實機與發布門檻。 |
 
 - 05b-1 優先：檢查 app/markets/page.tsx（add choice、單次/固定表單、deep link）、app/products/page.tsx（新增及 deep link）、AddRevenueDialog、ProductDetailScreen、MarketDetailScreen 的完整生命週期與既有 tests；不要改 onSuccess/writer、開啟權限或其他未授權功能。先核對 main CI 最終結果，若失敗優先處理，不推進新產品切片。05a 本批只寫計畫，無程式變更；新 Draft PR 待建立/驗證。每批依 6.1 及 AGENTS.md 維護精確證據。
@@ -433,6 +433,12 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - 精確 c159c07be3487ef07d226b03583eba85a27b82df：[常規 48003685060](https://github.com/KL-4ndroid/markit/actions/runs/48003685060) 查詢時 in_progress，job 147264646541 已過完整 manifest、後續 admin contracts，production build 執行中；Windows／Hex PASS。[browser 48003685063](https://github.com/KL-4ndroid/markit/actions/runs/48003685063) 查詢時 in_progress，job 147264645917 至既有 sales photo flow，05d-1b 尚無終態。PR #34 draft mergeable、main c5a4f36 未變。為減少等待，同 draft 加入獨立 clock slice，最新 HEAD 必須完整驗收 05d-1/2，不以舊結果替代或跳過失敗修正。
 - app/page.tsx 既有 60s timer 在 background 可能被 OS 暫停，返回前景仍顯示舊日期/問候/場次直到下次 tick。使用既有 getLifecyclePort，掛載與 active event 即刻讀取當前時間，interval 只在 active 更新；unmount 同時 unsubscribe 與 clearInterval。所有日期、場次與能力仍由既有 today/planning view models 和 role gates 計算；未新增 sync 呼叫、導航、交易、資料庫、網路或平台 adapter，不更改 time zone 定義或營業規則。
 - 擴充 platform-lifecycle-boundary 靜態契約及現有 05d-1b 六組 browser fixture。Asia/Taipei 固定合成時鐘 2026-12-08 08:00→12-09 18:00，真實 web lifecycle adapter 接收隔離 visibilitychange；掛載頁跨日由舊問候／今日市集即時變為新日期／空今日，不等待 minute tick、不重新導覽或觸發 sync，檢查 remount 最新日期、無寫入與 overflow。合成時鐘／visibilityState 不是 OS 背景休眠、原生 PWA 或 bfcache 實測；完整真實設備集中 MUX-09。未本地執行 browser；05d-3 前驗精確 HEAD 雙 CI、05d-1b 6/6 × 3 themes 及 05d-2 6/6 clock logs；若失敗先修。不主動部署。
+
+### MUX-05d-3a｜同 scope 清單 refresh scroll（Rev.055）
+
+- 精確 c159c07 常規 48003685060／browser 48003685063 PASS；精確 6021288ba38a936222df02fcd2f993cd07d7fb57：[常規 48004439329](https://github.com/KL-4ndroid/markit/actions/runs/48004439329) PASS、[browser 48004439316](https://github.com/KL-4ndroid/markit/actions/runs/48004439316) PASS（job 147267151512）。日誌 05d-1b matrix 6/6、18 theme PASS，05d-2 foreground clock 6/6（12月8日 星期二→12月9日 星期三）。首頁自動化 05d-1/2 結案；原生設備待 MUX-09。PR #34 draft mergeable、main c5a4f36 不變。
+- 來源審查：市場／商品 keyed scoped pages 在 role refresh／DB query loading/error 隱藏清單，原 pending scroll 只涵蓋 route return／market timeout，沒有 ordinary refresh 的最後可用位置。共用 web presentation hook useListRefreshScroll 在 ready 時記錄實際 document scroll，layout effect 在 ready→unready 時將最後位置交給既有 pending ref（不可覆寫既有 pending、opening 路由流程）；非 ready 不讀 skeleton，restore 仍使用既有雙 RAF／query gate／clamp，回傳已 clamp 的位置給 hook，清除 pending。actor/owner/staff role 仍由原 keyed scope 隔離，不儲存跨帳號資料、不保留舊 rows、不新增 storage 或修改同步／權限／DB。原有搜尋、分類、取消、返回、short/empty clamp 與 timeout 均保留。
+- 擴充既有市集及商品實際 React fixture 各 6 profiles：先捲至中後段、等待 scroll commit、same actor background_refreshing→ready/query loading→error→ready，檢查隱藏清單、不覆寫 scoped session、返回原位置誤差 <=3px、搜尋及篩選維持；保留原 actor／role 隔離及短清單驗收。新增 hook 靜態契約／workflow path filters。未本地執行新 fixture，不宣稱 exact scroll 已通過。尚待 3b refresh 變短／真正空、使用者操作取消 pending、照片 metadata 提示高度與 scroll、原生 lifecycle/鍵盤等；本輪不改業務或主題。精確新 HEAD 雙 CI／兩個 6/6 專項通過後推進。無主動 Vercel 部署。
 
 ## 5. 各階段詳細範圍
 
@@ -625,6 +631,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-08｜Rev.053：62e39d7 常規 PASS、browser 0/6（default staff header 132.75 vs 135/135.75px），共用 StaffBadge placeholder 修正，原 1px 判準保留，新增 badge 驗證／theme logs；新 HEAD 待驗，無主動部署與人工操作。
 
 - 2026-12-08｜Rev.054：c159c07 常規 build 中／browser 未終態；加入獨立 05d-2 lifecycle clock 與跨日 6 profiles fixture，保留 05d-1 原幾何驗收，精確新 HEAD 待雙 CI；05d-3 待開始，無主動部署／人工操作。
+
+- 2026-12-08｜Rev.055：c159c07／6021288 雙 CI PASS；首頁 18 theme／6 clock PASS；05d-3a 共用 ready-only refresh scroll hook、兩清單 12 profiles 擴充，精確新 HEAD 待驗；05d-3b 待開始，人工集中 MUX-09。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 

@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { useListRefreshScroll } from '@/hooks/useListRefreshScroll';
 import { toast } from 'sonner';
 
 import { WorkspacePageHeader } from '@/components/layout/WorkspacePageHeader';
@@ -164,6 +165,7 @@ function ScopedProductsPage({ stateKey }: { stateKey: string }) {
     ownerId: scopedOwnerId,
   });
   canPersistRef.current = canLoadScopedData && dbStatus?.ok === true && !productsLoading && !productsError;
+  const rememberRestoredScroll = useListRefreshScroll(canPersistRef.current && !openingProductId, pendingScrollRef, openingFromListRef);
   const [photoMetadata,setPhotoMetadata]=useState<{scope:string|null;photos:Record<string,number>;state:'loading'|'ready'|'disabled'|'unavailable'}>({scope:null,photos:{},state:'loading'});
   const [photoMetadataRevision,setPhotoMetadataRevision]=useState(0);
   const photoScope=stateKey ? `${stateKey}:${userRole.staffRole ?? 'owner'}` : null;
@@ -237,7 +239,9 @@ function ScopedProductsPage({ stateKey }: { stateKey: string }) {
       secondFrame = window.requestAnimationFrame(() => {
         if (!canPersistRef.current || pendingScrollRef.current !== position) return;
         const root = document.scrollingElement ?? document.documentElement;
-        window.scrollTo({ top: clampListScroll(position, root.scrollHeight, root.clientHeight), behavior: 'instant' });
+        const restored = clampListScroll(position, root.scrollHeight, root.clientHeight);
+        window.scrollTo({ top: restored, behavior: 'instant' });
+        rememberRestoredScroll(restored);
         pendingScrollRef.current = null;
       });
     });
@@ -245,7 +249,7 @@ function ScopedProductsPage({ stateKey }: { stateKey: string }) {
       window.cancelAnimationFrame(firstFrame);
       window.cancelAnimationFrame(secondFrame);
     };
-  }, [activeCategory, canLoadScopedData, dbStatus?.ok, deferredSearchQuery, filteredProducts.length, openingProductId, productsLoading, productsError, searchQuery, showInactive]);
+  }, [activeCategory, canLoadScopedData, dbStatus?.ok, deferredSearchQuery, filteredProducts.length, openingProductId, productsLoading, productsError, searchQuery, showInactive, rememberRestoredScroll]);
 
   useEffect(() => {
     for (const product of filteredProducts.slice(0, 8)) {

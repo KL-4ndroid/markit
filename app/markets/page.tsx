@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import { AlertCircle, ArrowLeft, CalendarDays, Plus, Store } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { useListRefreshScroll } from '@/hooks/useListRefreshScroll';
 import { flushSync } from 'react-dom';
 import { toast } from 'sonner';
 
@@ -185,6 +186,7 @@ function ScopedMarketsPage({ stateKey }: { stateKey: string }) {
     ownerId: scopedOwnerId,
   });
   canPersistReturnStateRef.current = canLoadScopedData && dbStatus?.ok === true && !marketsLoading && !marketsError;
+  const rememberRestoredScroll = useListRefreshScroll(canPersistReturnStateRef.current && !openingMarketSnapshot, pendingScrollRestoreRef, openingFromListRef);
   const finance = useMarketFinancialReadings(user?.id ?? '', allMarkets, canLoadScopedData && !isStaffMode && canRecord, getLocalDateString(now));
   const groups = useMemo(() => buildMarketListGroups(allMarkets, now, finance.readings), [allMarkets, now, finance.readings]);
   const searchedGroups = useMemo(() => ({
@@ -217,7 +219,9 @@ function ScopedMarketsPage({ stateKey }: { stateKey: string }) {
       secondFrame = window.requestAnimationFrame(() => {
         if (!canPersistReturnStateRef.current || pendingScrollRestoreRef.current !== position) return;
         const root = document.scrollingElement ?? document.documentElement;
-        window.scrollTo({ top: clampMarketListScroll(position, root.scrollHeight, root.clientHeight), behavior: 'instant' });
+        const restored = clampMarketListScroll(position, root.scrollHeight, root.clientHeight);
+        window.scrollTo({ top: restored, behavior: 'instant' });
+        rememberRestoredScroll(restored);
         pendingScrollRestoreRef.current = null;
       });
     });
@@ -225,7 +229,7 @@ function ScopedMarketsPage({ stateKey }: { stateKey: string }) {
       window.cancelAnimationFrame(firstFrame);
       window.cancelAnimationFrame(secondFrame);
     };
-  }, [activeView, canLoadScopedData, dbStatus?.ok, filteredMarkets.length, marketsLoading, marketsError, openingMarketSnapshot, preparationFilter, searchQuery]);
+  }, [activeView, canLoadScopedData, dbStatus?.ok, filteredMarkets.length, marketsLoading, marketsError, openingMarketSnapshot, preparationFilter, searchQuery, rememberRestoredScroll]);
   const preparationFilters: readonly { id: MarketPreparationFilter; label: string; count: number }[] = [
     { id: 'all', label: '全部', count: searchedGroups.preparing.length },
     { id: 'awaiting_decision', label: '等待錄取', count: searchedGroups.preparing.filter(item => item.preparationAttention === 'awaiting_decision').length },

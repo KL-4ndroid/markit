@@ -19,6 +19,8 @@ assert.match(source, /<ScopedMarketsPage key=\{scope.key\} stateKey=\{scope.key\
 assert.match(source, /useMarketsQuery\(/);
 assert.match(source, /if \(marketsLoading\) return <MarketsLoading/);
 assert.match(source, /clampMarketListScroll\(position,/);
+assert.match(source, /useListRefreshScroll\(canPersistReturnStateRef\.current && !openingMarketSnapshot, pendingScrollRestoreRef, openingFromListRef\)/);
+assert.match(source, /rememberRestoredScroll\(restored\)/);
 assert.doesNotMatch(source, /market-list:return-state:v1|}, 80\);/);
 assert.match(source, /aria-label="待準備報名進度篩選"/);
 assert.match(source, /label: '等待錄取'/);
