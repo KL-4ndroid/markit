@@ -48,15 +48,20 @@ try{
      }else{
       const measure=async count=>{
        await nav.waitFor({state:'visible'});await page.waitForFunction(n=>document.querySelectorAll('.app-bottom-navigation-fit a').length===n,count);
-       const m=await nav.evaluate(el=>{const r=el.getBoundingClientRect(),style=getComputedStyle(el);return {height:r.height,bottom:r.bottom,width:r.width,overflow:el.scrollWidth>el.clientWidth+1,left:parseFloat(style.paddingLeft),right:parseFloat(style.paddingRight),items:[...el.querySelectorAll('a')].map(a=>{const q=a.getBoundingClientRect();const label=a.querySelector('span:nth-child(2)').getBoundingClientRect();const icon=a.querySelector('span:first-child').getBoundingClientRect();return {height:q.height,width:q.width,left:q.left,right:q.right,top:q.top,bottom:q.bottom,labelFits:label.left>=q.left-1&&label.right<=q.right+1&&label.top>=q.top-1&&label.bottom<=q.bottom+1,iconFits:icon.left>=q.left-1&&icon.right<=q.right+1&&icon.top>=q.top-1&&icon.bottom<=q.bottom+1,direction:getComputedStyle(a).flexDirection};})};});
+       const m=await nav.evaluate(el=>{const r=el.getBoundingClientRect(),style=getComputedStyle(el);return {height:r.height,bottom:r.bottom,width:r.width,x:r.left,rightEdge:r.right,viewportWidth:innerWidth,clientWidth:document.documentElement.clientWidth,documentWidth:document.documentElement.scrollWidth,overflow:el.scrollWidth>el.clientWidth+1,left:parseFloat(style.paddingLeft),right:parseFloat(style.paddingRight),items:[...el.querySelectorAll('a')].map(a=>{const q=a.getBoundingClientRect();const label=a.querySelector('span:nth-child(2)').getBoundingClientRect();const icon=a.querySelector('span:first-child').getBoundingClientRect();return {height:q.height,width:q.width,left:q.left,right:q.right,top:q.top,bottom:q.bottom,labelFits:label.left>=q.left-1&&label.right<=q.right+1&&label.top>=q.top-1&&label.bottom<=q.bottom+1,iconFits:icon.left>=q.left-1&&icon.right<=q.right+1&&icon.top>=q.top-1&&icon.bottom<=q.bottom+1,direction:getComputedStyle(a).flexDirection};})};});
        const expected=(width>height&&height<=500?3.5:5)*font+safe[2];
        assert.ok(Math.abs(m.height-expected)<2,label+' dock height '+JSON.stringify(m));
-       assert.ok(Math.abs(m.bottom-height)<2&&Math.abs(m.width-width)<2&&!m.overflow,label+' dock frame');
+       // A classic vertical scrollbar reserves 8 CSS px in the existing
+       // production stylesheet (WebKit Linux); overlay scrollbars reserve zero.
+       // Match the usable layout viewport, never the outer viewport blindly.
+       const gutter=m.viewportWidth-m.clientWidth;
+       assert.ok(Math.abs(m.viewportWidth-width)<2&&gutter>=0&&gutter<=9&&m.documentWidth<=m.clientWidth+1,label+' document geometry '+JSON.stringify(m));
+       assert.ok(Math.abs(m.bottom-height)<2&&Math.abs(m.x)<2&&Math.abs(m.rightEdge-m.clientWidth)<2&&Math.abs(m.width-m.clientWidth)<2&&!m.overflow,label+' dock frame '+JSON.stringify(m));
        assert.ok(m.left>=safe[0]&&m.right>=safe[1],label+' side safe area');
-       for(const item of m.items){assert.ok(item.height>=44&&item.width>=44&&item.left>=safe[0]-1&&item.right<=width-safe[1]+1&&item.top>=height-m.height-1&&item.bottom<=height-safe[2]+1&&item.labelFits&&item.iconFits,label+' item '+JSON.stringify(item));assert.equal(item.direction,width>height&&height<=500?'row':'column');}
+       for(const item of m.items){assert.ok(item.height>=44&&item.width>=44&&item.left>=safe[0]-1&&item.right<=m.clientWidth-safe[1]+1&&item.top>=height-m.height-1&&item.bottom<=height-safe[2]+1&&item.labelFits&&item.iconFits,label+' item '+JSON.stringify(item));assert.equal(item.direction,width>height&&height<=500?'row':'column');}
        const padding=await main.evaluate(el=>parseFloat(getComputedStyle(el).paddingBottom));assert.ok(Math.abs(padding-m.height-font)<2,label+' exact content reservation');
        await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));await page.waitForFunction(()=>document.querySelector('#last').getBoundingClientRect().bottom<=document.querySelector('.app-bottom-navigation-fit').getBoundingClientRect().top+1);
-       await last.click({trial:true});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),label+' document overflow');return padding;
+       await last.click({trial:true});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),label+' document overflow');return padding;
       };
       const padding=await measure(5);const previousScroll=await page.evaluate(()=>scrollY);
       await page.evaluate(()=>window.__setHidden(true));await page.waitForFunction(()=>document.querySelector('.app-bottom-navigation-fit').dataset.navigationVisible==='false');
@@ -77,7 +82,7 @@ try{
      await demo.waitFor({state:'visible'});assert.equal(await demo.count(),1);assert.equal(await demo.evaluate(el=>el.classList.contains('app-bottom-navigation-fit')),false);assert.equal(await demo.getByRole('link').count(),5);
      assert.deepEqual(errors,[],label+' browser errors');
      console.log('MUX-05b-2 navigation layout PASS '+label+' safe area / stable reservation / touch targets / hidden inert / role tabs / desktop / demo');
-    }catch(error){console.error('MUX-05b-2 failed '+label,await context.pages()[0]?.evaluate(()=>({body:document.body.innerText.slice(0,1000),width:innerWidth,height:innerHeight,nav:document.querySelector('nav.fixed')?.getBoundingClientRect().toJSON(),navInert:document.querySelector('nav.fixed')?.inert,navInertAttribute:document.querySelector('nav.fixed')?.getAttribute('inert'),activeElement:document.activeElement?.outerHTML.slice(0,220)})).catch(()=>null));throw error;}finally{await context.close();}
+    }catch(error){console.error('MUX-05b-2 failed '+label,await context.pages()[0]?.evaluate(()=>({body:document.body.innerText.slice(0,1000),width:innerWidth,height:innerHeight,clientWidth:document.documentElement.clientWidth,documentWidth:document.documentElement.scrollWidth,nav:document.querySelector('nav.fixed')?.getBoundingClientRect().toJSON(),navInert:document.querySelector('nav.fixed')?.inert,navInertAttribute:document.querySelector('nav.fixed')?.getAttribute('inert'),activeElement:document.activeElement?.outerHTML.slice(0,220)})).catch(()=>null));throw error;}finally{await context.close();}
    }
   }finally{await browser.close();}
  }
