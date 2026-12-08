@@ -21,6 +21,7 @@ on:
       - 'scripts/mux-mobile-photo-album-browser.mjs'
       - 'scripts/mux-mobile-navigation-browser.mjs'
       - 'scripts/mux-mobile-navigation-layout-browser.mjs'
+      - 'scripts/mux-mobile-market-list-return-browser.mjs'
       - 'lib/navigation-store.ts'
       - 'lib/markets/**'
       - 'lib/products/product-form.ts'
@@ -52,6 +53,7 @@ on:
       - 'scripts/mux-mobile-photo-album-browser.mjs'
       - 'scripts/mux-mobile-navigation-browser.mjs'
       - 'scripts/mux-mobile-navigation-layout-browser.mjs'
+      - 'scripts/mux-mobile-market-list-return-browser.mjs'
       - 'lib/navigation-store.ts'
       - 'lib/markets/**'
       - 'lib/products/product-form.ts'
@@ -120,5 +122,7 @@ jobs:
         run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-navigation-browser.mjs
       - name: Run responsive navigation layout fixture
         run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-navigation-layout-browser.mjs
+      - name: Run real React market list return fixture
+        run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-market-list-return-browser.mjs
       - name: Verify no tracked source changes
         run: git diff --exit-code
