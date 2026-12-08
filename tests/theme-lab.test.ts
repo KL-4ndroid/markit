@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import {
   BUILT_IN_THEME_PRESETS,
+  resolveThemeStyle,
   createThemeLabExport,
   DEFAULT_THEME_PALETTE,
   getContrastRatio,
@@ -41,7 +42,16 @@ assert.equal(sanitizeThemePalette(legacyPalette)?.upcomingSection, '#EFF3F4');
 assert.equal(sanitizeThemePalette(legacyPalette)?.upcomingDateBadge, '#E7EFF1');
 assert.ok(getContrastRatio('#3A3A3A', '#FAFAF8') >= 4.5);
 assert.ok(BUILT_IN_THEME_PRESETS.some((preset) => preset.id === 'warm-twilight'));
-assert.equal(BUILT_IN_THEME_PRESETS.length, 9);
+assert.equal(BUILT_IN_THEME_PRESETS.length, 11);
+for (const id of ['coastal-breeze', 'forest-lifestyle'] as const) {
+  const preset = BUILT_IN_THEME_PRESETS.find(candidate => candidate.id === id)!;
+  assert.equal(resolveThemeStyle(preset.palette), id);
+  assert.equal(resolveThemeStyle({...preset.palette, info: '#000000'}), undefined);
+  assert.deepEqual(parseThemeLabImport(JSON.stringify(createThemeLabExport(preset.name, preset.palette))).palette, preset.palette);
+}
+assert.equal(resolveThemeStyle(DEFAULT_THEME_PALETTE), undefined);
+assert.equal(resolveThemeStyle(BUILT_IN_THEME_PRESETS.find(p => p.id === 'forest-market')!.palette), undefined);
+assert.equal(resolveThemeStyle(BUILT_IN_THEME_PRESETS.find(p => p.id === 'sea-salt-soda')!.palette), undefined);
 for (const presetId of ['honey-milk-tea', 'hydrangea-rain', 'forest-market', 'sea-salt-soda', 'berry-caramel']) {
   const preset = BUILT_IN_THEME_PRESETS.find((candidate) => candidate.id === presetId);
   assert.ok(preset, `missing built-in theme preset: ${presetId}`);
@@ -139,3 +149,13 @@ assert.doesNotMatch(lab, /fetch\(|supabase/i);
 assert.equal(existsSync(join(root, 'app', 'theme-lab', 'page.tsx')), false);
 
 console.log('PASS theme lab available in all builds');
+
+assert.match(themeModel, /root\.dataset\.appearanceStyle = style/);
+assert.match(themeModel, /delete root\.dataset\.appearanceStyle/);
+assert.match(gate, /if \(safeState\.hasOverrides\) applyThemePalette\(safeState\.palette\);\s*else clearThemePaletteOverrides\(\)/);
+assert.match(home, /<HomeAppearanceAccent \/>/);
+const appearanceCss = read('app/globals.css');
+assert.match(appearanceCss, /\.home-appearance-accent \{ display: none; \}/);
+assert.match(appearanceCss, /data-appearance-style="coastal-breeze"/);
+assert.match(appearanceCss, /data-appearance-style="forest-lifestyle"/);
+console.log('PASS optional appearance style selection and default reset contracts');

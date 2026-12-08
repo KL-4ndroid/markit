@@ -770,3 +770,29 @@ a, button {
   }
   .sales-photo-viewer-panel { min-height: 144px; }
 }
+
+/* Optional appearance skins: geometry, information hierarchy and business
+   semantics stay unchanged. Only these two exact built-in palettes opt in. */
+.home-appearance-accent { display: none; }
+.appearance-coastal-mark, .appearance-forest-mark { display: none; }
+:root[data-appearance-style="coastal-breeze"] .rounded-card { border-radius: 1.25rem; }
+:root[data-appearance-style="coastal-breeze"] button.rounded-control { border-radius: 999px; }
+:root[data-appearance-style="forest-lifestyle"] .rounded-card { border-radius: 1.75rem; }
+:root[data-appearance-style="forest-lifestyle"] button.rounded-control { border-radius: 1.5rem; }
+:root[data-appearance-style="coastal-breeze"] .home-appearance-brand,
+:root[data-appearance-style="forest-lifestyle"] .home-appearance-brand {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+:root[data-appearance-style="coastal-breeze"] .home-appearance-brand > p,
+:root[data-appearance-style="forest-lifestyle"] .home-appearance-brand > p { min-width: 0; flex: 1; }
+:root[data-appearance-style="coastal-breeze"] .home-appearance-accent,
+:root[data-appearance-style="forest-lifestyle"] .home-appearance-accent {
+  display: block; width: 4rem; max-width: 22%; height: auto; flex-shrink: 0; color: white;
+}
+:root[data-appearance-style="coastal-breeze"] .appearance-coastal-mark,
+:root[data-appearance-style="forest-lifestyle"] .appearance-forest-mark { display: inline; }
+@media (max-width: 360px) {
+  :root[data-appearance-style] .home-appearance-accent { display: none; }
+}
