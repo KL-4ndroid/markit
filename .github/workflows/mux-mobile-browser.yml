@@ -81,10 +81,16 @@ permissions:
 jobs:
   input-fixture:
     name: Chromium and WebKit mobile input fixture
-    # Pin the OS supported by the pinned Playwright release; ubuntu-latest
-    # moved to 26.04 and Playwright 1.56.1 cannot install its browsers there.
+    # Match the isolated npm Playwright version exactly. The official Noble
+    # image already contains the browsers and native system dependencies,
+    # avoiding repeated EC2 Ubuntu mirror downloads on every CI attempt.
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+      options: --shm-size=1gb
+    timeout-minutes: 40
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
     steps:
       - uses: actions/checkout@v4
         with:
@@ -101,7 +107,28 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/mux-playwright"
           npm install --prefix "$RUNNER_TEMP/mux-playwright" --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.56.1
-          node "$RUNNER_TEMP/mux-playwright/node_modules/playwright/cli.js" install --with-deps chromium webkit
+      - name: Verify preinstalled Chromium and WebKit launch
+        run: |
+          node <<'NODE'
+          const path = require('node:path');
+          const assert = require('node:assert/strict');
+          const root = path.join(process.env.RUNNER_TEMP, 'mux-playwright', 'node_modules', 'playwright');
+          assert.equal(require(path.join(root, 'package.json')).version, '1.56.1');
+          const { chromium, webkit } = require(root);
+          (async () => {
+            for (const [name, engine] of Object.entries({ chromium, webkit })) {
+              const browser = await engine.launch({ headless: true });
+              try {
+                const page = await browser.newPage();
+                await page.setContent('<title>MUX browser smoke</title>');
+                assert.equal(await page.title(), 'MUX browser smoke');
+                console.log(name + ' ' + browser.version() + ' launch PASS');
+              } finally {
+                await browser.close();
+              }
+            }
+          })().catch(error => { console.error(error); process.exitCode = 1; });
+          NODE
       - name: Verify real welcome screen document scrolling
         run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-welcome-scroll-browser.mjs
       - name: Run compiled CSS fixture matrix without app credentials

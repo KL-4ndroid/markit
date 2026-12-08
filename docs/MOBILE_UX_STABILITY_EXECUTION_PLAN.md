@@ -518,6 +518,12 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - 合併前 GitHub diff 初審：PR #37 28 files，無 migration、package/lock、lib business model、app route、supabase backend 修改；AuthGuard 只包 status stack，InitialSyncDialog 只 opt-in viewport；PWA 有 listener/timer lifecycle、waiting-worker 偵測與 modal presentation/disabled 等實際變更，仍需精確 browser fixture 且真實 SW update/install 待 MUX09。不是完整 runtime/security PASS。回退基準 main 82e83a4，須保留 05d-5/05e 及 06 的登入後實機、原生 PWA、財務顯示/帳號範圍、報表/PDF 未驗項，無主動部署，未合併。
 - 精確新 HEAD 雙 CI 尚待驗；下一輪先讀所有失敗 log 再集中修正，不擴功能。
 
+### Rev.068｜批次 C 瀏覽器 CI 環境阻塞修復
+
+- 精確 d7ec5a376718832e0ecb897129e7d5b000f63424 [常規 48082459260](https://github.com/KL-4ndroid/markit/actions/runs/48082459260) PASS；[browser 48082459521](https://github.com/KL-4ndroid/markit/actions/runs/48082459521) CANCELLED（job 147533885905）。上一版 8ca814d [常規 48081057110](https://github.com/KL-4ndroid/markit/actions/runs/48081057110) PASS；[browser 48081057486](https://github.com/KL-4ndroid/markit/actions/runs/48081057486) CANCELLED（job 147528917217）。兩者均停於 install --with-deps 階段，EC2 Ubuntu us-west-2/us-east-1 mirror 多個套件下載耗時數十秒、Ign 重試，20 分鐘 job 時限附近終止；fixture steps 全 skipped，屬環境阻塞而非任何新版產品 PASS/FAIL。PR #37 draft mergeable，main 82e83a4 不變。
+- 依 Playwright 官方 CI/Docker 指引，採同版本官方 mcr.microsoft.com/playwright:v1.56.1-noble container，保留 Ubuntu 24.04、Node 24、npm ci、隔離 npm playwright@1.56.1，不更動 product lock 或測試資料。不再執行每輪 apt/install --with-deps，使用 image 內建 /ms-playwright；40 分鐘 job timeout 防止完整 22 個 fixture 的環境時間擠壓。新增 smoke gate 實際 launch Chromium/WebKit、驗 package exact version、測試 title、輸出 browser version；任一啟動失敗仍 fail。原 fixture commands、判準、tracked diff、read-only permissions 全保留，未略過測試。image tag 已公開使用，尚未核對本 repo container 實際 pull/launch，不能宣稱環境已通過。
+- 本輪僅 workflow/文件，無產品 runtime 修改；新 exact HEAD 雙 CI 待驗，優先讀 analytics/overlay 真正測試結果。不主動 Vercel、不 merge，人工集中 MUX09。
+
 ## 5. 各階段詳細範圍
 
 MUX-02：重用 lib/platform/contracts/viewport.ts 與 viewport-capability；抽共用 frame 生命週期，center/sheet/workspace 分型，逐步 opt-in。先短表單再 nested dialog、日期選擇器及焦點還原。不得改已驗收文字解析狀態機。 
@@ -735,6 +741,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-08｜Rev.066：批次 C；fe04fe1 雙 CI 尚執行，修復 analytics fixture replacement 重複組裝，加入現金／進階、slow sync/actor gate 測試，新 HEAD 待雙 CI，未改產品程式、無主動部署。
 
 - 2026-12-08｜Rev.067：8ca814d 常規 PASS、browser 尚執行；fe04fe1 browser analytics syntax＋overlay root 0/6 FAIL，改真實 panel 量測與 DOM 關閉判準，PR 28 檔差異初審，無產品變更、新 HEAD 待雙 CI，未合併／未主動部署。
+
+- 2026-12-08｜Rev.068：d7ec5a3 常規 PASS、browser 及上一版 browser 均因 apt 下載耗盡時限取消、fixture 全未執行；切換同版官方 Playwright Noble container／40min／雙引擎 launch gate，保留全部測試命令與判準，新 HEAD 待雙 CI，未合併、無主動部署。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 
