@@ -24,6 +24,7 @@ on:
       - 'scripts/mux-mobile-market-list-return-browser.mjs'
       - 'scripts/mux-mobile-product-list-return-browser.mjs'
       - 'scripts/mux-mobile-home-loading-browser.mjs'
+      - 'scripts/mux-mobile-status-banners-browser.mjs'
       - 'lib/navigation-store.ts'
       - 'lib/markets/**'
       - 'lib/products/product-form.ts'
@@ -59,6 +60,7 @@ on:
       - 'scripts/mux-mobile-market-list-return-browser.mjs'
       - 'scripts/mux-mobile-product-list-return-browser.mjs'
       - 'scripts/mux-mobile-home-loading-browser.mjs'
+      - 'scripts/mux-mobile-status-banners-browser.mjs'
       - 'lib/navigation-store.ts'
       - 'lib/markets/**'
       - 'lib/products/product-form.ts'
@@ -136,8 +138,12 @@ jobs:
         if: ${{ !cancelled() && (steps.market_return.outcome == 'success' || steps.market_return.outcome == 'failure') }}
         run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-product-list-return-browser.mjs
       - name: Run real React home loading fixture
+        id: home_loading
         if: ${{ !cancelled() && (steps.product_return.outcome == 'success' || steps.product_return.outcome == 'failure') }}
         run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-home-loading-browser.mjs
+      - name: Observe real React offline and role status banners
+        if: ${{ !cancelled() && (steps.home_loading.outcome == 'success' || steps.home_loading.outcome == 'failure') }}
+        run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-status-banners-browser.mjs
       - name: Verify no tracked source changes
         if: ${{ !cancelled() && (steps.market_return.outcome == 'success' || steps.market_return.outcome == 'failure') }}
         run: git diff --exit-code
