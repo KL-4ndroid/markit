@@ -46,19 +46,47 @@ try{
       assert.equal(await nav.isVisible(),false);await page.locator('aside nav').waitFor({state:'visible'});assert.equal(await main.evaluate(el=>getComputedStyle(el).paddingBottom),'0px');
       await page.evaluate(()=>window.__setHidden(true));await page.waitForFunction(()=>document.querySelector('.app-bottom-navigation-fit').dataset.navigationVisible==='false');assert.equal(await page.locator('aside nav').isVisible(),true);
      }else{
+      // Compare the dock with an independent native fixed-position box.
+      // WebKit can report a full document clientWidth even when its fixed
+      // containing block reserves the custom root scrollbar. Prove the
+      // cause before accepting any difference; never widen the tolerance.
+      const fixedFrame=await page.evaluate(()=>{
+       const probe=document.createElement('div');
+       probe.style.cssText='position:fixed;inset:0;visibility:hidden;pointer-events:none;box-sizing:border-box;margin:0;padding:0;border:0;';
+       document.body.appendChild(probe);
+       const measure=()=>{const r=probe.getBoundingClientRect();return {left:r.left,right:r.right,width:r.width,bottom:r.bottom};};
+       const root=document.documentElement;
+       const before=measure(),clientWidth=root.clientWidth,documentWidth=root.scrollWidth;
+       const scrollbarWidth=parseFloat(getComputedStyle(root,'::-webkit-scrollbar').width);
+       let withoutScrollbar=null,restored=null;
+       try{
+        if(Math.abs(before.width-clientWidth)>=2){
+         const style=document.createElement('style');
+         style.textContent='html::-webkit-scrollbar, body::-webkit-scrollbar { width: 0 !important; }';
+         document.head.appendChild(style);
+         try{withoutScrollbar=measure();}finally{style.remove();}
+         restored=measure();
+        }
+        return {before,clientWidth,documentWidth,scrollbarWidth,withoutScrollbar,restored,scrollable:root.scrollHeight>root.clientHeight};
+       }finally{probe.remove();}
+      });
+      const native=fixedFrame.before;
+      assert.ok(Math.abs(native.left)<2&&Math.abs(native.bottom-height)<2&&native.width>0&&native.right<=width+1,label+' native fixed geometry '+JSON.stringify(fixedFrame));
+      if(Math.abs(native.width-fixedFrame.clientWidth)>=2){
+       const difference=fixedFrame.clientWidth-native.width;
+       assert.ok(fixedFrame.scrollable&&difference>0&&Number.isFinite(fixedFrame.scrollbarWidth)&&Math.abs(difference-fixedFrame.scrollbarWidth)<1&&fixedFrame.withoutScrollbar&&Math.abs(fixedFrame.withoutScrollbar.width-fixedFrame.clientWidth)<2&&fixedFrame.restored&&Math.abs(fixedFrame.restored.width-native.width)<2,label+' unexplained native fixed/document width difference '+JSON.stringify(fixedFrame));
+       console.log('MUX-05b-2 measured native scrollbar reservation '+label+' '+JSON.stringify(fixedFrame));
+      }
       const measure=async count=>{
        await nav.waitFor({state:'visible'});await page.waitForFunction(n=>document.querySelectorAll('.app-bottom-navigation-fit a').length===n,count);
        const m=await nav.evaluate(el=>{const r=el.getBoundingClientRect(),style=getComputedStyle(el);return {height:r.height,bottom:r.bottom,width:r.width,x:r.left,rightEdge:r.right,viewportWidth:innerWidth,clientWidth:document.documentElement.clientWidth,documentWidth:document.documentElement.scrollWidth,overflow:el.scrollWidth>el.clientWidth+1,left:parseFloat(style.paddingLeft),right:parseFloat(style.paddingRight),items:[...el.querySelectorAll('a')].map(a=>{const q=a.getBoundingClientRect();const label=a.querySelector('span:nth-child(2)').getBoundingClientRect();const icon=a.querySelector('span:first-child').getBoundingClientRect();return {height:q.height,width:q.width,left:q.left,right:q.right,top:q.top,bottom:q.bottom,labelFits:label.left>=q.left-1&&label.right<=q.right+1&&label.top>=q.top-1&&label.bottom<=q.bottom+1,iconFits:icon.left>=q.left-1&&icon.right<=q.right+1&&icon.top>=q.top-1&&icon.bottom<=q.bottom+1,direction:getComputedStyle(a).flexDirection};})};});
        const expected=(width>height&&height<=500?3.5:5)*font+safe[2];
        assert.ok(Math.abs(m.height-expected)<2,label+' dock height '+JSON.stringify(m));
-       // A classic vertical scrollbar reserves 8 CSS px in the existing
-       // production stylesheet (WebKit Linux); overlay scrollbars reserve zero.
-       // Match the usable layout viewport, never the outer viewport blindly.
        const gutter=m.viewportWidth-m.clientWidth;
-       assert.ok(Math.abs(m.viewportWidth-width)<2&&gutter>=0&&gutter<=9&&m.documentWidth<=m.clientWidth+1,label+' document geometry '+JSON.stringify(m));
-       assert.ok(Math.abs(m.bottom-height)<2&&Math.abs(m.x)<2&&Math.abs(m.rightEdge-m.clientWidth)<2&&Math.abs(m.width-m.clientWidth)<2&&!m.overflow,label+' dock frame '+JSON.stringify(m));
+       assert.ok(Math.abs(m.viewportWidth-width)<2&&gutter>=0&&gutter<=9&&m.documentWidth<=m.clientWidth+1&&Math.abs(m.clientWidth-fixedFrame.clientWidth)<2,label+' document geometry '+JSON.stringify(m));
+       assert.ok(Math.abs(m.bottom-native.bottom)<2&&Math.abs(m.x-native.left)<2&&Math.abs(m.rightEdge-native.right)<2&&Math.abs(m.width-native.width)<2&&!m.overflow,label+' dock frame '+JSON.stringify({dock:m,fixedFrame}));
        assert.ok(m.left>=safe[0]&&m.right>=safe[1],label+' side safe area');
-       for(const item of m.items){assert.ok(item.height>=44&&item.width>=44&&item.left>=safe[0]-1&&item.right<=m.clientWidth-safe[1]+1&&item.top>=height-m.height-1&&item.bottom<=height-safe[2]+1&&item.labelFits&&item.iconFits,label+' item '+JSON.stringify(item));assert.equal(item.direction,width>height&&height<=500?'row':'column');}
+       for(const item of m.items){assert.ok(item.height>=44&&item.width>=44&&item.left>=safe[0]-1&&item.right<=native.right-safe[1]+1&&item.top>=height-m.height-1&&item.bottom<=height-safe[2]+1&&item.labelFits&&item.iconFits,label+' item '+JSON.stringify(item));assert.equal(item.direction,width>height&&height<=500?'row':'column');}
        const padding=await main.evaluate(el=>parseFloat(getComputedStyle(el).paddingBottom));assert.ok(Math.abs(padding-m.height-font)<2,label+' exact content reservation');
        await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));await page.waitForFunction(()=>document.querySelector('#last').getBoundingClientRect().bottom<=document.querySelector('.app-bottom-navigation-fit').getBoundingClientRect().top+1);
        await last.click({trial:true});assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1),label+' document overflow');return padding;

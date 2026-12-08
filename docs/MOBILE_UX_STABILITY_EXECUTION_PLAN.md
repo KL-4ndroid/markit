@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：使用者 2026-12-08 授權合併外觀主題 PR #36 並恢復原 MUX 計畫。正式 main `c5a4f36768f55d0c76cfb31adc8b15adc63361d6`／Production READY／alias 精確核對；main push CI 47979988314／47979988372 均 PASS。PR #34 以兩父 commit 同步最新 main，保留兩套可選主題及 Skills，不帶入 PR #35 首頁大改版。Rev.042：05b-2 Demo fixture 修正已通過 Chromium 7/7，WebKit 首組 320px dock frame 失敗（320/312px）；修正 fixture usable viewport 量測，精確新 HEAD 雙 CI／14 profiles／Preview 待驗；05c-1 待開始。既有實機待補，FDR 全站改版擱置。
+- 現行工作：使用者 2026-12-08 授權合併外觀主題 PR #36 並恢復原 MUX 計畫。正式 main `c5a4f36768f55d0c76cfb31adc8b15adc63361d6`／Production READY／alias 精確核對；main push CI 47979988314／47979988372 均 PASS。PR #34 以兩父 commit 同步最新 main，保留兩套可選主題及 Skills，不帶入 PR #35 首頁大改版。Rev.043：05b-2 Chromium 7/7 PASS，WebKit 首組確認 clientWidth 320／dock 312，Rev.042 假設不足；新增原生 fixed 獨立對照及捲軸因果驗證，精確新 HEAD 雙 CI／14 profiles／Preview 待驗；05c-1 待開始。既有實機待補，FDR 全站改版擱置。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -22,7 +22,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | MUX-02 | 共用視窗框架 2.0 | 02a–02d 自動化 PASS；PR #30 已合併；正式部署及實機待核對 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
 | MUX-03 | 新增／編輯表單 | 34/34 自動化 PASS；PR #31 已合併、Production READY；03-P1–P7 實機待補 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
 | MUX-04 | 現場成交與照片 | 04a 初步稽核完成；04b／04c-1／04c-2a 共 18/18 PASS；04c-2b 6/6 PASS；04d-1 6/6 PASS；04d-2 6/6 PASS；04e 36/36 PASS；PR #32 已合併、Production READY；04-P1–P7 實機待補 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
-| MUX-05 | 導覽與操作連續性 | 05a 初步唯讀稽核完成；05b-1 6/6 PASS；05b-2 Chromium 7/7 PASS；WebKit 首組 dock frame FAIL，usable viewport fixture 修正待驗；05c-1 待開始 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
+| MUX-05 | 導覽與操作連續性 | 05a 初步唯讀稽核完成；05b-1 6/6 PASS；05b-2 Chromium 7/7 PASS；WebKit 首組 dock frame FAIL，原生 fixed／捲軸因果驗證待驗；05c-1 待開始 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
 | MUX-06 | 圖表／報表響應式 | 未開始 | 320px 無文件級溢出；圖表尺寸、數字與表格可讀 |
 | MUX-07 | 登入／團隊／設定／輔助功能 | 未開始 | 焦點、可觸及控制、角色與方案邊界不退步 |
 | MUX-08 | 效能與渲染穩定 | 未開始 | 有前後量測，CLS 目標 ≤ 0.1，無不必要頁面重掛載 |
@@ -357,6 +357,12 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - app/globals.css 原有 ::-webkit-scrollbar width/height 8px。假設 classic scrollbar 占用可用 viewport，原 fixture 比較外部 width 不夠精確；非已證明產品缺陷。改測 documentElement.clientWidth、scrollWidth、innerWidth 及左右邊界；gutter 必須 0–9px、外部 viewport 仍符合 profile、禁止文件水平 overflow，dock 必須完整貼合可用布局寬度，hit targets 以可用寬度及 safe area 驗證。新增失敗診斷，不放寬高度、44px、focus/inert、文字、底部保留、角色、Demo 或其他斷言，不隱藏捲軸或改產品 CSS。需新 CI 實證，若 clientWidth 不支持假設，依實測修正產品或 fixture。
 - 依 Jakub better-layout/accessibility/typography 與跨平台 guardrails 做局部 source/evidence review；其他領域、真實登入、實機、200% 實際系統縮放仍未驗。05c-1 原始碼初步核對確認固定 v1 session key 與 80ms restore；不提前修改。PR #34／main 不合併，先驗精確新 HEAD 雙 CI／Preview 與 14+6 profiles。無產品、權限、資料、依賴變動。
 
+### MUX-05b-2｜獨立固定定位與捲軸因果驗證（Rev.043）
+
+- 精確 dbada456289b6006b27ae68b2eb64527b95070cc：常規 CI [47981109350](https://github.com/KL-4ndroid/markit/actions/runs/47981109350) PASS，Vercel status success；browser [47981108876](https://github.com/KL-4ndroid/markit/actions/runs/47981108876) FAIL（job 147190369866）。04 36/36、05b-1 6/6、05b-2 Chromium 7/7 PASS；WebKit 320/16：innerWidth/clientWidth/scrollWidth 均 320，dock rect x0/right312/height80/bottom568，五按鈕 59.203×63px、文字圖示 fits；剩餘六組 WebKit 未執行。Rev.042 以 clientWidth 解釋固定區域寬度的假設不足，不能放寬為 8px dock 誤差。
+- 新增隔離 fixture 原生 fixed inset:0 對照，不使用產品 class/style；若 fixed 與 document clientWidth 不同，必須證明差距與原始根捲軸 computed width 相符、document 確實可捲動、暫時僅在測試 DOM 將根捲軸寬度設為 0 後原生 fixed 回復完整 clientWidth、移除測試樣式後回到原本 fixed width。若任一因果檢驗不成立即 FAIL。dock 仍需吻合原生 fixed 全寬、底部、左右邊界，維持原高度、44px target、safe area、focus/inert、文字、底部保留、角色、Demo 與零 document overflow 標準；沒有產品 CSS 變更。記錄對照及前後診斷，不能以 8px 無條件豁免。
+- 此為可證偽的 fixture 修正候選，未本地執行 WebKit（目前工具環境無其執行檔），未證明原生 fixed 行為，需精確新 HEAD CI。若原生對照或因果失敗，先針對產品 CSS／WebKit layout 查證；不得再單純擴大容忍值。維持 Draft PR #34、main c5a4f36、正式實機待補。05c-1 唯讀審查確認既有 useMarketsQuery 可辨識 loading/error、session port 與商品 scoped key 可重用；市集逾時清單位置未恢復。尚未修改產品程式，等雙 CI／Preview PASS 後開始。
+
 ## 5. 各階段詳細範圍
 
 MUX-02：重用 lib/platform/contracts/viewport.ts 與 viewport-capability；抽共用 frame 生命週期，center/sheet/workspace 分型，逐步 opt-in。先短表單再 nested dialog、日期選擇器及焦點還原。不得改已驗收文字解析狀態機。 
@@ -516,6 +522,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-08｜Rev.041：PR #36 雙 CI／Preview PASS，已合併 main c5a4f36，Production READY／alias；恢復 MUX #34，雙父同步並修 Demo fixture 等待，最新 CI／Preview 待驗。FDR 全站改版擱置，主題與 MUX 實機待補。
 
 - 2026-12-08｜Rev.042：main 雙 CI PASS；d041377 常規 CI／Vercel status PASS，browser Chromium 7/7、05b-1 6/6、04 36/36 PASS，WebKit 首組 320/312 dock frame FAIL；修 fixture usable viewport 幾何並保留原驗收門檻，最新 HEAD 待驗。05c-1 待開始。
+
+- 2026-12-08｜Rev.043：dbada45 常規 CI PASS、browser Chromium 7/7、05b-1 6/6、04 36/36 PASS；WebKit clientWidth 320/dock312 FAIL。新增獨立 fixed 對照及根捲軸寬度移除／恢復因果驗證，原門檻保留；精確新 HEAD 待驗，05c-1 待開始。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 
