@@ -109,7 +109,8 @@ export function ThemeLabGate() {
   const closeLab = useCallback(() => {
     if (!isThemePaletteAccessible(state.palette)) {
       const safeState = lastSafeStateRef.current;
-      applyThemePalette(safeState.palette);
+      if (safeState.hasOverrides) applyThemePalette(safeState.palette);
+      else clearThemePaletteOverrides();
       setState(safeState);
     }
     setOpen(false);
