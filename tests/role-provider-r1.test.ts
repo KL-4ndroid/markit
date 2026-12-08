@@ -99,7 +99,9 @@ runTest('initial sync and sensitive monitors use the shared role context', () =>
   assert.match(initialSyncDialogSource, /useRoleContext\(\)/);
   assert.match(initialSyncDialogSource, /const isRoleReady = roleRefreshState\.stage === ['"]ready['"]/);
   assert.match(initialSyncDialogSource, /resolveRoleMode\(userRole\)/);
-  assert.match(initialSyncDialogSource, /if \(!user \|\| !isConfigured \|\| !isRoleReady\)/);
+  assert.match(initialSyncDialogSource, /const isEligible = Boolean\(user && isConfigured && isRoleReady\)/);
+  assert.match(initialSyncDialogSource, /const showDialog = isEligible && isOpen && !view\.succeeded/);
+  assert.match(initialSyncDialogSource, /open=\{showDialog && !isSuppressed\}/);
   assert.doesNotMatch(initialSyncDialogSource, /useUserRole\(\)/);
 
   assert.doesNotMatch(accountSwitcherSource, /useUserRole\(\)/);
