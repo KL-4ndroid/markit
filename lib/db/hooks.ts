@@ -239,12 +239,13 @@ export async function deleteMarket(marketId: string, reason?: string): Promise<v
  * @param options - 查詢選項
  * @returns 商品列表（自動根據當前用戶過濾）
  */
-export function useProducts(options?: {
+export function useProductsQuery(options?: {
   category?: string;
   isActive?: boolean;
   ownerId?: string;  // ✅ 新增：根據擁有者 ID 過濾（用於權限控制）
 }) {
-  return useLiveQuery(async () => {
+  const scope = JSON.stringify([options?.category ?? null, options?.isActive ?? null, options?.ownerId ?? null]);
+  const result = useLiveQuery(async () => {
     try {
       let query = db.products.toCollection();
       
@@ -263,12 +264,19 @@ export function useProducts(options?: {
         products = products.filter(p => p.isActive === options.isActive);
       }
       
-      return products;
+      return { scope, products, error: null };
     } catch (error) {
       console.error('❌ useProducts 查詢失敗:', error);
-      return []; // 返回空數組而不是 undefined
+      return { scope, products: [] as Product[], error: '商品資料暫時無法讀取' };
     }
-  }, [options?.category, options?.isActive, options?.ownerId]) || []; // 確保永遠不返回 undefined
+  }, [options?.category, options?.isActive, options?.ownerId]);
+  const current = result?.scope === scope ? result : undefined;
+  return { products: current?.products ?? [], isLoading: current === undefined, error: current?.error ?? null };
+}
+
+/** Compatibility API for existing consumers; list pages may distinguish loading/error. */
+export function useProducts(options?: Parameters<typeof useProductsQuery>[0]) {
+  return useProductsQuery(options).products;
 }
 
 /**

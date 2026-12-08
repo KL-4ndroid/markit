@@ -17,11 +17,14 @@ function ProtectedRoleGuard({ children }: RoleGuardProps) {
     return <RoleLoadingFallback />;
   }
 
+  // React 18 forwards unknown inert attributes only as strings.
+  // Match AppBottomNavigationBar's tested compatibility pattern.
+  const inertAttribute = roleRefreshState.isAuthorizationFresh ? undefined : ('' as unknown as boolean);
   return (
     <div
       className="contents"
       aria-busy={!roleRefreshState.isAuthorizationFresh || undefined}
-      inert={!roleRefreshState.isAuthorizationFresh || undefined}
+      inert={inertAttribute}
     >
       {children}
     </div>

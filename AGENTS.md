@@ -54,4 +54,4 @@ Use pinned project-local skills under `.agents/skills/` as design engineering re
 
 ## Design Refinement (FDR)
 
-Read docs/FDR_EXECUTION_PLAN.md and docs/STALLIGHT_DESIGN_SYSTEM_2.md before design work. FDR-01 appearance-only trial authorized by user (Rev.003). Do not apply the earlier full homepage redesign or other layout changes. MUX PR #34 remains paused; do not mix unverified MUX code into FDR. Concepts are local static design files outside app/public. Preserve all business contracts and release gates.
+Read docs/FDR_EXECUTION_PLAN.md and docs/STALLIGHT_DESIGN_SYSTEM_2.md before design work. FDR-01 appearance-only trial authorized by user (Rev.003). Do not apply the earlier full homepage redesign or other layout changes. PR #36 appearance themes are merged; MUX PR #34 is resumed by user authorization. Keep existing layout and use Jakub’s Skills for scoped UI quality. Do not merge the earlier full homepage trial PR #35. Concepts are local static design files outside app/public. Preserve all business contracts and release gates.

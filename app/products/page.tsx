@@ -19,7 +19,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { Component, createRef, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useListRefreshScroll } from '@/hooks/useListRefreshScroll';
 import { toast } from 'sonner';
 
 import { WorkspacePageHeader } from '@/components/layout/WorkspacePageHeader';
@@ -31,9 +32,10 @@ import { IconButton } from '@/components/ui/IconButton';
 import { StateView } from '@/components/ui/StateView';
 import { Tabs, type TabItem } from '@/components/ui/Tabs';
 import { initializeDatabaseSafely, type DatabaseInitResult } from '@/lib/db';
-import { useProducts } from '@/lib/db/hooks';
+import { useProductsQuery } from '@/lib/db/hooks';
+import { clampListScroll } from '@/lib/navigation/list-scroll-position';
 import { isEntityCreateDeepLink } from '@/lib/navigation/entity-create-deep-link';
-import { hideNavigation, showNavigation } from '@/lib/navigation-store';
+import { NavigationVisibilityLease } from '@/components/navigation/NavigationVisibilityLease';
 import { getDeepLinkPort } from '@/lib/platform/interaction-capabilities';
 import { deriveRoleCapabilities, hasCapability } from '@/lib/permissions/role-capabilities';
 import { buildProductDetailHref } from '@/lib/navigation/product-detail-route';
@@ -69,11 +71,71 @@ const CATEGORY_OPTIONS: readonly ProductCategoryPresentation[] = [
 ];
 const ROLE_NOT_READY_OWNER_ID = '__role_not_ready__';
 
+interface PhotoNoticeFrameProps {
+  noticeKey: 'hidden' | 'unavailable' | 'disabled';
+  viewKey: string;
+  canPreservePosition: () => boolean;
+  children: ReactNode;
+}
+
+/**
+ * Web presentation only: measure the same in-flow boundary before and after
+ * a notice changes. Deep-list readers stay in place; at the top the notice
+ * remains ordinary visible content. No reserved blank space or global lock.
+ */
+class PhotoNoticeFrame extends Component<PhotoNoticeFrameProps> {
+  private readonly boundary = createRef<HTMLDivElement>();
+
+  getSnapshotBeforeUpdate(previous: PhotoNoticeFrameProps): number | null {
+    if (previous.noticeKey === this.props.noticeKey
+      || previous.viewKey !== this.props.viewKey
+      || !this.props.canPreservePosition()
+      || !this.boundary.current
+      || window.scrollY <= 0) return null;
+    const bottom = this.boundary.current.getBoundingClientRect().bottom;
+    return bottom <= 0 ? bottom : null;
+  }
+
+  componentDidUpdate(_previous: PhotoNoticeFrameProps, _state: unknown, snapshot: number | null) {
+    if (snapshot === null || !this.boundary.current || !this.props.canPreservePosition()) return;
+    const delta = this.boundary.current.getBoundingClientRect().bottom - snapshot;
+    // The browser may have already anchored the viewport. Correct only the
+    // residual displacement, not the full notice height a second time.
+    if (Math.abs(delta) <= 1) return;
+    const root = document.scrollingElement ?? document.documentElement;
+    const position = clampListScroll(window.scrollY + delta, root.scrollHeight, root.clientHeight);
+    window.scrollTo({ top: position, behavior: 'instant' });
+  }
+
+  render() {
+    return <div ref={this.boundary} className="flow-root">{this.props.children}</div>;
+  }
+}
+
 export default function ProductsPage() {
   return <Suspense fallback={<ProductsLoading />}><ProductsPageContent /></Suspense>;
 }
 
 function ProductsPageContent() {
+  const { userRole, roleRefreshState } = useRoleContext();
+  const { user } = useAuth();
+  const actorId = user?.id;
+  const lastScope = useRef<{ actorId: string; key: string } | null>(null);
+  if (roleRefreshState.stage === 'ready' && actorId) {
+    const ownerId = userRole.isStaff ? userRole.ownerId : actorId;
+    lastScope.current = ownerId ? {
+      actorId,
+      key: productListStateKey(actorId, ownerId, userRole.isStaff, userRole.staffRole),
+    } : null;
+  } else if (!actorId || lastScope.current?.actorId !== actorId || !roleRefreshState.shouldMountProtectedChildren) {
+    lastScope.current = null;
+  }
+  const scope = lastScope.current;
+  if (!scope) return <ProductsLoading />;
+  return <ScopedProductsPage key={scope.key} stateKey={scope.key} />;
+}
+
+function ScopedProductsPage({ stateKey }: { stateKey: string }) {
   const productParams = useSearchParams();
   const shortcutAction = productParams.get('action');
   const productOrigin = useMemo(() => ({ fromMarket: productParams.get('fromMarket'), marketReturnTo: productParams.get('marketReturnTo') }), [productParams]);
@@ -93,18 +155,16 @@ function ProductsPageContent() {
   });
   const canEditProductBasic = isRoleReady && hasCapability(roleCapabilities, 'canEditProductBasic');
 
-  const [activeCategory, setActiveCategory] = useState<ProductListCategory>('all');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [showInactive, setShowInactive] = useState(false);
+  const [initialState] = useState(() => isRoleReady ? readProductListState(stateKey) : null);
+  const [activeCategory, setActiveCategory] = useState<ProductListCategory>(initialState?.category ?? 'all');
+  const [searchQuery, setSearchQuery] = useState(initialState?.query ?? '');
+  const [showInactive, setShowInactive] = useState(!isStaffMode && initialState?.showInactive === true);
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [openingProductId, setOpeningProductId] = useState<string | null>(null);
   const [dbStatus, setDbStatus] = useState<DatabaseInitResult | null>(null);
-  const stateKey = user?.id && effectiveOwnerId ? productListStateKey(user.id, effectiveOwnerId, isStaffMode) : null;
-  const [restoredKey, setRestoredKey] = useState<string | null>(null);
   const canPersistRef = useRef(false);
   const openingFromListRef = useRef(false);
-  const pendingScrollRef = useRef<number | null>(null);
-  canPersistRef.current = Boolean(stateKey && restoredKey === stateKey && canLoadScopedData && dbStatus?.ok === true);
+  const pendingScrollRef = useRef<number | null>(initialState?.scrollY ?? null);
   const returnStateRef = useRef<ProductListReturnState>({
     category: 'all',
     query: '',
@@ -120,10 +180,12 @@ function ProductsPageContent() {
       return;
     }
 
+    let active = true;
     setDbStatus(null);
     initializeDatabaseSafely({ profile: isStaffMode ? 'staff_scoped' : 'owner_full' })
-      .then(result => setDbStatus(result))
+      .then(result => { if (active) setDbStatus(result); })
       .catch(error => {
+        if (!active) return;
         console.error('資料庫初始化失敗：', error);
         setDbStatus({
           ok: false,
@@ -131,33 +193,26 @@ function ProductsPageContent() {
           recoverable: true,
         });
       });
+    return () => { active = false; };
   }, [effectiveOwnerId, isRoleReady, isStaffMode]);
 
-  useEffect(() => {
-    if (!stateKey) { setRestoredKey(null); return; }
-    const state = readProductListState(stateKey);
-    setActiveCategory(state?.category ?? 'all');
-    setSearchQuery(state?.query ?? '');
-    setShowInactive(!isStaffMode && state?.showInactive === true);
-    pendingScrollRef.current = state?.scrollY ?? 0;
-    openingFromListRef.current = false;
-    setOpeningProductId(null);
-    setRestoredKey(stateKey);
-  }, [isStaffMode, stateKey]);
-
   useEffect(() => () => {
-    if (!stateKey || !canPersistRef.current || openingFromListRef.current) return;
+    if (!canPersistRef.current || openingFromListRef.current || pendingScrollRef.current !== null) return;
     writeProductListState(stateKey, { ...returnStateRef.current, scrollY: window.scrollY });
   }, [stateKey]);
 
-  const allProducts = useProducts({
+  const { products: allProducts, isLoading: productsLoading, error: productsError } = useProductsQuery({
     isActive: isStaffMode ? true : undefined,
     ownerId: scopedOwnerId,
   });
+  canPersistRef.current = canLoadScopedData && dbStatus?.ok === true && !productsLoading && !productsError;
   const [photoMetadata,setPhotoMetadata]=useState<{scope:string|null;photos:Record<string,number>;state:'loading'|'ready'|'disabled'|'unavailable'}>({scope:null,photos:{},state:'loading'});
   const [photoMetadataRevision,setPhotoMetadataRevision]=useState(0);
   const photoScope=stateKey ? `${stateKey}:${userRole.staffRole ?? 'owner'}` : null;
   const coverPhotoVersions=photoMetadata.scope===photoScope ? photoMetadata.photos : {};
+  const photoNoticeKey = photoMetadata.scope === photoScope
+    && (photoMetadata.state === 'unavailable' || photoMetadata.state === 'disabled')
+    ? photoMetadata.state : 'hidden';
   const productIdKey = useMemo(() => allProducts
     .map(product => product.id)
     .filter((id): id is string => Boolean(id))
@@ -166,7 +221,7 @@ function ProductsPageContent() {
 
   useEffect(() => {
     let active = true;
-    if(!canLoadScopedData || !photoScope) return;
+    if(!canLoadScopedData || !photoScope || productsLoading || productsError) return;
     const productIds = productIdKey ? productIdKey.split(',') : [];
     setPhotoMetadata(previous=>({scope:photoScope,photos:previous.scope===photoScope?previous.photos:{},state:'loading'}));
     if (productIds.length === 0) {
@@ -180,7 +235,7 @@ function ProductsPageContent() {
       if (active) setPhotoMetadata(previous=>({scope:photoScope,...mergeProductPhotoMetadata(previous.scope===photoScope?previous.photos:{},results)}));
     });
     return () => { active = false; };
-  }, [productIdKey,photoScope,photoMetadataRevision,canLoadScopedData]);
+  }, [productIdKey,photoScope,photoMetadataRevision,canLoadScopedData,productsLoading,productsError]);
   const categorySource = useMemo(
     () => allProducts.filter(product => showInactive || product.isActive),
     [allProducts, showInactive],
@@ -218,17 +273,31 @@ function ProductsPageContent() {
     includeInactive: !isStaffMode && showInactive,
   }), [activeCategory, allProducts, deferredSearchQuery, isStaffMode, showInactive]);
 
+  const rememberRestoredScroll = useListRefreshScroll(
+    canPersistRef.current && !openingProductId,
+    pendingScrollRef, openingFromListRef, filteredProducts.length,
+    JSON.stringify([activeCategory, searchQuery, showInactive]),
+  );
   useEffect(() => {
-    if (!canPersistRef.current || pendingScrollRef.current === null) return;
-    if (pendingScrollRef.current > 0 && allProducts.length === 0) return;
+    if (!canPersistRef.current || pendingScrollRef.current === null || openingProductId) return;
     if (searchQuery !== deferredSearchQuery) return;
     const position = pendingScrollRef.current;
-    const timer = window.setTimeout(() => {
-      window.scrollTo({ top: position });
-      pendingScrollRef.current = null;
-    }, 80);
-    return () => window.clearTimeout(timer);
-  }, [allProducts.length, dbStatus?.ok, deferredSearchQuery, restoredKey, searchQuery]);
+    let secondFrame = 0;
+    const firstFrame = window.requestAnimationFrame(() => {
+      secondFrame = window.requestAnimationFrame(() => {
+        if (!canPersistRef.current || pendingScrollRef.current !== position) return;
+        const root = document.scrollingElement ?? document.documentElement;
+        const restored = clampListScroll(position, root.scrollHeight, root.clientHeight);
+        window.scrollTo({ top: restored, behavior: 'instant' });
+        rememberRestoredScroll(restored, position);
+        pendingScrollRef.current = null;
+      });
+    });
+    return () => {
+      window.cancelAnimationFrame(firstFrame);
+      window.cancelAnimationFrame(secondFrame);
+    };
+  }, [activeCategory, canLoadScopedData, dbStatus?.ok, deferredSearchQuery, filteredProducts.length, openingProductId, productsLoading, productsError, searchQuery, showInactive, rememberRestoredScroll]);
 
   useEffect(() => {
     for (const product of filteredProducts.slice(0, 8)) {
@@ -243,30 +312,48 @@ function ProductsPageContent() {
     scrollY: typeof window === 'undefined' ? 0 : window.scrollY,
   };
 
+  const changeSearch = (query: string) => {
+    pendingScrollRef.current = null;
+    setSearchQuery(query);
+  };
+  const changeCategory = (category: ProductListCategory) => {
+    pendingScrollRef.current = null;
+    setActiveCategory(category);
+  };
+
   const openProduct = (product: Product) => {
-    if (!product.id) return;
-    setOpeningProductId(product.id);
-    if (stateKey && canPersistRef.current) writeProductListState(stateKey, { ...returnStateRef.current, scrollY: window.scrollY });
+    if (!product.id || !canPersistRef.current || openingFromListRef.current) return;
+    pendingScrollRef.current = null;
+    writeProductListState(stateKey, { ...returnStateRef.current, scrollY: window.scrollY });
     openingFromListRef.current = true;
+    setOpeningProductId(product.id);
     router.push(buildProductDetailHref(product.id, productOrigin));
   };
+
+  useEffect(() => {
+    if (!openingProductId) return;
+    const timeout = window.setTimeout(() => {
+      openingFromListRef.current = false;
+      setOpeningProductId(null);
+      toast.error('商品開啟時間較久，請再試一次');
+    }, 8_000);
+    return () => window.clearTimeout(timeout);
+  }, [openingProductId]);
 
   const handleOpenForm = () => {
     if (!canLoadScopedData || dbStatus?.ok === false) return;
     setIsFormOpen(true);
-    hideNavigation();
   };
 
   const handleCloseForm = () => {
     setIsFormOpen(false);
-    showNavigation();
   };
 
   const handleAddSuccess = () => {
     toast.success('商品建立成功');
+    pendingScrollRef.current = null;
     setActiveCategory('all');
     setSearchQuery('');
-    showNavigation();
   };
 
   useEffect(() => {
@@ -280,7 +367,6 @@ function ProductsPageContent() {
       router.replace(productManagementHref);
       if (isStaffMode || !canLoadScopedData || dbStatus.ok === false) return;
       setIsFormOpen(true);
-      hideNavigation();
     };
     const links = getDeepLinkPort();
     void links.getCurrentUrl().then(url => handle(url)).catch(() => undefined);
@@ -309,6 +395,15 @@ function ProductsPageContent() {
     );
   }
 
+  if (productsLoading) return <ProductsLoading />;
+  if (productsError) return (
+    <div className="mx-auto flex min-h-screen max-w-xl items-center px-4 py-10">
+      <StateView icon={<AlertCircle className="h-5 w-5" aria-hidden="true" />}
+        title={productsError} description="請重新整理後再試一次，原有清單操作紀錄會保留。"
+        className="w-full" action={<Button variant="secondary" onClick={() => window.location.reload()}>重新整理</Button>} />
+    </div>
+  );
+
   return (
     <div className="min-h-screen bg-background">
       {marketReturn && <Link href={marketReturn.href} className="mx-4 mt-4 inline-flex min-h-11 items-center rounded-xl border border-primary/20 bg-white px-4 text-sm font-medium text-primary">← {marketReturn.label}</Link>}
@@ -329,12 +424,18 @@ function ProductsPageContent() {
       />
 
       <div className="mx-auto max-w-5xl px-4 pb-8 sm:px-6">
-        {photoMetadata.scope===photoScope && (photoMetadata.state==='unavailable'||photoMetadata.state==='disabled') && (
+        <PhotoNoticeFrame
+          noticeKey={photoNoticeKey}
+          viewKey={JSON.stringify([stateKey, productIdKey, activeCategory, searchQuery, deferredSearchQuery, showInactive, filteredProducts.length, productManagementHref])}
+          canPreservePosition={() => canPersistRef.current && pendingScrollRef.current === null && !openingFromListRef.current && !isFormOpen}
+        >
+        {photoNoticeKey !== 'hidden' && (
           <div role="status" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-control bg-muted/40 px-3 py-2">
             <p className="text-xs leading-5 text-muted-foreground">{photoMetadata.state==='disabled'?'照片服務目前暫停；商品資料仍可使用。':'商品照片暫時無法確認；已載入的照片紀錄仍保留。'}</p>
             <Button variant="ghost" className="min-h-11 text-xs" onClick={()=>setPhotoMetadataRevision(previous=>previous+1)}>重試照片</Button>
           </div>
         )}
+        </PhotoNoticeFrame>
         <div className="sticky top-0 z-20 -mx-4 bg-background/95 px-4 pb-3 pt-4 backdrop-blur-sm sm:-mx-6 sm:px-6">
           <div className="relative">
             <label htmlFor="product-search" className="sr-only">搜尋商品</label>
@@ -343,14 +444,14 @@ function ProductsPageContent() {
               id="product-search"
               type="search"
               value={searchQuery}
-              onChange={event => setSearchQuery(event.target.value)}
+              onChange={event => changeSearch(event.target.value)}
               placeholder="搜尋商品名稱或描述"
               className="min-h-11 w-full rounded-control border border-primary/15 bg-atelier-paper pl-10 pr-12 text-base md:text-sm text-foreground shadow-sm shadow-primary/5 outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
             />
             {searchQuery && (
               <button
                 type="button"
-                onClick={() => setSearchQuery('')}
+                onClick={() => changeSearch('')}
                 aria-label="清除搜尋"
                 className="absolute right-0 top-0 flex h-11 w-11 items-center justify-center rounded-control text-muted-foreground hover:text-foreground focus-visible:ring-2 focus-visible:ring-primary"
               >
@@ -363,7 +464,7 @@ function ProductsPageContent() {
             <Tabs
               items={tabs}
               value={activeCategory}
-              onChange={setActiveCategory}
+              onChange={changeCategory}
               ariaLabel="商品分類"
               className="mt-3"
             />
@@ -374,7 +475,7 @@ function ProductsPageContent() {
               <input
                 type="checkbox"
                 checked={showInactive}
-                onChange={event => setShowInactive(event.target.checked)}
+                onChange={event => { pendingScrollRef.current = null; setShowInactive(event.target.checked); }}
                 className="h-4 w-4 rounded border-primary/30 text-primary focus:ring-primary"
               />
               顯示停用商品
@@ -412,7 +513,7 @@ function ProductsPageContent() {
             title={searchQuery ? '找不到符合的商品' : '這個分類目前沒有商品'}
             description={searchQuery ? '可清除搜尋或改用其他關鍵字。' : isStaffMode ? '目前沒有可銷售的商品。' : '新增商品後會顯示在這裡。'}
             action={searchQuery
-              ? <Button variant="secondary" onClick={() => setSearchQuery('')}>清除搜尋</Button>
+              ? <Button variant="secondary" onClick={() => changeSearch('')}>清除搜尋</Button>
               : !isStaffMode
                 ? <Button onClick={handleOpenForm} leadingIcon={<Plus className="h-4 w-4" />}>新增商品</Button>
                 : undefined}
@@ -420,6 +521,7 @@ function ProductsPageContent() {
         )}
       </div>
 
+      <NavigationVisibilityLease active={isFormOpen} />
       {isFormOpen && (
         <AddProductForm isOpen onClose={handleCloseForm} onSuccess={handleAddSuccess} />
       )}
