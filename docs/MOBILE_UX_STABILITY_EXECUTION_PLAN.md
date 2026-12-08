@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：使用者 2026-12-08 授權合併外觀主題 PR #36 並恢復原 MUX 計畫。正式 main `c5a4f36768f55d0c76cfb31adc8b15adc63361d6`／Production READY／alias 精確核對；main push CI 47979988314／47979988372 均 PASS。PR #34 以兩父 commit 同步最新 main，保留兩套可選主題及 Skills，不帶入 PR #35 首頁大改版。Rev.062：8985db1 常規 PASS、05d-3b-2 photo 6/6 PASS（卡片位移 0px），browser 唯一 failure 4a RoleGuard inert 0/6；React18 相容修正與 native focus/retry/recovery fixture 加強，精確新 HEAD 待雙 CI。使用者詢問先整合 main，安全 gate 未過不得 merge，先完成此可發布 checkpoint，後續 MUX05d-4b～09 另批。集中人工驗收、不主動部署維持。既有實機待補，FDR 全站改版擱置。
+- 現行工作：使用者 2026-12-08 授權合併外觀主題 PR #36 並恢復原 MUX 計畫。正式 main `c5a4f36768f55d0c76cfb31adc8b15adc63361d6`／Production READY／alias 精確核對；main push CI 47979988314／47979988372 均 PASS。PR #34 以兩父 commit 同步最新 main，保留兩套可選主題及 Skills，不帶入 PR #35 首頁大改版。Rev.063：使用者明確授權此階段 checkpoint 合併 main；aead80b 常規 FAIL（舊 auth-focus 靜態 inert regex），browser 查詢時執行中；修正靜態契約以驗 React18 native inert，不改 runtime 或放寬安全測試，新 HEAD 待雙 CI，通過前不 merge、不新增功能、不主動部署。集中人工驗收維持。既有實機待補，FDR 全站改版擱置。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -695,6 +695,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-08｜Rev.061：25da1df 雙 CI、3b-1 12/12 PASS；photo WebKit 位移72–120px，新增同 view 局部 residual compensation／insert-remove-retry 幾何測試，4a baseline 待結果，新 HEAD 待驗，無主動部署。
 
 - 2026-12-08｜Rev.062：8985db1 常規 PASS、photo 6/6 0px、browser 僅 4a inert 0/6；採既有 React18 native inert 相容與焦點／恢復驗證，待雙 CI；使用者希望先合併 checkpoint，未合併、未主動部署。
+
+- 2026-12-08｜Rev.063：使用者已授權依階段性合併方案執行。精確 aead80be690d569452a5cb3de075cb854d992790 常規 [48064512621](https://github.com/KL-4ndroid/markit/actions/runs/48064512621) FAIL（job 147470893867 complete manifest，tests/auth-focus-continuity.test.ts:58 舊 inert boolean regex；前置 role refresh state tests PASS），browser [48064512492](https://github.com/KL-4ndroid/markit/actions/runs/48064512492) 查詢時 in_progress（job 147470892163）。更新舊靜態契約，要求 isAuthorizationFresh 映射 undefined／空字串、inert 綁定與 aria-busy，保留實際 DOM/focus/action/recovery browser fixture，不修改產品程式、不放寬安全規則。PR #34 draft mergeable、main c5a4f36 不變。精確新 HEAD 常規與 browser 全數成功、安全驗收無阻礙才解除 draft/合併，記錄 main SHA 及部署狀態，後續任務另批；不主動部署。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 
