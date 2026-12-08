@@ -20,7 +20,7 @@ import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {GlobalOverlayHost} from './components/global-overlays/GlobalOverlayHost';
 import {installSessionStatePort} from './lib/platform/session-state-capability';
-window.__f={mounted:true,invitation:false,online:false,status:'offline',pendingCount:2,stage:'ready',retry:0,writes:[],messages:[],listeners:0,removals:0};
+window.__f={mounted:true,actor:'fixture-owner',invitation:false,online:false,status:'offline',pendingCount:2,stage:'ready',retry:0,writes:[],messages:[],listeners:0,removals:0};
 const f=window.__f;
 const sessions=new Map();
 installSessionStatePort({read:k=>sessions.get(k)??null,write(k,v){sessions.set(k,v);f.writes.push([k,v]);}});
@@ -44,7 +44,7 @@ createRoot(document.getElementById('root')).render(<Fixture/>);
 const stubs={
  'next/dynamic':"import React from 'react';export default function dynamic(load){const Lazy=React.lazy(()=>load().then(defaultExport=>({default:defaultExport})));return props=>React.createElement(React.Suspense,{fallback:null},React.createElement(Lazy,props));}",
  '@/components/staff/StaffInvitationDialog':"import React,{useEffect} from 'react';import {AppDialog} from '@/components/ui/AppDialog';export function StaffInvitationDialog({isSuppressed,onVisibilityChange}){const open=window.__f.invitation;useEffect(()=>{onVisibilityChange?.(open);return()=>onVisibilityChange?.(false);},[open,onVisibilityChange]);return React.createElement(AppDialog,{open:open&&!isSuppressed,title:'隔離邀請',onClose:()=>window.__patch({invitation:false}),fitVisibleViewport:true},React.createElement('button',{onClick:()=>window.__patch({invitation:false})},'稍後處理邀請'));}",
- '@/lib/supabase/auth-context':"const user={id:'fixture-owner'};export function useAuth(){return {user,isConfigured:true};}",
+ '@/lib/supabase/auth-context':"const users={'fixture-owner':{id:'fixture-owner'},'fixture-other':{id:'fixture-other'}};export function useAuth(){return {user:users[window.__f.actor],isConfigured:true};}",
  '@/lib/role-context':"export function useRoleContext(){return {userRole:{isStaff:false},roleRefreshState:{stage:window.__f.stage}};}",
  '@/hooks/useSync':"export {SyncStatus} from './lib/sync/sync-runtime-state';",
  '@/lib/sync-context':"export function useSyncContext(){const f=window.__f;return {status:f.status,pendingCount:f.pendingCount,isOnline:f.online,error:f.status==='error'?'隔離同步失敗':null,sync(){f.retry++;}};}",
@@ -77,6 +77,7 @@ try{
       const assets={'/':{contentType:'text/html',body:html},'/app.js':{contentType:'application/javascript',body:js},'/app.css':{contentType:'text/css',body:css}};
       return assets[url.pathname]?route.fulfill(assets[url.pathname]):route.abort();
      });
+     await page.clock.install();
      await page.goto('https://mux-fixture.invalid/');
      const patch=p=>page.evaluate(p=>window.__patch(p),p);
      const dialog=page.getByRole('dialog');
@@ -87,6 +88,9 @@ try{
       assert.ok(rect&&rect.y>=-1&&rect.y+rect.height<=height+1,'dialog viewport '+JSON.stringify(rect));
      };
      await expectDialog('已登入，目前無法連線');
+     // The modal must prevent focus from entering the background.
+     await page.locator('#background').evaluate(el=>el.focus());
+     assert.equal(await page.locator('#background').evaluate(el=>document.activeElement===el),false);
      await patch({invitation:true});
      await expectDialog('隔離邀請');
      await dialog.getByRole('button',{name:'稍後處理邀請'}).click();
@@ -96,6 +100,11 @@ try{
      await expectDialog('已登入，資料尚未準備完成');
      await dialog.getByRole('button',{name:'重新載入'}).click();
      assert.equal(await page.evaluate(()=>window.__f.retry),1);
+     await patch({status:'syncing'});
+     await expectDialog('已登入，正在準備資料');
+     await page.clock.fastForward(31000);
+     await dialog.getByRole('button',{name:'先查看本機資料'}).waitFor();
+     assert.equal(await page.evaluate(()=>window.__f.writes.length),0);
      await patch({status:'success',pendingCount:2});
      await expectDialog('已登入，資料尚未準備完成');
      assert.equal(await page.evaluate(()=>window.__f.writes.length),0);
@@ -106,6 +115,16 @@ try{
      await dialog.getByRole('button',{name:'稍後提醒'}).click();
      await expectDialog(/加到主畫面/);
      await dialog.getByRole('button',{name:'我知道了'}).click();
+     await dialog.waitFor({state:'hidden'});
+     // Reopening for another actor requires the current role to be ready.
+     // Stub status is reset explicitly; this is not a cloud identity test.
+     await patch({actor:'fixture-other',stage:'background_refreshing',status:'offline',online:false,pendingCount:1});
+     await page.clock.fastForward(1200);
+     assert.equal(await dialog.count(),0);
+     await patch({stage:'ready'});
+     await expectDialog('已登入，目前無法連線');
+     assert.deepEqual(await page.evaluate(()=>window.__f.writes),[['hasCompletedInitialSync:fixture-owner:owner','true']]);
+     await dialog.getByRole('button',{name:'先查看本機資料'}).click();
      await dialog.waitFor({state:'hidden'});
      await patch({mounted:false});
      await page.waitForFunction(()=>window.__f.listeners===window.__f.removals);
