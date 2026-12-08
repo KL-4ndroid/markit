@@ -69,12 +69,12 @@ export function RoleStatusBanner() {
     activeDetail.kind === 'projection-cleanup-failed';
 
   return (
-    <div className="fixed inset-x-0 top-0 z-40 border-b border-primary/15 bg-white/95 px-4 py-2 shadow-sm backdrop-blur">
+    <div data-status-banner="role" className="border-b border-primary/15 bg-white/95 px-4 py-2">
       <div className="mx-auto flex max-w-lg items-start gap-2 text-xs text-foreground">
-        <div className={isWarning ? 'mt-0.5 text-danger' : 'mt-0.5 text-primary'}>
+        <div aria-hidden="true" className={isWarning ? 'mt-0.5 shrink-0 text-danger' : 'mt-0.5 shrink-0 text-primary'}>
           {getIcon(activeDetail.kind)}
         </div>
-        <div className="min-w-0 flex-1">
+        <div role="status" className="min-w-0 flex-1 [overflow-wrap:anywhere]">
           <p className="font-medium">
             {isWarning ? '權限狀態已更新' : '權限確認中'}
           </p>
@@ -86,7 +86,7 @@ export function RoleStatusBanner() {
           <button
             type="button"
             onClick={refreshRole}
-            className="min-h-9 shrink-0 rounded-control border border-primary/20 px-3 text-xs font-medium text-primary"
+            className="min-h-11 min-w-11 shrink-0 rounded-control border border-primary/20 px-3 text-xs font-medium text-primary"
           >
             重試
           </button>

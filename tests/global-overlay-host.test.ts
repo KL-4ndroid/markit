@@ -34,3 +34,17 @@ assert.match(invitation, /<ConfirmDialog/);
 assert.match(invitation, /pendingDecision === null/);
 
 console.log('PASS coordinated global overlay ownership');
+
+// Listener/timer ownership must match the lifetime of the Web overlay.
+assert.match(pwaUpdate, /if \(disposed\) return;/);
+for (const event of ['controllerchange', 'updatefound', 'statechange']) {
+  assert.ok(pwaUpdate.includes("addEventListener('" + event + "'"));
+  assert.ok(pwaUpdate.includes("removeEventListener('" + event + "'"));
+}
+assert.match(pwaUpdate, /clearInterval\(checkInterval\)/);
+assert.match(pwaInstall, /clearTimeout\(promptTimer\)/);
+
+assert.match(pwaUpdate, /<AppDialog open title="發現新版本！"[\s\S]*fitVisibleViewport/);
+assert.match(pwaInstall, /<AppDialog open title=[\s\S]*fitVisibleViewport/);
+assert.match(initialSync, /title=\{view.title\} dismissible=\{false\} fitVisibleViewport/);
+assert.match(pwaInstall, /role="region" aria-label="安裝應用程式"/);

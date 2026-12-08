@@ -45,7 +45,7 @@ function ComparisonWorkspace({ownerId,marketId,day,data,disabled,onChange}:Props
   const complete=cashComparisonSourceReady(model,fresh,pending);
   const net=data.otherCash?.mode==='net'?data.otherCash:null;
   const differenceLabel=model?.difference===null || !model?'記錄開攤與收攤現金後，才可比較差額。':`現金差額${complete?'':'（暫估）'}：${model.difference===0?'NT$0（目前記錄相符）':`${model.difference>0?'多出':'短少'} ${formatCashCents(Math.abs(model.difference))}`}`;
-  return <section aria-label="現金銷售比較" className="space-y-3 rounded-xl border border-primary/15 p-3 text-sm">
+  return <section aria-label="現金銷售比較" className="min-w-0 space-y-3 rounded-xl border border-primary/15 p-3 text-sm [overflow-wrap:anywhere]">
     <div className="flex flex-wrap items-center justify-between gap-x-3">
       <h3 className="font-semibold">現金銷售與差額</h3>
       <ContextHelp label="差額怎麼算">
@@ -56,10 +56,10 @@ function ComparisonWorkspace({ownerId,marketId,day,data,disabled,onChange}:Props
       </ContextHelp>
     </div>
     {onChange && <>
-      <label className="block">其他現金進出（選填）<select className="mt-1 min-h-11 w-full rounded-xl border bg-white px-3 text-base sm:text-sm" disabled={disabled} value={net?'net':'none'} onChange={e=>onChange({...data,otherCash:e.target.value==='net'?{mode:'net',amount:'',note:''}:{mode:'none'}})}><option value="none">不記錄，假設沒有其他進出</option><option value="net">記錄一個淨額</option></select></label>
+      <label className="block">其他現金進出（選填）<select className="mt-1 min-h-11 w-full min-w-0 rounded-xl border bg-white px-3 text-base sm:text-sm" disabled={disabled} value={net?'net':'none'} onChange={e=>onChange({...data,otherCash:e.target.value==='net'?{mode:'net',amount:'',note:''}:{mode:'none'}})}><option value="none">不記錄，假設沒有其他進出</option><option value="net">記錄一個淨額</option></select></label>
       {net && <div className="space-y-2">
-        <label className="block">進出方向<select className="mt-1 min-h-11 w-full rounded-xl border bg-white px-3 text-base sm:text-sm" disabled={disabled} value={net.amount.startsWith('-')?'out':'in'} onChange={e=>onChange({...data,otherCash:{...net,amount:(e.target.value==='out'?'-':'')+net.amount.replace(/^-/,'')}})}><option value="in">補入現金（增加）</option><option value="out">拿出／支出／退現（減少）</option></select></label>
-        <label className="block">現金進出淨額（元）<input className="mt-1 min-h-11 w-full rounded-xl border px-3 text-base sm:text-sm" inputMode="decimal" disabled={disabled} value={net.amount.replace(/^-/,'')} onChange={e=>onChange({...data,otherCash:{...net,amount:(net.amount.startsWith('-')?'-':'')+e.target.value}})} placeholder="例如 500；沒有進出可填 0"/></label>
+        <label className="block">進出方向<select className="mt-1 min-h-11 w-full min-w-0 rounded-xl border bg-white px-3 text-base sm:text-sm" disabled={disabled} value={net.amount.startsWith('-')?'out':'in'} onChange={e=>onChange({...data,otherCash:{...net,amount:(e.target.value==='out'?'-':'')+net.amount.replace(/^-/,'')}})}><option value="in">補入現金（增加）</option><option value="out">拿出／支出／退現（減少）</option></select></label>
+        <label className="block">現金進出淨額（元）<input className="mt-1 min-h-11 w-full min-w-0 rounded-xl border px-3 text-base sm:text-sm" inputMode="decimal" disabled={disabled} value={net.amount.replace(/^-/,'')} onChange={e=>onChange({...data,otherCash:{...net,amount:(net.amount.startsWith('-')?'-':'')+e.target.value}})} placeholder="例如 500；沒有進出可填 0"/></label>
         <label className="block">現金進出備註（選填）<textarea rows={2} maxLength={1000} className="mt-1 w-full rounded-xl border p-3 text-base sm:text-sm" disabled={disabled} value={net.note} onChange={e=>onChange({...data,otherCash:{...net,note:e.target.value}})} placeholder="例如：補入找零 1000、拿出 500，淨額為補入 500"/></label>
       </div>}
     </>}
@@ -71,11 +71,11 @@ function ComparisonWorkspace({ownerId,marketId,day,data,disabled,onChange}:Props
     {pending>0 && <p role="status">本機尚有 {pending} 筆成交／撤回資料未確認同步，請先處理同步後重讀。</p>}
     {inputError && <p role="status" className="text-danger">{inputError}</p>}
     {model && <>
-      <dl className="grid grid-cols-2 gap-3">
-        <div><dt>已記錄現金銷售</dt><dd className="mt-1 break-words font-semibold">{formatCashCents(model.cashCents)}</dd></div>
-        <div><dt>非現金收款（排除）</dt><dd className="mt-1 break-words">{formatCashCents(model.noncashCents)}</dd></div>
-        <div><dt>其他現金進出</dt><dd className="mt-1 break-words">{formatCashCents(model.other)}</dd></div>
-        <div><dt>預期收攤現金{complete?'':'（暫估）'}</dt><dd className="mt-1 break-words font-semibold">{model.expected===null?'需先記開攤現金':formatCashCents(model.expected)}</dd></div>
+      <dl className="grid min-w-0 grid-cols-2 gap-3">
+        <div className="min-w-0"><dt>已記錄現金銷售</dt><dd className="mt-1 break-words font-semibold">{formatCashCents(model.cashCents)}</dd></div>
+        <div className="min-w-0"><dt>非現金收款（排除）</dt><dd className="mt-1 break-words">{formatCashCents(model.noncashCents)}</dd></div>
+        <div className="min-w-0"><dt>其他現金進出</dt><dd className="mt-1 break-words">{formatCashCents(model.other)}</dd></div>
+        <div className="min-w-0"><dt>預期收攤現金{complete?'':'（暫估）'}</dt><dd className="mt-1 break-words font-semibold">{model.expected===null?'需先記開攤現金':formatCashCents(model.expected)}</dd></div>
       </dl>
       <p className="rounded-xl bg-background p-3">{differenceLabel}<span className="mt-1 block text-xs text-muted-foreground">依目前已讀取紀錄比較；不代表所有帳務已核對。</span></p>
       {model.unknownPaymentCount>0 && <p role="status">有 {model.unknownPaymentCount} 筆付款方式為其他／缺漏，尚無法確認現金比例；未納入現金銷售。</p>}

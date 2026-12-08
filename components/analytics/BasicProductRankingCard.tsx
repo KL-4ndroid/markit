@@ -9,7 +9,7 @@ interface BasicProductRankingCardProps {
 export function BasicProductRankingCard({ ranking }: BasicProductRankingCardProps) {
   return (
     <section className="rounded-card border border-primary/10 bg-white" aria-labelledby="basic-product-ranking-title">
-      <div className="flex items-start justify-between gap-3 border-b border-primary/10 px-4 py-4">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-primary/10 px-4 py-4">
         <div>
           <p className="text-xs font-medium text-primary">最近 3 場</p>
           <h2 id="basic-product-ranking-title" className="mt-1 text-base font-semibold text-foreground">銷量第一</h2>
@@ -19,11 +19,11 @@ export function BasicProductRankingCard({ ranking }: BasicProductRankingCardProp
           Free 預覽
         </span>
       </div>
-      <div className="flex items-center justify-between gap-4 px-4 py-5">
-        <p className="min-w-0 truncate text-base font-semibold text-foreground" title={ranking.productName}>
+      <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-5">
+        <p className="min-w-0 flex-1 basis-32 [overflow-wrap:anywhere] text-base font-semibold text-foreground" title={ranking.productName}>
           {ranking.productName}
         </p>
-        <p className="shrink-0 text-sm text-muted-foreground">
+        <p className="min-w-0 max-w-full [overflow-wrap:anywhere] text-sm text-muted-foreground">
           <span className="text-lg font-semibold tabular-nums text-primary">{ranking.quantity}</span> 件
         </p>
       </div>

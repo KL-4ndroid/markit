@@ -32,7 +32,7 @@ export function RecentMarketRevenuePreview({ preview }: RecentMarketRevenuePrevi
 
   return (
     <section className="rounded-card border border-primary/10 bg-white" aria-labelledby="recent-market-preview-title">
-      <div className="flex items-start justify-between gap-3 border-b border-primary/10 px-4 py-4">
+      <div className="flex flex-wrap items-start justify-between gap-3 border-b border-primary/10 px-4 py-4">
         <div>
           <p className="text-xs font-medium text-primary">最近 3 場有收入紀錄的市集</p>
           <h2 id="recent-market-preview-title" className="mt-1 text-base font-semibold text-foreground">營收比較</h2>
@@ -55,12 +55,12 @@ export function RecentMarketRevenuePreview({ preview }: RecentMarketRevenuePrevi
       {preview.points.length > 0 && (
         <div className="divide-y divide-primary/10 border-t border-primary/10">
           {preview.points.slice().reverse().map(point => (
-            <div key={point.marketId} className="flex items-center justify-between gap-3 px-4 py-3">
-              <div className="min-w-0">
-                <p className="truncate text-sm font-medium text-foreground">{point.marketName}</p>
+            <div key={point.marketId} className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
+              <div className="min-w-0 flex-1 basis-32">
+                <p className="text-sm font-medium text-foreground [overflow-wrap:anywhere]">{point.marketName}</p>
                 <p className="mt-1 text-xs text-muted-foreground">{formatDisplayDate(point.date)}</p>
               </div>
-              <p className="shrink-0 text-sm font-semibold tabular-nums text-foreground">{formatMoney(point.revenue)}</p>
+              <p className="min-w-0 max-w-full text-sm font-semibold tabular-nums text-foreground [overflow-wrap:anywhere]">{formatMoney(point.revenue)}</p>
             </div>
           ))}
         </div>

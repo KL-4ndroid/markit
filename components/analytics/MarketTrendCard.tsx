@@ -58,12 +58,12 @@ export function MarketTrendCard({ trend }: MarketTrendCardProps) {
         <div className="space-y-2 mb-4">
           {recentPoints.map((point) => (
             <div key={point.marketId} className="bg-background rounded-xl p-3">
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="text-sm font-medium text-foreground truncate">{point.marketName}</p>
+              <div className="flex flex-wrap items-start justify-between gap-3">
+                <div className="min-w-0 flex-1 basis-32">
+                  <p className="text-sm font-medium text-foreground [overflow-wrap:anywhere]">{point.marketName}</p>
                   <p className="text-xs text-muted-foreground mt-1">{formatDisplayDate(point.date)}</p>
                 </div>
-                <div className="text-right flex-shrink-0">
+                <div className="min-w-0 max-w-full text-right [overflow-wrap:anywhere]">
                   <p className="text-xs text-muted-foreground">淨利估算</p>
                   <p className={`text-sm font-semibold ${point.netProfit >= 0 ? 'text-foreground' : 'text-[#B45F5F]'}`}>
                     {formatCurrency(point.netProfit)}

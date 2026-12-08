@@ -55,7 +55,7 @@ export function QuadrantGrid({
   // ✅ 若無互動數據，顯示溫馨提示
   if (isEmpty) {
     return (
-      <div className="bg-white rounded-[1.5rem] p-6 shadow-lg shadow-primary/10">
+      <div className="min-w-0 bg-white rounded-[1.5rem] p-4 sm:p-6 shadow-lg shadow-primary/10">
         {/* 標題 */}
         <div className="mb-5">
           <div className="flex items-center gap-2 mb-2">
@@ -127,7 +127,7 @@ export function QuadrantGrid({
             }}
             className="text-xs text-foreground bg-white/50 hover:bg-white rounded-lg px-2 py-1.5 cursor-pointer transition-colors"
           >
-            <div className="font-medium line-clamp-1">
+            <div className="font-medium [overflow-wrap:anywhere]">
               {index + 1}. {market.name}
             </div>
             <div className="text-[10px] text-muted-foreground mt-0.5 flex items-center gap-1">
@@ -146,7 +146,7 @@ export function QuadrantGrid({
   };
 
   return (
-    <div className="bg-white rounded-[1.5rem] p-6 shadow-lg shadow-primary/10">
+    <div className="min-w-0 bg-white rounded-[1.5rem] p-4 sm:p-6 shadow-lg shadow-primary/10">
       {/* 標題 */}
       <div className="mb-5">
         <h2 className="text-xl font-medium text-foreground mb-2">
@@ -174,7 +174,7 @@ export function QuadrantGrid({
       </div>
 
       {/* 2x2 象限網格 */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
         {/* 左上：潛力市集（高互動、低轉換） */}
         <div className="bg-soft-pink rounded-[1.25rem] p-4">
           <div className="flex items-center gap-2 mb-3">

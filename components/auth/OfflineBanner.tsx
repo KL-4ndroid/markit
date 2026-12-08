@@ -27,9 +27,9 @@ export function OfflineBanner({ readOnly = true }: { readOnly?: boolean }) {
   if (isOnline) return null;
 
   return (
-    <div role="status" className="sticky top-0 z-40 bg-gradient-to-r from-amber-500 to-orange-500 text-white px-4 pb-3 pt-[calc(env(safe-area-inset-top)+0.75rem)] shadow-lg animate-slide-down">
+    <div data-status-banner="offline" role="status" className="bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-3 text-white">
       <div className="flex items-center justify-center gap-3 max-w-4xl mx-auto">
-        <WifiOff className="w-5 h-5 flex-shrink-0 animate-pulse" />
+        <WifiOff className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
         
         <div className="flex-1 min-w-0">
           <p className="text-sm font-medium">
@@ -42,7 +42,7 @@ export function OfflineBanner({ readOnly = true }: { readOnly?: boolean }) {
           </p>
         </div>
 
-        <AlertCircle className="w-5 h-5 flex-shrink-0" />
+        <AlertCircle className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
       </div>
     </div>
   );

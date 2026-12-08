@@ -60,11 +60,11 @@ export function MarketHealthScoreCard({ market, score, rank }: MarketHealthScore
   return (
     <div className="bg-gradient-to-br from-white to-background rounded-2xl p-5 border-2 border-primary/20 hover:border-primary/40 transition-all shadow-md hover:shadow-lg">
       {/* 頂部：排名 + 市集名稱 */}
-      <div className="flex items-start justify-between mb-4">
-        <div className="flex-1">
+      <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
+        <div className="min-w-0 flex-1 basis-32">
           <div className="flex items-center gap-2 mb-1">
             <RankIcon className={`w-6 h-6 shrink-0 ${rankColor}`} strokeWidth={1.75} fill="currentColor" />
-            <h3 className="font-medium text-foreground text-lg">{market.name}</h3>
+            <h3 className="font-medium text-foreground text-lg [overflow-wrap:anywhere]">{market.name}</h3>
           </div>
           <div className="flex items-center gap-2 text-xs text-muted-foreground flex-wrap">
             <span className="inline-flex items-center gap-1">
@@ -100,9 +100,9 @@ export function MarketHealthScoreCard({ market, score, rank }: MarketHealthScore
       </div>
 
       {/* 底部：四個核心指標 */}
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid min-w-0 grid-cols-2 gap-3">
         {/* 每小時淨利 */}
-        <div className="bg-soft-green rounded-xl p-3">
+        <div className="bg-soft-green rounded-xl min-w-0 p-3 [overflow-wrap:anywhere]">
           <p className="text-xs text-muted-foreground mb-1 inline-flex items-center gap-1">
             <Timer className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
             每小時淨利
@@ -116,7 +116,7 @@ export function MarketHealthScoreCard({ market, score, rank }: MarketHealthScore
         </div>
 
         {/* 攤位費回收率 */}
-        <div className="bg-soft-yellow rounded-xl p-3">
+        <div className="bg-soft-yellow rounded-xl min-w-0 p-3 [overflow-wrap:anywhere]">
           <p className="text-xs text-muted-foreground mb-1 inline-flex items-center gap-1">
             <TrendingUp className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
             回收率
@@ -130,7 +130,7 @@ export function MarketHealthScoreCard({ market, score, rank }: MarketHealthScore
         </div>
 
         {/* 轉換率 */}
-        <div className="bg-soft-pink rounded-xl p-3">
+        <div className="bg-soft-pink rounded-xl min-w-0 p-3 [overflow-wrap:anywhere]">
           <p className="text-xs text-muted-foreground mb-1 inline-flex items-center gap-1">
             <Target className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
             轉換率
@@ -144,7 +144,7 @@ export function MarketHealthScoreCard({ market, score, rank }: MarketHealthScore
         </div>
 
         {/* 客單價 */}
-        <div className="bg-cat-clothing rounded-xl p-3">
+        <div className="bg-cat-clothing rounded-xl min-w-0 p-3 [overflow-wrap:anywhere]">
           <p className="text-xs text-muted-foreground mb-1 inline-flex items-center gap-1">
             <CreditCard className="w-3.5 h-3.5 shrink-0" strokeWidth={1.75} />
             客單價

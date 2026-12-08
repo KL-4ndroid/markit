@@ -20,6 +20,7 @@ import {createRoot} from 'react-dom/client';
 import {OfflineBanner} from './components/auth/OfflineBanner';
 import {RoleStatusBanner} from './components/auth/RoleStatusBanner';
 import {RoleGuard} from './components/auth/RoleGuard';
+import {StatusBannerStack} from './components/auth/StatusBannerStack';
 import {installNetworkPort} from './lib/platform/network-capability';
 const listeners=new Set();
 window.__f={online:true,stage:'ready',mounted:true,readOnly:false,retryCalls:0,protectedCalls:0,subscriptions:0,unsubscriptions:0};
@@ -34,8 +35,10 @@ function Fixture(){
  const f=window.__f;
  if(!f.mounted)return <p>隔離元件已卸載</p>;
  return <>
-  <div className="contents" data-fixture-banner="offline"><OfflineBanner readOnly={f.readOnly}/></div>
-  {!f.readOnly&&<div className="contents" data-fixture-banner="role"><RoleStatusBanner/></div>}
+  <StatusBannerStack>
+   {!f.readOnly&&<RoleStatusBanner/>}
+   <OfflineBanner readOnly={f.readOnly}/>
+  </StatusBannerStack>
   <RoleGuard>
    <main className="app-chrome-content min-w-0" data-fixture-content="true">
     <h1 className="px-4 py-4 text-lg">隔離操作頁</h1>
@@ -87,27 +90,33 @@ try{
      const action=page.getByRole('button',{name:'隔離寫入操作'});
      const frames=async()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))));
      const geometry=async()=>page.evaluate(()=>{
-      const offline=document.querySelector('[data-fixture-banner="offline"] > div');
-      const role=document.querySelector('[data-fixture-banner="role"] > div');
+      const offline=document.querySelector('[data-status-banner="offline"]');
+      const role=document.querySelector('[data-status-banner="role"]');
+      const stack=document.querySelector('[data-status-banner-stack]');
       const content=document.querySelector('[data-fixture-content]');
       const retry=role?.querySelector('button');
       const box=el=>{if(!el)return null;const r=el.getBoundingClientRect();return {x:r.x,y:r.y,w:r.width,h:r.height,bottom:r.bottom,right:r.right};};
       const a=box(offline),b=box(role),r=box(retry);
       const overlap=a&&b?Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.y,b.y)):0;
       const hit=r?document.elementFromPoint(r.x+r.w/2,r.y+r.h/2):null;
-      return {offline:a,role:b,content:box(content),retry:r,retryReachable:!!(retry&&hit&&retry.contains(hit)),overlap,scrollY,scrollWidth:document.documentElement.scrollWidth,clientWidth:document.documentElement.clientWidth,inert:!!content?.closest('[inert]'),inertProperty:content?.parentElement?.inert===true,ariaBusy:content?.parentElement?.getAttribute('aria-busy')};
+      return {offline:a,role:b,stack:box(stack),stackScrollHeight:stack?.scrollHeight,stackClientHeight:stack?.clientHeight,viewportHeight:innerHeight,content:box(content),retry:r,retryReachable:!!(retry&&hit&&retry.contains(hit)),overlap,scrollY,scrollWidth:document.documentElement.scrollWidth,clientWidth:document.documentElement.clientWidth,inert:!!content?.closest('[inert]'),inertProperty:content?.parentElement?.inert===true,ariaBusy:content?.parentElement?.getAttribute('aria-busy')};
      });
      const metrics=[];
+     const checkFrame=(g,phase)=>{
+      assert.ok(g.overlap<=1,phase+' banner overlap '+JSON.stringify(g));
+      assert.ok(g.scrollWidth<=g.clientWidth+1,phase+' document overflow');
+      assert.ok(g.stack.h<=g.viewportHeight/2+1,phase+' bounded status stack');
+     };
      await action.waitFor();
      // Keep separate observations for top and a long scrolled list.
      for(const rootSize of [16,32]){
       await page.evaluate(n=>{document.documentElement.style.fontSize=n+'px';window.scrollTo(0,0);},rootSize);
       await frames();const online=await geometry();
-      assert.equal(online.offline,null);assert.equal(online.role,null);assert.equal(online.inert,false);
+      assert.equal(online.offline,null);assert.equal(online.role,null);assert.equal(online.inert,false);assert.equal(online.stack.h,0);
       await patch({online:false});await offline.waitFor();await frames();
-      const offlineOnly=await geometry();
+      const offlineOnly=await geometry();checkFrame(offlineOnly,'offline');
       await patch({stage:'background_refreshing'});await checking.waitFor();await frames();
-      const bothChecking=await geometry();
+      const bothChecking=await geometry();checkFrame(bothChecking,'checking');
       assert.equal(bothChecking.inert,true);
       assert.equal(bothChecking.inertProperty,true);
       assert.equal(bothChecking.ariaBusy,'true');
@@ -119,17 +128,18 @@ try{
       await page.keyboard.press('Enter');
       assert.equal(await page.evaluate(()=>window.__f.protectedCalls),protectedBefore);
       await patch({stage:'background_refresh_failed'});await warning.waitFor();await frames();
-      const failed=await geometry();assert.equal(failed.inert,true);
+      const failed=await geometry();checkFrame(failed,'failed');assert.equal(failed.inert,true);
+      assert.ok(failed.retry.h>=44&&failed.retry.w>=44,'retry touch target');
       assert.equal(failed.inertProperty,true);assert.equal(failed.ariaBusy,'true');
       const retry=page.getByRole('button',{name:'重試',exact:true});
       const before=await page.evaluate(()=>window.__f.retryCalls);
-      await retry.focus();await retry.press('Enter');
+      await retry.focus();await frames();assert.equal((await geometry()).retryReachable,true);await retry.press('Enter');
       assert.equal(await page.evaluate(()=>window.__f.retryCalls),before+1);
       assert.equal(await page.evaluate(()=>window.__f.protectedCalls),0);
       await page.evaluate(()=>window.scrollTo(0,500));await frames();
-      const scrolled=await geometry();
+      const scrolled=await geometry();checkFrame(scrolled,'scrolled');
       await patch({stage:'ready',online:true});await offline.waitFor({state:'hidden'});await warning.waitFor({state:'hidden'});await frames();
-      const recovered=await geometry();assert.equal(recovered.inert,false);
+      const recovered=await geometry();assert.equal(recovered.inert,false);assert.equal(recovered.stack.h,0);
       assert.equal(recovered.inertProperty,false);assert.equal(recovered.ariaBusy,null);
       await action.focus();assert.equal(await action.evaluate(el=>document.activeElement===el),true);
       await page.keyboard.press('Enter');
@@ -145,7 +155,7 @@ try{
      await page.waitForFunction(()=>window.__f.subscriptions===window.__f.unsubscriptions);
      assert.deepEqual(errors,[],label+' browser errors');
      console.log('MUX-05d-4a banner geometry '+label+' '+JSON.stringify(metrics));
-     passed++;console.log('MUX-05d-4a banner observation PASS '+label+' geometry recorded; role inert/retry and network cleanup checked');
+     passed++;console.log('MUX-05d-4a banner stack PASS '+label+' no overlap, bounded stack, retry target, role inert/recovery and network cleanup checked');
     }catch(error){
      const diagnostic=await page?.evaluate(()=>({body:document.body.innerText.slice(0,600),scroll:scrollY,f:window.__f})).catch(()=>null);
      failures.push({label,message:error instanceof Error?error.message:String(error)});
@@ -157,5 +167,5 @@ try{
  console.log('MUX-05d-4a matrix summary '+JSON.stringify({passed,failed:failures.length,failures}));
  assert.equal(passed+failures.length,6);
  assert.equal(failures.length,0,JSON.stringify(failures));
- console.log('Real status banners and RoleGuard; synthetic network and role state. Geometry is observation only, not a no-overlap PASS or actual device/CLS evidence.');
+ console.log('Real status banners and RoleGuard; synthetic network and role state. Isolated layout and interaction assertions, not actual device or CLS evidence.');
 }finally{rmSync(temp,{recursive:true,force:true});}

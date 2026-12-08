@@ -4,10 +4,10 @@ import { getInitialSyncPresentation, type InitialSyncPresentationInput } from '@
 export function InitialSyncContent({ input, error }: { input: InitialSyncPresentationInput; error?: string | null }) {
   const view = getInitialSyncPresentation(input);
   const Icon = view.succeeded ? CheckCircle2 : view.offline ? CloudOff : view.failed ? AlertCircle : Loader2;
-  return <div className="space-y-4 text-sm leading-6">
+  return <div className="min-w-0 space-y-4 text-sm leading-6 [overflow-wrap:anywhere]">
     <div role="status" aria-live="polite" aria-atomic="true" className="flex items-start gap-3">
       <Icon className={`mt-0.5 h-5 w-5 shrink-0 ${view.failed ? 'text-danger' : 'text-primary'} ${!view.failed && !view.offline && !view.succeeded ? 'animate-spin' : ''}`} aria-hidden="true" />
-      <p>{view.description}</p>
+      <p className="min-w-0">{view.description}</p>
     </div>
     {view.progress && <div>
       <div role="progressbar" aria-label="目前同步步驟" aria-valuemin={0} aria-valuemax={view.progress.total} aria-valuenow={view.progress.current}

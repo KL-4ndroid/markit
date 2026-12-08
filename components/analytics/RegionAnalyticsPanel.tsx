@@ -55,7 +55,7 @@ export function RegionAnalyticsPanel({
   const percentage = (part: number, total: number) =>
     total > 0 ? `${Math.round((part / total) * 100)}%` : "尚無金額";
   return (
-    <section aria-label="縣市分析" className="space-y-4">
+    <section aria-label="縣市分析" className="min-w-0 space-y-4 [overflow-wrap:anywhere]">
       <div className="rounded-card border border-primary/10 bg-white p-4 sm:p-6">
         <h2 className="text-lg font-semibold">縣市表現</h2>
         <p className="mt-1 text-sm leading-6 text-muted-foreground">
@@ -99,7 +99,7 @@ export function RegionAnalyticsPanel({
         model && (
           <>
             <div className="rounded-card border border-primary/10 bg-white p-4 text-sm">
-              <dl className="grid grid-cols-2 gap-4">
+              <dl className="grid min-w-0 grid-cols-2 gap-4">
                 <div>
                   <dt>已記錄營收</dt>
                   <dd className="mt-1 text-xl font-semibold">
@@ -177,7 +177,7 @@ export function RegionAnalyticsPanel({
                       {formatCashCents(row.revenueCents)}
                     </p>
                   </div>
-                  <dl className="mt-4 grid grid-cols-2 gap-3 text-sm">
+                  <dl className="mt-4 grid min-w-0 grid-cols-2 gap-3 text-sm">
                     <div>
                       <dt className="text-muted-foreground">期間場次</dt>
                       <dd>{row.marketCount} 場</dd>
@@ -231,7 +231,7 @@ export function RegionAnalyticsPanel({
                     ) : (
                       <ul className="space-y-2 text-sm">
                         {row.products.slice(0, 10).map((p) => (
-                          <li key={p.id} className="flex justify-between gap-3">
+                          <li key={p.id} className="flex flex-wrap justify-between gap-2">
                             <span className="min-w-0 break-words">
                               {p.name}
                               {p.unknown ? "（識別資料不足）" : ""}
@@ -239,7 +239,7 @@ export function RegionAnalyticsPanel({
                                 {p.quantity} 件
                               </span>
                             </span>
-                            <span className="shrink-0">
+                            <span className="min-w-0 max-w-full tabular-nums">
                               {formatCashCents(p.revenueCents)}
                             </span>
                           </li>

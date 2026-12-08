@@ -25,6 +25,8 @@ on:
       - 'scripts/mux-mobile-product-list-return-browser.mjs'
       - 'scripts/mux-mobile-home-loading-browser.mjs'
       - 'scripts/mux-mobile-status-banners-browser.mjs'
+      - 'scripts/mux-mobile-analytics-layout-browser.mjs'
+      - 'scripts/mux-mobile-global-overlays-browser.mjs'
       - 'lib/navigation-store.ts'
       - 'lib/markets/**'
       - 'lib/products/product-form.ts'
@@ -61,6 +63,8 @@ on:
       - 'scripts/mux-mobile-product-list-return-browser.mjs'
       - 'scripts/mux-mobile-home-loading-browser.mjs'
       - 'scripts/mux-mobile-status-banners-browser.mjs'
+      - 'scripts/mux-mobile-analytics-layout-browser.mjs'
+      - 'scripts/mux-mobile-global-overlays-browser.mjs'
       - 'lib/navigation-store.ts'
       - 'lib/markets/**'
       - 'lib/products/product-form.ts'
@@ -77,10 +81,16 @@ permissions:
 jobs:
   input-fixture:
     name: Chromium and WebKit mobile input fixture
-    # Pin the OS supported by the pinned Playwright release; ubuntu-latest
-    # moved to 26.04 and Playwright 1.56.1 cannot install its browsers there.
+    # Match the isolated npm Playwright version exactly. The official Noble
+    # image already contains the browsers and native system dependencies,
+    # avoiding repeated EC2 Ubuntu mirror downloads on every CI attempt.
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble
+      options: --shm-size=1gb
+    timeout-minutes: 40
+    env:
+      PLAYWRIGHT_BROWSERS_PATH: /ms-playwright
     steps:
       - uses: actions/checkout@v4
         with:
@@ -97,7 +107,28 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/mux-playwright"
           npm install --prefix "$RUNNER_TEMP/mux-playwright" --no-save --package-lock=false --ignore-scripts --no-audit --no-fund playwright@1.56.1
-          node "$RUNNER_TEMP/mux-playwright/node_modules/playwright/cli.js" install --with-deps chromium webkit
+      - name: Verify preinstalled Chromium and WebKit launch
+        run: |
+          node <<'NODE'
+          const path = require('node:path');
+          const assert = require('node:assert/strict');
+          const root = path.join(process.env.RUNNER_TEMP, 'mux-playwright', 'node_modules', 'playwright');
+          assert.equal(require(path.join(root, 'package.json')).version, '1.56.1');
+          const { chromium, webkit } = require(root);
+          (async () => {
+            for (const [name, engine] of Object.entries({ chromium, webkit })) {
+              const browser = await engine.launch({ headless: true });
+              try {
+                const page = await browser.newPage();
+                await page.setContent('<title>MUX browser smoke</title>');
+                assert.equal(await page.title(), 'MUX browser smoke');
+                console.log(name + ' ' + browser.version() + ' launch PASS');
+              } finally {
+                await browser.close();
+              }
+            }
+          })().catch(error => { console.error(error); process.exitCode = 1; });
+          NODE
       - name: Verify real welcome screen document scrolling
         run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-welcome-scroll-browser.mjs
       - name: Run compiled CSS fixture matrix without app credentials
@@ -141,9 +172,18 @@ jobs:
         id: home_loading
         if: ${{ !cancelled() && (steps.product_return.outcome == 'success' || steps.product_return.outcome == 'failure') }}
         run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-home-loading-browser.mjs
-      - name: Observe real React offline and role status banners
+      - name: Check real React offline and role status banners
+        id: status_banners
         if: ${{ !cancelled() && (steps.home_loading.outcome == 'success' || steps.home_loading.outcome == 'failure') }}
         run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-status-banners-browser.mjs
+      - name: Run real React analytics responsive layout fixture
+        id: analytics_layout
+        if: ${{ !cancelled() && (steps.status_banners.outcome == 'success' || steps.status_banners.outcome == 'failure') }}
+        run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-analytics-layout-browser.mjs
+      - name: Run real React global overlay and sync fixture
+        if: ${{ !cancelled() && (steps.analytics_layout.outcome == 'success' || steps.analytics_layout.outcome == 'failure') }}
+        run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-global-overlays-browser.mjs
       - name: Verify no tracked source changes
         if: ${{ !cancelled() && (steps.market_return.outcome == 'success' || steps.market_return.outcome == 'failure') }}
-        run: git diff --exit-code
+        # Checkout's temporary HOME does not carry its safe.directory entry into this container step.
+        run: git -C "$GITHUB_WORKSPACE" -c safe.directory="$GITHUB_WORKSPACE" diff --exit-code HEAD --

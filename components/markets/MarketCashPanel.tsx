@@ -89,7 +89,7 @@ function CashWorkspace({ownerId,marketId,sessionDate,disabled}:{ownerId:string;m
     setBusy(true);setError('');try{await writes.current;await repository.discard(target.id,target.mutationId);if(alive.current){setEditor(null);setStatus('本機草稿已捨棄，已同步紀錄保留。');}}catch(e){if(alive.current)setError(cashErrorMessage(e));}finally{if(alive.current)setBusy(false);}
   }
   return <div className="mt-4 space-y-3" aria-busy={busy || loading}>
-    <label className="block text-sm">營業日期<select value={day} disabled={busy || disabled} onChange={e=>{setDate(e.target.value);setEditor(null);setError('');setStatus('');}} className="mt-1 min-h-11 w-full rounded-xl border border-primary/20 bg-white px-3 text-base sm:text-sm">
+    <label className="block text-sm">營業日期<select value={day} disabled={busy || disabled} onChange={e=>{setDate(e.target.value);setEditor(null);setError('');setStatus('');}} className="mt-1 min-h-11 w-full min-w-0 rounded-xl border border-primary/20 bg-white px-3 text-base sm:text-sm">
       {dates.map(d=><option key={d} value={d}>{d}{!marketBusinessDates(data.market!).includes(d)?'（日期待確認）':''}</option>)}
     </select></label>
     {loading && <p role="status" className="text-sm">正在確認雲端…</p>}
@@ -104,7 +104,7 @@ function CashWorkspace({ownerId,marketId,sessionDate,disabled}:{ownerId:string;m
         <button type="button" className={action} disabled={busy || loading || disabled} onClick={()=>void refresh()}>重新讀取</button>
         {draft && <button type="button" className={action} disabled={busy} onClick={()=>void discard()}>捨棄本機草稿</button>}
       </div>
-      <dl className="grid grid-cols-2 gap-3 rounded-xl bg-background p-3 text-sm"><div><dt>開攤現金</dt><dd className="mt-1 break-words font-semibold">{pointLabel(saved.opening)}</dd></div><div><dt>收攤現金</dt><dd className="mt-1 break-words font-semibold">{pointLabel(saved.closing)}</dd></div></dl>
+      <dl className="grid min-w-0 grid-cols-2 gap-3 rounded-xl [overflow-wrap:anywhere] bg-background p-3 text-sm"><div className="min-w-0"><dt>開攤現金</dt><dd className="mt-1 break-words font-semibold">{pointLabel(saved.opening)}</dd></div><div className="min-w-0"><dt>收攤現金</dt><dd className="mt-1 break-words font-semibold">{pointLabel(saved.closing)}</dd></div></dl>
       <CashIncrease data={saved} />
       <CashSalesComparison ownerId={ownerId} marketId={marketId} day={day} data={saved} disabled={busy || loading || disabled}/>
       {saved.note && <p className="whitespace-pre-wrap break-words text-sm">{saved.note}</p>}
@@ -137,12 +137,12 @@ function CashIncrease({data}:{data:{opening:CashPoint;closing:CashPoint}}){
 }
 function CashPointEditor({label,point,disabled,closing=false,onMode,onChange}:{label:string;point:CashPoint;disabled:boolean;closing?:boolean;onMode:(mode:CashPoint['mode'])=>void;onChange:(point:CashPoint)=>void}){
   const id=useId();
-  return <fieldset disabled={disabled} className="space-y-2"><legend className="mb-2 text-sm font-semibold">{label}</legend>
+  return <fieldset disabled={disabled} className="min-w-0 space-y-2"><legend className="mb-2 text-sm font-semibold">{label}</legend>
     {closing && point.mode!=='none' && <p className="text-xs leading-5 text-muted-foreground">請在提領或存款前盤點。</p>}
     <label htmlFor={id} className="text-xs text-muted-foreground">{label}記錄方式</label>
-    <select id={id} value={point.mode} onChange={e=>onMode(e.target.value as CashPoint['mode'])} className="min-h-11 w-full rounded-xl border border-primary/20 bg-white px-3 text-base sm:text-sm"><option value="none">不記錄（預設）</option><option value="total">直接填總額</option><option value="denominations">依面額計算</option></select>
-    {point.mode==='total' && <label className="block text-sm">{label}總額（元）<input inputMode="decimal" value={point.amount} onChange={e=>onChange({...point,amount:e.target.value})} className="mt-1 min-h-11 w-full rounded-xl border border-primary/20 px-3 text-base sm:text-sm" placeholder="例如 2000，0 代表實際記錄零元" /></label>}
-    {point.mode==='denominations' && <div className="grid grid-cols-2 gap-2">{CASH_DENOMINATIONS.map(d=><label key={d} className="min-w-0 text-sm">{label} {d.toLocaleString()} 元{d>=100?'（張）':'（枚）'}<input inputMode="numeric" value={point.counts[d] ?? ''} onChange={e=>onChange({...point,counts:{...point.counts,[d]:e.target.value}})} className="mt-1 min-h-11 w-full rounded-xl border border-primary/20 px-3 text-base sm:text-sm" placeholder="未填" /></label>)}</div>}
+    <select id={id} value={point.mode} onChange={e=>onMode(e.target.value as CashPoint['mode'])} className="min-h-11 w-full min-w-0 rounded-xl border border-primary/20 bg-white px-3 text-base sm:text-sm"><option value="none">不記錄（預設）</option><option value="total">直接填總額</option><option value="denominations">依面額計算</option></select>
+    {point.mode==='total' && <label className="block text-sm">{label}總額（元）<input inputMode="decimal" value={point.amount} onChange={e=>onChange({...point,amount:e.target.value})} className="mt-1 min-h-11 w-full min-w-0 rounded-xl border border-primary/20 px-3 text-base sm:text-sm" placeholder="例如 2000，0 代表實際記錄零元" /></label>}
+    {point.mode==='denominations' && <div className="grid grid-cols-2 gap-2">{CASH_DENOMINATIONS.map(d=><label key={d} className="min-w-0 text-sm">{label} {d.toLocaleString()} 元{d>=100?'（張）':'（枚）'}<input inputMode="numeric" value={point.counts[d] ?? ''} onChange={e=>onChange({...point,counts:{...point.counts,[d]:e.target.value}})} className="mt-1 min-h-11 w-full min-w-0 rounded-xl border border-primary/20 px-3 text-base sm:text-sm" placeholder="未填" /></label>)}</div>}
     {point.mode!=='none' && <p className="text-sm text-primary">合計：{pointLabel(point)}</p>}
   </fieldset>;
 }
