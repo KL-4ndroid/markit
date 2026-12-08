@@ -159,6 +159,12 @@ try{
      // A successful shorter refresh consumes the pending offset exactly
      // once; expansion cannot replay the original long-list offset.
      await scrollToCard();await frames();
+     // Record actual explicit scroll calls separately from browser anchoring.
+     await page.evaluate(()=>{
+      window.__f.scrollCalls=[];
+      const original=window.scrollTo.bind(window);
+      window.scrollTo=(...args)=>{window.__f.scrollCalls.push(args);return original(...args);};
+     });
      const longY=await page.evaluate(()=>scrollY);
      await patch({query:'loading'});await search.waitFor({state:'hidden'});await frames();
      await patch({query:'ready',small:true});await ready();
@@ -166,8 +172,12 @@ try{
      await frames();
      const shortY=await page.evaluate(()=>scrollY);
      assert.ok(longY-shortY>3,'short fixture must distinguish clamp');
+     const beforeExpandCalls=await page.evaluate(()=>window.__f.scrollCalls.length);
      await patch({small:false});await card.waitFor();await frames();
-     assert.ok(Math.abs(await page.evaluate(()=>scrollY)-shortY)<=3,'short refresh must not replay long offset');
+     const expanded=await page.evaluate(start=>({y:scrollY,calls:window.__f.scrollCalls.slice(start),anchor:getComputedStyle(document.querySelector('main > div')).overflowAnchor}),beforeExpandCalls);
+     console.log('MUX-05d-3b market expand '+label+' '+JSON.stringify({longY,shortY,expanded}));
+     assert.deepEqual(expanded.calls,[],'expansion must not explicitly restore a stale offset');
+     assert.ok(Math.abs(expanded.y-shortY)<=3,'short refresh must not replay long offset');
      await scrollToCard();await frames();
      await patch({query:'loading'});await search.waitFor({state:'hidden'});await frames();
      // Install the synthetic gesture before the ready-list commit. The

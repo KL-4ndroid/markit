@@ -389,7 +389,7 @@ function ScopedMarketsPage({ stateKey }: { stateKey: string }) {
   );
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background [overflow-anchor:none]">
       <WorkspacePageHeader
         title="市集"
         eyebrow={isStaffMode ? '團隊工作區' : '營運管理'}

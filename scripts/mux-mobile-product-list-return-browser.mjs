@@ -126,13 +126,23 @@ try{
      assert.deepEqual(await page.evaluate(()=>window.__read()),saved);
      await patch({query:'ready'});await ready();await count(25);await expectScroll(saved.scrollY);
      assert.equal(await search.inputValue(),'海洋');assert.equal(await inactive.isChecked(),true);assert.equal(await accessory.getAttribute('aria-selected'),'true');
-     await page.waitForFunction(()=>window.__f.photoResolvers.length>0);
+     const photoGeometry=async()=>page.evaluate(()=>{
+      const target=[...document.querySelectorAll('article')].find(el=>el.querySelector('h2')?.textContent==='海洋耳環 20');
+      const search=document.querySelector('#product-search');
+      const box=el=>el?{top:el.getBoundingClientRect().top,height:el.getBoundingClientRect().height}:null;
+      return {scrollY,scrollHeight:document.scrollingElement.scrollHeight,article:box(target),search:box(search)};
+     });
+     await page.waitForFunction(()=>window.__f.photoResolvers.length>0);await frames();
+     const photoBefore=await photoGeometry();
      await page.evaluate(()=>{window.__f.photo='unavailable';window.__f.photoResolvers.splice(0).forEach(resolve=>resolve({state:'unavailable'}));});
      await page.getByText('商品照片暫時無法確認；已載入的照片紀錄仍保留。',{exact:true}).waitFor();
-     assert.equal(await article.count(),1);
+     assert.equal(await article.count(),1);await frames();
+     const photoUnavailable=await photoGeometry();
+     console.log('MUX-05d-3b-2 photo insert observation '+label+' '+JSON.stringify({before:photoBefore,unavailable:photoUnavailable}));
      await patch({photo:'ready'});await page.getByRole('button',{name:'重試照片'}).click();
      await page.getByText('商品照片暫時無法確認；已載入的照片紀錄仍保留。',{exact:true}).waitFor({state:'hidden'});
-     await count(25);
+     await count(25);await frames();
+     console.log('MUX-05d-3b-2 photo retry observation '+label+' '+JSON.stringify({afterRetry:await photoGeometry(),note:'retry click may scroll banner into view; not an isolated removal measurement'}));
      // Stalled detail route must release the card's busy state after 8s.
      await patch({stall:true});await scrollToCard();await card.click();
      await article.getByRole('button',{name:'開啟中...'}).waitFor();
@@ -173,6 +183,12 @@ try{
      // A genuine empty result consumes the saved offset once even when
      // the empty layout has its own scroll range (short landscape).
      await scrollToCard();await frames();
+     // Record actual explicit scroll calls separately from browser anchoring.
+     await page.evaluate(()=>{
+      window.__f.scrollCalls=[];
+      const original=window.scrollTo.bind(window);
+      window.scrollTo=(...args)=>{window.__f.scrollCalls.push(args);return original(...args);};
+     });
      const longY=await page.evaluate(()=>scrollY);
      await patch({query:'loading'});await search.waitFor({state:'hidden'});await frames();
      await patch({query:'ready',size:'empty'});await ready();await count(0);
@@ -180,8 +196,12 @@ try{
      await frames();
      const shortY=await page.evaluate(()=>scrollY);
      assert.ok(longY-shortY>3,'empty fixture must distinguish clamp');
+     const beforeExpandCalls=await page.evaluate(()=>window.__f.scrollCalls.length);
      await patch({size:'full'});await count(25);await frames();
-     assert.ok(Math.abs(await page.evaluate(()=>scrollY)-shortY)<=3,'empty refresh must not replay long offset');
+     const expanded=await page.evaluate(start=>({y:scrollY,calls:window.__f.scrollCalls.slice(start),anchor:getComputedStyle(document.querySelector('main > div')).overflowAnchor}),beforeExpandCalls);
+     console.log('MUX-05d-3b product expand '+label+' '+JSON.stringify({longY,shortY,expanded}));
+     assert.deepEqual(expanded.calls,[],'expansion must not explicitly restore a stale offset');
+     assert.ok(Math.abs(expanded.y-shortY)<=3,'empty refresh must not replay long offset');
      await scrollToCard();await frames();
      await patch({query:'loading'});await search.waitFor({state:'hidden'});await frames();
      // Install the synthetic gesture before the ready-list commit. The

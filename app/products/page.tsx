@@ -357,7 +357,7 @@ function ScopedProductsPage({ stateKey }: { stateKey: string }) {
   );
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-background [overflow-anchor:none]">
       {marketReturn && <Link href={marketReturn.href} className="mx-4 mt-4 inline-flex min-h-11 items-center rounded-xl border border-primary/20 bg-white px-4 text-sm font-medium text-primary">← {marketReturn.label}</Link>}
       <WorkspacePageHeader
         title="商品"
