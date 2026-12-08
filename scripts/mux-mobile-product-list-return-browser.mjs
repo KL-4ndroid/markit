@@ -149,8 +149,13 @@ try{
      const emptySaved=await open();
      await patch({size:'empty'});await back.click();await ready();await count(0);await frames();
      await page.waitForFunction(y=>{const root=document.scrollingElement;return Math.abs(scrollY-Math.max(0,Math.min(y,root.scrollHeight-root.clientHeight)))<=3;},emptySaved.scrollY);
+     const emptyBounds=await page.evaluate(()=>({scrollY,scrollHeight:document.scrollingElement.scrollHeight,clientHeight:document.scrollingElement.clientHeight}));
+     assert.ok(emptySaved.scrollY-emptyBounds.scrollY>3,'fixture must distinguish old offset from empty-list clamped offset');
      await patch({size:'full'});await count(25);await frames();
-     assert.ok(await page.evaluate(()=>scrollY<300),'empty return must not replay old long-list position');
+     const expandedY=await page.evaluate(()=>scrollY);
+     console.log('MUX-05c-2b empty restore '+label+' '+JSON.stringify({saved:emptySaved.scrollY,emptyBounds,expandedY}));
+     assert.ok(Math.abs(expandedY-emptyBounds.scrollY)<=3,'empty return must retain the measured clamped offset after expansion');
+     assert.ok(Math.abs(expandedY-emptySaved.scrollY)>3,'empty return must not replay old long-list position');
      // Same actor background refresh preserves the view, but unresolved
      // identity and role changes must not expose prior scope state.
      await patch({stage:'background_refreshing'});await search.waitFor({state:'hidden'});
