@@ -10,15 +10,17 @@ import { UserCircle } from 'lucide-react';
 
 interface StaffBadgeProps {
   tone?: 'inverse' | 'default';
+  /** Preserve the exact badge geometry without exposing a loading label. */
+  placeholder?: boolean;
 }
 
-export function StaffBadge({ tone = 'inverse' }: StaffBadgeProps) {
+export function StaffBadge({ tone = 'inverse', placeholder = false }: StaffBadgeProps) {
   const classes = tone === 'inverse'
-    ? 'bg-white/20 text-white'
-    : 'border border-primary/15 bg-primary/10 text-primary';
+    ? (placeholder ? 'bg-white/20 text-transparent' : 'bg-white/20 text-white')
+    : (placeholder ? 'border border-transparent bg-white/20 text-transparent' : 'border border-primary/15 bg-primary/10 text-primary');
 
   return (
-    <div className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 ${classes}`}>
+    <div aria-hidden={placeholder || undefined} className={`inline-flex items-center gap-1.5 rounded-full px-3 py-1 ${classes}`}>
       <UserCircle className="h-3.5 w-3.5" aria-hidden="true" />
       <span className="text-xs font-medium">員工模式</span>
     </div>

@@ -1,3 +1,4 @@
+import { StaffBadge } from '@/components/staff/StaffBadge';
 import { HomeAppearanceAccent } from './HomeAppearanceAccent';
 import { HomePageFrame } from './HomePageFrame';
 
@@ -25,7 +26,7 @@ export function HomeLoadingState({
         <div className="mt-2 min-w-0">
           <div className="h-[24.75px] w-52 max-w-full rounded bg-white/25" />
           <div className="mt-1 h-4 w-32 max-w-full rounded bg-white/20" />
-          {isStaff && <div className="mt-2 h-6 w-24 rounded-full bg-white/20" />}
+          {isStaff && <div className="mt-2"><StaffBadge tone="default" placeholder /></div>}
         </div>
       </div>
     )}>

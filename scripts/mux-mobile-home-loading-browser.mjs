@@ -131,11 +131,23 @@ try{
       // planning is not exposed in the rendered staff view.
       await patch({staff:true,query:'loading',rows:[],status:'syncing',online:true,pendingCount:0,lastSyncAt:null});
       await status.waitFor();const staffLoading=await geometry();
+      // Assert on the actual shared badge, not its aria-hidden parent.
+      const hiddenBadge=page.locator('header div[aria-hidden="true"].inline-flex').filter({hasText:'員工模式'});
+      assert.equal(await hiddenBadge.count(),1);
+      assert.equal(await hiddenBadge.evaluate(el=>getComputedStyle(el).color),'rgba(0, 0, 0, 0)');
+      const placeholderBox=await hiddenBadge.boundingBox();
+      assert.ok(placeholderBox&&placeholderBox.height>0);
+
       await patch({query:'ready',status:'success',lastSyncAt:Date.now()});
       await staffToday.waitFor();await page.getByText('員工模式',{exact:true}).waitFor();
       const staffFrame=await geometry();sameFrame(staffLoading,staffFrame,theme+' loading/ready staff');
+      const realBadge=page.locator('header div.inline-flex').filter({hasText:'員工模式'});
+      const realBadgeBox=await realBadge.boundingBox();
+      assert.ok(realBadgeBox&&Math.abs(realBadgeBox.height-placeholderBox.height)<=1,'shared badge height');
+      assert.equal(await realBadge.getAttribute('aria-hidden'),null);
       assert.equal(await page.getByRole('heading',{name:'報名與出攤準備'}).count(),0);
-      metrics.push({theme,routeFrame,dataFrame,ownerFrame,staffLoading,staffFrame});
+      metrics.push({theme,routeFrame,dataFrame,ownerFrame,staffLoading,staffFrame,placeholderBadgeHeight:placeholderBox.height,realBadgeHeight:realBadgeBox.height});
+      console.log('MUX-05d-1b theme PASS '+label+' '+theme);
      }
      assert.equal(await page.evaluate(()=>window.__f.writeAttempts),0);
      assert.deepEqual(errors,[],label+' browser errors');
