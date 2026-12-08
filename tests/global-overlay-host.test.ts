@@ -34,3 +34,12 @@ assert.match(invitation, /<ConfirmDialog/);
 assert.match(invitation, /pendingDecision === null/);
 
 console.log('PASS coordinated global overlay ownership');
+
+// Listener/timer ownership must match the lifetime of the Web overlay.
+assert.match(pwaUpdate, /if \(disposed\) return;/);
+for (const event of ['controllerchange', 'updatefound', 'statechange']) {
+  assert.ok(pwaUpdate.includes("addEventListener('" + event + "'"));
+  assert.ok(pwaUpdate.includes("removeEventListener('" + event + "'"));
+}
+assert.match(pwaUpdate, /clearInterval\(checkInterval\)/);
+assert.match(pwaInstall, /clearTimeout\(promptTimer\)/);

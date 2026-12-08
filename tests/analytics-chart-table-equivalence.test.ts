@@ -17,3 +17,9 @@ assert.match(chartSource, /<th scope="row"/);
 assert.match(manifestSource, /tsx tests\/analytics-chart-table-equivalence\.test\.ts/);
 
 console.log('PASS analytics chart and table use the same data source');
+
+assert.match(chartSource, /aria-label="每日收入明細捲動區" tabIndex=\{0\}/);
+assert.match(chartSource, /overflow-wrap:anywhere/);
+const kpiSource = readFileSync(join(root, 'components/analytics/AnalyticsKpiRow.tsx'), 'utf8');
+assert.doesNotMatch(kpiSource, /\btruncate\b/);
+assert.match(kpiSource, /overflow-wrap:anywhere/);

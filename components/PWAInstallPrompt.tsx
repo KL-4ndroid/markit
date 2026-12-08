@@ -62,13 +62,14 @@ export function PWAInstallPrompt({
 
     window.addEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
 
+    let promptTimer: ReturnType<typeof setTimeout> | undefined;
     // 只在第一次訪問時自動顯示
     if (!manualTrigger) {
       const hasShownBefore = localStorage.getItem('pwa-install-first-shown');
       
       if (!hasShownBefore) {
         // 第一次訪問，延遲 3 秒顯示
-        setTimeout(() => {
+        promptTimer = setTimeout(() => {
           setShowPrompt(true);
           localStorage.setItem('pwa-install-first-shown', 'true');
         }, 3000);
@@ -79,6 +80,7 @@ export function PWAInstallPrompt({
     }
 
     return () => {
+      if (promptTimer !== undefined) clearTimeout(promptTimer);
       window.removeEventListener('beforeinstallprompt', handleBeforeInstallPrompt);
     };
   }, [manualTrigger]);

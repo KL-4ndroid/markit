@@ -130,15 +130,15 @@ export function DailyRevenueChart({
 
       {/* 統計摘要 */}
       <div className="grid grid-cols-2 gap-3 mb-5">
-        <div className="bg-background rounded-xl p-3">
+        <div className="min-w-0 bg-background rounded-xl p-3">
           <p className="text-xs text-muted-foreground mb-1">總收入</p>
-          <p className="text-lg font-medium text-foreground tabular-nums">
+          <p className="text-lg font-medium text-foreground tabular-nums [overflow-wrap:anywhere]">
             ${formatCurrency(totalRevenue)}
           </p>
         </div>
-        <div className="bg-background rounded-xl p-3">
+        <div className="min-w-0 bg-background rounded-xl p-3">
           <p className="text-xs text-muted-foreground mb-1">日均收入</p>
-          <p className="text-lg font-medium text-foreground tabular-nums">
+          <p className="text-lg font-medium text-foreground tabular-nums [overflow-wrap:anywhere]">
             ${formatCurrency(avgRevenue)}
           </p>
         </div>
@@ -166,7 +166,7 @@ export function DailyRevenueChart({
             return (
               <div
                 key={data.date}
-                className="relative h-full flex-1 group"
+                className="relative h-full min-w-0 flex-1"
               >
                 {/* 柱子 */}
                 <div
@@ -175,15 +175,10 @@ export function DailyRevenueChart({
                       ? 'bg-primary'
                       : 'border-2 border-primary bg-card'
                   }`}
+                  title={`${data.revenue.toLocaleString('zh-TW')}`}
                   style={{ height: `${heightPercent}%`, display: data.revenue > 0 ? undefined : 'none' }}
                 >
-                  {/* Tooltip */}
-                  {data.revenue > 0 && (
-                    <div className="opacity-0 group-hover:opacity-100 transition-opacity absolute -top-12 left-1/2 transform -translate-x-1/2 bg-card text-foreground text-xs px-2 py-1 rounded whitespace-nowrap pointer-events-none z-20">
-                      ${data.revenue.toLocaleString()}
-                      <div className="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-card"></div>
-                    </div>
-                  )}
+
                 </div>
 
                 {/* 日期標籤（每隔幾天顯示一次，避免擁擠） */}
@@ -199,7 +194,7 @@ export function DailyRevenueChart({
       </div>
 
       {/* 圖例 */}
-      <div className="mt-6 flex items-center justify-center gap-4 text-xs text-muted-foreground">
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-4 text-xs text-muted-foreground">
         <div className="flex items-center gap-1.5">
           <div className="w-3 h-3 rounded bg-primary"></div>
           <span>高於平均</span>
@@ -215,7 +210,7 @@ export function DailyRevenueChart({
           查看每日收入表格
           <ChevronDown className="h-4 w-4 text-muted-foreground transition-transform group-open:rotate-180" aria-hidden="true" />
         </summary>
-        <div className="mt-2 max-h-72 overflow-auto rounded-lg border border-primary/10">
+        <div role="region" aria-label="每日收入明細捲動區" tabIndex={0} className="mt-2 max-h-72 max-w-full overflow-auto rounded-lg border border-primary/10">
           <table className="w-full border-collapse text-left text-sm">
             <caption className="sr-only">每日收入趨勢的表格資料</caption>
             <thead className="sticky top-0 bg-background text-xs text-muted-foreground">

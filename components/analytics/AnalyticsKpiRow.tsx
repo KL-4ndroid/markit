@@ -32,12 +32,12 @@ export function AnalyticsKpiRow({
   return (
     <section className="grid grid-cols-2 gap-2 lg:grid-cols-4" aria-label="分析關鍵指標">
       {items.map(({ key, label, Icon }) => (
-        <div key={key} className="rounded-card border border-primary/10 bg-white px-3 py-3 sm:px-4">
+        <div key={key} className="min-w-0 rounded-card border border-primary/10 bg-white px-3 py-3 sm:px-4">
           <div className="flex items-center gap-2 text-muted-foreground">
-            <Icon className="h-4 w-4" aria-hidden="true" />
+            <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
             <p className="text-xs font-medium">{label}</p>
           </div>
-          <p className="mt-2 truncate text-base font-semibold tabular-nums text-foreground" title={values[key]}>
+          <p className="mt-2 text-base font-semibold tabular-nums text-foreground [overflow-wrap:anywhere]" title={values[key]}>
             {values[key]}
           </p>
         </div>

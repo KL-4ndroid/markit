@@ -26,44 +26,46 @@ export function PWAUpdatePrompt({
   useEffect(() => () => onVisibilityChange?.(false), [onVisibilityChange]);
 
   useEffect(() => {
-    if (getAppPlatform().kind !== 'web') return;
+    if (getAppPlatform().kind !== 'web' || !('serviceWorker' in navigator)) return;
+    const serviceWorker = navigator.serviceWorker;
+    let disposed = false;
+    let refreshing = false;
+    let registration: ServiceWorkerRegistration | null = null;
+    let worker: ServiceWorker | null = null;
+    let checkInterval: ReturnType<typeof setInterval> | undefined;
 
-    if ('serviceWorker' in navigator) {
-      // 監聽更新事件
-      navigator.serviceWorker.ready.then((reg) => {
-        setRegistration(reg);
+    const onStateChange = () => {
+      if (!disposed && worker?.state === 'installed' && serviceWorker.controller) setShowPrompt(true);
+    };
+    const onUpdateFound = () => {
+      worker?.removeEventListener('statechange', onStateChange);
+      worker = registration?.installing ?? null;
+      worker?.addEventListener('statechange', onStateChange);
+    };
+    const onControllerChange = () => {
+      if (!disposed && !refreshing) {
+        refreshing = true;
+        window.location.reload();
+      }
+    };
 
-        // 檢查更新
-        reg.addEventListener('updatefound', () => {
-          const newWorker = reg.installing;
+    serviceWorker.addEventListener('controllerchange', onControllerChange);
+    void serviceWorker.ready.then(reg => {
+      if (disposed) return;
+      registration = reg;
+      setRegistration(reg);
+      reg.addEventListener('updatefound', onUpdateFound);
+      onUpdateFound();
+      checkInterval = setInterval(() => { void reg.update().catch(() => undefined); }, 30 * 60 * 1000);
+    }).catch(() => undefined);
 
-          if (newWorker) {
-            newWorker.addEventListener('statechange', () => {
-              if (newWorker.state === 'installed' && navigator.serviceWorker.controller) {
-                // 有新版本可用
-                setShowPrompt(true);
-              }
-            });
-          }
-        });
-
-        // 定期檢查更新（每 30 分鐘）
-        const checkInterval = setInterval(() => {
-          reg.update();
-        }, 30 * 60 * 1000);
-
-        return () => clearInterval(checkInterval);
-      });
-
-      // 監聽 SW 控制權變更
-      let refreshing = false;
-      navigator.serviceWorker.addEventListener('controllerchange', () => {
-        if (!refreshing) {
-          refreshing = true;
-          window.location.reload();
-        }
-      });
-    }
+    return () => {
+      disposed = true;
+      serviceWorker.removeEventListener('controllerchange', onControllerChange);
+      registration?.removeEventListener('updatefound', onUpdateFound);
+      worker?.removeEventListener('statechange', onStateChange);
+      if (checkInterval !== undefined) clearInterval(checkInterval);
+    };
   }, []);
 
   const handleUpdate = () => {

@@ -18,6 +18,7 @@ import { WelcomeScreen } from './WelcomeScreen';
 import { OfflineBanner } from './OfflineBanner';
 import { StaffStatusMonitor } from './StaffStatusMonitor';
 import { RoleStatusBanner } from './RoleStatusBanner';
+import { StatusBannerStack } from './StatusBannerStack';
 import { getNetworkPort } from '@/lib/platform/network-capability';
 
 // ✅ 白名單路由：無需登入即可訪問
@@ -134,9 +135,10 @@ export function AuthGuard({ children }: AuthGuardProps) {
   if (user) {
     return (
       <>
-        {/* 離線橫幅 */}
-        <OfflineBanner readOnly={false} />
-        <RoleStatusBanner />
+        <StatusBannerStack>
+          <RoleStatusBanner />
+          <OfflineBanner readOnly={false} />
+        </StatusBannerStack>
         {children}
         {/* ✅ C3.6：員工狀態監控（只在已登入時掛載）
             偵測到老闆撤銷員工權限時自動清空本地資料 */}
@@ -150,7 +152,7 @@ export function AuthGuard({ children }: AuthGuardProps) {
     console.log('🔒 離線模式：允許訪問本地資料（唯讀）');
     return (
       <>
-        <OfflineBanner />
+        <StatusBannerStack><OfflineBanner /></StatusBannerStack>
         {children}
       </>
     );
