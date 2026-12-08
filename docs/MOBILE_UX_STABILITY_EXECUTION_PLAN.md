@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：MUX-04 正式 main `01bde80779703adcd40cc3a4f4dadd7a5e42ac90` Production READY／雙 CI PASS，實機待補；MUX-05b-1 6/6 PASS。05b-2 Rev.037 f2eb96d 常規 CI PASS、browser 首組 native inert FAIL、Vercel BLOCKED_DEPLOY_QUOTA；Rev.038 React 18 inert attribute 相容性修正與明確 fixture 診斷已提交，最新 HEAD 雙 CI／Preview 待核對；Draft PR #34 未合併，05c-1 不提前開始。
+- 現行工作：MUX-04 正式 main `01bde80779703adcd40cc3a4f4dadd7a5e42ac90` READY／雙 CI PASS、實機待補；MUX-05b-1 6/6 PASS；05b-2 產品 HEAD `1f497281d818a57ed2672927834a82c4dacb8658` 常規 CI PASS、Preview READY（前次 quota 至此 HEAD 已解），browser FAIL 於 Demo 切換 selector（原 inert 斷言已通過首組）。Rev.039 插入 Jakub’s Skills 固定版本與 Féria UI/UX 流程，僅技能／文件；PR #34 未合併，05b-2 修正待續，05c-1 未開始。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -337,6 +337,13 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - package.json React 18。原布林 inert={!visible} 未成為有效 DOM inert；使用 React 18 相容的空字串 attribute（僅型別橋接，visible 時 undefined 移除），保留 aria-hidden、visibility、pointer-events、stable padding。無新增 DOM API、dependency、業務或安全邊界變更；React 19 升級時重新檢查此橋接。新增明確 DOM attribute/property 診斷與重新開啟移除斷言，不略過原鍵盤焦點及 14 profiles。
 - 本批必要產品 bug 修正、fixture／static contract／永久計畫同一 commit；最新 HEAD 完整雙 CI／Preview 待確認。若 Vercel quota 持續，不反覆重試、不變更方案、不繞過 release gate；先保留 main 01bde80、PR #34、實機待驗，05c-1 未開始。
 
+### MUX-SKILL-01｜Jakub’s Skills 導入（Rev.039）
+
+- 使用者要求先插入安裝與利用。固定 https://github.com/jakubkrehel/skills @ `102958398bc713f27ac352d84c0d3efce0544e95`、MIT；13 skills、70 個技能文件及 agent YAML、1 原 LICENSE，71 upstream blob SHA 與來源一致；安裝 .agents/skills。保留 [導入規範](JAKUB_UIUX_SKILLS.md)、[manifest](third-party/jakub-skills/manifest.json)、原 LICENSE；AGENTS.md 路由更新。未執行 npx、未改 npm lock/dependencies/runtime/CI 權限；非全域安裝。未宣稱完整安全審查。
+- 採用 better-interface、7 domain skills、interface-review、break、state-machine、variant、build-design；afk/upskill/explain-interface 不裝。user-invoked 邊界保留，既有 fixture 隔離與安全門檻優先，禁止公開測試路由及真實寫入。後續對話主動載入相關 SKILL.md／references。
+- 05b-2 精確產品 HEAD `1f497281d818a57ed2672927834a82c4dacb8658`：[常規 CI 47948271757](https://github.com/KL-4ndroid/markit/actions/runs/47948271757) PASS；[browser 47948271770](https://github.com/KL-4ndroid/markit/actions/runs/47948271770) FAIL 於 fixture line 73:184 Demo 判斷 true !== false；05b-1 6/6 回歸 PASS。Chromium/320/16 原 inert attr/property、focus、reopen 及 staff 先行斷言通過；其他 profiles 未完成。精確 Preview dpl_Q93Q3NWF8KHwq7ao8T77C759TX44 READY，前次 quota 至此 HEAD 已解。新 skills/docs HEAD 仍須核對。
+- 首次 accessibility/layout 部分證據審查：Demo 共用 selector 可能在 React commit 前命中 formal dock，下一批先修 fixture 等待明確 Demo branch／formal detach，維持全部 14 profiles；固定高度於 200% 文字是否裁切仍需實測。非七領域完整 review、非實機。05c-1 未開始，本批只技能／文件，main 不變。
+
 ## 5. 各階段詳細範圍
 
 MUX-02：重用 lib/platform/contracts/viewport.ts 與 viewport-capability；抽共用 frame 生命週期，center/sheet/workspace 分型，逐步 opt-in。先短表單再 nested dialog、日期選擇器及焦點還原。不得改已驗收文字解析狀態機。 
@@ -488,6 +495,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-08｜Rev.037：6a36668 雙 CI／Preview／6/6 PASS；05b-2 正式 dock CSS 共用尺寸、安全區、短橫向、inert 與 14 組 fixture 已實作，最新 HEAD 待驗，05c-1 待開始。
 
 - 2026-12-08｜Rev.038：f2eb96d 常規 CI PASS、05b-1 6/6 PASS、05b-2 Chromium/320 native inert FAIL；React 18 attribute bridge 修正及更精確 DOM 診斷，Vercel quota 未解，最新 HEAD 待驗，不提前 05c-1。
+
+- 2026-12-08｜Rev.039：Jakub’s Skills 固定版本 13 skills／71 upstream blobs 驗證／MIT／manifest／AGENTS；05b-2 1f49728 常規 CI PASS、Preview READY、browser Demo selector FAIL；部分 accessibility/layout review 封存，下一批修 fixture；實機待補，未改產品。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 
