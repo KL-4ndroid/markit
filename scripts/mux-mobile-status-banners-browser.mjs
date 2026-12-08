@@ -95,7 +95,7 @@ try{
       const a=box(offline),b=box(role),r=box(retry);
       const overlap=a&&b?Math.max(0,Math.min(a.bottom,b.bottom)-Math.max(a.y,b.y)):0;
       const hit=r?document.elementFromPoint(r.x+r.w/2,r.y+r.h/2):null;
-      return {offline:a,role:b,content:box(content),retry:r,retryReachable:!!(retry&&hit&&retry.contains(hit)),overlap,scrollY,scrollWidth:document.documentElement.scrollWidth,clientWidth:document.documentElement.clientWidth,inert:!!content?.closest('[inert]')};
+      return {offline:a,role:b,content:box(content),retry:r,retryReachable:!!(retry&&hit&&retry.contains(hit)),overlap,scrollY,scrollWidth:document.documentElement.scrollWidth,clientWidth:document.documentElement.clientWidth,inert:!!content?.closest('[inert]'),inertProperty:content?.parentElement?.inert===true,ariaBusy:content?.parentElement?.getAttribute('aria-busy')};
      });
      const metrics=[];
      await action.waitFor();
@@ -107,9 +107,20 @@ try{
       await patch({online:false});await offline.waitFor();await frames();
       const offlineOnly=await geometry();
       await patch({stage:'background_refreshing'});await checking.waitFor();await frames();
-      const bothChecking=await geometry();assert.equal(bothChecking.inert,true);
+      const bothChecking=await geometry();
+      assert.equal(bothChecking.inert,true);
+      assert.equal(bothChecking.inertProperty,true);
+      assert.equal(bothChecking.ariaBusy,'true');
+      // Focus cannot enter a native inert subtree. Never use JS click to
+      // simulate a protected user action, since it bypasses native inert.
+      await action.evaluate(el=>el.focus());
+      assert.equal(await action.evaluate(el=>document.activeElement===el),false);
+      const protectedBefore=await page.evaluate(()=>window.__f.protectedCalls);
+      await page.keyboard.press('Enter');
+      assert.equal(await page.evaluate(()=>window.__f.protectedCalls),protectedBefore);
       await patch({stage:'background_refresh_failed'});await warning.waitFor();await frames();
       const failed=await geometry();assert.equal(failed.inert,true);
+      assert.equal(failed.inertProperty,true);assert.equal(failed.ariaBusy,'true');
       const retry=page.getByRole('button',{name:'重試',exact:true});
       const before=await page.evaluate(()=>window.__f.retryCalls);
       await retry.focus();await retry.press('Enter');
@@ -119,6 +130,11 @@ try{
       const scrolled=await geometry();
       await patch({stage:'ready',online:true});await offline.waitFor({state:'hidden'});await warning.waitFor({state:'hidden'});await frames();
       const recovered=await geometry();assert.equal(recovered.inert,false);
+      assert.equal(recovered.inertProperty,false);assert.equal(recovered.ariaBusy,null);
+      await action.focus();assert.equal(await action.evaluate(el=>document.activeElement===el),true);
+      await page.keyboard.press('Enter');
+      assert.equal(await page.evaluate(()=>window.__f.protectedCalls),protectedBefore+1);
+      await page.evaluate(()=>{window.__f.protectedCalls=0;document.activeElement?.blur();});
       metrics.push({rootSize,online,offlineOnly,bothChecking,failed,scrolled,recovered});
      }
      // Read-only wording and subscription cleanup; no real account/data.
