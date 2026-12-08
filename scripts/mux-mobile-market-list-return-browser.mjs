@@ -156,6 +156,40 @@ try{
      await patch({query:'ready'});await ready();await expectScroll(refreshY);
      assert.equal(await search.inputValue(),'聖誕');
      console.log('MUX-05d-3 market refresh PASS '+label+' '+JSON.stringify({refreshY,restored:await page.evaluate(()=>scrollY)}));
+     // A successful shorter refresh consumes the pending offset exactly
+     // once; expansion cannot replay the original long-list offset.
+     await scrollToCard();await frames();
+     const longY=await page.evaluate(()=>scrollY);
+     await patch({query:'loading'});await search.waitFor({state:'hidden'});await frames();
+     await patch({query:'ready',small:true});await ready();
+     await page.waitForFunction(y=>{const root=document.scrollingElement;return Math.abs(scrollY-Math.max(0,Math.min(y,root.scrollHeight-root.clientHeight)))<=3;},longY);
+     await frames();
+     const shortY=await page.evaluate(()=>scrollY);
+     assert.ok(longY-shortY>3,'short fixture must distinguish clamp');
+     await patch({small:false});await card.waitFor();await frames();
+     assert.ok(Math.abs(await page.evaluate(()=>scrollY)-shortY)<=3,'short refresh must not replay long offset');
+     await scrollToCard();await frames();
+     await patch({query:'loading'});await search.waitFor({state:'hidden'});await frames();
+     // Install the synthetic gesture before the ready-list commit. The
+     // mutation observer fires after layout effects and before double RAF.
+     await page.evaluate(()=>{
+      window.__f.gestureY=null;
+      const observer=new MutationObserver(()=>{
+       const input=document.querySelector('input[type=search]');
+       if(!input)return;
+       observer.disconnect();
+       input.dispatchEvent(new Event('pointerdown',{bubbles:true}));
+       window.scrollTo({top:0,behavior:'instant'});
+       window.__f.gestureY=scrollY;
+      });
+      observer.observe(document.getElementById('root'),{childList:true,subtree:true});
+     });
+     await patch({query:'ready'});await ready();
+     await page.waitForFunction(()=>window.__f.gestureY!==null);
+     await frames();await frames();
+     assert.equal(await page.evaluate(()=>scrollY),0,'new gesture must cancel old pending restore');
+     assert.equal(await search.inputValue(),'聖誕');
+     console.log('MUX-05d-3b market clamp/gesture PASS '+label+' '+JSON.stringify({longY,shortY,gestureY:await page.evaluate(()=>scrollY)}));
      await patch({actor:'b',owner:'b',stage:'initial_loading'});
      await search.waitFor({state:'hidden'});
      await patch({stage:'ready'});await ready();

@@ -23,6 +23,11 @@ assert.match(refreshScroll, /wasReady\.current && !opening\.current && pending\.
 assert.match(refreshScroll, /pending\.current = lastReadyScroll\.current/);
 assert.match(refreshScroll, /!opening\.current && pending\.current === null/);
 assert.match(refreshScroll, /removeEventListener\('scroll', remember\)/);
+assert.match(refreshScroll, /const cancelPending = \(\) => \{\s*if \(opening\.current \|\| pending\.current === null\) return;\s*pending\.current = null;/);
+for (const event of ['pointerdown', 'touchstart', 'wheel', 'keydown']) {
+  assert.ok(refreshScroll.includes("addEventListener('" + event + "'"));
+  assert.ok(refreshScroll.includes("removeEventListener('" + event + "'"));
+}
 assert.doesNotMatch(refreshScroll, /sessionStorage|localStorage/);
 assert.doesNotMatch(page, /}, 80\);/);
 assert.match(page, /writeProductListState/);
