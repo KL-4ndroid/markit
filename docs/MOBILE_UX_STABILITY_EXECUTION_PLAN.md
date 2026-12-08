@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：使用者 2026-12-08 授權合併外觀主題 PR #36 並恢復原 MUX 計畫。正式 main `c5a4f36768f55d0c76cfb31adc8b15adc63361d6`／Production READY／alias 精確核對；main push CI 47979988314／47979988372 均 PASS。PR #34 以兩父 commit 同步最新 main，保留兩套可選主題及 Skills，不帶入 PR #35 首頁大改版。Rev.050：精確 fec6ad2 雙 CI PASS、05c-2b 6/6 PASS；05d-1a 首頁共用 frame、route/data loading/error fallback 已實作，精確新 HEAD 待驗；05d-1b browser fixture 待補。依使用者授權不主動部署、Preview 非開發阻塞。既有實機待補，FDR 全站改版擱置。
+- 現行工作：使用者 2026-12-08 授權合併外觀主題 PR #36 並恢復原 MUX 計畫。正式 main `c5a4f36768f55d0c76cfb31adc8b15adc63361d6`／Production READY／alias 精確核對；main push CI 47979988314／47979988372 均 PASS。PR #34 以兩父 commit 同步最新 main，保留兩套可選主題及 Skills，不帶入 PR #35 首頁大改版。Rev.051：98a5feb 常規 CI FAIL（atelier static contract 仍讀舊首頁路徑），已修正來源斷言、新 HEAD 待驗；05d-1b fixture 待補。使用者授權實機及 Work 瀏覽器互動集中 MUX-09，先完成 MUX-05–08，多批自動化 CI 照常、不主動部署。既有實機待補，FDR 全站改版擱置。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -22,7 +22,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | MUX-02 | 共用視窗框架 2.0 | 02a–02d 自動化 PASS；PR #30 已合併；正式部署及實機待核對 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
 | MUX-03 | 新增／編輯表單 | 34/34 自動化 PASS；PR #31 已合併、Production READY；03-P1–P7 實機待補 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
 | MUX-04 | 現場成交與照片 | 04a 初步稽核完成；04b／04c-1／04c-2a 共 18/18 PASS；04c-2b 6/6 PASS；04d-1 6/6 PASS；04d-2 6/6 PASS；04e 36/36 PASS；PR #32 已合併、Production READY；04-P1–P7 實機待補 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
-| MUX-05 | 導覽與操作連續性 | 05a 初步唯讀稽核完成；05b-1 6/6 PASS；05b-2 14/14 PASS；05c-1a 雙 CI／Preview PASS；05c-1b 6/6 PASS；05c-2a 雙 CI／Preview PASS；05c-2b 6/6 PASS；05d-1a 實作待驗；05d-1b fixture 待補 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
+| MUX-05 | 導覽與操作連續性 | 05a 初步唯讀稽核完成；05b-1 6/6 PASS；05b-2 14/14 PASS；05c-1a 雙 CI／Preview PASS；05c-1b 6/6 PASS；05c-2a 雙 CI／Preview PASS；05c-2b 6/6 PASS；05d-1a 實作／舊 static 斷言修正待驗；05d-1b fixture 待補 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
 | MUX-06 | 圖表／報表響應式 | 未開始 | 320px 無文件級溢出；圖表尺寸、數字與表格可讀 |
 | MUX-07 | 登入／團隊／設定／輔助功能 | 未開始 | 焦點、可觸及控制、角色與方案邊界不退步 |
 | MUX-08 | 效能與渲染穩定 | 未開始 | 有前後量測，CLS 目標 ≤ 0.1，無不必要頁面重掛載 |
@@ -411,6 +411,11 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - 依 AGENTS／guardrails／Jakub layout/accessibility/typography 局部審查：舊 app/loading.tsx 使用本月概覽、max-w-lg／px-6／舊 header；app/page.tsx query/restore/error 另一套 whole-page 文字。實際首頁已是今日營運，存在結構不一致（本輪來源證據，尚無實機量測）。抽出 HomePageFrame 共用真實首頁原有 safe-area header、max-w-3xl、padding 與 tokens；保留原首頁內容、role/query/first-sync gating、retry sync callback、HomeAppearanceAccent 與兩個可選主題。HomeLoadingState 由 route fallback 和 data fallback 共用，無帳號資料、假按鈕／假進度、額外動畫；保留 role=status、可用重試按鈕及已知 staff 高度提示。其他頁面、原有同步/權限／DB 未改。
 - 更新 today-home-ui 靜態契約，未本地執行完整 CI 或 browser。05d-1b 用隔離真實首頁與 fallback、正式 CSS 驗證兩引擎三尺寸、各外觀、owner/staff、query loading/error/first sync/true empty／已有資料、retry、header/content 位置與 overflow。內容高度依真實資料變動，不宣稱零 layout shift；route loading 未知 staff 高度、背景 refresh scroll、跨日與真實同步／原生實機另待驗。其他 UI 域未全面 review。無新增依賴、平台 API 或業務寫入。下一步先精確 HEAD 雙 CI，補 1b 後接 05d-2。
 
+### MUX-05d-1a｜靜態契約修正與集中驗收政策（Rev.051）
+
+- 精確 98a5feb8730383111471e5d95fac34dea7ce2ed6：[常規 48000880652](https://github.com/KL-4ndroid/markit/actions/runs/48000880652) FAIL，job 147255402701 step 6 complete test manifest，tests/atelier-visual-pilot.test.ts:42 仍期待 app/page.tsx 直接包含 bg-atelier-canvas，實際移至共用 HomePageFrame；ESLint 先通過。browser 48000880633 查詢時 in_progress，不冒稱 PASS。修正測試檢查首頁引用共用 frame，並對 frame 驗證原有三個樣式（canvas/shadow/warm-header），未刪除要求或改產品。新 HEAD 仍須精確雙 CI，才進 05d-1b。
+- 使用者授權先完成大部分任務再打包 Work 與實機驗收；第 6.2 節記錄集中 MUX-09、每批自動化不變、真實設備區分及安全例外、回傳格式。計畫在 MUX-08 大部分開發完成時產生單一驗收包，現階段只記錄規則及累積未驗項，不虛構完整清單／執行結果。PR #34 draft mergeable、main c5a4f36 未改，未主動部署。
+
 ## 5. 各階段詳細範圍
 
 MUX-02：重用 lib/platform/contracts/viewport.ts 與 viewport-capability；抽共用 frame 生命週期，center/sheet/workspace 分型，逐步 opt-in。先短表單再 nested dialog、日期選擇器及焦點還原。不得改已驗收文字解析狀態機。 
@@ -438,6 +443,14 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - Production：核對實際部署 SHA、READY 後，以原正式網址與既有登入／PWA 檢查 Preview 不可用功能。唯讀或輸入後取消；不建立真實成交、修改帳務／庫存／團隊或真實資料。若仍無可用場次或權限，保留未驗，待自然出現合適操作條件。
 - 合併仍須精確 HEAD 完整 CI、專項測試、部署及可做的 Preview 驗收；若純 UI 修正、無寫入／權限風險、未發現新回歸且正式限定功能只能發布後驗證，應明記風險及回退基準，經使用者同意後可合併並將該項移入正式驗收待辦。此為環境限制的處理流程，不是對所有重大改版的預先發布授權，不適用高風險資料寫入、權限、交易及安全邊界變更。
 - 未驗項目可與後續低風險開發並行追蹤，但 MUX-09 全站結案仍需真實證據；若新回歸影響營業／資料安全，停止相關推進，優先修正或依核准流程回退。使用者未逐項回報 MUX-01b 結果，故不得代填實機 PASS。
+
+### 6.2 集中驗收政策（2026-12-08 使用者授權，Rev.051）
+
+- 先完成 MUX-05–08 大部分可獨立驗證的低風險開發，再於 MUX-09 集中交付驗收包；不要求使用者每切片反覆登入、切換手機、回報實機。優先於舊逐階段人工／Preview 互動要求；Rev.049 不主動部署政策維持。
+- 每批仍更新 GitHub 程式／永久計畫，核對精確 HEAD 常規 CI、browser fixture 與專項證據；CI 失敗仍修正，不以集中人工驗收作為跳過自動 gate 的理由。未驗人工項目保留原 ID、範圍、對應 commit、前置條件及風險；既有實機 PASS 只保留已回報的範圍。
+- MUX-09 建立單一版本固定的 Work 交接包（以 Markdown 清單、測試矩陣及 JSON/CSV 結果格式為主），涵蓋 MUX-01–08 未完成的真實流程與全站回歸：指定候選 SHA／可用網址與環境、角色與假資料條件、操作步驟、預期結果、優先級、截圖／量測、失敗重現與修正順序。先由 Work 集中完成可用瀏覽器及模擬視窗驗收；不把模擬 WebKit、觸控或 viewport 當成真實 iOS Safari／Android Chrome、原生鍵盤、相機、PWA 或 WebView 證據。
+- Work 回傳逐項 test_id、source_sha、environment、device/browser/viewport、role、status（PASS／FAIL／BLOCKED_ENV／NOT_RUN）、expected、actual、steps、evidence、severity；總結通過／失敗／阻塞／未執行及高風險項目。不可用的環境不得代填 PASS。真實裝置限定項目另外精簡成一批使用者操作清單，盡量一次完成；優先只重測失敗及其受影響回歸，不無故重跑全部人工流程。
+- 安全例外：遇資料遺失、未授權存取、意外提交、付款／庫存／同步安全、高風險正式環境操作或無法藉 CI 確認的重大阻塞，先停受影響工作，必要時提前請求最小人工驗證；不能等 MUX-09 才處理。無授權不寫真實資料、不繞過 gate。正式合併／發布及部署策略依 Rev.049 另行確認，不推定本次同意發布或略過實機結案證據。
 
 ## 7. 進度與交接日誌（按時間附加，不覆蓋歷史）
 
@@ -587,8 +600,10 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 
 - 2026-12-08｜Rev.050：fec6ad2 雙 CI、05c-2b 6/6 PASS；05d-1a 共用首頁 frame/route & data loading/error fallback，原有 UI/權限及 sync 保留；精確新 HEAD 待驗、1b fixture 待補，未主動部署。
 
+- 2026-12-08｜Rev.051：98a5feb 常規 CI FAIL（atelier 舊來源斷言），保留原視覺契約並改驗共用 frame；browser 尚在執行，新 HEAD 待驗。使用者授權集中 Work／實機至 MUX-09（6.2），自動化及安全 gate 不變。
+
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 
 ## 8. 新對話交接指令（可直接複製）
 
-> 正式接續 Féria（KL-4ndroid/markit）MUX 全站手機操作穩定性計畫。先讀 AGENTS.md 與 docs/MOBILE_UX_STABILITY_EXECUTION_PLAN.md，核對 GitHub main、目前 MUX 分支／PR、最新 HEAD 對應雙 CI 及實機證據；依 Rev.049 使用者授權，逐批不主動部署 Vercel、Preview 非開發阻塞，正式發布再驗部署。依第 2、4、7 節完成當前最小未完成任務，已通過的 V2.4.1 與業務／資料安全契約不可退步。每批更新本文件，通過驗收再整合；不需重新盤點已結案工作，不把其他未授權 PR 一併合併。若工具無法執行瀏覽器或實機測試，明示阻塞並完成可做的驗收。以實際 GitHub 結果而非舊對話狀態為準。
+> 正式接續 Féria（KL-4ndroid/markit）MUX 全站手機操作穩定性計畫。先讀 AGENTS.md 與 docs/MOBILE_UX_STABILITY_EXECUTION_PLAN.md，核對 GitHub main、目前 MUX 分支／PR、最新 HEAD 對應雙 CI 及實機證據；依 Rev.049 使用者授權，逐批不主動部署 Vercel、Preview 非開發阻塞，正式發布再驗部署；依 Rev.051／6.2 累積未驗人工項，MUX-08 大部分開發完成後於 MUX-09 統一 Work／實機驗收，除重大安全阻塞外不要求使用者逐批操作。依第 2、4、7 節完成當前最小未完成任務，已通過的 V2.4.1 與業務／資料安全契約不可退步。每批更新本文件，通過驗收再整合；不需重新盤點已結案工作，不把其他未授權 PR 一併合併。若工具無法執行瀏覽器或實機測試，明示阻塞並完成可做的驗收。以實際 GitHub 結果而非舊對話狀態為準。

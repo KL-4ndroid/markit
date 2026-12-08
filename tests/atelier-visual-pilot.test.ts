@@ -8,6 +8,7 @@ const read = (path: string) => readFileSync(join(root, path), 'utf8');
 const globalCss = read('app/globals.css');
 const tailwind = read('tailwind.config.ts');
 const home = read('app/page.tsx');
+const homeFrame = read('components/home/HomePageFrame.tsx');
 const appChrome = read('components/AppChrome.tsx');
 const appLayout = read('app/layout.tsx');
 const themeConfig = read('lib/theme-config.ts');
@@ -39,9 +40,10 @@ for (const token of ['atelier-canvas', 'atelier-paper', 'atelier-ink', 'atelier-
   assert.match(tailwind, new RegExp(`'${token}'`));
 }
 
-assert.match(home, /bg-atelier-canvas/);
-assert.match(home, /shadow-atelier/);
-assert.match(home, /japanese-warm-header/);
+assert.match(home, /<HomePageFrame header=/);
+assert.match(homeFrame, /bg-atelier-canvas/);
+assert.match(homeFrame, /shadow-atelier/);
+assert.match(homeFrame, /japanese-warm-header/);
 assert.match(appChrome, /japanese-app/);
 assert.match(globalCss, /\.japanese-gradient-header/);
 assert.match(globalCss, /\.japanese-surface-card/);
