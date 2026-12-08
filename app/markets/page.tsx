@@ -186,7 +186,6 @@ function ScopedMarketsPage({ stateKey }: { stateKey: string }) {
     ownerId: scopedOwnerId,
   });
   canPersistReturnStateRef.current = canLoadScopedData && dbStatus?.ok === true && !marketsLoading && !marketsError;
-  const rememberRestoredScroll = useListRefreshScroll(canPersistReturnStateRef.current && !openingMarketSnapshot, pendingScrollRestoreRef, openingFromListRef);
   const finance = useMarketFinancialReadings(user?.id ?? '', allMarkets, canLoadScopedData && !isStaffMode && canRecord, getLocalDateString(now));
   const groups = useMemo(() => buildMarketListGroups(allMarkets, now, finance.readings), [allMarkets, now, finance.readings]);
   const searchedGroups = useMemo(() => ({
@@ -210,6 +209,11 @@ function ScopedMarketsPage({ stateKey }: { stateKey: string }) {
   if (activeView === 'preparing' && preparationFilter === 'payment_due') {
     filteredMarkets.sort((a, b) => comparePaymentDeadlines(a.market, b.market) || a.displayDate.localeCompare(b.displayDate) || a.market.name.localeCompare(b.market.name));
   }
+  const rememberRestoredScroll = useListRefreshScroll(
+    canPersistReturnStateRef.current && !openingMarketSnapshot,
+    pendingScrollRestoreRef, openingFromListRef, filteredMarkets.length,
+    JSON.stringify([activeView, preparationFilter, searchQuery]),
+  );
   useEffect(() => {
     if (!canPersistReturnStateRef.current || openingMarketSnapshot || pendingScrollRestoreRef.current === null) return;
     const position = pendingScrollRestoreRef.current;
@@ -221,7 +225,7 @@ function ScopedMarketsPage({ stateKey }: { stateKey: string }) {
         const root = document.scrollingElement ?? document.documentElement;
         const restored = clampMarketListScroll(position, root.scrollHeight, root.clientHeight);
         window.scrollTo({ top: restored, behavior: 'instant' });
-        rememberRestoredScroll(restored);
+        rememberRestoredScroll(restored, position);
         pendingScrollRestoreRef.current = null;
       });
     });
@@ -389,7 +393,7 @@ function ScopedMarketsPage({ stateKey }: { stateKey: string }) {
   );
 
   return (
-    <div className="min-h-screen bg-background [overflow-anchor:none]">
+    <div className="min-h-screen bg-background">
       <WorkspacePageHeader
         title="市集"
         eyebrow={isStaffMode ? '團隊工作區' : '營運管理'}

@@ -165,7 +165,6 @@ function ScopedProductsPage({ stateKey }: { stateKey: string }) {
     ownerId: scopedOwnerId,
   });
   canPersistRef.current = canLoadScopedData && dbStatus?.ok === true && !productsLoading && !productsError;
-  const rememberRestoredScroll = useListRefreshScroll(canPersistRef.current && !openingProductId, pendingScrollRef, openingFromListRef);
   const [photoMetadata,setPhotoMetadata]=useState<{scope:string|null;photos:Record<string,number>;state:'loading'|'ready'|'disabled'|'unavailable'}>({scope:null,photos:{},state:'loading'});
   const [photoMetadataRevision,setPhotoMetadataRevision]=useState(0);
   const photoScope=stateKey ? `${stateKey}:${userRole.staffRole ?? 'owner'}` : null;
@@ -230,6 +229,11 @@ function ScopedProductsPage({ stateKey }: { stateKey: string }) {
     includeInactive: !isStaffMode && showInactive,
   }), [activeCategory, allProducts, deferredSearchQuery, isStaffMode, showInactive]);
 
+  const rememberRestoredScroll = useListRefreshScroll(
+    canPersistRef.current && !openingProductId,
+    pendingScrollRef, openingFromListRef, filteredProducts.length,
+    JSON.stringify([activeCategory, searchQuery, showInactive]),
+  );
   useEffect(() => {
     if (!canPersistRef.current || pendingScrollRef.current === null || openingProductId) return;
     if (searchQuery !== deferredSearchQuery) return;
@@ -241,7 +245,7 @@ function ScopedProductsPage({ stateKey }: { stateKey: string }) {
         const root = document.scrollingElement ?? document.documentElement;
         const restored = clampListScroll(position, root.scrollHeight, root.clientHeight);
         window.scrollTo({ top: restored, behavior: 'instant' });
-        rememberRestoredScroll(restored);
+        rememberRestoredScroll(restored, position);
         pendingScrollRef.current = null;
       });
     });
@@ -357,7 +361,7 @@ function ScopedProductsPage({ stateKey }: { stateKey: string }) {
   );
 
   return (
-    <div className="min-h-screen bg-background [overflow-anchor:none]">
+    <div className="min-h-screen bg-background">
       {marketReturn && <Link href={marketReturn.href} className="mx-4 mt-4 inline-flex min-h-11 items-center rounded-xl border border-primary/20 bg-white px-4 text-sm font-medium text-primary">← {marketReturn.label}</Link>}
       <WorkspacePageHeader
         title="商品"

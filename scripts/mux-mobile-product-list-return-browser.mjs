@@ -197,10 +197,11 @@ try{
      const shortY=await page.evaluate(()=>scrollY);
      assert.ok(longY-shortY>3,'empty fixture must distinguish clamp');
      const beforeExpandCalls=await page.evaluate(()=>window.__f.scrollCalls.length);
-     await patch({size:'full'});await count(25);await frames();
+     await patch({size:'full'});await count(25);await frames();await frames();
      const expanded=await page.evaluate(start=>({y:scrollY,calls:window.__f.scrollCalls.slice(start),anchor:getComputedStyle(document.querySelector('main > div')).overflowAnchor}),beforeExpandCalls);
      console.log('MUX-05d-3b product expand '+label+' '+JSON.stringify({longY,shortY,expanded}));
-     assert.deepEqual(expanded.calls,[],'expansion must not explicitly restore a stale offset');
+     assert.ok(expanded.calls.length<=1,'expansion correction is one-shot');
+     for(const args of expanded.calls)assert.ok(Math.abs(args[0]?.top-shortY)<=3,'only the clamped offset may be corrected');
      assert.ok(Math.abs(expanded.y-shortY)<=3,'empty refresh must not replay long offset');
      await scrollToCard();await frames();
      await patch({query:'loading'});await search.waitFor({state:'hidden'});await frames();
