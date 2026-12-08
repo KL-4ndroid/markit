@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：MUX-04 正式 main `01bde80779703adcd40cc3a4f4dadd7a5e42ac90` READY／雙 CI PASS、實機待補；MUX-05b-1 6/6 PASS；05b-2 產品 HEAD `1f497281d818a57ed2672927834a82c4dacb8658` 常規 CI PASS、Preview READY（前次 quota 至此 HEAD 已解），browser FAIL 於 Demo 切換 selector（原 inert 斷言已通過首組）。Rev.039 插入 Jakub’s Skills 固定版本與 Féria UI/UX 流程，僅技能／文件；PR #34 未合併，05b-2 修正待續，05c-1 未開始。
+- 現行工作：使用者 2026-12-08 指示暫緩 MUX-05b-2，先進行 Jakub’s Skills 全站 UI 分析。正式 main `01bde80779703adcd40cc3a4f4dadd7a5e42ac90` 不變；PR #34 基準 `517c83ad63d5833a6159bcd4c424b5f3e87f85ef`，保留 05b-2 Demo fixture FAIL 及所有待驗項目；Rev.040 第一輪入口／共用元件唯讀分析見 [FERIA_JAKUB_UI_AUDIT_2026_12_08.md](FERIA_JAKUB_UI_AUDIT_2026_12_08.md)。本批只文件，待使用者確認後續優化範圍，不自行恢復 MUX。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -497,6 +497,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-08｜Rev.038：f2eb96d 常規 CI PASS、05b-1 6/6 PASS、05b-2 Chromium/320 native inert FAIL；React 18 attribute bridge 修正及更精確 DOM 診斷，Vercel quota 未解，最新 HEAD 待驗，不提前 05c-1。
 
 - 2026-12-08｜Rev.039：Jakub’s Skills 固定版本 13 skills／71 upstream blobs 驗證／MIT／manifest／AGENTS；05b-2 1f49728 常規 CI PASS、Preview READY、browser Demo selector FAIL；部分 accessibility/layout review 封存，下一批修 fixture；實機待補，未改產品。
+
+- 2026-12-08｜Rev.040：使用者要求暫停 MUX-05b-2，Jakub 七領域全站第一輪 UI source review（28 路由入口、235 TSX 清冊、重點共用元件），報告獨立封存；無產品修改，未驗登入/實機。PR #34 47964412222 PASS／47964412257 FAIL (Demo selector) 保留；後續實作待決。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 
