@@ -73,6 +73,7 @@ try{
      // Pin local time for all themes and the foreground cross-day test.
      await page.clock.setFixedTime(new Date('2026-12-08T08:00:00+08:00'));
      await page.goto('https://mux-fixture.invalid/');
+     await page.waitForFunction(()=>typeof window.__patch==='function');
      const patch=async value=>page.evaluate(p=>window.__patch(p),value);
      const status=page.getByText('正在載入市集資料…',{exact:true});
      const retry=page.getByRole('button',{name:'重新載入'});
