@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：使用者 2026-12-08 指示暫緩 MUX-05b-2，先進行 Jakub’s Skills 全站 UI 分析。正式 main `01bde80779703adcd40cc3a4f4dadd7a5e42ac90` 不變；PR #34 基準 `517c83ad63d5833a6159bcd4c424b5f3e87f85ef`，保留 05b-2 Demo fixture FAIL 及所有待驗項目；Rev.040 第一輪入口／共用元件唯讀分析見 [FERIA_JAKUB_UI_AUDIT_2026_12_08.md](FERIA_JAKUB_UI_AUDIT_2026_12_08.md)。本批只文件，待使用者確認後續優化範圍，不自行恢復 MUX。
+- 現行工作：使用者 2026-12-08 授權合併外觀主題 PR #36 並恢復原 MUX 計畫。正式 main `c5a4f36768f55d0c76cfb31adc8b15adc63361d6`／Production READY／alias 精確核對；main push CI 47979988314／47979988372 尚執行。PR #34 以兩父 commit 同步最新 main，保留兩套可選主題及 Skills，不帶入 PR #35 首頁大改版。Rev.041 修正 05b-2 Demo fixture 切換等待，14 profiles／雙 CI／Preview 待重驗；05c-1 待開始。既有實機待補，FDR 全站改版擱置。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -22,7 +22,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | MUX-02 | 共用視窗框架 2.0 | 02a–02d 自動化 PASS；PR #30 已合併；正式部署及實機待核對 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
 | MUX-03 | 新增／編輯表單 | 34/34 自動化 PASS；PR #31 已合併、Production READY；03-P1–P7 實機待補 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
 | MUX-04 | 現場成交與照片 | 04a 初步稽核完成；04b／04c-1／04c-2a 共 18/18 PASS；04c-2b 6/6 PASS；04d-1 6/6 PASS；04d-2 6/6 PASS；04e 36/36 PASS；PR #32 已合併、Production READY；04-P1–P7 實機待補 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
-| MUX-05 | 導覽與操作連續性 | 05a 初步唯讀稽核完成；05b-1 6/6 PASS；05b-2 首組 inert FAIL，React 18 相容修正待重驗；Preview 受建置頻率限制，05c-1 待開始 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
+| MUX-05 | 導覽與操作連續性 | 05a 初步唯讀稽核完成；05b-1 6/6 PASS；05b-2 inert 首組已通過；Demo 切換 fixture 修正待重驗；05c-1 待開始 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
 | MUX-06 | 圖表／報表響應式 | 未開始 | 320px 無文件級溢出；圖表尺寸、數字與表格可讀 |
 | MUX-07 | 登入／團隊／設定／輔助功能 | 未開始 | 焦點、可觸及控制、角色與方案邊界不退步 |
 | MUX-08 | 效能與渲染穩定 | 未開始 | 有前後量測，CLS 目標 ≤ 0.1，無不必要頁面重掛載 |
@@ -344,6 +344,13 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - 05b-2 精確產品 HEAD `1f497281d818a57ed2672927834a82c4dacb8658`：[常規 CI 47948271757](https://github.com/KL-4ndroid/markit/actions/runs/47948271757) PASS；[browser 47948271770](https://github.com/KL-4ndroid/markit/actions/runs/47948271770) FAIL 於 fixture line 73:184 Demo 判斷 true !== false；05b-1 6/6 回歸 PASS。Chromium/320/16 原 inert attr/property、focus、reopen 及 staff 先行斷言通過；其他 profiles 未完成。精確 Preview dpl_Q93Q3NWF8KHwq7ao8T77C759TX44 READY，前次 quota 至此 HEAD 已解。新 skills/docs HEAD 仍須核對。
 - 首次 accessibility/layout 部分證據審查：Demo 共用 selector 可能在 React commit 前命中 formal dock，下一批先修 fixture 等待明確 Demo branch／formal detach，維持全部 14 profiles；固定高度於 200% 文字是否裁切仍需實測。非七領域完整 review、非實機。05c-1 未開始，本批只技能／文件，main 不變。
 
+### MUX-05b-2｜恢復原計畫與主題相容同步（Rev.041）
+
+- 使用者授權 PR #36 合併後恢復原 MUX。精確主題候選 273c9f5 雙 CI PASS（47978862531、47978862459；11 presets core/interaction/gradient、原匯入/匯出契約、36/36 MUX-04、Gold 83/83），Preview dpl_2uqF4p5k7ah798dek2kUdfqdxGGT READY；已合併 main `c5a4f36768f55d0c76cfb31adc8b15adc63361d6`，tree 8e300d42e3d8d8b1a3e65f64476d4f56aafea3cb 與候選相同。Production dpl_91jzUsbcq14fuAJYi7MWDFPwgTvN READY、精確 SHA 與正式 alias 核對成功。main push [47979988314](https://github.com/KL-4ndroid/markit/actions/runs/47979988314)、[47979988372](https://github.com/KL-4ndroid/markit/actions/runs/47979988372) 觀測中。主題手機切換、重新整理、舊收藏與進階調整待實機；既有 MUX 實機待驗保留。
+- 本次從 main tree 加入 MUX 專屬變更，雙方共用的 74 個 skill/文件 blob 必須一致（以實際檔案清單核對），只有 CSS 與 AGENTS 有需整合的差異。兩邊 CSS 均為舊 base 的純追加，保留主題規則及原 MUX dock 規則；AGENTS 以最新主題策略為準，恢復 MUX，禁止大改版。PR #35 保留為未採用實驗，不合併。兩父 commit 保留原 MUX 歷史與新 main。
+- 原 MUX 05b-2 browser 47964412257 FAIL：Demo selector 在 React commit 前可能命中 formal dock（line 73）。本批只修 fixture，先等待 formal dock detached，再以排除 .app-bottom-navigation-fit 的 selector 確認 Demo 可見、唯一、五連結；不刪原 inert／focus／geometry／staff／desktop 檢查。不稱已通過其他 profile。新 HEAD 雙 CI／14+6 profile／Preview 待驗；不提前 05c-1。保留現行 UI，不新增資料操作或平台 API。
+- 後續：核對 main CI 終態；若有失敗優先處理。再核對本批精確 CI／Preview；05c-1 市集清單返回、05c-2 商品清單返回、05d 首頁與背景恢復、05e 整合驗收。Jakub's Skills 用於局部品質提升，不再整體 redesign。
+
 ## 5. 各階段詳細範圍
 
 MUX-02：重用 lib/platform/contracts/viewport.ts 與 viewport-capability；抽共用 frame 生命週期，center/sheet/workspace 分型，逐步 opt-in。先短表單再 nested dialog、日期選擇器及焦點還原。不得改已驗收文字解析狀態機。 
@@ -499,6 +506,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-08｜Rev.039：Jakub’s Skills 固定版本 13 skills／71 upstream blobs 驗證／MIT／manifest／AGENTS；05b-2 1f49728 常規 CI PASS、Preview READY、browser Demo selector FAIL；部分 accessibility/layout review 封存，下一批修 fixture；實機待補，未改產品。
 
 - 2026-12-08｜Rev.040：使用者要求暫停 MUX-05b-2，Jakub 七領域全站第一輪 UI source review（28 路由入口、235 TSX 清冊、重點共用元件），報告獨立封存；無產品修改，未驗登入/實機。PR #34 47964412222 PASS／47964412257 FAIL (Demo selector) 保留；後續實作待決。
+
+- 2026-12-08｜Rev.041：PR #36 雙 CI／Preview PASS，已合併 main c5a4f36，Production READY／alias；恢復 MUX #34，雙父同步並修 Demo fixture 等待，最新 CI／Preview 待驗。FDR 全站改版擱置，主題與 MUX 實機待補。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 

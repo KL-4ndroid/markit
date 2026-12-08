@@ -70,7 +70,11 @@ try{
       await page.evaluate(()=>window.__setHidden(false));await nav.waitFor({state:'visible'});assert.equal(await nav.getAttribute('inert'),null,label+' inert removed on reopen');assert.equal(await nav.evaluate(el=>el.inert),false);assert.equal(await nav.getByRole('link').count(),5);
       await page.evaluate(()=>window.__setStaff(true));await measure(4);assert.equal(await nav.getByRole('link',{name:'分析'}).count(),0);
      }
-     await page.evaluate(()=>{window.__setHidden(false);window.__setDemo(true);});const demo=page.locator('nav.fixed[aria-label="主要導覽"]');await demo.waitFor({state:'visible'});assert.equal(await demo.evaluate(el=>el.classList.contains('app-bottom-navigation-fit')),false);assert.equal(await demo.getByRole('link').count(),5);
+     await page.evaluate(()=>{window.__setHidden(false);window.__setDemo(true);});
+     // Wait for React to commit the Demo branch, not the previously visible formal dock.
+     await nav.waitFor({state:'detached'});
+     const demo=page.locator('nav.fixed[aria-label="主要導覽"]:not(.app-bottom-navigation-fit)');
+     await demo.waitFor({state:'visible'});assert.equal(await demo.count(),1);assert.equal(await demo.evaluate(el=>el.classList.contains('app-bottom-navigation-fit')),false);assert.equal(await demo.getByRole('link').count(),5);
      assert.deepEqual(errors,[],label+' browser errors');
      console.log('MUX-05b-2 navigation layout PASS '+label+' safe area / stable reservation / touch targets / hidden inert / role tabs / desktop / demo');
     }catch(error){console.error('MUX-05b-2 failed '+label,await context.pages()[0]?.evaluate(()=>({body:document.body.innerText.slice(0,1000),width:innerWidth,height:innerHeight,nav:document.querySelector('nav.fixed')?.getBoundingClientRect().toJSON(),navInert:document.querySelector('nav.fixed')?.inert,navInertAttribute:document.querySelector('nav.fixed')?.getAttribute('inert'),activeElement:document.activeElement?.outerHTML.slice(0,220)})).catch(()=>null));throw error;}finally{await context.close();}

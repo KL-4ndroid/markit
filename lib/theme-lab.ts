@@ -34,11 +34,14 @@ export interface ThemeTokenDefinition {
   editable?: boolean;
 }
 
+export type ThemeStyle = 'coastal-breeze' | 'forest-lifestyle';
+
 export interface ThemePreset {
   id: string;
   name: string;
   description?: string;
   palette: ThemePalette;
+  style?: ThemeStyle;
 }
 
 export interface ThemeLabState {
@@ -249,6 +252,32 @@ export const BUILT_IN_THEME_PRESETS: readonly ThemePreset[] = [
     }),
   },
   {
+    id: 'coastal-breeze',
+    name: '地中海海風',
+    description: '海玻璃藍、暖白與淺沙色，輕盈圓角與淡淡海岸插畫。',
+    style: 'coastal-breeze',
+    palette: paletteFromRgb({
+      primary: [45, 110, 136], secondary: [125, 92, 61], background: [248, 249, 247],
+      card: [255, 255, 253], foreground: [37, 57, 69], mutedForeground: [80, 101, 111],
+      softPink: [245, 230, 222], softGreen: [212, 232, 238], softYellow: [241, 233, 217],
+      homeEndedCard: [212, 232, 238], upcomingSection: [235, 245, 247], upcomingDateBadge: [212, 232, 238],
+      danger: [168, 100, 93], warn: [225, 188, 103], info: [78, 131, 151],
+    }),
+  },
+  {
+    id: 'forest-lifestyle',
+    name: '森系市集',
+    description: '鼠尾草綠、奶油白、木質棕，圓潤親切的生活感。',
+    style: 'forest-lifestyle',
+    palette: paletteFromRgb({
+      primary: [75, 109, 77], secondary: [128, 92, 60], background: [248, 247, 239],
+      card: [255, 253, 246], foreground: [45, 57, 43], mutedForeground: [83, 97, 78],
+      softPink: [245, 224, 218], softGreen: [222, 235, 215], softYellow: [245, 230, 193],
+      homeEndedCard: [222, 235, 215], upcomingSection: [236, 241, 226], upcomingDateBadge: [222, 235, 215],
+      danger: [165, 83, 73], warn: [208, 174, 85], info: [94, 129, 113],
+    }),
+  },
+  {
     id: 'berry-caramel',
     name: '莓果焦糖',
     description: '莓果紅、焦糖橙與暖粉背景，成熟而有手作質感。',
@@ -262,6 +291,13 @@ export const BUILT_IN_THEME_PRESETS: readonly ThemePreset[] = [
     }),
   },
 ];
+
+/** Style is derived from an exact palette match, not another persisted setting.
+ * Old palettes, saved favorites and v1 exports keep their original format. */
+export function resolveThemeStyle(palette: ThemePalette): ThemeStyle | undefined {
+  return BUILT_IN_THEME_PRESETS.find(preset => preset.style &&
+    THEME_TOKEN_KEYS.every(key => palette[key] === preset.palette[key]))?.style;
+}
 
 const ALIASED_VARIABLES: Partial<Record<ThemeTokenKey, readonly string[]>> = {
   primary: ['--atelier-blue'],
@@ -395,6 +431,9 @@ function updateThemeMeta(color: string): void {
 export function applyThemePalette(palette: ThemePalette): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
+  const style = resolveThemeStyle(palette);
+  if (style) root.dataset.appearanceStyle = style;
+  else delete root.dataset.appearanceStyle;
 
   for (const definition of THEME_TOKEN_DEFINITIONS) {
     const triplet = rgbTriplet(palette[definition.key]);
@@ -412,7 +451,15 @@ export function applyThemePalette(palette: ThemePalette): void {
   root.style.setProperty('--brand-danger-hover', rgbTriplet(interactions.dangerHover)!);
   root.style.setProperty('--brand-header-primary', rgbTriplet(interactions.headerPrimary)!);
   root.style.setProperty('--brand-header-secondary', rgbTriplet(interactions.headerSecondary)!);
-  if (primary) {
+  if (primary && style === 'coastal-breeze') {
+    root.style.setProperty('--atelier-shadow', `0 4px 16px rgb(${primary} / 0.07)`);
+    root.style.setProperty('--atelier-key-shadow', `0 3px 8px rgb(${primary} / 0.12)`);
+    root.style.setProperty('--atelier-lift-shadow', `0 6px 18px rgb(${primary} / 0.12)`);
+  } else if (primary && style === 'forest-lifestyle') {
+    root.style.setProperty('--atelier-shadow', `0 4px 12px rgb(${primary} / 0.10)`);
+    root.style.setProperty('--atelier-key-shadow', `0 2px 0 rgb(${primary} / 0.18), 0 4px 10px rgb(${primary} / 0.10)`);
+    root.style.setProperty('--atelier-lift-shadow', `0 6px 18px rgb(${primary} / 0.14)`);
+  } else if (primary) {
     root.style.setProperty('--atelier-shadow', `0 10px 28px rgb(${primary} / 0.10)`);
     root.style.setProperty('--atelier-key-shadow', `0 2px 0 rgb(${primary} / 0.10), 0 8px 18px rgb(${primary} / 0.10)`);
     root.style.setProperty('--atelier-lift-shadow', `0 18px 42px rgb(${primary} / 0.15)`);
@@ -423,6 +470,7 @@ export function applyThemePalette(palette: ThemePalette): void {
 export function clearThemePaletteOverrides(): void {
   if (typeof document === 'undefined') return;
   const root = document.documentElement;
+  delete root.dataset.appearanceStyle;
   for (const variable of LAB_MANAGED_CSS_VARIABLES) {
     root.style.removeProperty(variable);
   }

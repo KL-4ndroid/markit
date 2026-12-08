@@ -15,6 +15,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 
+import { HomeAppearanceAccent } from '@/components/home/HomeAppearanceAccent';
 import { TodayMarketCard, todayMarketPhaseClasses } from '@/components/home/TodayMarketCard';
 import { MarketPlanningOverview } from '@/components/home/MarketPlanningOverview';
 import { SameDayMarketArrangements } from '@/components/home/SameDayMarketArrangements';
@@ -246,12 +247,13 @@ export default function HomePage() {
     <div className="min-h-screen bg-atelier-canvas/80 text-atelier-ink">
       <header className="japanese-warm-header overflow-hidden rounded-b-[1.5rem] px-4 pb-4 pt-[calc(1rem+env(safe-area-inset-top))] text-white shadow-atelier sm:px-6">
         <div className="mx-auto max-w-3xl">
-          <div className="min-w-0">
+          <div className="home-appearance-brand min-w-0">
             {isStaff ? (
               <p className="truncate text-xs font-semibold text-white">{staffWorkspaceName}</p>
             ) : (
               <p className="truncate text-xs font-semibold text-white">{ownerBrandName}</p>
             )}
+            <HomeAppearanceAccent />
           </div>
 
           <div className="mt-2 min-w-0">
