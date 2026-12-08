@@ -16,6 +16,8 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 
 import { HomeAppearanceAccent } from '@/components/home/HomeAppearanceAccent';
+import { HomePageFrame } from '@/components/home/HomePageFrame';
+import { HomeLoadingState } from '@/components/home/HomeLoadingState';
 import { TodayMarketCard, todayMarketPhaseClasses } from '@/components/home/TodayMarketCard';
 import { MarketPlanningOverview } from '@/components/home/MarketPlanningOverview';
 import { SameDayMarketArrangements } from '@/components/home/SameDayMarketArrangements';
@@ -234,19 +236,17 @@ export default function HomePage() {
   if (marketsLoading || marketsError || (allMarkets.length === 0 && user && !lastSyncAt)) {
     const needsRetry = Boolean(marketsError) || status === SyncStatus.ERROR || status === SyncStatus.OFFLINE;
     return (
-      <div className="min-h-screen bg-atelier-canvas px-4 py-12 text-center">
-        <p role="status" className="text-sm text-muted-foreground">
-          {needsRetry ? (marketsError ?? '資料尚未載入完成，請連線後重試。') : '正在載入市集資料…'}
-        </p>
-        {needsRetry && <button type="button" onClick={() => sync()} className="mt-4 min-h-11 rounded-control bg-primary px-5 text-white">重新載入</button>}
-      </div>
+      <HomeLoadingState
+        isStaff={isStaff}
+        message={needsRetry ? (marketsError ?? '資料尚未載入完成，請連線後重試。') : '正在載入市集資料…'}
+        onRetry={needsRetry ? () => sync() : undefined}
+      />
     );
   }
 
   return (
-    <div className="min-h-screen bg-atelier-canvas/80 text-atelier-ink">
-      <header className="japanese-warm-header overflow-hidden rounded-b-[1.5rem] px-4 pb-4 pt-[calc(1rem+env(safe-area-inset-top))] text-white shadow-atelier sm:px-6">
-        <div className="mx-auto max-w-3xl">
+    <HomePageFrame header={(
+      <>
           <div className="home-appearance-brand min-w-0">
             {isStaff ? (
               <p className="truncate text-xs font-semibold text-white">{staffWorkspaceName}</p>
@@ -261,10 +261,8 @@ export default function HomePage() {
             <p className="mt-1 text-xs text-white">{formatDateLabel(now)}</p>
             {isStaff && <div className="mt-2"><StaffBadge tone="default" /></div>}
           </div>
-        </div>
-      </header>
-
-      <div className="mx-auto max-w-3xl px-4 pb-8 pt-5 sm:px-6">
+      </>
+    )}>
         <section aria-labelledby="today-focus-title">
           <div className="mb-3">
             <p className="text-xs font-semibold text-atelier-clay">現在</p>
@@ -447,7 +445,6 @@ export default function HomePage() {
             onOpenMarket={market => market.id && router.push(buildMarketDetailHref(market.id, { task: 'registration', returnTo: 'today' }))}
           />
         )}
-      </div>
-    </div>
+    </HomePageFrame>
   );
 }

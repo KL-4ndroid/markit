@@ -6,11 +6,27 @@ const root = join(__dirname, '..');
 const read = (path: string) => readFileSync(join(root, path), 'utf8');
 
 const home = read('app/page.tsx');
+const routeLoading = read('app/loading.tsx');
+const loadingState = read('components/home/HomeLoadingState.tsx');
+const homeFrame = read('components/home/HomePageFrame.tsx');
 const detail = read('components/markets/MarketDetailScreen.tsx');
 const staffDetail = read('components/markets/StaffMarketDetailView.tsx');
 const photoFlow = read('hooks/useSalesPhotoEvidenceFlow.ts');
 
 assert.match(home, /<h1[^>]*>\{greeting\}<\/h1>/);
+assert.match(home, /<HomePageFrame header=/);
+assert.match(home, /<HomeLoadingState[\s\S]*?onRetry=\{needsRetry \? \(\) => sync\(\) : undefined\}/);
+assert.match(routeLoading, /return <HomeLoadingState \/>/);
+assert.match(loadingState, /<HomePageFrame header=/);
+assert.match(loadingState, /<HomeAppearanceAccent \/>/);
+assert.match(loadingState, /role="status"/);
+assert.match(loadingState, /onRetry &&/);
+assert.match(loadingState, /min-h-11/);
+assert.doesNotMatch(loadingState, /ownerBrandName|ownerEmail|本月概覽|animate-|skeleton-shimmer/);
+assert.doesNotMatch(routeLoading, /本月概覽|japanese-gradient-header/);
+assert.match(homeFrame, /japanese-warm-header/);
+assert.match(homeFrame, /max-w-3xl px-4 pb-8 pt-5 sm:px-6/);
+assert.match(homeFrame, /safe-area-inset-top/);
 assert.match(home, /\{formatDateLabel\(now\)\}/);
 assert.doesNotMatch(home, /<h1[^>]*>今日<\/h1>/);
 assert.doesNotMatch(home, /logo-alpha\.png/);

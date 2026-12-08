@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：使用者 2026-12-08 授權合併外觀主題 PR #36 並恢復原 MUX 計畫。正式 main `c5a4f36768f55d0c76cfb31adc8b15adc63361d6`／Production READY／alias 精確核對；main push CI 47979988314／47979988372 均 PASS。PR #34 以兩父 commit 同步最新 main，保留兩套可選主題及 Skills，不帶入 PR #35 首頁大改版。Rev.049：精確 6564946 常規 CI PASS、05c-2b browser 4/6（雙引擎 844 空清單固定 300px 判準失敗）；改實測 clamp 位置比較，新 HEAD 待驗。使用者授權暫緩 Vercel Preview 逐批門檻，不主動部署，GitHub 雙 CI 為開發門檻；05d 待開始。既有實機待補，FDR 全站改版擱置。
+- 現行工作：使用者 2026-12-08 授權合併外觀主題 PR #36 並恢復原 MUX 計畫。正式 main `c5a4f36768f55d0c76cfb31adc8b15adc63361d6`／Production READY／alias 精確核對；main push CI 47979988314／47979988372 均 PASS。PR #34 以兩父 commit 同步最新 main，保留兩套可選主題及 Skills，不帶入 PR #35 首頁大改版。Rev.050：精確 fec6ad2 雙 CI PASS、05c-2b 6/6 PASS；05d-1a 首頁共用 frame、route/data loading/error fallback 已實作，精確新 HEAD 待驗；05d-1b browser fixture 待補。依使用者授權不主動部署、Preview 非開發阻塞。既有實機待補，FDR 全站改版擱置。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -22,7 +22,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | MUX-02 | 共用視窗框架 2.0 | 02a–02d 自動化 PASS；PR #30 已合併；正式部署及實機待核對 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
 | MUX-03 | 新增／編輯表單 | 34/34 自動化 PASS；PR #31 已合併、Production READY；03-P1–P7 實機待補 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
 | MUX-04 | 現場成交與照片 | 04a 初步稽核完成；04b／04c-1／04c-2a 共 18/18 PASS；04c-2b 6/6 PASS；04d-1 6/6 PASS；04d-2 6/6 PASS；04e 36/36 PASS；PR #32 已合併、Production READY；04-P1–P7 實機待補 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
-| MUX-05 | 導覽與操作連續性 | 05a 初步唯讀稽核完成；05b-1 6/6 PASS；05b-2 14/14 PASS；05c-1a 雙 CI／Preview PASS；05c-1b 6/6 PASS；05c-2a 雙 CI／Preview PASS；05c-2b 4/6、修正測試判準待驗；05d 待開始 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
+| MUX-05 | 導覽與操作連續性 | 05a 初步唯讀稽核完成；05b-1 6/6 PASS；05b-2 14/14 PASS；05c-1a 雙 CI／Preview PASS；05c-1b 6/6 PASS；05c-2a 雙 CI／Preview PASS；05c-2b 6/6 PASS；05d-1a 實作待驗；05d-1b fixture 待補 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
 | MUX-06 | 圖表／報表響應式 | 未開始 | 320px 無文件級溢出；圖表尺寸、數字與表格可讀 |
 | MUX-07 | 登入／團隊／設定／輔助功能 | 未開始 | 焦點、可觸及控制、角色與方案邊界不退步 |
 | MUX-08 | 效能與渲染穩定 | 未開始 | 有前後量測，CLS 目標 ≤ 0.1，無不必要頁面重掛載 |
@@ -306,7 +306,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | 05b-2 | AppBottomNavigationBar fixed bottom-0 與條件 -bottom-24/translate-y-24 並存，hidden CSS 仍可能保留 focus/click；AppChrome main 固定 6rem + safe-area padding，nav 實際高度受大字及寬度影響。 | 先量測 320/390/844×390、大字、safe area、hidden/restored、桌面 sidebar；只修 scoped nav/留白/可觸及，不修改 public/auth/subscription guard 或使用者縮放。 |
 | 05c-1 | markets list 保存 stage/filter/query/scroll，固定 v1 session key，未依 actor/owner scope；還原靠 80ms timer，資料與篩選未完全就緒可能提前消耗。 | 先確認 session port 既有資料／切換帳號安全規則；不得讀取未授權資料。保留明確 returnTo allowlist；設計最小可驗證狀態隔離與恢復，單獨審查涉及私隱的 key 變更。 |
 | 05c-2 | products list 已有 actor/owner/role scoped key、deferred query 等待；80ms timer、頁面縮短／背景恢復仍需驗證。 | 保留分類、搜尋、inactive 角色限制與 fromMarket；測試返回、空清單、延遲資料及取消，無全站任意 scroll reset。 |
-| 05d | 首頁 loading/sync 與 global overlay、PWA 背景返回：尚待完整原始碼稽核。 | 使用既有 lifecycle port，測量連續性和 loading 版面，不更改 sync/認證/角色 gating。 |
+| 05d | 05d-1a 首頁 frame/loading 實作待驗；1b browser fixture；2 foreground clock；3 list refresh；4 sync/overlay；5 matrix。 | 使用既有 lifecycle port，測量連續性和 loading 版面，不更改 sync/認證/角色 gating。 |
 | 05e | 整合 | 既有 V2.4.1、MUX-01–04 回歸、三尺寸雙引擎、桌面、iOS/Android 實機與發布門檻。 |
 
 - 05b-1 優先：檢查 app/markets/page.tsx（add choice、單次/固定表單、deep link）、app/products/page.tsx（新增及 deep link）、AddRevenueDialog、ProductDetailScreen、MarketDetailScreen 的完整生命週期與既有 tests；不要改 onSuccess/writer、開啟權限或其他未授權功能。先核對 main CI 最終結果，若失敗優先處理，不推進新產品切片。05a 本批只寫計畫，無程式變更；新 Draft PR 待建立/驗證。每批依 6.1 及 AGENTS.md 維護精確證據。
@@ -404,6 +404,12 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - 移除不具跨尺寸依據的固定 300px 判準，保持原 clamp 斷言；額外量測空清單 scrollY/scrollHeight/clientHeight，要求原保存位置與量測值不同，展開後與實測 clamp 位置誤差 <=3 CSS px，且不可回到舊長清單位置；輸出每組實際數值。沒有放寬至任意閾值、減少 profiles 或修改產品程式；新 HEAD 仍須完整 6/6 及雙 CI。
 - 05d 唯讀初審：app/loading.tsx 舊首頁骨架與 app/page.tsx 現行首頁結構不同；首頁 now 只用 60s interval，既有 lifecycle port 可用；初次載入/錯誤 whole-page fallback、same actor 背景 scroll、GlobalOverlayHost priority / focus 需實際驗證；SyncProvider/RoleGuard 安全 gate 不改。SyncProgressManager 是否實際掛載待確認，不因檔案存在推定 runtime 問題。規劃 05d-1 首頁 loading、05d-2 foreground clock、05d-3 list refresh、05d-4 sync/overlay、05d-5 matrix。05c-2b PASS 後才開始實作。
 - 新使用者決策記錄於第 2 節；後續交接以 GitHub 雙 CI 為逐批開發門檻、Preview 可待補、正式發布另驗。未本地執行新 fixture，正式資料／實機未驗。
+
+### MUX-05d-1a｜首頁共用 frame 與載入呈現（Rev.050）
+
+- 精確 fec6ad25a58f8aaa6958c618e44325004c3e53f3：[常規 47998466576](https://github.com/KL-4ndroid/markit/actions/runs/47998466576) PASS、[browser 47998466541](https://github.com/KL-4ndroid/markit/actions/runs/47998466541) PASS（job 147247523392）；05c-1b 6/6、05c-2b 6/6。空清單實測 Chromium 320/390/844=197/96/375、WebKit 相同，展開後每組原位不變；844 原長清單2078→375；證實 Rev.048 固定300px 斷言不合理。PR #34 draft mergeable，main c5a4f36 未改。依 Rev.049 不主動 deploy 或檢查 Preview 當作阻塞。
+- 依 AGENTS／guardrails／Jakub layout/accessibility/typography 局部審查：舊 app/loading.tsx 使用本月概覽、max-w-lg／px-6／舊 header；app/page.tsx query/restore/error 另一套 whole-page 文字。實際首頁已是今日營運，存在結構不一致（本輪來源證據，尚無實機量測）。抽出 HomePageFrame 共用真實首頁原有 safe-area header、max-w-3xl、padding 與 tokens；保留原首頁內容、role/query/first-sync gating、retry sync callback、HomeAppearanceAccent 與兩個可選主題。HomeLoadingState 由 route fallback 和 data fallback 共用，無帳號資料、假按鈕／假進度、額外動畫；保留 role=status、可用重試按鈕及已知 staff 高度提示。其他頁面、原有同步/權限／DB 未改。
+- 更新 today-home-ui 靜態契約，未本地執行完整 CI 或 browser。05d-1b 用隔離真實首頁與 fallback、正式 CSS 驗證兩引擎三尺寸、各外觀、owner/staff、query loading/error/first sync/true empty／已有資料、retry、header/content 位置與 overflow。內容高度依真實資料變動，不宣稱零 layout shift；route loading 未知 staff 高度、背景 refresh scroll、跨日與真實同步／原生實機另待驗。其他 UI 域未全面 review。無新增依賴、平台 API 或業務寫入。下一步先精確 HEAD 雙 CI，補 1b 後接 05d-2。
 
 ## 5. 各階段詳細範圍
 
@@ -578,6 +584,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-08｜Rev.048：79bb56c 雙 CI／Preview PASS；新增 05c-2b 真實商品清單 fixture、6 profiles 與 CI，精確新 HEAD 待驗，05d 待開始。
 
 - 2026-12-08｜Rev.049：6564946 常規 PASS、browser 4/6（844 雙引擎 375 vs 固定 300），修正實測 clamp 展開比較；Vercel build-rate-limit，使用者授權暫緩逐批部署，GitHub 雙 CI 仍必要。05d 初審完成，待新 HEAD 驗收。
+
+- 2026-12-08｜Rev.050：fec6ad2 雙 CI、05c-2b 6/6 PASS；05d-1a 共用首頁 frame/route & data loading/error fallback，原有 UI/權限及 sync 保留；精確新 HEAD 待驗、1b fixture 待補，未主動部署。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 
