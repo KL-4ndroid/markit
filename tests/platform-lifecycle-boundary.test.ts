@@ -25,3 +25,11 @@ assert.match(syncSource, /getLifecyclePort\(\)\.subscribe/);
 assert.match(syncSource, /lifecycleState === 'active'[\s\S]*throttledSyncFnRef/);
 assert.doesNotMatch(syncSource, /visibilityState|visibilitychange/);
 console.log('PASS sync pauses new work in background and retries after foreground');
+
+const homeSource = readProjectFile('app/page.tsx');
+assert.match(homeSource, /const lifecycle = getLifecyclePort\(\)/);
+assert.match(homeSource, /if \(lifecycle\.getCurrentState\(\) === 'active'\) setNow\(new Date\(\)\)/);
+assert.match(homeSource, /const unsubscribe = lifecycle\.subscribe\(state => \{\s*if \(state === 'active'\) updateNow\(\)/);
+assert.match(homeSource, /unsubscribe\(\);\s*window\.clearInterval\(intervalId\)/);
+assert.doesNotMatch(homeSource, /visibilityState|visibilitychange/);
+console.log('PASS home clock refreshes through lifecycle boundary and releases subscription');

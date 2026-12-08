@@ -35,6 +35,7 @@ import {
   readCachedOwnerBrandName,
 } from '@/lib/owner-brand';
 import { useSyncContext } from '@/lib/sync-context';
+import { getLifecyclePort } from '@/lib/platform/lifecycle-capability';
 import { useAuth } from '@/lib/supabase/auth-context';
 import { buildMarketDetailHref } from '@/lib/navigation/market-detail-route';
 import { canStartScheduledMarket } from '@/lib/recurring-operations';
@@ -128,9 +129,21 @@ export default function HomePage() {
   });
 
   useEffect(() => {
-    const updateNow = () => setNow(new Date());
+    const lifecycle = getLifecyclePort();
+    const updateNow = () => {
+      if (lifecycle.getCurrentState() === 'active') setNow(new Date());
+    };
+    // Timers may be suspended while an installed app is in the background.
+    // Refresh immediately on return, including a change of date or session.
+    const unsubscribe = lifecycle.subscribe(state => {
+      if (state === 'active') updateNow();
+    });
+    updateNow();
     const intervalId = window.setInterval(updateNow, 60_000);
-    return () => window.clearInterval(intervalId);
+    return () => {
+      unsubscribe();
+      window.clearInterval(intervalId);
+    };
   }, []);
 
   useEffect(() => {

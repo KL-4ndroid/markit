@@ -59,7 +59,7 @@ try{
   try{
    for(const [width,height] of [[320,568],[390,844],[844,390]]){
     const label=engine+'/'+width;
-    const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:1});
+    const context=await browser.newContext({viewport:{width,height},isMobile:true,hasTouch:true,deviceScaleFactor:1,timezoneId:'Asia/Taipei'});
     let page;
     try{
      page=await context.newPage();page.setDefaultTimeout(12000);
@@ -70,6 +70,8 @@ try{
       const assets={'/':{contentType:'text/html',body:html},'/app.js':{contentType:'application/javascript',body:js},'/app.css':{contentType:'text/css',body:css}};
       return assets[url.pathname]?route.fulfill(assets[url.pathname]):route.abort();
      });
+     // Pin local time for all themes and the foreground cross-day test.
+     await page.clock.setFixedTime(new Date('2026-12-08T08:00:00+08:00'));
      await page.goto('https://mux-fixture.invalid/');
      const patch=async value=>page.evaluate(p=>window.__patch(p),value);
      const status=page.getByText('正在載入市集資料…',{exact:true});
@@ -149,6 +151,45 @@ try{
       metrics.push({theme,routeFrame,dataFrame,ownerFrame,staffLoading,staffFrame,placeholderBadgeHeight:placeholderBox.height,realBadgeHeight:realBadgeBox.height});
       console.log('MUX-05d-1b theme PASS '+label+' '+theme);
      }
+     // Exercise the real web lifecycle adapter, not a replacement hook.
+     // Hold the mounted homepage in a synthetic background over midnight;
+     // no route navigation, DB refresh or 60-second wait may be needed.
+     await page.evaluate(()=>{
+      window.__patch({staff:false,query:'ready',rows:window.__f.sample,status:'success',online:true,pendingCount:0,lastSyncAt:Date.now()});
+     });
+     const morning=page.getByRole('heading',{name:'早安，慢慢準備好今天'});
+     const evening=page.getByRole('heading',{name:'晚安，今天也辛苦了'});
+     const oldMarket=page.getByRole('heading',{name:'隔離今日市集'});
+     await morning.waitFor();await oldMarket.waitFor();
+     const originalDate=await page.locator('header h1 + p').innerText();
+     await page.evaluate(()=>{
+      window.__f.visibility='hidden';
+      Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>window.__f.visibility});
+      document.dispatchEvent(new Event('visibilitychange'));
+     });
+     await page.clock.setFixedTime(new Date('2026-12-09T18:00:00+08:00'));
+     assert.equal(await morning.count(),1);
+     assert.equal(await oldMarket.count(),1);
+     const syncCallsBeforeResume=await page.evaluate(()=>window.__f.syncCalls);
+     const routesBeforeResume=await page.evaluate(()=>window.__f.routes.length);
+     await page.evaluate(()=>{
+      window.__f.visibility='visible';
+      document.dispatchEvent(new Event('visibilitychange'));
+     });
+     await evening.waitFor();await empty.waitFor();
+     await oldMarket.waitFor({state:'hidden'});
+     const newDate=await page.locator('header h1 + p').innerText();
+     assert.notEqual(newDate,originalDate);
+     assert.match(newDate,/12月9日/);
+     assert.equal(await page.evaluate(()=>window.__f.syncCalls),syncCallsBeforeResume,'home clock must not trigger sync');
+     assert.equal(await page.evaluate(()=>window.__f.routes.length),routesBeforeResume,'home clock must not navigate');
+     await geometry();
+     // Route unmount should detach old subscription; remount in active
+     // state must start with the current date rather than old cached time.
+     await patch({routeLoading:true});await status.waitFor();
+     await patch({routeLoading:false});await evening.waitFor();await empty.waitFor();
+     assert.equal(await page.locator('header h1 + p').innerText(),newDate);
+     console.log('MUX-05d-2 foreground clock PASS '+label+' '+JSON.stringify({originalDate,newDate}));
      assert.equal(await page.evaluate(()=>window.__f.writeAttempts),0);
      assert.deepEqual(errors,[],label+' browser errors');
      console.log('MUX-05d-1b home geometry '+label+' '+JSON.stringify(metrics));
