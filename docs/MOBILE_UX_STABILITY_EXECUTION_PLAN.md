@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：使用者 2026-12-08 授權合併外觀主題 PR #36 並恢復原 MUX 計畫。正式 main `c5a4f36768f55d0c76cfb31adc8b15adc63361d6`／Production READY／alias 精確核對；main push CI 47979988314／47979988372 均 PASS。PR #34 以兩父 commit 同步最新 main，保留兩套可選主題及 Skills，不帶入 PR #35 首頁大改版。Rev.047：精確 cb02090 雙 CI／Preview PASS、05c-1b 6/6 PASS；05c-2a 商品清單角色 scope、query readiness/error、layout restore／timeout 已實作；新 HEAD 待驗，05c-2b browser fixture 待補。既有實機待補，FDR 全站改版擱置。
+- 現行工作：使用者 2026-12-08 授權合併外觀主題 PR #36 並恢復原 MUX 計畫。正式 main `c5a4f36768f55d0c76cfb31adc8b15adc63361d6`／Production READY／alias 精確核對；main push CI 47979988314／47979988372 均 PASS。PR #34 以兩父 commit 同步最新 main，保留兩套可選主題及 Skills，不帶入 PR #35 首頁大改版。Rev.048：精確 79bb56c 雙 CI／Preview PASS；05c-2b 真實 React 商品清單 fixture 6 profiles 已加入 CI 待驗，05d 待開始。既有實機待補，FDR 全站改版擱置。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -22,7 +22,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | MUX-02 | 共用視窗框架 2.0 | 02a–02d 自動化 PASS；PR #30 已合併；正式部署及實機待核對 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
 | MUX-03 | 新增／編輯表單 | 34/34 自動化 PASS；PR #31 已合併、Production READY；03-P1–P7 實機待補 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
 | MUX-04 | 現場成交與照片 | 04a 初步稽核完成；04b／04c-1／04c-2a 共 18/18 PASS；04c-2b 6/6 PASS；04d-1 6/6 PASS；04d-2 6/6 PASS；04e 36/36 PASS；PR #32 已合併、Production READY；04-P1–P7 實機待補 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
-| MUX-05 | 導覽與操作連續性 | 05a 初步唯讀稽核完成；05b-1 6/6 PASS；05b-2 14/14 PASS；05c-1a 雙 CI／Preview PASS；05c-1b 6/6 PASS；05c-2a 實作待驗；05c-2b browser fixture 待補 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
+| MUX-05 | 導覽與操作連續性 | 05a 初步唯讀稽核完成；05b-1 6/6 PASS；05b-2 14/14 PASS；05c-1a 雙 CI／Preview PASS；05c-1b 6/6 PASS；05c-2a 雙 CI／Preview PASS；05c-2b 6 profiles fixture 待驗；05d 待開始 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
 | MUX-06 | 圖表／報表響應式 | 未開始 | 320px 無文件級溢出；圖表尺寸、數字與表格可讀 |
 | MUX-07 | 登入／團隊／設定／輔助功能 | 未開始 | 焦點、可觸及控制、角色與方案邊界不退步 |
 | MUX-08 | 效能與渲染穩定 | 未開始 | 有前後量測，CLS 目標 ≤ 0.1，無不必要頁面重掛載 |
@@ -389,6 +389,13 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - useProductsQuery 新增明確 loading/error 及結果 scope 檢查，原 useProducts 仍提供陣列 API，原查詢條件／排序／權限不變；沒有寫入、migration 或同步變更。商品 key 保留既有 owner v2（已 actor/owner scoped）；staff 改 v3 tuple 包含實際 staffRole，不遷移不明角色 v2。keyed child 隔離 identity/role，same actor refresh 保留 state 且維持 ready gate；async db 初始化取消。等待 query ready、deferred search 一致及雙 RAF 後 clamp；抽出共用純函式 lib/navigation/list-scroll-position.ts（市集原 export 保留）。操作篩選取消 pending；未完成 restore／query error 不覆蓋暫存。photo metadata query 等有效清單、既有固定縮圖與 scope/cancellation 保留；不等待遠端照片服務才能使用清單。商品詳情 8s timeout 解鎖，不強制全頁 reset。
 - 新 product-list-return-state unit（owner compatibility、staff role 隔離、舊 staff 不讀取、破損記錄、共用 clamp），更新靜態契約及 manifest。未本地執行完整測試；精確新 HEAD 雙 CI／Preview 待驗。05c-2b 下一批真實 React fixture：owner/staff、deferred、slow/empty/error、短清單、fromMarket、照片讀取失敗、逾時、shortcut，320/390/844 × Chromium/WebKit；背景 refresh scroll、遠端照片提示改變高度的實機行為仍待驗。其他 UI 域未全面 review，無正式資料操作、無套件或主題更動。
 
+### MUX-05c-2b｜真實 React 商品清單返回 fixture（Rev.048）
+
+- 精確 79bb56c325b7ee3afa0ff9d67fea30e37d03c2fa：[常規 47994467806](https://github.com/KL-4ndroid/markit/actions/runs/47994467806) PASS、[browser 47994467886](https://github.com/KL-4ndroid/markit/actions/runs/47994467886) PASS、Vercel status success，PR #34 draft mergeable，main c5a4f36 未變。05c-2a unit/static 與原有 browser 回歸已通過；新商品清單操作仍需驗證。
+- 新 scripts/mux-mobile-product-list-return-browser.mjs：真實 app/products/page.tsx、ProductCard、Tabs、session port、商品分類／搜尋及照片 metadata merge、production CSS。合成商品、隔離 auth/role、query、photo client、Next router、add form、toast 與 detail destination（使用 production route helper，不宣稱真實詳情頁 E2E）；拒絕外部 request。
+- 6 profiles Chromium/WebKit 各 320/390/844。驗證 deferred search／分類／inactive owner、長清單返回、loading/error 不覆蓋暫存、遠端照片未回應時可恢復／失敗及重試、8s busy timeout、短／真正空清單 clamp 且不 replay 舊位置、背景角色 refresh 保留搜尋與分類設定、actor/owner/staff role 隔離、舊 staff v2 不採用、manager/viewer 編輯能力、owner/staff add shortcut、fromMarket/marketReturnTo allowlist 與實際清單返回連結、無水平 overflow／browser error。六組收集失敗且末尾全數 gate；workflow PR/main path 與執行 step 已加入。
+- 無產品 UI／資料庫／權限／套件變更。背景 refresh 捲動位置與照片狀態提示變高度時精確 scroll 尚未驗，真實 auth/DB/路由及實機待補。未本地執行新 fixture；以精確 HEAD 雙 CI／Preview 與 6/6 matrix 為準，通過再開始 05d。保留 Jakub layout/accessibility/typography 局部審查範圍，其他域不宣稱驗收。
+
 ## 5. 各階段詳細範圍
 
 MUX-02：重用 lib/platform/contracts/viewport.ts 與 viewport-capability；抽共用 frame 生命週期，center/sheet/workspace 分型，逐步 opt-in。先短表單再 nested dialog、日期選擇器及焦點還原。不得改已驗收文字解析狀態機。 
@@ -558,6 +565,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-08｜Rev.046：0ccf73b 雙 CI／Preview PASS；新增 05c-1b 真實 React 市集清單/返回隔離 fixture 6 profiles 及 CI，待精確新 HEAD 驗收；05c-2 待開始。
 
 - 2026-12-08｜Rev.047：cb02090 雙 CI／Preview PASS、05c-1b 6/6；05c-2a 商品 scoped role/query readiness/雙 RAF/clamp/timeout 實作，owner v2 保留、staff v3 不遷移；精確新 HEAD 待驗，05c-2b fixture 待補。
+
+- 2026-12-08｜Rev.048：79bb56c 雙 CI／Preview PASS；新增 05c-2b 真實商品清單 fixture、6 profiles 與 CI，精確新 HEAD 待驗，05d 待開始。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 
