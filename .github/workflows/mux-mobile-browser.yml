@@ -23,6 +23,7 @@ on:
       - 'scripts/mux-mobile-navigation-layout-browser.mjs'
       - 'scripts/mux-mobile-market-list-return-browser.mjs'
       - 'scripts/mux-mobile-product-list-return-browser.mjs'
+      - 'scripts/mux-mobile-home-loading-browser.mjs'
       - 'lib/navigation-store.ts'
       - 'lib/markets/**'
       - 'lib/products/product-form.ts'
@@ -56,6 +57,7 @@ on:
       - 'scripts/mux-mobile-navigation-layout-browser.mjs'
       - 'scripts/mux-mobile-market-list-return-browser.mjs'
       - 'scripts/mux-mobile-product-list-return-browser.mjs'
+      - 'scripts/mux-mobile-home-loading-browser.mjs'
       - 'lib/navigation-store.ts'
       - 'lib/markets/**'
       - 'lib/products/product-form.ts'
@@ -128,5 +130,7 @@ jobs:
         run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-market-list-return-browser.mjs
       - name: Run real React product list return fixture
         run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-product-list-return-browser.mjs
+      - name: Run real React home loading fixture
+        run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-home-loading-browser.mjs
       - name: Verify no tracked source changes
         run: git diff --exit-code

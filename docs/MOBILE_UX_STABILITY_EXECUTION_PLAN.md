@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：使用者 2026-12-08 授權合併外觀主題 PR #36 並恢復原 MUX 計畫。正式 main `c5a4f36768f55d0c76cfb31adc8b15adc63361d6`／Production READY／alias 精確核對；main push CI 47979988314／47979988372 均 PASS。PR #34 以兩父 commit 同步最新 main，保留兩套可選主題及 Skills，不帶入 PR #35 首頁大改版。Rev.051：98a5feb 常規 CI FAIL（atelier static contract 仍讀舊首頁路徑），已修正來源斷言、新 HEAD 待驗；05d-1b fixture 待補。使用者授權實機及 Work 瀏覽器互動集中 MUX-09，先完成 MUX-05–08，多批自動化 CI 照常、不主動部署。既有實機待補，FDR 全站改版擱置。
+- 現行工作：使用者 2026-12-08 授權合併外觀主題 PR #36 並恢復原 MUX 計畫。正式 main `c5a4f36768f55d0c76cfb31adc8b15adc63361d6`／Production READY／alias 精確核對；main push CI 47979988314／47979988372 均 PASS。PR #34 以兩父 commit 同步最新 main，保留兩套可選主題及 Skills，不帶入 PR #35 首頁大改版。Rev.052：98a5feb browser PASS、常規 FAIL 已於 Rev.051 修正（e83d2e3 雙 CI 仍在執行）；05d-1b 已加入真實首頁六 profiles × 三外觀 fixture，精確新 HEAD 待驗；05d-2 待開始。集中人工驗收及不主動部署維持。既有實機待補，FDR 全站改版擱置。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -22,7 +22,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | MUX-02 | 共用視窗框架 2.0 | 02a–02d 自動化 PASS；PR #30 已合併；正式部署及實機待核對 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
 | MUX-03 | 新增／編輯表單 | 34/34 自動化 PASS；PR #31 已合併、Production READY；03-P1–P7 實機待補 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
 | MUX-04 | 現場成交與照片 | 04a 初步稽核完成；04b／04c-1／04c-2a 共 18/18 PASS；04c-2b 6/6 PASS；04d-1 6/6 PASS；04d-2 6/6 PASS；04e 36/36 PASS；PR #32 已合併、Production READY；04-P1–P7 實機待補 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
-| MUX-05 | 導覽與操作連續性 | 05a 初步唯讀稽核完成；05b-1 6/6 PASS；05b-2 14/14 PASS；05c-1a 雙 CI／Preview PASS；05c-1b 6/6 PASS；05c-2a 雙 CI／Preview PASS；05c-2b 6/6 PASS；05d-1a 實作／舊 static 斷言修正待驗；05d-1b fixture 待補 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
+| MUX-05 | 導覽與操作連續性 | 05a 初步唯讀稽核完成；05b-1 6/6 PASS；05b-2 14/14 PASS；05c-1a 雙 CI／Preview PASS；05c-1b 6/6 PASS；05c-2a 雙 CI／Preview PASS；05c-2b 6/6 PASS；05d-1a 實作／static 修正待驗；05d-1b fixture 已加入待驗 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
 | MUX-06 | 圖表／報表響應式 | 未開始 | 320px 無文件級溢出；圖表尺寸、數字與表格可讀 |
 | MUX-07 | 登入／團隊／設定／輔助功能 | 未開始 | 焦點、可觸及控制、角色與方案邊界不退步 |
 | MUX-08 | 效能與渲染穩定 | 未開始 | 有前後量測，CLS 目標 ≤ 0.1，無不必要頁面重掛載 |
@@ -416,6 +416,12 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - 精確 98a5feb8730383111471e5d95fac34dea7ce2ed6：[常規 48000880652](https://github.com/KL-4ndroid/markit/actions/runs/48000880652) FAIL，job 147255402701 step 6 complete test manifest，tests/atelier-visual-pilot.test.ts:42 仍期待 app/page.tsx 直接包含 bg-atelier-canvas，實際移至共用 HomePageFrame；ESLint 先通過。browser 48000880633 查詢時 in_progress，不冒稱 PASS。修正測試檢查首頁引用共用 frame，並對 frame 驗證原有三個樣式（canvas/shadow/warm-header），未刪除要求或改產品。新 HEAD 仍須精確雙 CI，才進 05d-1b。
 - 使用者授權先完成大部分任務再打包 Work 與實機驗收；第 6.2 節記錄集中 MUX-09、每批自動化不變、真實設備區分及安全例外、回傳格式。計畫在 MUX-08 大部分開發完成時產生單一驗收包，現階段只記錄規則及累積未驗項，不虛構完整清單／執行結果。PR #34 draft mergeable、main c5a4f36 未改，未主動部署。
 
+### MUX-05d-1b｜真實首頁載入 fixture（Rev.052）
+
+- 精確 98a5feb browser 48000880633 PASS，常規 48000880652 FAIL 已於 e83d2e3 修正；e83d2e3 常規 48001805738 / browser 48001805609 查詢時 in_progress，未冒稱 PASS。為減少無效等待，在同一 draft PR 加入同切片獨立 fixture，非跳過 gate 或進入後續產品改動；精確新 HEAD 須完整雙 CI，若前置失敗同樣修正。
+- 新 scripts/mux-mobile-home-loading-browser.mjs 使用真實 HomePage、HomeLoading、共用 frame、theme accent、today/planning view models、card、staff badge 與正式 CSS；隔離 auth/role/query/sync/brand/photo/router，startMarket stub 明確拒絕寫入。雙引擎 320/390/844 各三個外觀（default/coastal/forest），6 profiles 共 18 theme cases；驗證 route/data 同 frame、first sync 空 query 不顯示真空、error/retry 鍵盤及 44px、offline 初次未載入、ready empty、已有 local data 離線仍可導航、staff badge 空間及 owner planning 不可見；header/section 幾何、水平 overflow、瀏覽器錯誤；輸出各組測量。無新增產品改動、套件或主題，未本地執行。
+- 幾何斷言為合成 fixture 內指定狀態，不等於正式 CLS、所有長文字、真實鍵盤、跨日或背景恢復。05d-2 前須核對本 HEAD 常規／browser 完整通過及專項 6/6；人工／實機集中 MUX-09，無主動 Vercel。PR #34 draft，main c5a4f36 未改。
+
 ## 5. 各階段詳細範圍
 
 MUX-02：重用 lib/platform/contracts/viewport.ts 與 viewport-capability；抽共用 frame 生命週期，center/sheet/workspace 分型，逐步 opt-in。先短表單再 nested dialog、日期選擇器及焦點還原。不得改已驗收文字解析狀態機。 
@@ -601,6 +607,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-08｜Rev.050：fec6ad2 雙 CI、05c-2b 6/6 PASS；05d-1a 共用首頁 frame/route & data loading/error fallback，原有 UI/權限及 sync 保留；精確新 HEAD 待驗、1b fixture 待補，未主動部署。
 
 - 2026-12-08｜Rev.051：98a5feb 常規 CI FAIL（atelier 舊來源斷言），保留原視覺契約並改驗共用 frame；browser 尚在執行，新 HEAD 待驗。使用者授權集中 Work／實機至 MUX-09（6.2），自動化及安全 gate 不變。
+
+- 2026-12-08｜Rev.052：98a5feb browser PASS；e83d2e3 雙 CI 尚未終態；同切片新增真實首頁 6 profiles ×3 themes fixture，精確新 HEAD 待驗，不主動部署、不要求人工操作。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 
