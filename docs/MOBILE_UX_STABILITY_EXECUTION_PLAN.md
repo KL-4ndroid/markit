@@ -510,6 +510,14 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - 05d-4b/C fixture 擴充 modal background native focus、合成 clock 31s slow sync、pending 不完成、actor switch role-not-ready 不開啟、ready 復原及不得誤寫另一 actor session completion。fake sync status 在切 actor 明確 reset，不冒稱真實 sync identity 安全。保留既有 priority/initial offline/error/retry/success/PWA dismiss/cleanup；不執行真實 reload 或安裝，不改產品 runtime。
 - 本批 C 仍是收尾候選，未本地執行；精確新 HEAD 雙 CI 必須 PASS，另檢查 main base、PR 差異、5/05e 和 06 範圍、所有待人工項，不以 Rev.064 PASS 代替。不主動 Vercel，不直接 merge 未驗版本；舊 CI 若取消要記錄，後續集中處理實際失敗，保留使用者人工集中 MUX09。
 
+### Rev.067｜批次 C 彈窗量測校正與合併前差異稽核
+
+- Rev.066 exact 8ca814d39175bec862e52ec64849ed63c98123f9 [常規 48081057110](https://github.com/KL-4ndroid/markit/actions/runs/48081057110) PASS；[browser 48081057486](https://github.com/KL-4ndroid/markit/actions/runs/48081057486) 查詢時 in_progress（job 147528917217），未取得新版矩陣終態。PR #37 draft mergeable、main 82e83a4 不變。
+- Rev.065 browser [48079935735](https://github.com/KL-4ndroid/markit/actions/runs/48079935735) FAIL（job 147524915236）；既有 product/home/status banner steps PASS；analytics fixture SyntaxError Unexpected token ':'（Rev.066 已重建，尚待驗）；global overlay fixture 0/6 在首個離線 dialog locator visible timeout，六組均已解析到實際 role=dialog、data-open、aria-modal，但 Headless UI semantic root hidden。與 MUX-03a 既有 root fixed-child observation 相同，不是已證明面板不可見。常規 48079935821 cancelled。
+- 本批只修 fixture：等待具名 semantic root attached，實際 .mobile-dialog-fit-panel visible 且正尺寸、四邊都位於 viewport ±1px，保留 document 單一 role=dialog、aria-modal、native focus、priority/slow sync/actor gate、session key、cleanup；關閉驗 DOM 無 role=dialog，不以零高度 root hidden 冒稱關閉。輸出每階段 panel geometry 及 failure root/panel diagnostic。未修改產品、不降低安全或幾何標準。因舊 run 已提供確定的 fixture blocker，提前修正以減少無效 CI；Rev.066 未完成驗收仍保留紀錄。
+- 合併前 GitHub diff 初審：PR #37 28 files，無 migration、package/lock、lib business model、app route、supabase backend 修改；AuthGuard 只包 status stack，InitialSyncDialog 只 opt-in viewport；PWA 有 listener/timer lifecycle、waiting-worker 偵測與 modal presentation/disabled 等實際變更，仍需精確 browser fixture 且真實 SW update/install 待 MUX09。不是完整 runtime/security PASS。回退基準 main 82e83a4，須保留 05d-5/05e 及 06 的登入後實機、原生 PWA、財務顯示/帳號範圍、報表/PDF 未驗項，無主動部署，未合併。
+- 精確新 HEAD 雙 CI 尚待驗；下一輪先讀所有失敗 log 再集中修正，不擴功能。
+
 ## 5. 各階段詳細範圍
 
 MUX-02：重用 lib/platform/contracts/viewport.ts 與 viewport-capability；抽共用 frame 生命週期，center/sheet/workspace 分型，逐步 opt-in。先短表單再 nested dialog、日期選擇器及焦點還原。不得改已驗收文字解析狀態機。 
@@ -725,6 +733,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-08｜Rev.065：main 雙 PASS、067d62f 雙 PASS、4a stack/06a 各 6/6 ×2；批次 B PWA/sync dialogs、分析/結算/現金響應式與 overlay/analytics 擴增矩陣，新 HEAD 待驗，無主動部署。
 
 - 2026-12-08｜Rev.066：批次 C；fe04fe1 雙 CI 尚執行，修復 analytics fixture replacement 重複組裝，加入現金／進階、slow sync/actor gate 測試，新 HEAD 待雙 CI，未改產品程式、無主動部署。
+
+- 2026-12-08｜Rev.067：8ca814d 常規 PASS、browser 尚執行；fe04fe1 browser analytics syntax＋overlay root 0/6 FAIL，改真實 panel 量測與 DOM 關閉判準，PR 28 檔差異初審，無產品變更、新 HEAD 待雙 CI，未合併／未主動部署。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 

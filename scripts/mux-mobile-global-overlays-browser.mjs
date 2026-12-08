@@ -82,10 +82,17 @@ try{
      const patch=p=>page.evaluate(p=>window.__patch(p),p);
      const dialog=page.getByRole('dialog');
      const expectDialog=async name=>{
-      await page.getByRole('dialog',{name,...(typeof name==='string'?{exact:true}:{})}).waitFor();
+      // Headless UI's semantic root has fixed-position children and may
+      // have zero height. Assert attachment and the actual visible panel.
+      const named=page.getByRole('dialog',{name,...(typeof name==='string'?{exact:true}:{})});
+      await named.waitFor({state:'attached'});
+      const panel=named.locator('.mobile-dialog-fit-panel');
+      await panel.waitFor({state:'visible'});
       await page.waitForFunction(()=>document.querySelectorAll('[role=dialog]').length===1);
-      const rect=await dialog.boundingBox();
-      assert.ok(rect&&rect.y>=-1&&rect.y+rect.height<=height+1,'dialog viewport '+JSON.stringify(rect));
+      const rect=await panel.boundingBox();
+      assert.ok(rect&&rect.width>0&&rect.height>0&&rect.x>=-1&&rect.x+rect.width<=width+1&&rect.y>=-1&&rect.y+rect.height<=height+1,'dialog panel viewport '+JSON.stringify(rect));
+      assert.equal(await named.getAttribute('aria-modal'),'true');
+      console.log('MUX-05d-4b panel '+label+' '+JSON.stringify({name:String(name),rect}));
      };
      await expectDialog('已登入，目前無法連線');
      // The modal must prevent focus from entering the background.
@@ -115,24 +122,24 @@ try{
      await dialog.getByRole('button',{name:'稍後提醒'}).click();
      await expectDialog(/加到主畫面/);
      await dialog.getByRole('button',{name:'我知道了'}).click();
-     await dialog.waitFor({state:'hidden'});
+     await page.waitForFunction(()=>document.querySelectorAll('[role=dialog]').length===0);
      // Reopening for another actor requires the current role to be ready.
      // Stub status is reset explicitly; this is not a cloud identity test.
      await patch({actor:'fixture-other',stage:'background_refreshing',status:'offline',online:false,pendingCount:1});
      await page.clock.fastForward(1200);
-     assert.equal(await dialog.count(),0);
+     assert.equal(await page.locator('[role=dialog]').count(),0);
      await patch({stage:'ready'});
      await expectDialog('已登入，目前無法連線');
      assert.deepEqual(await page.evaluate(()=>window.__f.writes),[['hasCompletedInitialSync:fixture-owner:owner','true']]);
      await dialog.getByRole('button',{name:'先查看本機資料'}).click();
-     await dialog.waitFor({state:'hidden'});
+     await page.waitForFunction(()=>document.querySelectorAll('[role=dialog]').length===0);
      await patch({mounted:false});
      await page.waitForFunction(()=>window.__f.listeners===window.__f.removals);
      assert.deepEqual(await page.evaluate(()=>window.__f.messages),[]);
      assert.deepEqual(errors,[],label+' browser errors');
      passed++;console.log('MUX-05d-4b overlay priority/lifecycle PASS '+label);
     }catch(error){
-     const diagnostic=await page?.evaluate(()=>({body:document.body.innerText.slice(0,600),scroll:scrollY,f:window.__f})).catch(()=>null);
+     const diagnostic=await page?.evaluate(()=>({body:document.body.innerText.slice(0,600),scroll:scrollY,f:window.__f,dialogs:[...document.querySelectorAll('[role=dialog]')].map(el=>({text:el.innerText.slice(0,300),root:el.getBoundingClientRect().toJSON(),panel:el.querySelector('.mobile-dialog-fit-panel')?.getBoundingClientRect().toJSON()}))})).catch(()=>null);
      failures.push({label,message:error instanceof Error?error.message:String(error)});
      console.error('MUX-05d-4b failed '+label,diagnostic,error);
     }finally{await context.close();}
