@@ -53,8 +53,8 @@ export function SettingsPageShell({
           ) : null}
           <div className="min-w-0 pt-0.5">
             <div className="flex items-center gap-2">
-              <Icon className="h-5 w-5" aria-hidden="true" />
-              <h1 className="text-2xl font-semibold">{title}</h1>
+              <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <h1 className="min-w-0 text-2xl font-semibold [overflow-wrap:anywhere]">{title}</h1>
             </div>
             <p className="mt-1 max-w-2xl text-sm leading-6 text-white/80">{description}</p>
           </div>

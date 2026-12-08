@@ -65,7 +65,7 @@ export function InteractionSettingsPanel() {
             {buttons.map((button, index) => (
               <li key={button.id} className="min-w-0 rounded-control border border-primary/10 bg-background p-3 text-center">
                 <span className="block text-xl" aria-hidden="true">{button.emoji}</span>
-                <span className="mt-1 block truncate text-xs font-semibold text-foreground">{button.label}</span>
+                <span className="mt-1 block text-xs font-semibold text-foreground [overflow-wrap:anywhere]">{button.label}</span>
                 <span className="mt-1 block text-xs text-muted-foreground">{STAGE_LABELS[index]}</span>
               </li>
             ))}
@@ -107,6 +107,7 @@ export function InteractionSettingsPanel() {
       )}
 
       <ConfirmDialog
+        fitVisibleViewport
         open={showResetConfirmation}
         onClose={() => setShowResetConfirmation(false)}
         onConfirm={confirmReset}

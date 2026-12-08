@@ -24,8 +24,8 @@ const StaffManagement = dynamic(
   {
     ssr: false,
     loading: () => (
-      <div className="rounded-card border border-primary/10 bg-white p-6 text-sm text-muted-foreground">
-        正在載入團隊成員...
+      <div role="status" className="rounded-card border border-primary/10 bg-white p-6 text-sm text-muted-foreground">
+        正在開啟團隊管理…
       </div>
     ),
   },
@@ -169,6 +169,7 @@ export default function TeamSettingsPage() {
       )}
 
       <ConfirmDialog
+        fitVisibleViewport
         open={showLeaveConfirmation}
         onClose={() => setShowLeaveConfirmation(false)}
         onConfirm={confirmLeaveTeam}

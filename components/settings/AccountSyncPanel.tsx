@@ -147,16 +147,16 @@ export function AccountSyncPanel() {
           </span>
         </div>
 
-        <dl className="mt-5 divide-y divide-primary/10 border-y border-primary/10 text-sm">
-          <div className="flex items-center justify-between gap-4 py-3">
+        <dl className="mt-5 divide-y divide-primary/10 border-y border-primary/10 text-sm [overflow-wrap:anywhere]">
+          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3">
             <dt className="text-muted-foreground">上次完成同步</dt>
             <dd className="font-medium text-foreground">{syncPresentation.lastSyncLabel}</dd>
           </div>
-          <div className="flex items-center justify-between gap-4 py-3">
+          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3">
             <dt className="text-muted-foreground">待同步紀錄</dt>
             <dd className="font-medium text-foreground">{pendingCount} 筆</dd>
           </div>
-          <div className="flex items-center justify-between gap-4 py-3">
+          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3">
             <dt className="text-muted-foreground">網路</dt>
             <dd className="font-medium text-foreground">{isOnline ? '已連線' : '離線'}</dd>
           </div>
@@ -193,6 +193,7 @@ export function AccountSyncPanel() {
       </section>
 
       <ConfirmDialog
+        fitVisibleViewport
         open={blockedReport !== null}
         onClose={() => setBlockedReport(null)}
         onConfirm={() => void confirmForceSignOut()}

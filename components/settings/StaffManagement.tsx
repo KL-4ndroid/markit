@@ -11,9 +11,8 @@
 
 'use client';
 
-import { useCallback, useState, useEffect, Fragment } from 'react';
-import { Dialog, Transition } from '@headlessui/react';
-import { Users, Mail, Trash2, Plus, X, Eye, Edit3, AlertCircle, Link2, Copy, QrCode, Clock, Check, RotateCcw } from 'lucide-react';
+import { useCallback, useState, useEffect, useId } from 'react';
+import { Users, Mail, Trash2, Plus, Eye, Edit3, AlertCircle, Link2, Copy, QrCode, Clock, RotateCcw } from 'lucide-react';
 import { QRCodeSVG } from 'qrcode.react';
 import { useAuth } from '@/lib/supabase/auth-context';
 import { supabase } from '@/lib/supabase/client';
@@ -37,6 +36,8 @@ import {
 } from '@/lib/supabase/staff';
 import type { StaffRole } from '@/types/staff';
 import { RoleBadge } from '@/components/staff/RoleBadge';
+import { AppDialog } from '@/components/ui/AppDialog';
+import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { getClipboardPort } from '@/lib/platform/interaction-capabilities';
 import { staffAccessPresentation, staffRoleWorkDetails } from '@/lib/permissions/staff-access-presentation';
@@ -75,6 +76,12 @@ export function StaffManagement({
   teamAccessReason,
 }: StaffManagementProps) {
   const { user } = useAuth();
+  const inviteFormId = useId();
+  const inviteEmailId = useId();
+  const inviteHintId = useId();
+  const invitePermissionsId = useId();
+  const invitationsSectionId = useId();
+  const roleGroupName = useId();
   const canCreateTeamData = teamFeatureAllowed && !simulationActive;
   const canChangeStaffRole = managerWorkflowAllowed && !simulationActive;
   const canRunCleanup = !simulationActive;
@@ -378,13 +385,173 @@ export function StaffManagement({
           </div>
         </div>
 
+        {/* 邀請按鈕組 */}
+        <div className="grid grid-cols-1 gap-3 min-[360px]:grid-cols-2">
+          <button
+            onClick={() => setShowInviteDialog(true)}
+            disabled={!canCreateTeamData}
+            title={simulationActive ? '訂閱模擬不會建立雲端邀請' : !teamFeatureAllowed ? '需要 Team 方案' : 'Email 邀請'}
+            className="px-4 py-3 rounded-2xl bg-primary text-white hover:bg-primary/85 transition-colors font-medium flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+          >
+            <Mail className="w-4 h-4" />
+            Email 邀請
+          </button>
+          <button
+            onClick={() => setShowInvitationsSection(current => !current)}
+            aria-expanded={showInvitationsSection}
+            aria-controls={showInvitationsSection ? invitationsSectionId : undefined}
+            className="px-4 py-3 rounded-2xl bg-soft-green text-foreground hover:bg-soft-green/80 transition-colors font-medium flex items-center justify-center gap-2"
+          >
+            <Link2 className="w-4 h-4" />
+            邀請連結
+          </button>
+        </div>
+
+        {/* 邀請連結區塊 */}
+        {showInvitationsSection && (
+          <div id={invitationsSectionId} className="mt-4 border-t border-muted pt-4">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-sm font-medium text-foreground flex items-center gap-2">
+                <Link2 className="w-4 h-4 text-primary" />
+                邀請連結管理
+              </h3>
+              <button
+                onClick={handleCreateInvitation}
+                disabled={creatingInvitation || !canCreateTeamData}
+                title={simulationActive ? '訂閱模擬不會建立雲端邀請' : !teamFeatureAllowed ? '需要 Team 方案' : '產生新連結'}
+                className="min-h-11 px-3 py-1.5 bg-primary text-white rounded-lg hover:bg-primary/85 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-xs font-medium"
+              >
+                {creatingInvitation ? '建立中...' : '產生新連結'}
+              </button>
+            </div>
+
+            <p className="text-xs text-muted-foreground mb-3">
+              產生邀請連結後，新用戶可透過連結註冊並自動加入您的團隊。每個連結有效期為 3 天，可重複使用。
+            </p>
+
+            {loadingInvitations ? (
+              <div className="text-center py-4 text-xs text-muted-foreground">
+                載入中...
+              </div>
+            ) : invitations.length === 0 ? (
+              <div className="bg-background rounded-xl p-4 text-center">
+                <Link2 className="w-8 h-8 text-primary mx-auto mb-2 opacity-50" />
+                <p className="text-xs text-muted-foreground">
+                  尚未建立邀請連結
+                </p>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                {invitations.map((invitation) => {
+                  const url = generateInvitationUrl(invitation.token);
+                  const expired = isExpired(invitation.expires_at);
+                  const unavailableByPlan = !teamFeatureAllowed || simulationActive;
+
+                  return (
+                    <div
+                      key={invitation.id}
+                      className={`bg-background rounded-xl p-3 ${
+                        expired ? 'opacity-50' : ''
+                      }`}
+                    >
+                      {/* 連結資訊 */}
+                      <div className="flex items-start justify-between mb-2">
+                        <div className="flex-1 min-w-0">
+                          <div className="mb-1 flex flex-wrap items-center gap-2">
+                            {unavailableByPlan ? (
+                              <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-soft-pink text-danger">
+                                方案暫停
+                              </span>
+                            ) : expired ? (
+                              <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-soft-pink text-danger">
+                                已過期
+                              </span>
+                            ) : (
+                              <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-soft-green text-foreground">
+                                有效
+                              </span>
+                            )}
+                            <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                              <Clock className="w-3 h-3" />
+                              {unavailableByPlan
+                                ? '目前無法使用'
+                                : expired ? '已過期' : `剩餘 ${formatRemainingTime(invitation.expires_at)}`}
+                            </div>
+                          </div>
+                          <div className="bg-white rounded-lg p-2 border border-muted">
+                            <p className="text-xs text-muted-foreground font-mono break-all">
+                              {url}
+                            </p>
+                          </div>
+                        </div>
+                      </div>
+
+                      {/* 操作按鈕 */}
+                      <div className="flex flex-wrap items-center gap-2">
+                        <button
+                          onClick={() => handleCopyLink(invitation.token)}
+                          disabled={expired || unavailableByPlan}
+                          title={unavailableByPlan ? '需要有效的 Team 方案' : '複製邀請連結'}
+                          className="flex min-h-11 flex-1 items-center justify-center gap-1 px-3 py-1.5 bg-primary text-white rounded-lg hover:bg-primary/85 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-xs font-medium"
+                        >
+                          <Copy className="w-3 h-3" />
+                          複製
+                        </button>
+                        <button
+                          onClick={() => setShowQRCode(showQRCode === invitation.token ? null : invitation.token)}
+                          disabled={expired || unavailableByPlan}
+                          title={unavailableByPlan ? '需要有效的 Team 方案' : '顯示 QR Code'}
+                          className="flex min-h-11 items-center justify-center gap-1 px-3 py-1.5 bg-soft-green text-foreground rounded-lg hover:bg-soft-green/80 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-xs font-medium"
+                        >
+                          <QrCode className="w-3 h-3" />
+                          QR
+                        </button>
+                        <button
+                          onClick={() => setConfirmation({
+                            type: 'delete-invitation',
+                            invitationId: invitation.id,
+                          })}
+                          disabled={!canRunCleanup}
+                          title={simulationActive ? '訂閱模擬不會刪除雲端邀請' : '刪除邀請連結'}
+                          className="flex min-h-11 min-w-11 items-center justify-center px-3 py-1.5 bg-soft-pink text-danger rounded-lg hover:bg-soft-pink/80 transition-colors text-xs font-medium disabled:opacity-50 disabled:cursor-not-allowed"
+                        >
+                          <Trash2 className="w-3 h-3" />
+                        </button>
+                      </div>
+
+                      {/* QR Code 顯示 */}
+                      {showQRCode === invitation.token && !expired && !unavailableByPlan && (
+                        <div className="mt-3 pt-3 border-t border-muted">
+                          <div className="bg-white rounded-lg p-3 flex flex-col items-center">
+                            <p className="text-xs font-medium text-foreground mb-2">
+                              掃描 QR Code 加入團隊
+                            </p>
+                            <QRCodeSVG
+                              value={url}
+                              size={160}
+                              level="H"
+                              includeMargin={true}
+                            />
+                            <p className="text-xs text-muted-foreground mt-2 text-center">
+                              員工可使用手機掃描此 QR Code 快速註冊
+                            </p>
+                          </div>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
         {/* 員工列表 */}
         {isLoading ? (
-          <div className="text-center py-8 text-muted-foreground">
+          <div role="status" className="mt-4 text-center py-8 text-muted-foreground">
             載入中...
           </div>
         ) : staffList.length === 0 ? (
-          <div className="bg-background rounded-xl p-6 text-center mb-4">
+          <div className="bg-background rounded-xl p-6 text-center mt-4">
             <div className="text-4xl mb-3">👥</div>
             <p className="text-sm text-foreground mb-2">
               尚未邀請任何員工
@@ -394,7 +561,7 @@ export function StaffManagement({
             </p>
           </div>
         ) : (
-          <div className="space-y-3 mb-4">
+          <div className="mt-4 space-y-3">
             {staffList.map(staff => (
               <div
                 key={staff.id}
@@ -485,396 +652,101 @@ export function StaffManagement({
           </div>
         )}
 
-        {/* 邀請按鈕組 */}
-        <div className="grid grid-cols-2 gap-3">
-          <button
-            onClick={() => setShowInviteDialog(true)}
-            disabled={!canCreateTeamData}
-            title={simulationActive ? '訂閱模擬不會建立雲端邀請' : !teamFeatureAllowed ? '需要 Team 方案' : 'Email 邀請'}
-            className="px-4 py-3 rounded-2xl bg-primary text-white hover:bg-primary/85 transition-colors font-medium flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            <Mail className="w-4 h-4" />
-            Email 邀請
-          </button>
-          <button
-            onClick={() => setShowInvitationsSection(!showInvitationsSection)}
-            className="px-4 py-3 rounded-2xl bg-soft-green text-foreground hover:bg-soft-green/80 transition-colors font-medium flex items-center justify-center gap-2"
-          >
-            <Link2 className="w-4 h-4" />
-            邀請連結
-          </button>
-        </div>
-
-        {/* 邀請連結區塊 */}
-        {showInvitationsSection && (
-          <div className="mt-4 pt-4 border-t border-muted">
-            <div className="flex items-center justify-between mb-3">
-              <h3 className="text-sm font-medium text-foreground flex items-center gap-2">
-                <Link2 className="w-4 h-4 text-primary" />
-                邀請連結管理
-              </h3>
-              <button
-                onClick={handleCreateInvitation}
-                disabled={creatingInvitation || !canCreateTeamData}
-                title={simulationActive ? '訂閱模擬不會建立雲端邀請' : !teamFeatureAllowed ? '需要 Team 方案' : '產生新連結'}
-                className="px-3 py-1.5 bg-primary text-white rounded-lg hover:bg-primary/85 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-xs font-medium"
-              >
-                {creatingInvitation ? '建立中...' : '產生新連結'}
-              </button>
-            </div>
-
-            <p className="text-xs text-muted-foreground mb-3">
-              產生邀請連結後，新用戶可透過連結註冊並自動加入您的團隊。每個連結有效期為 3 天，可重複使用。
-            </p>
-
-            {loadingInvitations ? (
-              <div className="text-center py-4 text-xs text-muted-foreground">
-                載入中...
-              </div>
-            ) : invitations.length === 0 ? (
-              <div className="bg-background rounded-xl p-4 text-center">
-                <Link2 className="w-8 h-8 text-primary mx-auto mb-2 opacity-50" />
-                <p className="text-xs text-muted-foreground">
-                  尚未建立邀請連結
-                </p>
-              </div>
-            ) : (
-              <div className="space-y-2">
-                {invitations.map((invitation) => {
-                  const url = generateInvitationUrl(invitation.token);
-                  const expired = isExpired(invitation.expires_at);
-                  const unavailableByPlan = !teamFeatureAllowed || simulationActive;
-
-                  return (
-                    <div
-                      key={invitation.id}
-                      className={`bg-background rounded-xl p-3 ${
-                        expired ? 'opacity-50' : ''
-                      }`}
-                    >
-                      {/* 連結資訊 */}
-                      <div className="flex items-start justify-between mb-2">
-                        <div className="flex-1 min-w-0">
-                          <div className="flex items-center gap-2 mb-1">
-                            {unavailableByPlan ? (
-                              <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-soft-pink text-danger">
-                                方案暫停
-                              </span>
-                            ) : expired ? (
-                              <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-soft-pink text-danger">
-                                已過期
-                              </span>
-                            ) : (
-                              <span className="px-2 py-0.5 rounded-full text-xs font-medium bg-soft-green text-foreground">
-                                有效
-                              </span>
-                            )}
-                            <div className="flex items-center gap-1 text-xs text-muted-foreground">
-                              <Clock className="w-3 h-3" />
-                              {unavailableByPlan
-                                ? '目前無法使用'
-                                : expired ? '已過期' : `剩餘 ${formatRemainingTime(invitation.expires_at)}`}
-                            </div>
-                          </div>
-                          <div className="bg-white rounded-lg p-2 border border-muted">
-                            <p className="text-xs text-muted-foreground font-mono break-all">
-                              {url}
-                            </p>
-                          </div>
-                        </div>
-                      </div>
-
-                      {/* 操作按鈕 */}
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={() => handleCopyLink(invitation.token)}
-                          disabled={expired || unavailableByPlan}
-                          title={unavailableByPlan ? '需要有效的 Team 方案' : '複製邀請連結'}
-                          className="flex-1 flex items-center justify-center gap-1 px-3 py-1.5 bg-primary text-white rounded-lg hover:bg-primary/85 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-xs font-medium"
-                        >
-                          <Copy className="w-3 h-3" />
-                          複製
-                        </button>
-                        <button
-                          onClick={() => setShowQRCode(showQRCode === invitation.token ? null : invitation.token)}
-                          disabled={expired || unavailableByPlan}
-                          title={unavailableByPlan ? '需要有效的 Team 方案' : '顯示 QR Code'}
-                          className="flex items-center justify-center gap-1 px-3 py-1.5 bg-soft-green text-foreground rounded-lg hover:bg-soft-green/80 transition-colors disabled:opacity-50 disabled:cursor-not-allowed text-xs font-medium"
-                        >
-                          <QrCode className="w-3 h-3" />
-                          QR
-                        </button>
-                        <button
-                          onClick={() => setConfirmation({
-                            type: 'delete-invitation',
-                            invitationId: invitation.id,
-                          })}
-                          disabled={!canRunCleanup}
-                          title={simulationActive ? '訂閱模擬不會刪除雲端邀請' : '刪除邀請連結'}
-                          className="flex items-center justify-center px-3 py-1.5 bg-soft-pink text-danger rounded-lg hover:bg-soft-pink/80 transition-colors text-xs font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          <Trash2 className="w-3 h-3" />
-                        </button>
-                      </div>
-
-                      {/* QR Code 顯示 */}
-                      {showQRCode === invitation.token && !expired && !unavailableByPlan && (
-                        <div className="mt-3 pt-3 border-t border-muted">
-                          <div className="bg-white rounded-lg p-3 flex flex-col items-center">
-                            <p className="text-xs font-medium text-foreground mb-2">
-                              掃描 QR Code 加入團隊
-                            </p>
-                            <QRCodeSVG
-                              value={url}
-                              size={160}
-                              level="H"
-                              includeMargin={true}
-                            />
-                            <p className="text-xs text-muted-foreground mt-2 text-center">
-                              員工可使用手機掃描此 QR Code 快速註冊
-                            </p>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
-            )}
-          </div>
-        )}
       </div>
 
-      {/* 邀請對話框 */}
-      <Transition appear show={showInviteDialog} as={Fragment}>
-        <Dialog as="div" className="relative z-[10000]" onClose={() => setShowInviteDialog(false)}>
-          {/* 背景遮罩 */}
-          <Transition.Child
-            as={Fragment}
-            enter="ease-out duration-300"
-            enterFrom="opacity-0"
-            enterTo="opacity-100"
-            leave="ease-in duration-200"
-            leaveFrom="opacity-100"
-            leaveTo="opacity-0"
-          >
-            <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" />
-          </Transition.Child>
 
-          {/* 對話框容器 */}
-          <div className="fixed inset-0 overflow-y-auto">
-            <div className="flex min-h-full items-center justify-center p-4">
-              <Transition.Child
-                as={Fragment}
-                enter="ease-out duration-300"
-                enterFrom="opacity-0 scale-95"
-                enterTo="opacity-100 scale-100"
-                leave="ease-in duration-200"
-                leaveFrom="opacity-100 scale-100"
-                leaveTo="opacity-0 scale-95"
-              >
-                <Dialog.Panel className="w-full max-w-md transform overflow-hidden rounded-3xl bg-white p-6 shadow-2xl transition-all">
-                  <div className="flex items-center justify-between mb-4">
-                    <Dialog.Title className="text-lg font-medium text-foreground">
-                      邀請員工
-                    </Dialog.Title>
-                    <button
-                      onClick={() => setShowInviteDialog(false)}
-                      className="p-2 rounded-xl hover:bg-background transition-colors"
-                    >
-                      <X className="w-5 h-5 text-muted-foreground" />
-                    </button>
-                  </div>
-
-                  <div className="space-y-4">
-                    {/* Email 輸入 */}
-                    <div>
-                      <label className="block text-sm font-medium text-foreground mb-2">
-                        員工 Email
-                      </label>
-                      <input
-                        type="email"
-                        value={inviteEmail}
-                        onChange={(e) => setInviteEmail(e.target.value)}
-                        placeholder="example@email.com"
-                        className="w-full px-4 py-3 rounded-2xl border border-primary/20 focus:border-primary focus:outline-none transition-colors"
-                      />
-                      <p className="text-xs text-muted-foreground mt-2">
-                        請輸入已註冊用戶的 email
-                      </p>
-                    </div>
-
-                    {/* 權限說明（固定） */}
-                    <div>
-                      <label className="block text-sm font-medium text-foreground mb-2">
-                        員工權限
-                      </label>
-                      <div className="p-4 rounded-xl border border-primary/20 bg-cat-clothing">
-                        <div className="flex items-center gap-2 mb-2">
-                          <Eye className="w-5 h-5 text-primary" />
-                          <span className="text-sm font-medium text-foreground">固定權限</span>
-                        </div>
-                        <ul className="text-xs text-muted-foreground space-y-1">
-                          <li>✅ 可以查看市集和商品</li>
-                          <li>✅ 可以記錄互動、成交</li>
-                          <li>❌ 不能編輯商品</li>
-                          <li>❌ 不能編輯市集</li>
-                          <li>❌ 不能新增商品、市集</li>
-                          <li>❌ 不能查看成本、利潤</li>
-                        </ul>
-                      </div>
-                    </div>
-
-                    {/* 按鈕 */}
-                    <div className="flex gap-3 pt-2">
-                      <button
-                        onClick={() => setShowInviteDialog(false)}
-                        className="flex-1 px-4 py-3 rounded-2xl bg-soft-pink text-foreground hover:bg-soft-pink/80 transition-colors font-medium"
-                      >
-                        取消
-                      </button>
-                      <button
-                        onClick={handleInvite}
-                        disabled={isInviting || !inviteEmail.trim() || !canCreateTeamData}
-                        className="flex-1 px-4 py-3 rounded-2xl bg-primary text-white hover:bg-primary/85 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        {isInviting ? '邀請中...' : '確認邀請'}
-                      </button>
-                    </div>
-                  </div>
-                </Dialog.Panel>
-              </Transition.Child>
-            </div>
+      <AppDialog
+        open={showInviteDialog}
+        onClose={() => setShowInviteDialog(false)}
+        title="邀請員工"
+        fitVisibleViewport
+        dismissible={!isInviting}
+        footer={(
+          <>
+            <Button variant="secondary" onClick={() => setShowInviteDialog(false)} disabled={isInviting}>取消</Button>
+            <Button type="submit" form={inviteFormId} isLoading={isInviting} disabled={!inviteEmail.trim() || !canCreateTeamData}>
+              {isInviting ? '邀請中…' : '確認邀請'}
+            </Button>
+          </>
+        )}
+      >
+        <form id={inviteFormId} onSubmit={event => { event.preventDefault(); void handleInvite(); }} className="space-y-4">
+          <div>
+            <label htmlFor={inviteEmailId} className="mb-2 block text-sm font-medium text-foreground">員工 Email</label>
+            <input
+              id={inviteEmailId}
+              aria-describedby={inviteHintId}
+              type="email"
+              value={inviteEmail}
+              onChange={event => setInviteEmail(event.target.value)}
+              disabled={isInviting}
+              required
+              className="min-h-11 w-full min-w-0 rounded-control border border-primary/20 px-3 py-2 text-base focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+            />
+            <p id={inviteHintId} className="mt-2 text-xs text-muted-foreground">請輸入已註冊使用者的 Email。</p>
           </div>
-        </Dialog>
-      </Transition>
+          <section aria-labelledby={invitePermissionsId} className="rounded-card border border-primary/20 bg-cat-clothing p-4">
+            <h3 id={invitePermissionsId} className="mb-2 flex items-center gap-2 text-sm font-medium">
+              <Eye className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+              員工權限
+            </h3>
+            <ul className="list-disc space-y-1 ps-4 text-xs leading-relaxed text-muted-foreground">
+              <li>可查看市集與商品，記錄現場互動及成交。</li>
+              <li>不能新增或編輯市集及商品。</li>
+              <li>不能查看成本或利潤。</li>
+            </ul>
+          </section>
+        </form>
+      </AppDialog>
 
-      {/* P4c-2：修改員工角色 Dialog */}
-      <Transition appear show={showRoleDialog} as={Fragment}>
-        <Dialog as="div" className="relative z-[10000]" onClose={closeRoleDialog}>
-          {/* 背景遮罩 */}
-          <Transition.Child
-            as={Fragment}
-            enter="ease-out duration-300"
-            enterFrom="opacity-0"
-            enterTo="opacity-100"
-            leave="ease-in duration-200"
-            leaveFrom="opacity-100"
-            leaveTo="opacity-0"
-          >
-            <div className="fixed inset-0 bg-black/60 backdrop-blur-sm" />
-          </Transition.Child>
+      <AppDialog
+        open={showRoleDialog}
+        onClose={closeRoleDialog}
+        title="修改員工角色"
+        description={editingStaff?.email}
+        className="[overflow-wrap:anywhere]"
+        fitVisibleViewport
+        dismissible={!isUpdatingRole}
+        footer={(
+          <>
+            <Button variant="secondary" onClick={closeRoleDialog} disabled={isUpdatingRole}>取消</Button>
+            <Button
+              onClick={handleUpdateRole}
+              isLoading={isUpdatingRole}
+              disabled={!canChangeStaffRole || !editingStaff?.relationship_id || selectedRole === editingStaff?.role}
+            >
+              {isUpdatingRole ? '儲存中…' : '儲存角色'}
+            </Button>
+          </>
+        )}
+      >
+        <p className="mb-4 rounded-card bg-cat-clothing p-3 text-xs leading-relaxed text-muted-foreground">
+          角色會影響員工能查看的資料。儲存後會在員工下次重新整理或登入時生效。
+        </p>
+        <fieldset disabled={isUpdatingRole} className="min-w-0 space-y-2">
+          <legend className="mb-2 text-sm font-medium text-foreground">選擇角色</legend>
+          {(['viewer', 'operator', 'manager'] as const).map(role => (
+            <label key={role} className="flex min-h-11 cursor-pointer items-start gap-3 rounded-control border border-primary/20 px-3 py-3 has-[:checked]:border-primary has-[:checked]:bg-primary/5">
+              <input
+                type="radio"
+                name={roleGroupName}
+                value={role}
+                checked={selectedRole === role}
+                onChange={() => setSelectedRole(role)}
+                className="mt-1 h-4 w-4 shrink-0 accent-primary"
+              />
+              <span className="min-w-0">
+                <span className="block text-sm font-medium text-foreground">{ROLE_LABEL[role]}</span>
+                <span className="block text-xs leading-relaxed text-muted-foreground">{ROLE_DIALOG_COPY[role]}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
+      </AppDialog>
 
-          {/* 對話框容器 */}
-          <div className="fixed inset-0 overflow-y-auto">
-            <div className="flex min-h-full items-center justify-center p-4">
-              <Transition.Child
-                as={Fragment}
-                enter="ease-out duration-300"
-                enterFrom="opacity-0 scale-95"
-                enterTo="opacity-100 scale-100"
-                leave="ease-in duration-200"
-                leaveFrom="opacity-100 scale-100"
-                leaveTo="opacity-0 scale-95"
-              >
-                <Dialog.Panel className="w-full max-w-md transform overflow-hidden rounded-3xl bg-white p-6 shadow-2xl transition-all">
-                  <div className="flex items-center justify-between mb-1">
-                    <Dialog.Title className="text-lg font-medium text-foreground">
-                      修改員工角色
-                    </Dialog.Title>
-                    <button
-                      onClick={closeRoleDialog}
-                      disabled={isUpdatingRole}
-                      className="p-2 rounded-xl hover:bg-background transition-colors disabled:opacity-50"
-                    >
-                      <X className="w-5 h-5 text-muted-foreground" />
-                    </button>
-                  </div>
-
-                  {editingStaff && (
-                    <p className="text-sm text-muted-foreground mb-3">
-                      {editingStaff.email}
-                    </p>
-                  )}
-
-                  <div className="space-y-4">
-                    {/* 影響說明 */}
-                    <div className="bg-cat-clothing rounded-xl p-3">
-                      <div className="flex items-start gap-2">
-                        <AlertCircle className="w-4 h-4 text-primary flex-shrink-0 mt-0.5" />
-                        <p className="text-xs text-muted-foreground">
-                          角色會影響員工可查看的資料範圍，儲存後會在員工下次重新整理或登入時生效。
-                        </p>
-                      </div>
-                    </div>
-
-                    {/* 角色選項（button group） */}
-                    <div>
-                      <label className="block text-sm font-medium text-foreground mb-2">
-                        選擇角色
-                      </label>
-                      <div className="space-y-2">
-                        {(['viewer', 'operator', 'manager'] as const).map(role => {
-                          const isSelected = selectedRole === role;
-                          return (
-                            <button
-                              key={role}
-                              type="button"
-                              onClick={() => setSelectedRole(role)}
-                              disabled={isUpdatingRole}
-                              className={
-                                'w-full p-3 rounded-xl border-2 text-left transition-colors disabled:opacity-50 disabled:cursor-not-allowed ' +
-                                (isSelected
-                                  ? 'border-primary bg-primary/5'
-                                  : 'border-muted hover:border-primary/30')
-                              }
-                            >
-                              <div className="flex items-center justify-between mb-1">
-                                <span className="text-sm font-medium text-foreground">
-                                  {ROLE_LABEL[role]}
-                                </span>
-                                {isSelected && <Check className="w-4 h-4 text-primary" />}
-                              </div>
-                              <p className="text-xs text-muted-foreground">
-                                {ROLE_DIALOG_COPY[role]}
-                              </p>
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-
-                    {/* 按鈕 */}
-                    <div className="flex gap-3 pt-2">
-                      <button
-                        onClick={closeRoleDialog}
-                        disabled={isUpdatingRole}
-                        className="flex-1 px-4 py-3 rounded-2xl bg-soft-pink text-foreground hover:bg-soft-pink/80 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        取消
-                      </button>
-                      <button
-                        onClick={handleUpdateRole}
-                        disabled={
-                          isUpdatingRole ||
-                          !canChangeStaffRole ||
-                          !editingStaff?.relationship_id ||
-                          selectedRole === editingStaff?.role
-                        }
-                        className="flex-1 px-4 py-3 rounded-2xl bg-primary text-white hover:bg-primary/85 transition-colors font-medium disabled:opacity-50 disabled:cursor-not-allowed"
-                      >
-                        {isUpdatingRole ? '儲存中...' : '儲存角色'}
-                      </button>
-                    </div>
-                  </div>
-                </Dialog.Panel>
-              </Transition.Child>
-            </div>
-          </div>
-        </Dialog>
-      </Transition>
 
       <ConfirmDialog
+        fitVisibleViewport
         open={confirmation?.type === 'delete-invitation'}
         onClose={() => setConfirmation(null)}
         onConfirm={confirmDeleteInvitation}
@@ -885,6 +757,7 @@ export function StaffManagement({
       />
 
       <ConfirmDialog
+        fitVisibleViewport
         open={confirmation?.type === 'remove-staff'}
         onClose={() => setConfirmation(null)}
         onConfirm={confirmRemoveStaff}
@@ -897,6 +770,7 @@ export function StaffManagement({
       />
 
       <ConfirmDialog
+        fitVisibleViewport
         open={confirmation?.type === 'restore-staff'}
         onClose={() => setConfirmation(null)}
         onConfirm={confirmRestoreStaff}

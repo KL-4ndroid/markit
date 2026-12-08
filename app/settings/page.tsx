@@ -67,9 +67,9 @@ export default function SettingsPage() {
     >
       <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start lg:gap-8">
         <aside className="mb-6 border-b border-primary/10 pb-5 lg:sticky lg:top-6 lg:mb-0 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-6">
-          <div className="flex items-center justify-between gap-4 lg:block">
+          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 lg:block">
             <div className="min-w-0">
-              <p className="truncate text-sm font-semibold text-foreground">{user?.email ?? '尚未登入'}</p>
+              <p className="break-words text-sm font-semibold text-foreground [overflow-wrap:anywhere]">{user?.email ?? '尚未登入'}</p>
               <p className="mt-1 text-xs text-muted-foreground">目前身分：{roleLabel}</p>
             </div>
             <span className="shrink-0 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary lg:mt-3 lg:inline-flex">
