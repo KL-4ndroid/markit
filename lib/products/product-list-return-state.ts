@@ -8,8 +8,10 @@ export interface ProductListReturnState {
   scrollY: number;
 }
 const CATEGORIES = new Set(['all', 'handmade', 'food', 'accessory', 'clothing', 'art', 'stationery', 'other']);
-export function productListStateKey(actorId: string, ownerId: string, staff: boolean): string {
-  return `product-list:return-state:v2:${actorId}:${ownerId}:${staff ? 'staff' : 'owner'}`;
+export function productListStateKey(actorId: string, ownerId: string, staff: boolean, staffRole?: string | null): string {
+  // Owner v2 was already scoped by actor/owner. Staff v2 mixed permission roles.
+  if (!staff) return `product-list:return-state:v2:${actorId}:${ownerId}:owner`;
+  return 'product-list:return-state:v3:' + JSON.stringify([actorId, ownerId, 'staff', staffRole ?? 'unknown']);
 }
 export function readProductListState(key: string): ProductListReturnState | null {
   try {

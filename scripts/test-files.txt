@@ -199,6 +199,7 @@ tsx tests/market-form.test.ts
 tsx tests/market-form-ui.test.ts
 tsx tests/product-list-view-model.test.ts
 tsx tests/product-list-ui.test.ts
+tsx tests/product-list-return-state.test.ts
 tsx tests/product-form.test.ts
 tsx tests/product-form-ui.test.ts
 tsx tests/app-wide-uiux-product-workflow.test.ts

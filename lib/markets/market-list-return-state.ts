@@ -40,7 +40,4 @@ export function writeMarketListState(key: string, state: MarketListReturnState):
   try { getSessionStatePort().write(key, JSON.stringify(state)); } catch { /* Optional view state. */ }
 }
 
-export function clampMarketListScroll(position: number, scrollHeight: number, viewportHeight: number): number {
-  if (!Number.isFinite(position) || !Number.isFinite(scrollHeight) || !Number.isFinite(viewportHeight)) return 0;
-  return Math.max(0, Math.min(position, scrollHeight - viewportHeight));
-}
+export { clampListScroll as clampMarketListScroll } from '@/lib/navigation/list-scroll-position';
