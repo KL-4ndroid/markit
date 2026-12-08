@@ -129,10 +129,15 @@ jobs:
       - name: Run responsive navigation layout fixture
         run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-navigation-layout-browser.mjs
       - name: Run real React market list return fixture
+        id: market_return
         run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-market-list-return-browser.mjs
       - name: Run real React product list return fixture
+        id: product_return
+        if: ${{ !cancelled() && (steps.market_return.outcome == 'success' || steps.market_return.outcome == 'failure') }}
         run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-product-list-return-browser.mjs
       - name: Run real React home loading fixture
+        if: ${{ !cancelled() && (steps.product_return.outcome == 'success' || steps.product_return.outcome == 'failure') }}
         run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-home-loading-browser.mjs
       - name: Verify no tracked source changes
+        if: ${{ !cancelled() && (steps.market_return.outcome == 'success' || steps.market_return.outcome == 'failure') }}
         run: git diff --exit-code

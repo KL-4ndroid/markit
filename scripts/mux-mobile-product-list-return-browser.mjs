@@ -99,7 +99,12 @@ try{
      const expectScroll=async position=>page.waitForFunction(y=>Math.abs(scrollY-y)<=3,position);
      const frames=async()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))));
      const scrollToCard=async()=>{
-      await card.evaluate(el=>el.scrollIntoView({block:'end',behavior:'instant'}));
+      // A new synthetic user gesture explicitly takes over pending restore.
+      await card.evaluate(el=>{
+       el.dispatchEvent(new Event('pointerdown',{bubbles:true}));
+       el.scrollIntoView({block:'end',behavior:'instant'});
+      });
+      await frames();
       await page.waitForFunction(()=>scrollY>300);
      };
      const open=async()=>{
@@ -155,13 +160,15 @@ try{
      const shortSaved=await open();
      await patch({size:'short'});await back.click();await ready();await count(1);await frames();
      await page.waitForFunction(y=>{const root=document.scrollingElement;return Math.abs(scrollY-Math.max(0,Math.min(y,root.scrollHeight-root.clientHeight)))<=3;},shortSaved.scrollY);
-     await patch({size:'full'});await count(25);
+     await frames();await frames();
+     await patch({size:'full'});await count(25);await frames();await frames();
      const emptySaved=await open();
      await patch({size:'empty'});await back.click();await ready();await count(0);await frames();
      await page.waitForFunction(y=>{const root=document.scrollingElement;return Math.abs(scrollY-Math.max(0,Math.min(y,root.scrollHeight-root.clientHeight)))<=3;},emptySaved.scrollY);
+     await frames();await frames();
      const emptyBounds=await page.evaluate(()=>({scrollY,scrollHeight:document.scrollingElement.scrollHeight,clientHeight:document.scrollingElement.clientHeight}));
      assert.ok(emptySaved.scrollY-emptyBounds.scrollY>3,'fixture must distinguish old offset from empty-list clamped offset');
-     await patch({size:'full'});await count(25);await frames();
+     await patch({size:'full'});await count(25);await frames();await frames();
      const expandedY=await page.evaluate(()=>scrollY);
      console.log('MUX-05c-2b empty restore '+label+' '+JSON.stringify({saved:emptySaved.scrollY,emptyBounds,expandedY}));
      assert.ok(Math.abs(expandedY-emptyBounds.scrollY)<=3,'empty return must retain the measured clamped offset after expansion');

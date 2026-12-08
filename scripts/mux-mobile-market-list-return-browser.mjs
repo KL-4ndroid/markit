@@ -89,8 +89,14 @@ try{
      const payment=page.getByRole('button',{name:/^待繳費/});
      const waiting=page.getByRole('button',{name:/^等待錄取/});
      const ready=async()=>{await search.waitFor({state:'visible'});};
+     const frames=async()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))));
      const scrollToCard=async()=>{
-      await card.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+      // A new synthetic user gesture explicitly takes over pending restore.
+      await card.evaluate(el=>{
+       el.dispatchEvent(new Event('pointerdown',{bubbles:true}));
+       el.scrollIntoView({block:'center',behavior:'instant'});
+      });
+      await frames();
       await page.waitForFunction(()=>scrollY>300);
       return page.evaluate(()=>scrollY);
      };
@@ -140,8 +146,8 @@ try{
      await patch({small:true});
      await page.getByRole('link',{name:'返回市集'}).click();await ready();
      await page.waitForFunction(y=>{const root=document.scrollingElement;return Math.abs(scrollY-Math.max(0,Math.min(y,root.scrollHeight-root.clientHeight)))<=3;},beforeShort.scrollY);
-     await patch({small:false});await card.waitFor();
-     const frames=async()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))));
+     await frames();await frames();
+     await patch({small:false});await card.waitFor();await frames();await frames();
      // Same actor refresh keeps exact position and filters; skeleton/error
      // must not consume the previous ready position or overwrite session.
      const refreshY=await scrollToCard();await frames();

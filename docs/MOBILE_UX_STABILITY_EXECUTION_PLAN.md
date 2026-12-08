@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：使用者 2026-12-08 授權合併外觀主題 PR #36 並恢復原 MUX 計畫。正式 main `c5a4f36768f55d0c76cfb31adc8b15adc63361d6`／Production READY／alias 精確核對；main push CI 47979988314／47979988372 均 PASS。PR #34 以兩父 commit 同步最新 main，保留兩套可選主題及 Skills，不帶入 PR #35 首頁大改版。Rev.058：72cb415 常規 PASS、browser 市集仍 3/6，Chromium 展開回原 offset 且 explicit calls=[]、anchor=none，撤回無效 CSS，改為同 view 真正 clamp 後一次性 expansion correction，手勢／scope 取消；新 HEAD 待驗，商品與照片量測仍待執行。集中人工驗收及不主動部署維持。既有實機待補，FDR 全站改版擱置。
+- 現行工作：使用者 2026-12-08 授權合併外觀主題 PR #36 並恢復原 MUX 計畫。正式 main `c5a4f36768f55d0c76cfb31adc8b15adc63361d6`／Production READY／alias 精確核對；main push CI 47979988314／47979988372 均 PASS。PR #34 以兩父 commit 同步最新 main，保留兩套可選主題及 Skills，不帶入 PR #35 首頁大改版。Rev.059：e051c99 常規 PASS、browser 市集 3/6（Chromium 新 clamp/gesture 全過、WebKit earlier refresh timeout）；補 fixture 前置 restore 完成與新手勢語義，商品／首頁獨立後續 diagnostics 不隱藏 failure，精確新 HEAD 待驗；05d-4a 唯讀稽核已記錄，集中人工驗收及不主動部署維持。既有實機待補，FDR 全站改版擱置。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -22,7 +22,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | MUX-02 | 共用視窗框架 2.0 | 02a–02d 自動化 PASS；PR #30 已合併；正式部署及實機待核對 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
 | MUX-03 | 新增／編輯表單 | 34/34 自動化 PASS；PR #31 已合併、Production READY；03-P1–P7 實機待補 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
 | MUX-04 | 現場成交與照片 | 04a 初步稽核完成；04b／04c-1／04c-2a 共 18/18 PASS；04c-2b 6/6 PASS；04d-1 6/6 PASS；04d-2 6/6 PASS；04e 36/36 PASS；PR #32 已合併、Production READY；04-P1–P7 實機待補 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
-| MUX-05 | 導覽與操作連續性 | 05a 初步唯讀稽核完成；05b-1 6/6 PASS；05b-2 14/14 PASS；05c-1a 雙 CI／Preview PASS；05c-1b 6/6 PASS；05c-2a 雙 CI／Preview PASS；05c-2b 6/6 PASS；05d-1a/b 6/6 ×3 themes PASS；05d-2 6/6 PASS；05d-3a refresh scroll 12/12 PASS；05d-3b-1 市集 3/6、一次性 clamp 保護待驗 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
+| MUX-05 | 導覽與操作連續性 | 05a 初步唯讀稽核完成；05b-1 6/6 PASS；05b-2 14/14 PASS；05c-1a 雙 CI／Preview PASS；05c-1b 6/6 PASS；05c-2a 雙 CI／Preview PASS；05c-2b 6/6 PASS；05d-1a/b 6/6 ×3 themes PASS；05d-2 6/6 PASS；05d-3a refresh scroll 12/12 PASS；05d-3b-1 Chromium 3/3、WebKit fixture 時序修正待驗 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
 | MUX-06 | 圖表／報表響應式 | 未開始 | 320px 無文件級溢出；圖表尺寸、數字與表格可讀 |
 | MUX-07 | 登入／團隊／設定／輔助功能 | 未開始 | 焦點、可觸及控制、角色與方案邊界不退步 |
 | MUX-08 | 效能與渲染穩定 | 未開始 | 有前後量測，CLS 目標 ≤ 0.1，無不必要頁面重掛載 |
@@ -306,7 +306,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | 05b-2 | AppBottomNavigationBar fixed bottom-0 與條件 -bottom-24/translate-y-24 並存，hidden CSS 仍可能保留 focus/click；AppChrome main 固定 6rem + safe-area padding，nav 實際高度受大字及寬度影響。 | 先量測 320/390/844×390、大字、safe area、hidden/restored、桌面 sidebar；只修 scoped nav/留白/可觸及，不修改 public/auth/subscription guard 或使用者縮放。 |
 | 05c-1 | markets list 保存 stage/filter/query/scroll，固定 v1 session key，未依 actor/owner scope；還原靠 80ms timer，資料與篩選未完全就緒可能提前消耗。 | 先確認 session port 既有資料／切換帳號安全規則；不得讀取未授權資料。保留明確 returnTo allowlist；設計最小可驗證狀態隔離與恢復，單獨審查涉及私隱的 key 變更。 |
 | 05c-2 | products list 已有 actor/owner/role scoped key、deferred query 等待；80ms timer、頁面縮短／背景恢復仍需驗證。 | 保留分類、搜尋、inactive 角色限制與 fromMarket；測試返回、空清單、延遲資料及取消，無全站任意 scroll reset。 |
-| 05d | 05d-1a/b、2 雙 CI／專項 PASS；3a list refresh scroll 12/12 PASS；3b-1 市集 3/6、一次性 clamp 保護待驗；3b-2 插入量測待驗；4 sync/overlay；5 matrix。 | 使用既有 lifecycle port，測量連續性和 loading 版面，不更改 sync/認證/角色 gating。 |
+| 05d | 05d-1a/b、2 雙 CI／專項 PASS；3a list refresh scroll 12/12 PASS；3b-1 Chromium 3/3、WebKit 時序待驗；3b-2 插入量測待驗；4a 唯讀稽核完成／4b-e 待做；5 matrix。 | 使用既有 lifecycle port，測量連續性和 loading 版面，不更改 sync/認證/角色 gating。 |
 | 05e | 整合 | 既有 V2.4.1、MUX-01–04 回歸、三尺寸雙引擎、桌面、iOS/Android 實機與發布門檻。 |
 
 - 05b-1 優先：檢查 app/markets/page.tsx（add choice、單次/固定表單、deep link）、app/products/page.tsx（新增及 deep link）、AddRevenueDialog、ProductDetailScreen、MarketDetailScreen 的完整生命週期與既有 tests；不要改 onSuccess/writer、開啟權限或其他未授權功能。先核對 main CI 最終結果，若失敗優先處理，不推進新產品切片。05a 本批只寫計畫，無程式變更；新 Draft PR 待建立/驗證。每批依 6.1 及 AGENTS.md 維護精確證據。
@@ -457,6 +457,17 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - 精確 72cb415d566f954e8f630a6f1bf575f305f12bd2：[常規 48032008268](https://github.com/KL-4ndroid/markit/actions/runs/48032008268) PASS、[browser 48032008276](https://github.com/KL-4ndroid/markit/actions/runs/48032008276) FAIL（job 147359123978 step 23）。普通 refresh 6/6 PASS，WebKit short/gesture 3/3 PASS；Chromium 320 long3443→short256→expanded3443，390 3305→96→3305，844 3364→418→3364，三組 expanded.calls=[]、anchor=none。證實此 instrumentation 未觀察到 window.scrollTo 重放；局部 overflow-anchor:none 無效，不將錨定根因視為已證實。商品／照片量測及後續 browser step 未執行。
 - 撤回兩清單 [overflow-anchor:none]，保留正常 browser anchoring。共用 hook 只在實際 restore 的 requested-position >3 時記錄 clamp offset、結果數、view key；下一次同 view 結果增加且仍 ready、無 opening/pending，雙 RAF 後如偏差 >1px 則一次性以最新 document range clamp 修正，無偏差不呼叫 scrollTo。手勢/scroll keys、view 變更、下一次非 ready、結果再縮短即清除；不設永久鎖、不可跨 keyed actor/owner/role，不改 query／權限／資料。明確測試 <=3px 仍不變，展開只允許最多一次針對 clamped offset 的 correction，禁止重放 long offset。保留原 12 profiles 與照片量測；尚待增加 guard 後使用者手勢／連續 refresh 等針對性驗證，若失敗依新 logs 修正。未本地執行。精確新 HEAD 雙 CI 及專項待驗，不主動部署，PR #34 draft，main 不變。
 - 3b-2 照片 metadata 插入／重試量測仍保留，尚未取得數據，未修改提示 UI。真實裝置集中 MUX-09。
+
+### MUX-05d-3b-1｜修正測試操作邊界與獨立診斷（Rev.059）
+
+- 精確 e051c99d49e056071a57ea0bb6c7745ddf3030ec：[常規 48034961396](https://github.com/KL-4ndroid/markit/actions/runs/48034961396) PASS、[browser 48034961255](https://github.com/KL-4ndroid/markit/actions/runs/48034961255) FAIL，job 147369281229 step 23。Chromium 3/3 完整通過，展開 long3443→256→256、3305→96→96、3364→418→418，各一次 correction，gestureY=0。WebKit 3 組於較早 05d-3a same-actor ready restore line156 timeout，最終 scroll263/96/417（正好前一個短清單的 clamped offset），尚未到達新增 3b-1 專項。前一個 route-return 短清單展開後 fixture 立即 scrollIntoView、沒有手勢或等待 one-shot 雙 RAF；因此可能與尚在執行的 correction 競爭，非已證明產品回歸根因。
+- 兩 fixture 在前置 short/empty return、expansion 之間補足 layout frame settling，scrollToCard 明確合成 pointerdown 代表新使用者手勢，等實際 scroll commit 再取位置。保留原 <=3px、短清單展開不得重放、一次 correction 上限、gesture cancellation、帳號/權限等所有判準；無產品程式變更。workflow market_return/product_return step id 及後續條件，讓市集 failure 時商品、首頁仍執行，商品 failure 時首頁仍執行；失敗 step 保持 failure、未設 continue-on-error，不跳過 setup/earlier gates，取消時不繼續；同時保留 tracked diff 檢查。照片 insert/ retry observation 仍待實際 log。若再 FAIL 應依新證據檢查產品本身，不反覆放寬 fixture。
+- 精確新 HEAD 待常規與 browser 終態，無本地真實 browser 執行；PR #34 draft mergeable、main c5a4f36 不變；不主動部署、不要求人工。
+
+### MUX-05d-4a｜離線／同步／全域彈窗前置唯讀稽核（Rev.059）
+
+- [PR #34 前置紀錄](https://github.com/KL-4ndroid/markit/pull/34#issuecomment-7513346302) 已完成，屬源碼風險而非已重現 defect。AuthGuard 實際掛載 OfflineBanner（logged-in 非唯讀／未登入本機資料離線唯讀）及 RoleStatusBanner（已登入），前者 sticky in-flow、後者 fixed top z40、400ms delay、9s event 消退。需測重疊、safe-area、內容位置、短橫向、重試 target；不隱藏警告、不改 auth／role gate。SyncProgressManager 尚未確認實際 runtime import graph，不預設掛載。
+- RoleGuard blocking fallback／aria-busy／inert、SyncProvider enabled 與 safeInfoLevel 必須保留。4b 真實 React isolated priority matrix staffInvitation > initialSync > pwaUpdate > pwaInstall、suppression/resume、focus、initial sync offline/error/slow/success/session key；4c SW updatefound/statechange/controllerchange listener／interval cleanup 與 install timer cleanup；4d PWA update/iOS 安裝 modal 共用 AppDialog focus/viewport、Android/Desktop 非模態不強制轉 modal；4e 安全差異與整合。真實 SW reload／雲端寫入不可在 fixture 執行；先結束 3b，未開始上述產品實作，人工集中 MUX-09。
 
 ## 5. 各階段詳細範圍
 
@@ -657,6 +668,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-08｜Rev.057：5902329 常規 PASS，browser 市集 3/6（Chromium 展開重返長清單 offset）；局部 overflow-anchor:none、explicit scroll 診斷與照片插入量測，新 HEAD 待驗；未主動部署。
 
 - 2026-12-08｜Rev.058：72cb415 常規 PASS、browser 3/6，Chromium 展開回 long offset 無 scrollTo 呼叫；撤回無效錨定 CSS，改同 view clamp 一次性保護及對稱取消，精確新 HEAD 待驗，照片量測待執行，無主動部署。
+
+- 2026-12-08｜Rev.059：e051c99 常規 PASS、Chromium 3/3 市集 clamp/gesture PASS、WebKit earlier refresh timeout；補 fixture 操作邊界、後續診斷不因市集 fail 跳過、4a 唯讀稽核入計畫，新 HEAD 待雙 CI，無主動部署。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 
