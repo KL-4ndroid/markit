@@ -7,6 +7,7 @@ on:
       - 'tailwind.config.ts'
       - 'scripts/mux-mobile-input-browser.mjs'
       - 'scripts/mux-welcome-scroll-browser.mjs'
+      - 'scripts/fdr-coastal-home-browser.mjs'
       - 'scripts/mux-mobile-dialog-browser.mjs'
       - 'scripts/mux-mobile-nested-browser.mjs'
       - 'scripts/mux-mobile-product-browser.mjs'
@@ -35,6 +36,7 @@ on:
       - 'tailwind.config.ts'
       - 'scripts/mux-mobile-input-browser.mjs'
       - 'scripts/mux-welcome-scroll-browser.mjs'
+      - 'scripts/fdr-coastal-home-browser.mjs'
       - 'scripts/mux-mobile-dialog-browser.mjs'
       - 'scripts/mux-mobile-nested-browser.mjs'
       - 'scripts/mux-mobile-product-browser.mjs'
@@ -110,5 +112,7 @@ jobs:
         run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-photo-flow-browser.mjs
       - name: Run real React private photo album fixture
         run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-photo-album-browser.mjs
+      - name: Run actual FDR coastal home fixture
+        run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/fdr-coastal-home-browser.mjs
       - name: Verify no tracked source changes
         run: git diff --exit-code

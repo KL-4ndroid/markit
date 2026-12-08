@@ -54,4 +54,4 @@ Use pinned project-local skills under `.agents/skills/` as design engineering re
 
 ## Design Refinement (FDR)
 
-Read docs/FDR_EXECUTION_PLAN.md and docs/STALLIGHT_DESIGN_SYSTEM_2.md before design work. FDR-01 is design-only until user approves direction. MUX PR #34 remains paused; do not mix unverified MUX code into FDR. Concepts are local static design files outside app/public. Preserve all business contracts and release gates.
+Read docs/FDR_EXECUTION_PLAN.md and docs/STALLIGHT_DESIGN_SYSTEM_2.md before design work. FDR-01 permits the user-requested preview-only coastal homepage trial (see FDR Rev.002); all other UI implementation and production release remain gated. MUX PR #34 remains paused; do not mix unverified MUX code into FDR. Concepts are local static design files outside app/public. Preserve all business contracts and release gates.

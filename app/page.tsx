@@ -15,6 +15,7 @@ import { useRouter } from 'next/navigation';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
 
+import { CoastalHomeArtwork } from '@/components/home/CoastalHomeArtwork';
 import { TodayMarketCard, todayMarketPhaseClasses } from '@/components/home/TodayMarketCard';
 import { MarketPlanningOverview } from '@/components/home/MarketPlanningOverview';
 import { SameDayMarketArrangements } from '@/components/home/SameDayMarketArrangements';
@@ -82,7 +83,7 @@ function TaskRow({ icon, title, description, actionLabel, onClick, tone = 'neutr
       <span className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-control ${TASK_TONE_CLASSES[tone]}`}>
         {icon}
       </span>
-      <span className="min-w-0 flex-1 text-left">
+      <span className="min-w-0 flex-1 break-words [overflow-wrap:anywhere] text-left">
         <span className="block text-sm font-medium text-foreground">{title}</span>
         <span className="mt-0.5 block text-xs leading-5 text-muted-foreground">{description}</span>
       </span>
@@ -92,14 +93,14 @@ function TaskRow({ icon, title, description, actionLabel, onClick, tone = 'neutr
   );
 
   if (!onClick) {
-    return <div className="flex min-h-16 items-center gap-3 rounded-card bg-atelier-paper px-3 py-3 shadow-atelier">{content}</div>;
+    return <div className="flex min-h-16 flex-wrap items-center gap-3 coastal-home-row rounded-card bg-atelier-paper px-3 py-3">{content}</div>;
   }
 
   return (
     <button
       type="button"
       onClick={onClick}
-      className="flex min-h-16 w-full items-center gap-3 rounded-card bg-atelier-paper px-3 py-3 shadow-atelier outline-none transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-atelier-lift focus-visible:ring-2 focus-visible:ring-primary"
+      className="flex min-h-16 w-full flex-wrap items-center gap-3 coastal-home-row rounded-card bg-atelier-paper px-3 py-3 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-primary"
     >
       {content}
     </button>
@@ -233,7 +234,7 @@ export default function HomePage() {
   if (marketsLoading || marketsError || (allMarkets.length === 0 && user && !lastSyncAt)) {
     const needsRetry = Boolean(marketsError) || status === SyncStatus.ERROR || status === SyncStatus.OFFLINE;
     return (
-      <div className="min-h-screen bg-atelier-canvas px-4 py-12 text-center">
+      <div className="coastal-home min-h-screen bg-atelier-canvas px-4 py-12 text-center">
         <p role="status" className="text-sm text-muted-foreground">
           {needsRetry ? (marketsError ?? '資料尚未載入完成，請連線後重試。') : '正在載入市集資料…'}
         </p>
@@ -243,29 +244,29 @@ export default function HomePage() {
   }
 
   return (
-    <div className="min-h-screen bg-atelier-canvas/80 text-atelier-ink">
-      <header className="japanese-warm-header overflow-hidden rounded-b-[1.5rem] px-4 pb-4 pt-[calc(1rem+env(safe-area-inset-top))] text-white shadow-atelier sm:px-6">
+    <div className="coastal-home min-h-screen bg-atelier-canvas text-atelier-ink">
+      <header className="coastal-home-hero px-4 pt-[calc(1rem+env(safe-area-inset-top))] sm:px-6">
         <div className="mx-auto max-w-3xl">
-          <div className="min-w-0">
-            {isStaff ? (
-              <p className="truncate text-xs font-semibold text-white">{staffWorkspaceName}</p>
-            ) : (
-              <p className="truncate text-xs font-semibold text-white">{ownerBrandName}</p>
-            )}
+          <p className="coastal-home-wordmark text-xs font-semibold">{APP_BRAND.englishName}</p>
+          <div className="coastal-home-hero-grid">
+            <div className="min-w-0">
+              <p className="coastal-home-brand break-words text-2xl font-semibold">{isStaff ? staffWorkspaceName : ownerBrandName}</p>
+              <h1 className="mt-2 break-words text-lg font-medium leading-snug text-atelier-ink">{greeting}</h1>
+              {isStaff && <div className="mt-2"><StaffBadge tone="default" /></div>}
+            </div>
+            <CoastalHomeArtwork />
           </div>
-
-          <div className="mt-2 min-w-0">
-            <h1 className="text-lg font-medium leading-snug text-white">{greeting}</h1>
-            <p className="mt-1 text-xs text-white">{formatDateLabel(now)}</p>
-            {isStaff && <div className="mt-2"><StaffBadge tone="default" /></div>}
-          </div>
+          <p className="coastal-home-date inline-flex max-w-full items-start gap-2 rounded-full px-3 py-2 text-sm font-medium">
+            <CalendarDays className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+            <span className="min-w-0 break-words">{formatDateLabel(now)}</span>
+          </p>
         </div>
       </header>
 
-      <div className="mx-auto max-w-3xl px-4 pb-8 pt-5 sm:px-6">
+      <div className="coastal-home-content mx-auto max-w-3xl px-4 pb-8 pt-5 sm:px-6">
         <section aria-labelledby="today-focus-title">
           <div className="mb-3">
-            <p className="text-xs font-semibold text-atelier-clay">現在</p>
+            <p className="coastal-home-kicker text-xs font-semibold">現在</p>
             <h2 id="today-focus-title" className="mt-1 text-lg font-semibold text-atelier-ink">
               {isStaff ? '你的今日工作' : '今天的營運重點'}
             </h2>
@@ -368,7 +369,7 @@ export default function HomePage() {
                   key={item.market.id ?? item.market.name}
                   type="button"
                   onClick={() => openMarket(item.market.id)}
-                  className="flex min-h-16 w-full items-center gap-3 rounded-card bg-atelier-paper px-3 py-3 text-left shadow-atelier transition-[transform,box-shadow] duration-150 hover:-translate-y-0.5 hover:shadow-atelier-lift focus-visible:ring-2 focus-visible:ring-primary"
+                  className="flex min-h-16 w-full items-center gap-3 coastal-home-row rounded-card bg-atelier-paper px-3 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   <span className={`rounded-full px-2.5 py-1 text-xs font-medium ${todayMarketPhaseClasses(item.phase)}`}>
                     {item.phaseLabel}
@@ -384,7 +385,7 @@ export default function HomePage() {
                 <div className="divide-y divide-border">
                   {otherClosedMarkets.map(item => <button key={item.market.id ?? item.market.name} type="button" onClick={() => openMarket(item.market.id)} className="flex min-h-12 w-full items-center justify-between gap-3 py-3 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                     <span className="min-w-0 break-words">{item.market.name}</span>
-                    <span className="shrink-0 text-muted-foreground">查看回顧</span>
+                    <span className="text-muted-foreground">查看回顧</span>
                   </button>)}
                 </div>
               </details>}
@@ -393,9 +394,9 @@ export default function HomePage() {
         )}
 
         <section className="-mx-4 mt-7 border-t border-atelier-line px-4 py-5 sm:-mx-6 sm:px-6" aria-labelledby="upcoming-title">
-          <div className="flex items-center justify-between gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-4">
             <div>
-              <p className="text-xs font-semibold text-atelier-blue">接下來</p>
+              <p className="coastal-home-kicker text-xs font-semibold">接下來</p>
               <h2 id="upcoming-title" className="mt-1 text-lg font-semibold text-atelier-ink">近期市集</h2>
             </div>
             <button
@@ -415,20 +416,20 @@ export default function HomePage() {
                   key={item.market.id ?? `${item.market.name}-${item.nextDate}`}
                   type="button"
                   onClick={() => openMarket(item.market.id)}
-                  className="flex min-h-20 w-full items-start gap-3 rounded-card bg-atelier-paper/90 px-3 py-3 text-left shadow-sm transition-colors hover:bg-atelier-paper focus-visible:ring-2 focus-visible:ring-primary"
+                  className="flex min-h-20 w-full items-start gap-3 coastal-home-row rounded-card bg-atelier-paper px-3 py-3 text-left transition-colors hover:bg-atelier-paper focus-visible:ring-2 focus-visible:ring-primary"
                 >
-                  <span className="flex min-h-12 w-14 shrink-0 flex-col items-center justify-center rounded-control bg-muted/45 px-1 py-1.5 text-foreground">
+                  <span className="flex min-h-12 min-w-14 shrink-0 flex-col items-center justify-center rounded-control bg-muted/45 px-1 py-1.5 text-foreground">
                     <span className="text-base font-semibold tabular-nums">{Number(item.nextDate.slice(5, 7))}/{Number(item.nextDate.slice(8, 10))}</span>
                     <span className="mt-0.5 text-xs">{formatDateKey(item.nextDate, { weekday: 'short' })}</span>
                   </span>
                   <span className="min-w-0 flex-1">
-                    <span className="block break-words text-base font-medium leading-6 text-foreground">{item.market.name}</span>
+                    <span className="block break-words text-base font-medium leading-6 [overflow-wrap:anywhere] text-foreground">{item.market.name}</span>
                     {canViewOwnerPlanning && (
                       <span className={`mt-1 inline-flex rounded-control px-2 py-0.5 text-xs font-medium ${item.market.status === 'accepted' ? 'bg-status-warn-bg text-status-warn-text' : 'bg-primary/10 text-primary'}`}>
                         {getMarketRegistrationLabel(item.market)}
                       </span>
                     )}
-                    <span className="mt-1 block truncate text-xs text-muted-foreground">{item.market.location || '尚未設定地點'}</span>
+                    <span className="mt-1 block break-words [overflow-wrap:anywhere] text-xs text-muted-foreground">{item.market.location || '尚未設定地點'}</span>
                   </span>
                   <ChevronRight className="mt-4 h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 </button>

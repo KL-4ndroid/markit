@@ -23,7 +23,7 @@ export function MarketPlanningOverview({ planning, onOpenProgress }: MarketPlann
     <section className="mt-6" aria-labelledby="market-planning-title">
       <h2 id="market-planning-title" className="text-base font-semibold text-atelier-ink">報名與出攤準備</h2>
       {hasPendingRegistration ? (
-        <div className="mt-3 grid grid-cols-2 gap-3">
+        <div className="coastal-home-planning mt-3 grid grid-cols-2 gap-3">
           {progress.map(group => (
             <button
               key={group.id}
@@ -32,10 +32,10 @@ export function MarketPlanningOverview({ planning, onOpenProgress }: MarketPlann
               aria-label={`${group.label} ${group.items.length} 場${group.items.length > 0 ? '，查看市集清單' : '，目前無待辦'}`}
               aria-describedby={group.id === 'payment_due' && deadlineSummary ? 'payment-deadline-summary' : undefined}
               onClick={() => onOpenProgress(group.id)}
-              className={`flex min-h-28 min-w-0 flex-col justify-between gap-3 rounded-card border border-primary/10 p-4 text-left shadow-atelier transition-shadow enabled:hover:shadow-atelier-lift disabled:bg-atelier-paper disabled:text-muted-foreground disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${group.items.length > 0 ? group.tone : ''}`}
+              className={`flex min-h-28 min-w-0 flex-col justify-between gap-3 rounded-card border border-primary/10 p-4 text-left transition-colors disabled:bg-atelier-paper disabled:text-muted-foreground disabled:shadow-none focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${group.items.length > 0 ? group.tone : ''}`}
             >
-              <span className="flex items-center gap-2 text-sm font-medium"><group.icon className="h-4 w-4 shrink-0" aria-hidden="true" />{group.label}</span>
-              <span className="flex w-full items-center gap-1.5">
+              <span className="flex flex-wrap items-center gap-2 text-sm font-medium"><group.icon className="h-4 w-4 shrink-0" aria-hidden="true" />{group.label}</span>
+              <span className="flex w-full flex-wrap items-center gap-1.5">
                 <span className="break-all text-3xl font-semibold leading-none tabular-nums">{group.items.length}</span>
                 <span className="shrink-0 text-sm">場</span>
                 {group.items.length > 0 && <ChevronRight className="ml-auto h-4 w-4 shrink-0" aria-hidden="true" />}

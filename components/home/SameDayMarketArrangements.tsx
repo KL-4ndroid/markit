@@ -36,7 +36,7 @@ export function SameDayMarketArrangements({ arrangements, onOpenMarket }: SameDa
                   {arrangement.markets.map(market => (
                     <li key={market.id ?? market.name}>
                       <button type="button" disabled={!market.id} onClick={() => onOpenMarket(market)} className="flex min-h-14 w-full items-center gap-2 rounded-control py-2 text-left hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-primary">
-                        <span className="min-w-0 flex-1"><span className="block break-words text-sm text-primary">{market.name}</span><span className="mt-0.5 block text-xs text-muted-foreground">{getMarketRegistrationLabel(market)}</span></span>
+                        <span className="min-w-0 flex-1"><span className="block break-words [overflow-wrap:anywhere] text-sm text-primary">{market.name}</span><span className="mt-0.5 block text-xs text-muted-foreground">{getMarketRegistrationLabel(market)}</span></span>
                         <ChevronRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                       </button>
                     </li>

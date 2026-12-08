@@ -41,7 +41,7 @@ export function TodayMarketCard({ item, isStaff, onOpen, onStart, isStarting = f
       : '準備好了，就從這裡進入今天的市集。';
 
   return (
-    <article className="overflow-hidden rounded-card border border-atelier-line bg-atelier-paper shadow-atelier">
+    <article className="coastal-home-focus rounded-card border border-atelier-line bg-atelier-paper shadow-atelier">
       <div className="p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
@@ -49,11 +49,11 @@ export function TodayMarketCard({ item, isStaff, onOpen, onStart, isStarting = f
               {item.phaseLabel}
             </span>
             {item.market.sessionOrigin === 'schedule' && (
-              <span className="ml-2 inline-flex rounded-full bg-white/65 px-2.5 py-1 text-xs font-medium text-atelier-muted">
+              <span className="ml-2 inline-flex rounded-full bg-white px-2.5 py-1 text-xs font-medium text-atelier-muted">
                 固定
               </span>
             )}
-            <h2 className="mt-3 break-words text-[1.4rem] font-semibold leading-tight text-atelier-ink">
+            <h2 className="mt-3 break-words [overflow-wrap:anywhere] text-[1.4rem] font-semibold leading-tight text-atelier-ink">
               {item.market.name}
             </h2>
             <p className="mt-2 max-w-xl text-sm leading-6 text-atelier-muted">{companionLine}</p>
@@ -63,7 +63,7 @@ export function TodayMarketCard({ item, isStaff, onOpen, onStart, isStarting = f
         <div className="mt-5 grid gap-2.5 text-sm text-atelier-muted sm:grid-cols-2">
           <p className="flex min-w-0 items-center gap-2">
             <MapPin className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="min-w-0 break-words">{item.market.location || '尚未設定地點'}</span>
+            <span className="min-w-0 break-words [overflow-wrap:anywhere]">{item.market.location || '尚未設定地點'}</span>
           </p>
           {timeLabel && (
             <p className="flex items-center gap-2">
@@ -76,7 +76,7 @@ export function TodayMarketCard({ item, isStaff, onOpen, onStart, isStarting = f
         <Button
           onClick={onStart ?? onOpen}
           isLoading={isStarting}
-          className="mt-5 min-h-12 w-full bg-primary shadow-atelier hover:bg-primary/90 sm:w-auto"
+          className="coastal-home-cta mt-5 min-h-12 w-full bg-primary shadow-atelier hover:bg-primary-hover sm:w-auto"
           leadingIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />}
         >
           {onStart ? '開始今天營業' : getTodayMarketActionLabel(item.phase, isStaff, canRecord)}
