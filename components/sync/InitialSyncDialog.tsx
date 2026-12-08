@@ -68,7 +68,7 @@ export function InitialSyncDialog({ isSuppressed = false, onVisibilityChange }: 
 
   const input = { status, pendingCount, isOnline, isTakingLonger, downloadProgress, uploadProgress };
   const view = getInitialSyncPresentation(input);
-  return <AppDialog open={isOpen && !isSuppressed} onClose={() => {}} title={view.title} dismissible={false}
+  return <AppDialog open={isOpen && !isSuppressed} onClose={() => {}} title={view.title} dismissible={false} fitVisibleViewport
     footer={view.canContinue ? <>
       <button type="button" onClick={() => setIsOpen(false)} className="min-h-11 rounded-control border border-primary/20 px-4 text-sm text-foreground">先查看本機資料</button>
       {!view.syncing && <button type="button" disabled={!view.canRetry} onClick={() => { hasSeenSuccessRef.current = false; sync(); }}

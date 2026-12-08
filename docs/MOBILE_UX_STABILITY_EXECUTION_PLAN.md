@@ -23,7 +23,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | MUX-03 | 新增／編輯表單 | 34/34 自動化 PASS；PR #31 已合併、Production READY；03-P1–P7 實機待補 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
 | MUX-04 | 現場成交與照片 | 04a 初步稽核完成；04b／04c-1／04c-2a 共 18/18 PASS；04c-2b 6/6 PASS；04d-1 6/6 PASS；04d-2 6/6 PASS；04e 36/36 PASS；PR #32 已合併、Production READY；04-P1–P7 實機待補 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
 | MUX-05 | 導覽與操作連續性 | 05a 初步唯讀稽核完成；05b-1 6/6 PASS；05b-2 14/14 PASS；05c-1a 雙 CI／Preview PASS；05c-1b 6/6 PASS；05c-2a 雙 CI／Preview PASS；05c-2b 6/6 PASS；05d-1a/b 6/6 ×3 themes PASS；05d-2 6/6 PASS；05d-3a refresh scroll 12/12 PASS；05d-3b-1 12/12 PASS；05d-3b-2 photo geometry 6/6 PASS；05d-4a inert 6/6 PASS、Rev.063 階段性已合併；4a banner stack／4c timer cleanup 待驗 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
-| MUX-06 | 圖表／報表響應式 | 06a KPI／收入圖表及長數字首批修正待驗 | 320px 無文件級溢出；圖表尺寸、數字與表格可讀 |
+| MUX-06 | 圖表／報表響應式 | 06a 6/6 ×2 字級 PASS；06b product/region/settlement/cash/advanced 集中修正待驗 | 320px 無文件級溢出；圖表尺寸、數字與表格可讀 |
 | MUX-07 | 登入／團隊／設定／輔助功能 | 未開始 | 焦點、可觸及控制、角色與方案邊界不退步 |
 | MUX-08 | 效能與渲染穩定 | 未開始 | 有前後量測，CLS 目標 ≤ 0.1，無不必要頁面重掛載 |
 | MUX-09 | 全站最終驗收 | 未開始 | 尺寸、角色、平台、正式部署及實機證據完整 |
@@ -306,7 +306,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | 05b-2 | AppBottomNavigationBar fixed bottom-0 與條件 -bottom-24/translate-y-24 並存，hidden CSS 仍可能保留 focus/click；AppChrome main 固定 6rem + safe-area padding，nav 實際高度受大字及寬度影響。 | 先量測 320/390/844×390、大字、safe area、hidden/restored、桌面 sidebar；只修 scoped nav/留白/可觸及，不修改 public/auth/subscription guard 或使用者縮放。 |
 | 05c-1 | markets list 保存 stage/filter/query/scroll，固定 v1 session key，未依 actor/owner scope；還原靠 80ms timer，資料與篩選未完全就緒可能提前消耗。 | 先確認 session port 既有資料／切換帳號安全規則；不得讀取未授權資料。保留明確 returnTo allowlist；設計最小可驗證狀態隔離與恢復，單獨審查涉及私隱的 key 變更。 |
 | 05c-2 | products list 已有 actor/owner/role scoped key、deferred query 等待；80ms timer、頁面縮短／背景恢復仍需驗證。 | 保留分類、搜尋、inactive 角色限制與 fromMarket；測試返回、空清單、延遲資料及取消，無全站任意 scroll reset。 |
-| 05d | 05d-1a/b、2 雙 CI／專項 PASS；3a list refresh scroll 12/12 PASS；3b-1 12/12 PASS；3b-2 photo 6/6 PASS；4a inert/baseline 6/6 PASS、stack geometry 修正待驗；4c listener/timer cleanup 待驗；4b/d/e 待完成；5 matrix。 | 使用既有 lifecycle port，測量連續性和 loading 版面，不更改 sync/認證/角色 gating。 |
+| 05d | 05d-1a/b、2 雙 CI／專項 PASS；3a list refresh scroll 12/12 PASS；3b-1 12/12 PASS；3b-2 photo 6/6 PASS；4a banner stack 6/6 ×2 PASS；4c cleanup static PASS；4b/d overlay/sync fixture 與 viewport 修正待驗；4e 待整合；5 matrix。 | 使用既有 lifecycle port，測量連續性和 loading 版面，不更改 sync/認證/角色 gating。 |
 | 05e | 整合 | 既有 V2.4.1、MUX-01–04 回歸、三尺寸雙引擎、桌面、iOS/Android 實機與發布門檻。 |
 
 - 05b-1 優先：檢查 app/markets/page.tsx（add choice、單次/固定表單、deep link）、app/products/page.tsx（新增及 deep link）、AddRevenueDialog、ProductDetailScreen、MarketDetailScreen 的完整生命週期與既有 tests；不要改 onSuccess/writer、開啟權限或其他未授權功能。先核對 main CI 最終結果，若失敗優先處理，不推進新產品切片。05a 本批只寫計畫，無程式變更；新 Draft PR 待建立/驗證。每批依 6.1 及 AGENTS.md 維護精確證據。
@@ -495,6 +495,13 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - 05d-4a baseline 正常字級重疊 54–74px，32px root 字級重疊最高 360px，retry 36px。共用 StatusBannerStack 依權限警示優先排列（兩者可讀），50dvh 局部垂直捲動、空時隱藏、safe top 一次，移除各自 sticky/fixed、重試 44px floor，原文案、RoleGuard、network port 不改。fixture 改用同 stack、嚴格 no-overlap/文件 overflow/height/retry keyboard target；頂部自然 in-flow 高度變動仍允許，深處位移與 native safe area 待覆核。4c PWA Web listener/interval 對稱清理、disposed promise guard、install timer cleanup；未改 reload/更新決策或原生安裝，靜態契約待驗，實際 SW 生命週期 fixture 與 overlay priority/initial sync/modal focus 尚待。
 - 06a 首批：正式 AnalyticsKpiRow、RecentMarketRevenuePreview 長數字／名稱換行、不 truncate；DailyRevenueChart 金額摘要與圖例換行、local table keyboard scroll、以 native title 取代可能溢出之 hover popover，保留 30 天完整表格、計算、owner/subscription gates。新增 scripts/mux-mobile-analytics-layout-browser.mjs 真實元件、隔離合成金額、30 天，Chromium/WebKit 三尺寸×16/32px root、KPI 全值、表格 30 rows、local scroll/focus、document overflow。未本地執行。06b 尚需現行分析五 tabs、日期篩選、縣市、商品、進階、現金及結算 reader 的完整 scope matrix、長資料與桌面。不可把 legacy AnalyticsDashboard 檔案存在當現行路由證據。
 - 批次 B：4b/d/e sync/overlay priority 與 AppDialog mobile fit、PWA fake lifecycle 回歸；06b 實際報表／分析路徑與圖表/表格缺陷集中修正；最後批次 C 雙 CI/三尺寸/桌面、差異與資料安全、merge checkpoint（實機待 MUX-09）；依證據調整，不承諾固定批數。
+
+### Rev.065｜MUX-05＋06 加速整合批次 B
+
+- main 82e83a4 push 48071971720／48071971722 雙 PASS；PR #37 exact 067d62f6a510450a14552204a9e3e40800124914 [常規 48074074143](https://github.com/KL-4ndroid/markit/actions/runs/48074074143)／[browser 48074074661](https://github.com/KL-4ndroid/markit/actions/runs/48074074661) PASS，job 147504276321。4a stack 6/6 ×2 字級 no overlap、bounded/retry/inert/cleanup PASS；06a 6/6 ×2 字級、document overflow 0、30 rows、long KPI 完整，200% 僅局部表格可橫捲。4c cleanup 靜態 PASS，尚非實際 SW。
+- 4b/d：PWA update、iOS install 共用 AppDialog fitVisibleViewport，Android/Desktop 保持非模態、有限高度捲動及安裝事件未就緒時禁用安裝；first sync opt-in fit、長狀態訊息換行。更新註冊 ready 已有 waiting worker 時顯示提示，保留 reload/skip-waiting 原策略。scripts/mux-mobile-global-overlays-browser.mjs 使用真實 GlobalOverlayHost、InitialSyncDialog、PWA prompts 和 AppDialog；隔離 invitation、auth/role/sync、fake SW/UA、session port，驗 priority、offline/error/retry/pending/success、session key、dismiss/recover、listener cleanup、viewport。未觸發實際 reload、更新、安裝或雲端同步，slow/identity-switch/native E2E 待補。
+- 06b 集中純 presentation 修改：basic/full product ranking、affinity、market trend/health、quadrant、region、settlement reader、cash comparison/panel；長名稱／金額可換行，窄寬 grid/flex、input min-width、保留完整數據、財務公式及 owner/subscription gates、PDF 匯出邏輯。擴增原 analytics fixture 至 320/390/844/1440 雙引擎×2 字級，使用真實 region panel、settlement reader/model、period controls、product cards，合成長金額與日期/展開互動；stub DB/Link，不是 authenticated full route、cash/advanced 尚需專項矩陣，未本地執行。不得冒稱全部完成。新 exact HEAD 雙 CI 待驗。
+- 下一批 C：針對實際 CI fail 修正，補剩餘 cash/advanced、overlay role/slow/priority 邊界及整合 desktop/native backlog，集中封存 MUX05/06；不主動部署、保留 draft，實機集中 MUX09。
 
 ## 5. 各階段詳細範圍
 
@@ -707,6 +714,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-08｜Rev.063：使用者已授權依階段性合併方案執行。精確 aead80be690d569452a5cb3de075cb854d992790 常規 [48064512621](https://github.com/KL-4ndroid/markit/actions/runs/48064512621) FAIL（job 147470893867 complete manifest，tests/auth-focus-continuity.test.ts:58 舊 inert boolean regex；前置 role refresh state tests PASS），browser [48064512492](https://github.com/KL-4ndroid/markit/actions/runs/48064512492) 查詢時 in_progress（job 147470892163）。更新舊靜態契約，要求 isAuthorizationFresh 映射 undefined／空字串、inert 綁定與 aria-busy，保留實際 DOM/focus/action/recovery browser fixture，不修改產品程式、不放寬安全規則。PR #34 draft mergeable、main c5a4f36 不變。精確新 HEAD 常規與 browser 全數成功、安全驗收無阻礙才解除 draft/合併，記錄 main SHA 及部署狀態，後續任務另批；不主動部署。
 
 - 2026-12-08｜Rev.064：PR #34 已合併 main 82e83a4，Rev.063 exact 雙 CI PASS，4a inert PASS；依使用者要求 MUX05/06 批次加速，新增 banner stack、PWA cleanup、analytics long-number/30-day fixture，新 HEAD 待驗；無主動部署。
+
+- 2026-12-08｜Rev.065：main 雙 PASS、067d62f 雙 PASS、4a stack/06a 各 6/6 ×2；批次 B PWA/sync dialogs、分析/結算/現金響應式與 overlay/analytics 擴增矩陣，新 HEAD 待驗，無主動部署。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 

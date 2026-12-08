@@ -18,7 +18,7 @@ interface ProductAffinityCardProps {
 export function ProductAffinityCard({ pairs, isLoading }: ProductAffinityCardProps) {
   if (isLoading) {
     return (
-      <div className="bg-white rounded-[1.5rem] p-6 shadow-lg shadow-primary/10">
+      <div className="min-w-0 bg-white rounded-[1.5rem] p-4 sm:p-6 shadow-lg shadow-primary/10">
         <div className="animate-pulse">
           <div className="h-6 bg-primary/10 rounded w-1/2 mb-4"></div>
           <div className="space-y-3">
@@ -33,7 +33,7 @@ export function ProductAffinityCard({ pairs, isLoading }: ProductAffinityCardPro
 
   if (!pairs || pairs.length === 0) {
     return (
-      <div className="bg-white rounded-[1.5rem] p-6 shadow-lg shadow-primary/10">
+      <div className="min-w-0 bg-white rounded-[1.5rem] p-4 sm:p-6 shadow-lg shadow-primary/10">
         <h2 className="text-xl font-medium text-foreground mb-4">
           商品關聯分析
         </h2>
@@ -73,7 +73,7 @@ export function ProductAffinityCard({ pairs, isLoading }: ProductAffinityCardPro
   const topPairs = pairs.slice(0, 3);
 
   return (
-    <div className="bg-white rounded-[1.5rem] p-6 shadow-lg shadow-primary/10">
+    <div className="min-w-0 bg-white rounded-[1.5rem] p-4 sm:p-6 shadow-lg shadow-primary/10">
       {/* 標題 */}
       <div className="mb-5">
         <div className="flex items-center gap-2 mb-2">
@@ -99,7 +99,7 @@ export function ProductAffinityCard({ pairs, isLoading }: ProductAffinityCardPro
             key={`${pair.productA}-${pair.productB}`}
             className="bg-gradient-to-r from-soft-green to-soft-yellow rounded-xl p-4"
           >
-            <div className="flex items-center justify-between mb-2">
+            <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
               <div className="flex items-center gap-2">
                 {index === 0 ? (
                   <Trophy className="w-5 h-5 shrink-0 text-amber-500" strokeWidth={1.75} />
@@ -121,11 +121,11 @@ export function ProductAffinityCard({ pairs, isLoading }: ProductAffinityCardPro
             </div>
             
             <div className="flex items-center gap-2 text-sm text-foreground">
-              <span className="bg-white/60 px-3 py-1.5 rounded-lg font-medium line-clamp-1 flex-1">
+              <span className="bg-white/60 px-3 py-1.5 rounded-lg font-medium min-w-0 flex-1 [overflow-wrap:anywhere]">
                 {pair.productA}
               </span>
               <span className="text-primary">+</span>
-              <span className="bg-white/60 px-3 py-1.5 rounded-lg font-medium line-clamp-1 flex-1">
+              <span className="bg-white/60 px-3 py-1.5 rounded-lg font-medium min-w-0 flex-1 [overflow-wrap:anywhere]">
                 {pair.productB}
               </span>
             </div>

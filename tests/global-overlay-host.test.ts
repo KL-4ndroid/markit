@@ -43,3 +43,8 @@ for (const event of ['controllerchange', 'updatefound', 'statechange']) {
 }
 assert.match(pwaUpdate, /clearInterval\(checkInterval\)/);
 assert.match(pwaInstall, /clearTimeout\(promptTimer\)/);
+
+assert.match(pwaUpdate, /<AppDialog open title="發現新版本！"[\s\S]*fitVisibleViewport/);
+assert.match(pwaInstall, /<AppDialog open title=[\s\S]*fitVisibleViewport/);
+assert.match(initialSync, /title=\{view.title\} dismissible=\{false\} fitVisibleViewport/);
+assert.match(pwaInstall, /role="region" aria-label="安裝應用程式"/);

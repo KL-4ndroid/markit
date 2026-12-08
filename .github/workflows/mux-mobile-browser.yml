@@ -26,6 +26,7 @@ on:
       - 'scripts/mux-mobile-home-loading-browser.mjs'
       - 'scripts/mux-mobile-status-banners-browser.mjs'
       - 'scripts/mux-mobile-analytics-layout-browser.mjs'
+      - 'scripts/mux-mobile-global-overlays-browser.mjs'
       - 'lib/navigation-store.ts'
       - 'lib/markets/**'
       - 'lib/products/product-form.ts'
@@ -63,6 +64,7 @@ on:
       - 'scripts/mux-mobile-home-loading-browser.mjs'
       - 'scripts/mux-mobile-status-banners-browser.mjs'
       - 'scripts/mux-mobile-analytics-layout-browser.mjs'
+      - 'scripts/mux-mobile-global-overlays-browser.mjs'
       - 'lib/navigation-store.ts'
       - 'lib/markets/**'
       - 'lib/products/product-form.ts'
@@ -148,8 +150,12 @@ jobs:
         if: ${{ !cancelled() && (steps.home_loading.outcome == 'success' || steps.home_loading.outcome == 'failure') }}
         run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-status-banners-browser.mjs
       - name: Run real React analytics responsive layout fixture
+        id: analytics_layout
         if: ${{ !cancelled() && (steps.status_banners.outcome == 'success' || steps.status_banners.outcome == 'failure') }}
         run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-analytics-layout-browser.mjs
+      - name: Run real React global overlay and sync fixture
+        if: ${{ !cancelled() && (steps.analytics_layout.outcome == 'success' || steps.analytics_layout.outcome == 'failure') }}
+        run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-global-overlays-browser.mjs
       - name: Verify no tracked source changes
         if: ${{ !cancelled() && (steps.market_return.outcome == 'success' || steps.market_return.outcome == 'failure') }}
         run: git diff --exit-code
