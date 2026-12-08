@@ -33,3 +33,18 @@ assert.match(photoFlow, /\[actorId, marketId, initialView\]/);
 assert.match(photoFlow, /dispatch\(\{ type: 'OPEN_PENDING_LIST' \}\)/);
 
 console.log('PASS role-aware today home and direct task entry');
+
+const homeCss = read('app/globals.css');
+const coastalCard = read('components/home/TodayMarketCard.tsx');
+assert.match(home, /<CoastalHomeArtwork \/>/);
+assert.match(home, /coastal-home-hero/);
+assert.match(homeCss, /\.coastal-home\s*\{/);
+assert.match(homeCss, /\.coastal-home \.coastal-home-cta/);
+assert.match(coastalCard, /onClick=\{onStart \?\? onOpen\}/);
+assert.match(coastalCard, /isLoading=\{isStarting\}/);
+assert.match(home, /await startMarket\(marketId\)/);
+assert.match(home, /roleRefreshState\.isAuthorizationFresh/);
+assert.match(home, /canViewOwnerPlanning &&/);
+assert.match(home, /photoReminders\.refresh/);
+assert.match(home, /marketsLoading \|\| marketsError/);
+console.log('PASS FDR coastal home scope and preserved today action contracts');
