@@ -19,7 +19,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { Suspense, useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
+import { Component, createRef, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useListRefreshScroll } from '@/hooks/useListRefreshScroll';
 import { toast } from 'sonner';
 
@@ -70,6 +70,47 @@ const CATEGORY_OPTIONS: readonly ProductCategoryPresentation[] = [
   { id: 'other', label: '其他', icon: MoreHorizontal },
 ];
 const ROLE_NOT_READY_OWNER_ID = '__role_not_ready__';
+
+interface PhotoNoticeFrameProps {
+  noticeKey: 'hidden' | 'unavailable' | 'disabled';
+  viewKey: string;
+  canPreservePosition: () => boolean;
+  children: ReactNode;
+}
+
+/**
+ * Web presentation only: measure the same in-flow boundary before and after
+ * a notice changes. Deep-list readers stay in place; at the top the notice
+ * remains ordinary visible content. No reserved blank space or global lock.
+ */
+class PhotoNoticeFrame extends Component<PhotoNoticeFrameProps> {
+  private readonly boundary = createRef<HTMLDivElement>();
+
+  getSnapshotBeforeUpdate(previous: PhotoNoticeFrameProps): number | null {
+    if (previous.noticeKey === this.props.noticeKey
+      || previous.viewKey !== this.props.viewKey
+      || !this.props.canPreservePosition()
+      || !this.boundary.current
+      || window.scrollY <= 0) return null;
+    const bottom = this.boundary.current.getBoundingClientRect().bottom;
+    return bottom <= 0 ? bottom : null;
+  }
+
+  componentDidUpdate(_previous: PhotoNoticeFrameProps, _state: unknown, snapshot: number | null) {
+    if (snapshot === null || !this.boundary.current || !this.props.canPreservePosition()) return;
+    const delta = this.boundary.current.getBoundingClientRect().bottom - snapshot;
+    // The browser may have already anchored the viewport. Correct only the
+    // residual displacement, not the full notice height a second time.
+    if (Math.abs(delta) <= 1) return;
+    const root = document.scrollingElement ?? document.documentElement;
+    const position = clampListScroll(window.scrollY + delta, root.scrollHeight, root.clientHeight);
+    window.scrollTo({ top: position, behavior: 'instant' });
+  }
+
+  render() {
+    return <div ref={this.boundary} className="flow-root">{this.props.children}</div>;
+  }
+}
 
 export default function ProductsPage() {
   return <Suspense fallback={<ProductsLoading />}><ProductsPageContent /></Suspense>;
@@ -169,6 +210,9 @@ function ScopedProductsPage({ stateKey }: { stateKey: string }) {
   const [photoMetadataRevision,setPhotoMetadataRevision]=useState(0);
   const photoScope=stateKey ? `${stateKey}:${userRole.staffRole ?? 'owner'}` : null;
   const coverPhotoVersions=photoMetadata.scope===photoScope ? photoMetadata.photos : {};
+  const photoNoticeKey = photoMetadata.scope === photoScope
+    && (photoMetadata.state === 'unavailable' || photoMetadata.state === 'disabled')
+    ? photoMetadata.state : 'hidden';
   const productIdKey = useMemo(() => allProducts
     .map(product => product.id)
     .filter((id): id is string => Boolean(id))
@@ -380,12 +424,18 @@ function ScopedProductsPage({ stateKey }: { stateKey: string }) {
       />
 
       <div className="mx-auto max-w-5xl px-4 pb-8 sm:px-6">
-        {photoMetadata.scope===photoScope && (photoMetadata.state==='unavailable'||photoMetadata.state==='disabled') && (
+        <PhotoNoticeFrame
+          noticeKey={photoNoticeKey}
+          viewKey={JSON.stringify([stateKey, productIdKey, activeCategory, searchQuery, deferredSearchQuery, showInactive, filteredProducts.length, productManagementHref])}
+          canPreservePosition={() => canPersistRef.current && pendingScrollRef.current === null && !openingFromListRef.current && !isFormOpen}
+        >
+        {photoNoticeKey !== 'hidden' && (
           <div role="status" className="mb-3 flex flex-wrap items-center justify-between gap-2 rounded-control bg-muted/40 px-3 py-2">
             <p className="text-xs leading-5 text-muted-foreground">{photoMetadata.state==='disabled'?'照片服務目前暫停；商品資料仍可使用。':'商品照片暫時無法確認；已載入的照片紀錄仍保留。'}</p>
             <Button variant="ghost" className="min-h-11 text-xs" onClick={()=>setPhotoMetadataRevision(previous=>previous+1)}>重試照片</Button>
           </div>
         )}
+        </PhotoNoticeFrame>
         <div className="sticky top-0 z-20 -mx-4 bg-background/95 px-4 pb-3 pt-4 backdrop-blur-sm sm:-mx-6 sm:px-6">
           <div className="relative">
             <label htmlFor="product-search" className="sr-only">搜尋商品</label>

@@ -143,11 +143,28 @@ try{
      await page.getByText('商品照片暫時無法確認；已載入的照片紀錄仍保留。',{exact:true}).waitFor();
      assert.equal(await article.count(),1);await frames();
      const photoUnavailable=await photoGeometry();
-     console.log('MUX-05d-3b-2 photo insert observation '+label+' '+JSON.stringify({before:photoBefore,unavailable:photoUnavailable}));
-     await patch({photo:'ready'});await page.getByRole('button',{name:'重試照片'}).click();
+     const stablePhotoFrame=(before,after,phase)=>{
+      assert.ok(before.article&&after.article&&before.search&&after.search,phase+' measured geometry');
+      assert.ok(Math.abs(before.article.top-after.article.top)<=3,phase+' card position '+JSON.stringify({before,after}));
+      assert.ok(Math.abs(before.search.top-after.search.top)<=3,phase+' search position');
+      assert.ok(Math.abs(before.article.height-after.article.height)<=1,phase+' card height');
+     };
+     console.log('MUX-05d-3b-2 photo insert '+label+' '+JSON.stringify({before:photoBefore,unavailable:photoUnavailable}));
+     stablePhotoFrame(photoBefore,photoUnavailable,'notice insertion');
+     // Isolate async removal from Playwright's auto-scroll-to-click. The
+     // same real retry button handler runs, without moving the viewport.
+     const requestsBefore=await page.evaluate(()=>window.__f.photoRequests);
+     await patch({photo:'pending'});
+     await page.getByRole('button',{name:'重試照片'}).evaluate(el=>el.click());
      await page.getByText('商品照片暫時無法確認；已載入的照片紀錄仍保留。',{exact:true}).waitFor({state:'hidden'});
+     await page.waitForFunction(n=>window.__f.photoRequests>n&&window.__f.photoResolvers.length>0,requestsBefore);
+     await frames();const photoRemoved=await photoGeometry();
+     stablePhotoFrame(photoUnavailable,photoRemoved,'notice removal');
+     await page.evaluate(()=>{window.__f.photo='ready';window.__f.photoResolvers.splice(0).forEach(resolve=>resolve({state:'ready',photos:{}}));});
      await count(25);await frames();
-     console.log('MUX-05d-3b-2 photo retry observation '+label+' '+JSON.stringify({afterRetry:await photoGeometry(),note:'retry click may scroll banner into view; not an isolated removal measurement'}));
+     const photoReady=await photoGeometry();
+     stablePhotoFrame(photoRemoved,photoReady,'retry completion');
+     console.log('MUX-05d-3b-2 photo geometry PASS '+label+' '+JSON.stringify({before:photoBefore,unavailable:photoUnavailable,removed:photoRemoved,ready:photoReady}));
      // Stalled detail route must release the card's busy state after 8s.
      await patch({stall:true});await scrollToCard();await card.click();
      await article.getByRole('button',{name:'開啟中...'}).waitFor();

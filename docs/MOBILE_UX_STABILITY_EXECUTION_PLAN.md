@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：使用者 2026-12-08 授權合併外觀主題 PR #36 並恢復原 MUX 計畫。正式 main `c5a4f36768f55d0c76cfb31adc8b15adc63361d6`／Production READY／alias 精確核對；main push CI 47979988314／47979988372 均 PASS。PR #34 以兩父 commit 同步最新 main，保留兩套可選主題及 Skills，不帶入 PR #35 首頁大改版。Rev.060：25da1df 雙 CI 查詢時仍執行；同 draft 加入獨立 05d-4a 真實 banner／RoleGuard baseline 6 profiles ×2 字級量測，無產品改動；05d-3 不提前結案、精確新 HEAD 待驗。集中人工驗收及不主動部署維持。既有實機待補，FDR 全站改版擱置。
+- 現行工作：使用者 2026-12-08 授權合併外觀主題 PR #36 並恢復原 MUX 計畫。正式 main `c5a4f36768f55d0c76cfb31adc8b15adc63361d6`／Production READY／alias 精確核對；main push CI 47979988314／47979988372 均 PASS。PR #34 以兩父 commit 同步最新 main，保留兩套可選主題及 Skills，不帶入 PR #35 首頁大改版。Rev.061：25da1df 雙 CI PASS、05d-3a/3b-1 市集／商品各 6/6 PASS；photo baseline WebKit card shift 72–120px、Chromium 0px，局部 photo notice residual compensation 與 insert/remove 嚴格 fixture 已實作待驗；280f197 雙 CI 查詢時仍執行，4a baseline 待結果。集中人工驗收及不主動部署維持。既有實機待補，FDR 全站改版擱置。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -22,7 +22,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | MUX-02 | 共用視窗框架 2.0 | 02a–02d 自動化 PASS；PR #30 已合併；正式部署及實機待核對 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
 | MUX-03 | 新增／編輯表單 | 34/34 自動化 PASS；PR #31 已合併、Production READY；03-P1–P7 實機待補 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
 | MUX-04 | 現場成交與照片 | 04a 初步稽核完成；04b／04c-1／04c-2a 共 18/18 PASS；04c-2b 6/6 PASS；04d-1 6/6 PASS；04d-2 6/6 PASS；04e 36/36 PASS；PR #32 已合併、Production READY；04-P1–P7 實機待補 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
-| MUX-05 | 導覽與操作連續性 | 05a 初步唯讀稽核完成；05b-1 6/6 PASS；05b-2 14/14 PASS；05c-1a 雙 CI／Preview PASS；05c-1b 6/6 PASS；05c-2a 雙 CI／Preview PASS；05c-2b 6/6 PASS；05d-1a/b 6/6 ×3 themes PASS；05d-2 6/6 PASS；05d-3a refresh scroll 12/12 PASS；05d-3b-1 Chromium 3/3、WebKit fixture 時序修正待驗 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
+| MUX-05 | 導覽與操作連續性 | 05a 初步唯讀稽核完成；05b-1 6/6 PASS；05b-2 14/14 PASS；05c-1a 雙 CI／Preview PASS；05c-1b 6/6 PASS；05c-2a 雙 CI／Preview PASS；05c-2b 6/6 PASS；05d-1a/b 6/6 ×3 themes PASS；05d-2 6/6 PASS；05d-3a refresh scroll 12/12 PASS；05d-3b-1 12/12 PASS；05d-3b-2 photo geometry 修正待驗 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
 | MUX-06 | 圖表／報表響應式 | 未開始 | 320px 無文件級溢出；圖表尺寸、數字與表格可讀 |
 | MUX-07 | 登入／團隊／設定／輔助功能 | 未開始 | 焦點、可觸及控制、角色與方案邊界不退步 |
 | MUX-08 | 效能與渲染穩定 | 未開始 | 有前後量測，CLS 目標 ≤ 0.1，無不必要頁面重掛載 |
@@ -306,7 +306,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | 05b-2 | AppBottomNavigationBar fixed bottom-0 與條件 -bottom-24/translate-y-24 並存，hidden CSS 仍可能保留 focus/click；AppChrome main 固定 6rem + safe-area padding，nav 實際高度受大字及寬度影響。 | 先量測 320/390/844×390、大字、safe area、hidden/restored、桌面 sidebar；只修 scoped nav/留白/可觸及，不修改 public/auth/subscription guard 或使用者縮放。 |
 | 05c-1 | markets list 保存 stage/filter/query/scroll，固定 v1 session key，未依 actor/owner scope；還原靠 80ms timer，資料與篩選未完全就緒可能提前消耗。 | 先確認 session port 既有資料／切換帳號安全規則；不得讀取未授權資料。保留明確 returnTo allowlist；設計最小可驗證狀態隔離與恢復，單獨審查涉及私隱的 key 變更。 |
 | 05c-2 | products list 已有 actor/owner/role scoped key、deferred query 等待；80ms timer、頁面縮短／背景恢復仍需驗證。 | 保留分類、搜尋、inactive 角色限制與 fromMarket；測試返回、空清單、延遲資料及取消，無全站任意 scroll reset。 |
-| 05d | 05d-1a/b、2 雙 CI／專項 PASS；3a list refresh scroll 12/12 PASS；3b-1 Chromium 3/3、WebKit 時序待驗；3b-2 插入量測待驗；4a banner baseline fixture 已加入待驗／4b-e 待做；5 matrix。 | 使用既有 lifecycle port，測量連續性和 loading 版面，不更改 sync/認證/角色 gating。 |
+| 05d | 05d-1a/b、2 雙 CI／專項 PASS；3a list refresh scroll 12/12 PASS；3b-1 12/12 PASS；3b-2 photo insert/remove 修正待驗；4a banner baseline fixture 已加入待驗／4b-e 待做；5 matrix。 | 使用既有 lifecycle port，測量連續性和 loading 版面，不更改 sync/認證/角色 gating。 |
 | 05e | 整合 | 既有 V2.4.1、MUX-01–04 回歸、三尺寸雙引擎、桌面、iOS/Android 實機與發布門檻。 |
 
 - 05b-1 優先：檢查 app/markets/page.tsx（add choice、單次/固定表單、deep link）、app/products/page.tsx（新增及 deep link）、AddRevenueDialog、ProductDetailScreen、MarketDetailScreen 的完整生命週期與既有 tests；不要改 onSuccess/writer、開啟權限或其他未授權功能。先核對 main CI 最終結果，若失敗優先處理，不推進新產品切片。05a 本批只寫計畫，無程式變更；新 Draft PR 待建立/驗證。每批依 6.1 及 AGENTS.md 維護精確證據。
@@ -474,6 +474,13 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - 精確 25da1df6076ff0836f0bd82f38a4592716770e69：[常規 48044994115](https://github.com/KL-4ndroid/markit/actions/runs/48044994115)／[browser 48044994301](https://github.com/KL-4ndroid/markit/actions/runs/48044994301) 查詢時 in_progress，browser job 147403755039 至 private photo album，未取得 3b 結果。PR #34 draft mergeable、main c5a4f36 不變。先加入獨立 4a baseline 測試，不提前結案 3b，不改產品 UI 或安全 gate，精確新 HEAD 必須完整雙 CI，原 run 若終態亦記錄。
 - 依 AGENTS、跨平台 guardrails、Jakub better-layout/accessibility/typography：新 scripts/mux-mobile-status-banners-browser.mjs 使用真實 OfflineBanner、RoleStatusBanner、RoleGuard、installNetworkPort 與正式 CSS；隔離 role/network/auth，按 AuthGuard sibling order（display:contents wrapper）呈現，不是完整 authenticated AuthGuard E2E。Chromium/WebKit 320/390/844、16/32px root font（合成 200% 字級），觀察 online、offline、role checking、failed、scrolled、recovered 的 banner rect、重疊、內容 top、scroll、overflow、retry target/可達性；檢查實際 inert、retry 鍵盤呼叫、唯讀文案、network subscription cleanup、無 protected write。測試 geometry 僅輸出基準，不將觀察值冒稱無位移或符合安全區／WCAG，待證據修正後增加嚴格判準。真實 native keyboard、安全區、完整 auth/sync 與網路切換集中 MUX-09。
 - 新增 workflow filters 及後續 fixture 條件（即使 home fixture failure 仍量測，不隱藏任一失敗）；無新增依賴、真實資料或 SW 行為，未本地執行。不主動部署，保留 3b-1/2 舊判準，待精確 CI 終態先處理 3b。
+
+### MUX-05d-3b-2｜商品照片提示位置穩定（Rev.061）
+
+- 精確 25da1df6076ff0836f0bd82f38a4592716770e69：[常規 48044994115](https://github.com/KL-4ndroid/markit/actions/runs/48044994115) PASS、[browser 48044994301](https://github.com/KL-4ndroid/markit/actions/runs/48044994301) PASS（job 147403755039）。市集／商品各 6/6，12/12 ordinary refresh exact、12/12 clamp/expand/gesture PASS、home 6/6 ×3 themes、clock 6/6。Chromium expansion 各一次 correction、WebKit 無需 correction。3b-1 自動化結案，實機仍集中 MUX-09。精確 280f197 的 [常規 48045824849](https://github.com/KL-4ndroid/markit/actions/runs/48045824849)／[browser 48045825080](https://github.com/KL-4ndroid/markit/actions/runs/48045825080) 初查 in_progress，4a baseline 待量測，PR #34 draft mergeable、main 不變。
+- 25da1df photo insert 六組實測：Chromium 320/390/844 scrollY 分別增加 120/100/72px、卡片 viewport top 不變；WebKit scrollY 不變、卡片 top 407→527／683→783／229→301，位移 120/100/72px。search sticky top 16px、卡片高178px皆不變；retry click 會捲入提示，原 log 不可當獨立 removal 證據。
+- 商品頁局部 PhotoNoticeFrame（Web presentation class、同一 in-flow flow-root boundary）於 notice key 變動前 getSnapshotBeforeUpdate 讀實際 viewport bottom；僅舊提示邊界位於視窗上方、同 scoped view/list、ready、無 pending restore/opening/form 才允許補償。componentDidUpdate 量測新 bottom 與 snapshot 的 residual delta，>1px 時一次 clamp scroll；瀏覽器已自行錨定則不重複補償。在頁首正常展示提示，沒有永久留白、全域 scroll lock、額外 storage、事件或資料變更。原提示文案與 retry handler 保留。若同時資料/filter 改變則不以舊 snapshot 強制移動。
+- 六 profiles fixture 將原 observation 升級為卡片／搜尋 top <=3px、card height <=1px；使用同一真實 retry button 的合成 activation 排除 Playwright auto-scroll，隔離 async pending removal 及 ready completion，核對 request 增加及原位置，不冒稱真實 click/原生操作。保留所有清單、角色、資料安全回歸。未本地執行、精確新 HEAD 雙 CI 待驗；4a baseline 待 logs 後再修改，未主動 Vercel 部署。
 
 ## 5. 各階段詳細範圍
 
@@ -678,6 +685,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-08｜Rev.059：e051c99 常規 PASS、Chromium 3/3 市集 clamp/gesture PASS、WebKit earlier refresh timeout；補 fixture 操作邊界、後續診斷不因市集 fail 跳過、4a 唯讀稽核入計畫，新 HEAD 待雙 CI，無主動部署。
 
 - 2026-12-08｜Rev.060：25da1df 雙 CI 尚未終態，新增獨立 4a baseline 6 profiles ×2 字級量測，無產品改動、不提前結案 3b，精確新 HEAD 待驗，無主動部署。
+
+- 2026-12-08｜Rev.061：25da1df 雙 CI、3b-1 12/12 PASS；photo WebKit 位移72–120px，新增同 view 局部 residual compensation／insert-remove-retry 幾何測試，4a baseline 待結果，新 HEAD 待驗，無主動部署。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 
