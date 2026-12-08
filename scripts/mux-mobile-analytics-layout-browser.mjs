@@ -87,7 +87,12 @@ const isolated={name:'mux-analytics-isolation',setup(b){
  b.onLoad({filter:/.*/,namespace:'mux-fixture'},args=>({contents:stubs[args.path],loader:'js',resolveDir:root}));
 }};
 try{
- const bundle=await build({stdin:{contents:source,resolveDir:root,loader:'tsx'},bundle:true,write:false,platform:'browser',format:'iife',jsx:'automatic',tsconfig:join(root,'tsconfig.json'),plugins:[isolated],define:{'process.env.NODE_ENV':'"production"','process.env.NEXT_PUBLIC_MARKET_CASH_ENABLED':'"true"','process.env.NEXT_PUBLIC_MARKET_CASH_COMPARISON_ENABLED':'"true"'}});
+ const bundle=await build({stdin:{contents:source,resolveDir:root,loader:'tsx'},bundle:true,write:false,platform:'browser',format:'iife',jsx:'automatic',tsconfig:join(root,'tsconfig.json'),plugins:[isolated],define:{
+  'process.env.NODE_ENV':'"production"',
+  'process.env.NEXT_PUBLIC_MARKET_JOURNALS_ENABLED':'"false"',
+  'process.env.NEXT_PUBLIC_MARKET_CASH_ENABLED':'"true"',
+  'process.env.NEXT_PUBLIC_MARKET_CASH_COMPARISON_ENABLED':'"true"',
+ }});
  const cssFile=join(temp,'app.css');
  execFileSync(process.execPath,[join(root,'node_modules/tailwindcss/lib/cli.js'),'-c',join(root,'tailwind.config.ts'),'-i',join(root,'app/globals.css'),'-o',cssFile],{cwd:root,stdio:'inherit'});
  const css=readFileSync(cssFile,'utf8'),js=bundle.outputFiles[0].text;
@@ -100,9 +105,10 @@ try{
     const label=engine+'/'+width;
     const context=await browser.newContext({viewport:{width,height},isMobile:width<1000,hasTouch:width<1000,deviceScaleFactor:1,timezoneId:'Asia/Taipei'});
     let page;
+    const errors=[];
     try{
      page=await context.newPage();page.setDefaultTimeout(12000);
-     const errors=[];page.on('pageerror',e=>errors.push(e.message));
+     page.on('pageerror',e=>errors.push(e.stack ?? e.message));
      await page.route('**/*',route=>{
       const url=new URL(route.request().url());
       if(url.origin!=='https://mux-fixture.invalid')return route.abort();
@@ -123,7 +129,7 @@ try{
      await cash.getByText(await page.evaluate(()=>window.__expected.cash),{exact:true}).first().waitFor();
      const advanced=page.getByRole('region',{name:'隔離進階分析'});
      await advanced.getByText('綜合健康評分',{exact:true}).waitFor();
-     await advanced.getByText('市集象限分析',{exact:true}).waitFor();
+     await advanced.getByRole('heading',{name:'市集象限分析',exact:true}).waitFor();
      for(const rootSize of [16,32]){
       await page.evaluate(n=>{document.documentElement.style.fontSize=n+'px';},rootSize);
       await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
@@ -164,7 +170,7 @@ try{
     }catch(error){
      const diagnostic=await page?.evaluate(()=>({body:document.body.innerText.slice(0,600),scroll:scrollY,expected:window.__expected})).catch(()=>null);
      failures.push({label,message:error instanceof Error?error.message:String(error)});
-     console.error('MUX-06b failed '+label,diagnostic,error);
+     console.error('MUX-06b failed '+label,{...diagnostic,pageErrors:errors},error);
     }finally{await context.close();}
    }
   }finally{await browser.close();}

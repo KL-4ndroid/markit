@@ -524,6 +524,12 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - 依 Playwright 官方 CI/Docker 指引，採同版本官方 mcr.microsoft.com/playwright:v1.56.1-noble container，保留 Ubuntu 24.04、Node 24、npm ci、隔離 npm playwright@1.56.1，不更動 product lock 或測試資料。不再執行每輪 apt/install --with-deps，使用 image 內建 /ms-playwright；40 分鐘 job timeout 防止完整 22 個 fixture 的環境時間擠壓。新增 smoke gate 實際 launch Chromium/WebKit、驗 package exact version、測試 title、輸出 browser version；任一啟動失敗仍 fail。原 fixture commands、判準、tracked diff、read-only permissions 全保留，未略過測試。image tag 已公開使用，尚未核對本 repo container 實際 pull/launch，不能宣稱環境已通過。
 - 本輪僅 workflow/文件，無產品 runtime 修改；新 exact HEAD 雙 CI 待驗，優先讀 analytics/overlay 真正測試結果。不主動 Vercel、不 merge，人工集中 MUX09。
 
+### Rev.069｜批次 C 分析 fixture 與容器工作區檢查
+
+- PR #37 精確 HEAD `c2bf515dd5e267a0c487551c661b5aef49ae7375`：[常規 CI 48090424203](https://github.com/KL-4ndroid/markit/actions/runs/48090424203) PASS（3 個 job）。[瀏覽器 CI 48090424190](https://github.com/KL-4ndroid/markit/actions/runs/48090424190) 以官方 Playwright 1.56.1 Noble image 執行（Ubuntu 24.04.3 LTS），Chromium 141.0.7390.37 與 WebKit 26.0 啟動 smoke 均 PASS。22 項 fixture 全部執行，21 PASS，分析 fixture FAIL（雙引擎共 8 個 viewport 在 KPI 掛載前逾時、DOM 為空）。離線／權限 banner 與 PWA／首次同步彈窗各 6/6 PASS。容器最後的 tracked diff 檢查獨立失敗（Git exit 129）。
+- 本機以 Chromium 141.0.7390.37 重現 `SettlementReportReader` 呼叫 `marketJournalsEnabled` 時的 `ReferenceError: process is not defined`；根因是隔離 bundle 未代入公開心得旗標。對齊 Next.js 瀏覽器建置行為，於 fixture 明確代入，補 page error 堆疊診斷，並以 heading role 定位象限標題。修正後本機 Chromium 四尺寸 × 16／32px 字級 8/8 PASS。容器 Git 以目前 checkout 路徑設定單次 `safe.directory`，比較 tracked 檔案與 HEAD。保留官方容器、雙引擎 smoke、完整 22 項 fixture 以及權限、財務與資料安全契約。
+- 回退基準 `main` 為 `82e83a4cc62b03423ab1dad7913535f6f2623884`，其推送 [常規 48071971720](https://github.com/KL-4ndroid/markit/actions/runs/48071971720)／[瀏覽器 48071971722](https://github.com/KL-4ndroid/markit/actions/runs/48071971722) 均 PASS。PR 保持 draft，修正提交仍須精確 HEAD 雙 CI、全部 fixture 與第 6.1 節安全 gate 及 PR #37 合併授權。主動部署維持暫緩。真實帳號、PWA／同步、財務顯示與報表／PDF 實機留 MUX-09。
+
 ## 5. 各階段詳細範圍
 
 MUX-02：重用 lib/platform/contracts/viewport.ts 與 viewport-capability；抽共用 frame 生命週期，center/sheet/workspace 分型，逐步 opt-in。先短表單再 nested dialog、日期選擇器及焦點還原。不得改已驗收文字解析狀態機。 
@@ -743,6 +749,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-08｜Rev.067：8ca814d 常規 PASS、browser 尚執行；fe04fe1 browser analytics syntax＋overlay root 0/6 FAIL，改真實 panel 量測與 DOM 關閉判準，PR 28 檔差異初審，無產品變更、新 HEAD 待雙 CI，未合併／未主動部署。
 
 - 2026-12-08｜Rev.068：d7ec5a3 常規 PASS、browser 及上一版 browser 均因 apt 下載耗盡時限取消、fixture 全未執行；切換同版官方 Playwright Noble container／40min／雙引擎 launch gate，保留全部測試命令與判準，新 HEAD 待雙 CI，未合併、無主動部署。
+
+- 2026-12-08｜Rev.069：`c2bf515` 常規 PASS；Noble 雙引擎 smoke PASS、fixture 21/22，分析與容器 Git 檢查各有失敗。修正 fixture 公開旗標與容器 Git 目錄信任，待新 HEAD 雙 CI。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 

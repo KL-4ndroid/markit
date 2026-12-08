@@ -185,4 +185,5 @@ jobs:
         run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-global-overlays-browser.mjs
       - name: Verify no tracked source changes
         if: ${{ !cancelled() && (steps.market_return.outcome == 'success' || steps.market_return.outcome == 'failure') }}
-        run: git diff --exit-code
+        # Checkout's temporary HOME does not carry its safe.directory entry into this container step.
+        run: git -C "$GITHUB_WORKSPACE" -c safe.directory="$GITHUB_WORKSPACE" diff --exit-code HEAD --
