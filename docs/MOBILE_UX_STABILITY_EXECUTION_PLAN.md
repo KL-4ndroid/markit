@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：使用者 2026-12-08 授權合併外觀主題 PR #36 並恢復原 MUX 計畫。正式 main `c5a4f36768f55d0c76cfb31adc8b15adc63361d6`／Production READY／alias 精確核對；main push CI 47979988314／47979988372 均 PASS。PR #34 以兩父 commit 同步最新 main，保留兩套可選主題及 Skills，不帶入 PR #35 首頁大改版。Rev.044：05b-2 Chromium 7/7 PASS；WebKit 原生 fixed 與 dock 同為 312、文件 320，移除捲軸樣式未證實因果；分離 fixed geometry 與 document overflow 驗收，完整收集 14 profiles（有失敗仍 FAIL），精確新 HEAD 雙 CI／Preview 待驗；05c-1 待開始。既有實機待補，FDR 全站改版擱置。
+- 現行工作：使用者 2026-12-08 授權合併外觀主題 PR #36 並恢復原 MUX 計畫。正式 main `c5a4f36768f55d0c76cfb31adc8b15adc63361d6`／Production READY／alias 精確核對；main push CI 47979988314／47979988372 均 PASS。PR #34 以兩父 commit 同步最新 main，保留兩套可選主題及 Skills，不帶入 PR #35 首頁大改版。Rev.045：精確 47c5534 雙 CI／Preview PASS、05b-2 14/14 PASS；05c-1a 市集清單 scoped session key、query ready/error、layout frame restore 與逾時恢復已實作；最新 HEAD CI／Preview 待驗，05c-1b 真實 React browser fixture 待補。既有實機待補，FDR 全站改版擱置。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -22,7 +22,7 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | MUX-02 | 共用視窗框架 2.0 | 02a–02d 自動化 PASS；PR #30 已合併；正式部署及實機待核對 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
 | MUX-03 | 新增／編輯表單 | 34/34 自動化 PASS；PR #31 已合併、Production READY；03-P1–P7 實機待補 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
 | MUX-04 | 現場成交與照片 | 04a 初步稽核完成；04b／04c-1／04c-2a 共 18/18 PASS；04c-2b 6/6 PASS；04d-1 6/6 PASS；04d-2 6/6 PASS；04e 36/36 PASS；PR #32 已合併、Production READY；04-P1–P7 實機待補 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
-| MUX-05 | 導覽與操作連續性 | 05a 初步唯讀稽核完成；05b-1 6/6 PASS；05b-2 Chromium 7/7 PASS；WebKit 原生 fixed=312/dock=312/document=320，因果測試 FAIL；獨立 fixed 幾何與完整 matrix 待驗；05c-1 待開始 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
+| MUX-05 | 導覽與操作連續性 | 05a 初步唯讀稽核完成；05b-1 6/6 PASS；05b-2 14/14 PASS；05c-1a scope／restore 已實作待驗；05c-1b browser fixture 待補 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
 | MUX-06 | 圖表／報表響應式 | 未開始 | 320px 無文件級溢出；圖表尺寸、數字與表格可讀 |
 | MUX-07 | 登入／團隊／設定／輔助功能 | 未開始 | 焦點、可觸及控制、角色與方案邊界不退步 |
 | MUX-08 | 效能與渲染穩定 | 未開始 | 有前後量測，CLS 目標 ≤ 0.1，無不必要頁面重掛載 |
@@ -369,6 +369,13 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - 查核產品 CSS：mobile dock 使用 fixed 左右邊界與既有 safe-area/padding，高度與 document reservation 獨立；root 有 max-width:100vw、overflow-x:clip 及既有 8px 捲軸規則，未發現 dock 自身額外 8px 寬度限制。測試契約改為兩項獨立幾何：document scrollWidth 不得超過 clientWidth（1px rounding），dock 必須精確吻合每次角色量測重新建立的 classless native fixed 之左右邊界／寬度／底部（原 <2px rounding）；原生 fixed 必須貼左及底、不得超出文件，與外部 viewport 的差距不得超過實測 computed scrollbar width 加 1px rounding，存在差距需 document 可捲動。這是有界的原生對照，不是給 dock 任意 8px 豁免；若 native 參照本身異常或 dock 不吻合即 FAIL。保留高度、觸控、safe-area、inert/focus、角色、Demo、last action reachability 與原 document overflow 斷言。
 - 移除未能證明因果的臨時 stylesheet mutation，保留 Rev.043 歷史數據。所有 14 profiles 各自執行，單組失敗收集 message、DOM 診斷並繼續，最後必須 14/14 PASS 才允許 CI 成功（不吞失敗）。尚未本地 WebKit 執行；本輪沒有產品 CSS、資料、角色、依賴或正式 main 變更。保持 Draft PR #34、精確新 HEAD 雙 CI／Preview 驗收門檻，05c-1 待開始。實機 iOS/Android 仍待補。
 
+### MUX-05c-1a｜市集清單隔離與還原實作（Rev.045）
+
+- 精確 47c5534f2548158a2d413b70b748fb43cf5540cb：常規 [47984585340](https://github.com/KL-4ndroid/markit/actions/runs/47984585340) PASS；browser [47984585326](https://github.com/KL-4ndroid/markit/actions/runs/47984585326) PASS（job 147201792175），05b-1 6/6、05b-2 matrix summary passed=14 failed=0，Vercel commit status success。WebKit 各 mobile profile 原生 fixed 與 dock 同邊界；捲軸因果仍未證實。正式 main c5a4f36，Draft PR #34 mergeable。
+- 依 AGENTS、cross-platform guardrails、Jakub better-layout/accessibility/typography 做局部審查：固定 v1 session key 無 actor/owner/role 邊界；原 80ms timer 與 useMarkets 空陣列不能區分 query loading/empty/error；詳情逾時 shell 縮短頁面未恢復。其他 UI 域未全面審查。
+- 新 lib/markets/market-list-return-state.ts：沿用 session-state port，JSON tuple scope key actor/owner/role（staff 細分），不讀取/遷移舊 v1；容錯解析、儲存失敗不阻斷操作、clamp 純函式。app/markets/page.tsx 使用 keyed scope remount 隔離真正切換、同 actor background refresh 保留元件且既有 ready gate fail closed，初始化 async cancellation；URL view/progress 明確優先，不在 URL replace 後重讀；useMarketsQuery 分辨載入、錯誤、真正空清單，錯誤不覆蓋舊記錄；兩個 RAF 等已渲染 layout、夾限可達捲動範圍、使用者變更篩選取消待還原、8s timeout 回到開啟前位置。無資料寫入、同步／業務權限或 returnTo allowlist 變更。DOM 捲動限於頁面 presentation，session 透過 port。
+- 更新 market-list-ui 靜態契約、加入 market-list-return-state unit 至既有 manifest（scope、無 v1 migration、破損儲存、role、clamp、port failure）。本地未執行完整 CI 或 WebKit。下一批 05c-1b 用真實 React page fixture 驗證跨帳號／role refresh、慢載入與空／錯誤／篩選／返回、逾時、URL 優先及捷徑、320/390/844 Chromium/WebKit，再啟動 05c-2；先確認本 HEAD 雙 CI／Preview。正式登入與實機待補；保留現有 UI。
+ 
 ## 5. 各階段詳細範圍
 
 MUX-02：重用 lib/platform/contracts/viewport.ts 與 viewport-capability；抽共用 frame 生命週期，center/sheet/workspace 分型，逐步 opt-in。先短表單再 nested dialog、日期選擇器及焦點還原。不得改已驗收文字解析狀態機。 
@@ -532,6 +539,8 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-08｜Rev.043：dbada45 常規 CI PASS、browser Chromium 7/7、05b-1 6/6、04 36/36 PASS；WebKit clientWidth 320/dock312 FAIL。新增獨立 fixed 對照及根捲軸寬度移除／恢復因果驗證，原門檻保留；精確新 HEAD 待驗，05c-1 待開始。
 
 - 2026-12-08｜Rev.044：6cdecad 常規 CI PASS、Preview success、05b-1 6/6、05b-2 Chromium 7/7 PASS；WebKit native fixed=dock312/document320，移除捲軸樣式後仍312。獨立 fixed 對照與有界原生 viewport 驗收、完整14組結果收集（不吞失敗），無產品變更；精確新 HEAD 待驗，05c-1 待開始。
+
+- 2026-12-08｜Rev.045：47c5534 雙 CI／Preview PASS、05b-2 14/14；05c-1a scope/session/query readiness/RAF/clamp/timeout 實作及 unit/static 契約已提交候選，精確新 HEAD 待驗；05c-1b 真實 React browser fixture 待補。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 

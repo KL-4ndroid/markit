@@ -194,6 +194,7 @@ tsx tests/today-home-ui.test.ts
 tsx tests/market-list-view-model.test.ts
 tsx tests/presentation-formatters.test.ts
 tsx tests/market-list-ui.test.ts
+tsx tests/market-list-return-state.test.ts
 tsx tests/market-form.test.ts
 tsx tests/market-form-ui.test.ts
 tsx tests/product-list-view-model.test.ts
