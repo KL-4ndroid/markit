@@ -577,6 +577,7 @@ a, button {
    viewport samples as the accepted text-import workspace. */
 @media (max-width: 639px), (max-height: 500px) and (pointer: coarse) {
   .mobile-dialog-fit-frame {
+    container: mux-dialog / size;
     inset: auto 0 auto;
     top: var(--workspace-visible-top, 0px);
     height: 100vh;
@@ -650,10 +651,27 @@ a, button {
   }
 }
 
+/* Large text can use up the dialog body even in a normal-height viewport. */
+@container mux-dialog (height < 18.5rem) {
+  .mobile-dialog-fit-frame .mobile-dialog-fit-position {
+    height: auto;
+    min-height: 100%;
+    align-items: flex-start;
+  }
+  .mobile-dialog-fit-panel {
+    max-height: none;
+    overflow: visible;
+  }
+  .mobile-dialog-fit-body {
+    overflow: visible;
+  }
+}
+
 /* MUX-02c: full-screen form opt-in. The header/footer are larger than
    a short dialog; use a 420px compact threshold for these form shells. */
 @media (max-width: 639px), (max-height: 500px) and (pointer: coarse) {
   .mobile-form-fit-frame {
+    container: mux-form / size;
     inset: auto 0 auto;
     top: var(--workspace-visible-top, 0px);
     height: 100vh;
@@ -718,6 +736,23 @@ a, button {
     overflow: visible;
   }
   .mobile-form-fit-frame:not([data-viewport-compact]) .mobile-form-fit-body {
+    flex: 1 0 auto;
+    overflow: visible;
+  }
+}
+
+@container mux-form (height < 26.25rem) {
+  .mobile-form-fit-position {
+    height: auto;
+    min-height: 100%;
+    align-items: flex-start;
+  }
+  .mobile-form-fit-panel {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+  .mobile-form-fit-body {
     flex: 1 0 auto;
     overflow: visible;
   }

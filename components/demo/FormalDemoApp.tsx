@@ -641,6 +641,7 @@ function DemoMarketForm({
     <FullScreenForm
       open={open}
       onClose={onClose}
+      fitVisibleViewport
       eyebrow="市集設定"
       title={title}
       description="日期、營運時間、成本與設備會一起保留在這次 Demo。"
@@ -727,6 +728,7 @@ function DemoProductForm({
     <AppDialog
       open={open}
       onClose={onClose}
+      fitVisibleViewport
       title={title}
       description="基本資料、售價、成本與庫存會使用正式版相同欄位。"
       footer={<><Button variant="secondary" onClick={onClose}>取消</Button><Button onClick={onSubmit}>{submitLabel}</Button></>}

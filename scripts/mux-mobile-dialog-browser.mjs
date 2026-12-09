@@ -158,6 +158,19 @@ try {
           console.log('MUX-02c form fixture PASS '+label+' open/reduced/compact/restored/fallback/short-css; draft/focus');
         } finally { await context.close(); }
       }
+      const largeText=await browser.newContext({viewport:{width:320,height:568},isMobile:true,hasTouch:true,offline:true});
+      try {
+        const page=await largeText.newPage();
+        for(const [label,html] of [['dialog',fixture(false)],['fullscreen',fullFixture()]]) {
+          await page.setContent(html);
+          await page.addStyleTag({content:css+'\nhtml { font-size: 200%; }'});
+          await sample(page,568,0,false);
+          await assertCompact(page,568,0,engine+'/'+label+'/200% text');
+          const geometry=await measure(page);
+          assert.ok(geometry.scrollWidth<=geometry.width+1,engine+'/'+label+' no horizontal overflow at 200% text');
+        }
+        console.log('MUX-02 '+engine+' 200% text can scroll to dialog and fullscreen actions');
+      } finally { await largeText.close(); }
       const context=await browser.newContext({viewport:{width:1440,height:900},offline:true});
       try {
         const page=await context.newPage();
