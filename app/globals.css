@@ -577,7 +577,6 @@ a, button {
    viewport samples as the accepted text-import workspace. */
 @media (max-width: 639px), (max-height: 500px) and (pointer: coarse) {
   .mobile-dialog-fit-frame {
-    container: mux-dialog / size;
     inset: auto 0 auto;
     top: var(--workspace-visible-top, 0px);
     height: 100vh;
@@ -586,6 +585,9 @@ a, button {
     overflow-y: auto;
     overscroll-behavior-y: contain;
     padding: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
+  }
+  .mobile-dialog-fit-frame.mobile-dialog-text-reflow {
+    container: mux-dialog / size;
   }
   .mobile-dialog-fit-position {
     height: 100%;

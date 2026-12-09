@@ -771,6 +771,7 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 2026-12-09｜Rev.072／MUX-FINAL：從已合併 PR #38 的 main `888e7eb25f2b3a224ef9756a45ad61655265be58` 建立 `qa/mux-final-20261209`。同 SHA [常規 CI](https://github.com/KL-4ndroid/markit/actions/runs/48193764752) 三個 jobs 與 [browser CI](https://github.com/KL-4ndroid/markit/actions/runs/48193764985) 23 個 fixture 通過。唯讀確認正式 alias 指向 `dpl_CLZKPE3cYuYtPiHKB9F1kHbyvPQ4`，READY 且 SHA 同上。
 - MUX-FINAL-01／P1：320×568、200% 根字級下，Demo 的市集／商品表單底部操作可被快速成長的標題與 footer 擠出可視區。Demo 改用既有 viewport port；opt-in 的 centered dialog 與全頁表單按可用容器高度及字級切換單一外層捲動。既有短高度 fallback 保留。新增雙引擎 200% 回歸，確認可捲到按鈕、可點且 document 無水平溢出。更新僅及呈現層，保留流程與資料契約。新候選的精確 Actions 與 QA 結果在本分支驗收 PR 記錄。
 - 全站結案待實機。未登入正式 App 與公開 Demo 可用於抽查；需隔離帳號、各角色及方案的正式流程，另需 iOS／Android Safari／Chrome、安裝式 PWA 與可用原生包證據。沿用 §6.2 集中清單，保留歷史版本的實機證據。不主動部署或合併。
+- 2026-12-09｜Rev.073／MUX-FINAL-01 回歸：初版候選 `4bc6abc628020adedb764be33b73c2c196dabb34` [常規 CI](https://github.com/KL-4ndroid/markit/actions/runs/48238874833) 成功；[browser CI](https://github.com/KL-4ndroid/markit/actions/runs/48238873017) 在團隊邀請 320px、200% 字級的面板邊界斷言失敗。將置中對話框的大字外層捲動限於明確啟用的 Demo 商品表單，保留一般對話框尺寸判準，並補雙引擎大字下未 opt-in 的邊界回歸。全頁 form 的 opt-in 捲動修復維持。修正與新 HEAD CI 隨 [Draft PR #39](https://github.com/KL-4ndroid/markit/pull/39) 追蹤。
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 
