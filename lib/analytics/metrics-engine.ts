@@ -1,4 +1,4 @@
-import { getMarketBoothFee } from '@/lib/markets/market-booth-fee';
+import { readLegacyMarketFixedCost } from '@/lib/markets/legacy-market-fixed-cost';
 /**
  * Metrics Engine - 市集指標計算引擎
  * 
@@ -285,15 +285,9 @@ export async function calculateMarketMetrics(
   
   // ==================== 5. 計算成本和淨利 ====================
   
-  const boothCost = getMarketBoothFee(market);
-
-  const tableRental = market.tableFree ? 0 : (market.tableRental || 0);
-  const chairRental = market.chairFree ? 0 : (market.chairRental || 0);
-  const umbrellaRental = market.umbrellaFree ? 0 : (market.umbrellaRental || 0);
-  const rentals = tableRental + chairRental + umbrellaRental;
+  const {boothAmount:boothCost,equipmentAmount:rentals,fixedCost:totalFixedCost} = readLegacyMarketFixedCost(market,'metrics');
   const commission = (totalRevenue * (market.commissionRate || 0)) / 100;
   
-  const totalFixedCost = boothCost + rentals;
   const totalVariableCost = commission;
   const netProfit = totalProfit - boothCost - rentals - commission;
   

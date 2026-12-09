@@ -1,4 +1,4 @@
-import { getMarketBoothFee } from '@/lib/markets/market-booth-fee';
+import { readLegacyMarketFixedCost } from '@/lib/markets/legacy-market-fixed-cost';
 import { hasCapability, type RoleCapabilities } from '@/lib/permissions/role-capabilities';
 import {
   clampInsightNumber as clamp,
@@ -211,18 +211,7 @@ function getReportBrandName(brandName: string | undefined): string {
 }
 
 function getFixedMarketCost(market: Market): number {
-  const tableRental = market.tableFree ? 0 : finiteNumber(market.tableRental);
-  const chairRental = market.chairFree ? 0 : finiteNumber(market.chairRental);
-  const umbrellaRental = market.umbrellaFree ? 0 : finiteNumber(market.umbrellaRental);
-  const tableclothRental = market.tableclothFree ? 0 : finiteNumber(market.tableclothRental);
-
-  return (
-    getMarketBoothFee(market) +
-    tableRental +
-    chairRental +
-    umbrellaRental +
-    tableclothRental
-  );
+  return readLegacyMarketFixedCost(market,'settlement').fixedCost;
 }
 
 function getCommissionFee(market: Market, revenue: number): number {
