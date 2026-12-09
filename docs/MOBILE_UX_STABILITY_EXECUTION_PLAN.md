@@ -22,11 +22,11 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 | MUX-02 | 共用視窗框架 2.0 | 02a–02d 自動化 PASS；PR #30 已合併；正式部署及實機待核對 | 共用 visual viewport port、單一主要捲動、安全區、焦點及堆疊 |
 | MUX-03 | 新增／編輯表單 | 34/34 自動化 PASS；PR #31 已合併、Production READY；03-P1–P7 實機待補 | 市集、商品、固定營業、心得、備註；草稿與取消不退步 |
 | MUX-04 | 現場成交與照片 | 04a 初步稽核完成；04b／04c-1／04c-2a 共 18/18 PASS；04c-2b 6/6 PASS；04d-1 6/6 PASS；04d-2 6/6 PASS；04e 36/36 PASS；PR #32 已合併、Production READY；04-P1–P7 實機待補 | 購物車、快速成交、補登、照片；付款／庫存／提交不退步 |
-| MUX-05 | 導覽與操作連續性 | 05a 初步唯讀稽核完成；05b-1 6/6 PASS；05b-2 14/14 PASS；05c-1a 雙 CI／Preview PASS；05c-1b 6/6 PASS；05c-2a 雙 CI／Preview PASS；05c-2b 6/6 PASS；05d-1a/b 6/6 ×3 themes PASS；05d-2 6/6 PASS；05d-3a refresh scroll 12/12 PASS；05d-3b-1 12/12 PASS；05d-3b-2 photo geometry 6/6 PASS；05d-4a inert 6/6 PASS、Rev.063 階段性已合併；4a banner stack／4c timer cleanup 待驗 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
-| MUX-06 | 圖表／報表響應式 | 06a 6/6 ×2 字級 PASS；06b/C 報表／現金／進階矩陣整合待驗 | 320px 無文件級溢出；圖表尺寸、數字與表格可讀 |
-| MUX-07 | 登入／團隊／設定／輔助功能 | 未開始 | 焦點、可觸及控制、角色與方案邊界不退步 |
-| MUX-08 | 效能與渲染穩定 | 未開始 | 有前後量測，CLS 目標 ≤ 0.1，無不必要頁面重掛載 |
-| MUX-09 | 全站最終驗收 | 未開始 | 尺寸、角色、平台、正式部署及實機證據完整 |
+| MUX-05 | 導覽與操作連續性 | 05a 初步唯讀稽核完成；05b-1 6/6 PASS；05b-2 14/14 PASS；05c-1a 雙 CI／Preview PASS；05c-1b 6/6 PASS；05c-2a 雙 CI／Preview PASS；05c-2b 6/6 PASS；05d-1a/b 6/6 ×3 themes PASS；05d-2 6/6 PASS；05d-3a refresh scroll 12/12 PASS；05d-3b-1 12/12 PASS；05d-3b-2 photo geometry 6/6 PASS；05d-4a inert 6/6 PASS、Rev.063 階段性已合併；4a banner stack／4b 初次同步與 PWA 彈窗雙引擎各 6/6 PASS；批次 C PR #37 已合併 | 首頁、清單、返回、同步、背景恢復；不得跳過權限驗證 |
+| MUX-06 | 圖表／報表響應式 | 06a 6/6 ×2 字級 PASS；06b 批次 C 報表／現金／進階矩陣 8 profiles ×2 字級 PASS；PR #37 已合併 | 320px 無文件級溢出；圖表尺寸、數字與表格可讀 |
+| MUX-07 | 登入／團隊／設定／輔助功能 | 07a 登入等待；07b 團隊、帳號與互動設定、確認視窗；PR #38 整合待驗與發布授權 | 焦點、可觸及控制、角色與方案邊界不退步 |
+| MUX-08 | 效能與渲染穩定 | 以團隊名單載入做前後量測，邀請操作維持位置與元件；候選全站實測待補 | 有前後量測，CLS 目標 ≤ 0.1，無不必要頁面重掛載 |
+| MUX-09 | 全站最終驗收 | [驗收包](MUX_09_ACCEPTANCE.md) 就緒；正式基準唯讀抽查；候選正式版與實機未完成 | 尺寸、角色、平台、正式部署及實機證據完整 |
 
 每階段分小切片；PR 與完整 CI 通過後才合併，不為趕進度降低 safety gates。正式環境限定功能依第 6 節獨立列為待補，不能據此宣稱完整實機通過。已驗收基準不得回退。
 
@@ -529,6 +529,22 @@ V2.4.1 已由使用者回報 8/8 實機驗收通過，PR #28 合併。這是文�
 - PR #37 精確 HEAD `c2bf515dd5e267a0c487551c661b5aef49ae7375`：[常規 CI 48090424203](https://github.com/KL-4ndroid/markit/actions/runs/48090424203) PASS（3 個 job）。[瀏覽器 CI 48090424190](https://github.com/KL-4ndroid/markit/actions/runs/48090424190) 以官方 Playwright 1.56.1 Noble image 執行（Ubuntu 24.04.3 LTS），Chromium 141.0.7390.37 與 WebKit 26.0 啟動 smoke 均 PASS。22 項 fixture 全部執行，21 PASS，分析 fixture FAIL（雙引擎共 8 個 viewport 在 KPI 掛載前逾時、DOM 為空）。離線／權限 banner 與 PWA／首次同步彈窗各 6/6 PASS。容器最後的 tracked diff 檢查獨立失敗（Git exit 129）。
 - 本機以 Chromium 141.0.7390.37 重現 `SettlementReportReader` 呼叫 `marketJournalsEnabled` 時的 `ReferenceError: process is not defined`；根因是隔離 bundle 未代入公開心得旗標。對齊 Next.js 瀏覽器建置行為，於 fixture 明確代入，補 page error 堆疊診斷，並以 heading role 定位象限標題。修正後本機 Chromium 四尺寸 × 16／32px 字級 8/8 PASS。容器 Git 以目前 checkout 路徑設定單次 `safe.directory`，比較 tracked 檔案與 HEAD。保留官方容器、雙引擎 smoke、完整 22 項 fixture 以及權限、財務與資料安全契約。
 - 回退基準 `main` 為 `82e83a4cc62b03423ab1dad7913535f6f2623884`，其推送 [常規 48071971720](https://github.com/KL-4ndroid/markit/actions/runs/48071971720)／[瀏覽器 48071971722](https://github.com/KL-4ndroid/markit/actions/runs/48071971722) 均 PASS。PR 保持 draft，修正提交仍須精確 HEAD 雙 CI、全部 fixture 與第 6.1 節安全 gate 及 PR #37 合併授權。主動部署維持暫緩。真實帳號、PWA／同步、財務顯示與報表／PDF 實機留 MUX-09。
+
+### Rev.070｜MUX-07a 登入與開啟工作區
+
+- 開發基準 `main`／正式版 `88f07b1c88011c5b08aa3ccb49113e03c23403fa`，PR #37 經授權合併，main [常規 CI](https://github.com/KL-4ndroid/markit/actions/runs/48101778663)／[瀏覽器 CI](https://github.com/KL-4ndroid/markit/actions/runs/48101778668) PASS。內建瀏覽器既有登入工作階段可開啟首頁，曾看到「正在確認登入狀態」。瀏覽器已有其他帳號，保留現有工作階段與本機資料，正式環境從輸入憑證到首次同步的完整耗時待獨立測試工作階段驗證。
+- 原本的登入確認和首次角色確認分別畫出首頁與詳情骨架，普通登入成功提示又早於工作區可操作時間。兩個確認階段改用同一版面與簡短狀態文案；登入表單保持同一視窗直到請求完成，認證錯誤可原地重試。連線中的登出畫面省略離線資料查詢；離線唯讀仍需先確認有本機資料，恢復連線即回到登入入口。
+- 首次同步成功且待送為零時立即讓出畫面，保留完成標記的穩定期以等待同步作用域切換。同步失敗、離線、長時間等候的重試／繼續操作、角色阻擋及帳號隔離仍受原契約約束。測試採隔離身份和資料，正式登入、弱網、裝置鍵盤與原生 PWA 留待後續實測。未授權本切片正式合併或部署。
+- Chrome／WebKit 本機隔離測試 12/12：真實登入視窗與守衛，涵蓋失敗後重試、等待中 Escape、角色錯誤與重試、離線唯讀與恢復連線。WebKit 320px、200% 字級原測得視窗橫向溢出，調整固定圖示留白及標題換行後重跑通過。全域彈窗 6/6，確認首次同步成功直接讓位並保留原完成標記。新提交的 GitHub 雙 CI 待核對。
+- 草稿 [PR #38](https://github.com/KL-4ndroid/markit/pull/38)。`74cc9eb` [常規 CI](https://github.com/KL-4ndroid/markit/actions/runs/48110996950) PASS；[瀏覽器 CI](https://github.com/KL-4ndroid/markit/actions/runs/48110996706) 的登入專項通過，既有首頁 fixture 在 WebKit 390px 偶發於測試函式完成載入前呼叫 `window.__patch`。改以該函式就緒作為測試前置條件，保留全部首頁回歸斷言；新 HEAD 待雙 CI。
+
+### Rev.071｜MUX-07b、08 及 MUX-09 驗收包
+
+- `7fea1a7` [常規 CI](https://github.com/KL-4ndroid/markit/actions/runs/48112553681) 及 [瀏覽器 CI](https://github.com/KL-4ndroid/markit/actions/runs/48112553798) PASS；登入 12/12、首頁與全域彈窗各 6/6、全部 22 個 browser fixture。最新 Preview 當時受 Vercel 建置頻率限制。以下擴充仍在同一 Draft PR，須核對新 HEAD。
+- 07b：團隊邀請及角色視窗重用可視高度框架，邀請 Email 有原生標籤與格式檢核，角色改用可鍵盤操作的原生單選，長帳號及互動標籤可換行，帳號同步、退出與移除／重置確認可在窄版捲動。角色、訂閱資格、邀請、清除與確認條件沿用原有能力判斷與服務。
+- 08：以延遲釋放合成成員資料量測團隊頁，Chromium／390×844 邀請按鈕位置改變 265px，觀測期間 CLS 0.0563。將邀請控制移到列表上方後，位置變動 0px、相同元素仍保持掛載，觀測 CLS 約 0.0129。新 CI fixture 同時記錄 320×568、390×844、844×390 的位移與可用的 Chromium CLS。這是單一頁面資料載入量測，全站正式環境的 CLS 與原生啟動效能仍列待測。
+- 本機 Chromium／WebKit 三尺寸共 6/6 PASS，包含 320px／200% 字級、邀請格式、取消後還焦、方向鍵選角色、方案與模擬阻擋、角色設定入口、離線待同步登出確認、重置取消與零寫入。Chromium 候選三尺寸名單載入 CLS 為 0.0048／0.0129／0.0030，WebKit 記錄相同控制項位移 0px；其他設定與權限契約 7/7 PASS。
+- 09：[驗收包](MUX_09_ACCEPTANCE.md) 提供來源 SHA、裝置／角色矩陣、測試步驟及結果格式。內建瀏覽器於正式基準 `88f07b1` 唯讀抽查「更多」、帳號與同步、團隊權限和返回首頁。正式候選、乾淨登入、缺少的角色或裝置及實機 PWA 未驗，維持第 6.1 與 6.2 節條件。主動部署仍暫緩。
 
 ## 5. 各階段詳細範圍
 

@@ -3,8 +3,8 @@
 import { usePathname } from 'next/navigation';
 
 import { MarketDetailLoadingShell } from '@/components/markets/MarketDetailLoadingShell';
-import { DetailPageSkeleton } from '@/components/ui/DetailPageSkeleton';
 import { useRoleContext } from '@/lib/role-context';
+import { GlobalLoadingSkeleton } from './GlobalLoadingSkeleton';
 import { RoleAccessNotice } from './RoleAccessNotice';
 
 /**
@@ -24,8 +24,5 @@ export function RoleLoadingFallback() {
     return <MarketDetailLoadingShell />;
   }
 
-  return <div>
-    <p role="status" className="bg-background px-5 py-3 text-center text-sm text-muted-foreground">已登入，正在確認使用權限…</p>
-    <DetailPageSkeleton />
-  </div>;
+  return <GlobalLoadingSkeleton message="已登入，正在確認使用權限…" />;
 }

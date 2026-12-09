@@ -17,7 +17,7 @@ assert.equal(welcomeOpeningMainCount, 1, 'unauthenticated welcome must expose on
 assert.equal(welcomeClosingMainCount, 1, 'unauthenticated welcome main must be balanced');
 assert.match(
   authGuard,
-  /if \(user\)[\s\S]*?return \([\s\S]*?\{children\}[\s\S]*?\);[\s\S]*?return <WelcomeScreen onGetStarted=\{handleGetStarted\} \/>/,
+  /if \(user\)[\s\S]*?return \([\s\S]*?\{children\}[\s\S]*?\);[\s\S]*?return <SignedOutView>\{children\}<\/SignedOutView>/,
   'authenticated children and unauthenticated welcome must remain mutually exclusive',
 );
 assert.doesNotMatch(authGuard, /<\/?main(?:\s|>)/, 'AuthGuard must not nest a main landmark');

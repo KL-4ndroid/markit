@@ -126,7 +126,6 @@ export function LoginModal({
             localStorage.removeItem('remembered_email');
           }
 
-          toast.success('登入成功。');
           onLoginSuccess(
             data.user.id,
             data.user.email || normalizedEmail,
@@ -195,15 +194,15 @@ export function LoginModal({
   };
 
   return (
-    <Dialog open={isOpen} onClose={onClose} className="relative z-50">
+    <Dialog open={isOpen} onClose={() => { if (!isLoading) onClose(); }} className="relative z-50">
       <div className="fixed inset-0 bg-deep/35 backdrop-blur-sm" aria-hidden="true" />
 
       <div className="fixed inset-0 overflow-y-auto p-4 sm:p-6">
         <div className="flex min-h-full items-center justify-center">
-        <DialogPanel className="japanese-surface-card max-h-[90dvh] w-full max-w-md overflow-y-auto overscroll-contain p-5 sm:p-8">
+        <DialogPanel className="japanese-surface-card max-h-[90dvh] w-full min-w-0 max-w-md overflow-y-auto overscroll-contain p-4 sm:p-8">
           <div className="flex items-start justify-between gap-4 mb-6">
-            <div>
-              <DialogTitle className="text-2xl font-medium text-foreground mb-2">
+            <div className="min-w-0">
+              <DialogTitle className="mb-2 text-2xl font-medium text-foreground [overflow-wrap:anywhere]">
                 {isSignup ? `建立${APP_BRAND.name}帳號` : `登入${APP_BRAND.name}`}
               </DialogTitle>
               {isSignup && <p className="text-sm text-muted-foreground leading-relaxed">建立帳號後即可同步資料。若你是透過邀請連結加入團隊，註冊後會自動加入。</p>}
@@ -211,11 +210,11 @@ export function LoginModal({
             <button
               type="button"
               onClick={onClose}
-              className="inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center hover:bg-soft-pink rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+              className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center hover:bg-soft-pink rounded-full transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
               aria-label="關閉"
               disabled={isLoading}
             >
-              <X className="w-5 h-5 text-muted-foreground" />
+              <X aria-hidden="true" className="size-[20px] text-muted-foreground" />
             </button>
           </div>
 
@@ -225,7 +224,7 @@ export function LoginModal({
                 Email
               </label>
               <div className="relative">
-                <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-primary" />
+                <Mail aria-hidden="true" className="absolute left-[16px] top-1/2 size-[20px] -translate-y-1/2 text-primary" />
                 <input
                   id={`${formId}-email`}
                   type="email"
@@ -239,7 +238,7 @@ export function LoginModal({
                     if (authError) setAuthError('');
                   }}
                   autoComplete="email"
-                  className="w-full pl-12 pr-4 py-3 rounded-2xl border border-primary/20 focus:border-primary focus:outline-none transition-colors"
+                  className="w-full min-w-0 py-3 pl-[48px] pr-4 text-base rounded-2xl border border-primary/20 focus:border-primary focus:outline-none transition-colors"
                   disabled={isLoading}
                 />
               </div>
@@ -255,7 +254,7 @@ export function LoginModal({
                 )}
               </div>
               <div className="relative">
-                <Lock className="absolute left-4 top-1/2 -translate-y-1/2 w-5 h-5 text-primary" />
+                <Lock aria-hidden="true" className="absolute left-[16px] top-1/2 size-[20px] -translate-y-1/2 text-primary" />
                 <input
                   id={`${formId}-password`}
                   aria-describedby={isSignup ? `${formId}-password-hint` : undefined}
@@ -267,17 +266,17 @@ export function LoginModal({
                     if (authError) setAuthError('');
                   }}
                   autoComplete={isSignup ? 'new-password' : 'current-password'}
-                  className="w-full pl-12 pr-12 py-3 rounded-2xl border border-primary/20 focus:border-primary focus:outline-none transition-colors"
+                  className="w-full min-w-0 px-[48px] py-3 text-base rounded-2xl border border-primary/20 focus:border-primary focus:outline-none transition-colors"
                   disabled={isLoading}
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword((current) => !current)}
-                  className="absolute right-1 top-1/2 inline-flex min-h-11 min-w-11 -translate-y-1/2 items-center justify-center rounded-xl text-muted-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                  className="absolute right-[2px] top-1/2 inline-flex min-h-[44px] min-w-[44px] -translate-y-1/2 items-center justify-center rounded-xl text-muted-foreground hover:text-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                   aria-label={showPassword ? '隱藏密碼' : '顯示密碼'}
                   disabled={isLoading}
                 >
-                  {showPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
+                  {showPassword ? <EyeOff aria-hidden="true" className="size-[20px]" /> : <Eye aria-hidden="true" className="size-[20px]" />}
                 </button>
               </div>
             </div>
@@ -324,7 +323,7 @@ export function LoginModal({
             >
               {isLoading ? (
                 <>
-                  <Loader2 className="w-5 h-5 animate-spin" />
+                  <Loader2 aria-hidden="true" className="w-5 h-5 motion-safe:animate-spin" />
                   {isSignup ? '建立帳號中...' : '登入中...'}
                 </>
               ) : (

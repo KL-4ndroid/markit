@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, useRef } from 'react';
+import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/supabase/auth-context';
 import { SyncStatus } from '@/hooks/useSync';
 import { useSyncContext } from '@/lib/sync-context';
@@ -27,51 +27,44 @@ export function InitialSyncDialog({ isSuppressed = false, onVisibilityChange }: 
   const isRoleReady = roleRefreshState.stage === 'ready';
   const roleMode = resolveRoleMode(userRole);
   const initialSyncKey = user ? `${INITIAL_SYNC_KEY}:${user.id}:${roleMode}` : INITIAL_SYNC_KEY;
-  const shouldOpenInitially = Boolean(user && isConfigured && isRoleReady && !getHasCompletedInitialSync(initialSyncKey));
-  const [isOpen, setIsOpen] = useState(shouldOpenInitially);
-  const hasSeenSuccessRef = useRef(false);
+  const isEligible = Boolean(user && isConfigured && isRoleReady);
+  const [isOpen, setIsOpen] = useState(() => isEligible && !getHasCompletedInitialSync(initialSyncKey));
   const [isTakingLonger, setIsTakingLonger] = useState(false);
+  const input = { status, pendingCount, isOnline, isTakingLonger, downloadProgress, uploadProgress };
+  const view = getInitialSyncPresentation(input);
+  const showDialog = isEligible && isOpen && !view.succeeded;
 
-  useEffect(() => { onVisibilityChange?.(isOpen); }, [isOpen, onVisibilityChange]);
+  useEffect(() => { onVisibilityChange?.(showDialog); }, [showDialog, onVisibilityChange]);
   useEffect(() => () => onVisibilityChange?.(false), [onVisibilityChange]);
 
   useEffect(() => {
-    if (!user || !isConfigured || !isRoleReady) {
-      setIsOpen(false);
-      hasSeenSuccessRef.current = false;
-      return;
-    }
-    const completed = getHasCompletedInitialSync(initialSyncKey);
-    hasSeenSuccessRef.current = false;
-    if (!completed) setIsOpen(true);
-  }, [user, isConfigured, isRoleReady, initialSyncKey]);
+    setIsOpen(isEligible && !getHasCompletedInitialSync(initialSyncKey));
+  }, [isEligible, initialSyncKey]);
 
   useEffect(() => {
-    if (status === SyncStatus.SUCCESS && pendingCount === 0 && isOnline && isOpen && !hasSeenSuccessRef.current) {
+    if (isEligible && view.succeeded && isOpen) {
+      // Allow the sync provider to reset a previous scope before recording completion.
       const timeoutId = setTimeout(() => {
-        hasSeenSuccessRef.current = true;
-        setIsOpen(false);
         setHasCompletedInitialSync(initialSyncKey, true);
+        setIsOpen(false);
       }, 1000);
       return () => clearTimeout(timeoutId);
     }
-  }, [status, pendingCount, isOnline, isOpen, initialSyncKey]);
+  }, [isEligible, view.succeeded, isOpen, initialSyncKey]);
 
   useEffect(() => {
     // A slow/failed/offline attempt must never be marked as completed.
-    if ((status === SyncStatus.SYNCING || status === SyncStatus.IDLE) && isOpen && !hasSeenSuccessRef.current) {
+    if ((status === SyncStatus.SYNCING || status === SyncStatus.IDLE) && showDialog) {
       setIsTakingLonger(false);
       const timeoutId = setTimeout(() => setIsTakingLonger(true), 30000);
       return () => clearTimeout(timeoutId);
     }
-  }, [status, isOpen, initialSyncKey]);
+  }, [status, showDialog, initialSyncKey]);
 
-  const input = { status, pendingCount, isOnline, isTakingLonger, downloadProgress, uploadProgress };
-  const view = getInitialSyncPresentation(input);
-  return <AppDialog open={isOpen && !isSuppressed} onClose={() => {}} title={view.title} dismissible={false} fitVisibleViewport
+  return <AppDialog open={showDialog && !isSuppressed} onClose={() => {}} title={view.title} dismissible={false} fitVisibleViewport
     footer={view.canContinue ? <>
       <button type="button" onClick={() => setIsOpen(false)} className="min-h-11 rounded-control border border-primary/20 px-4 text-sm text-foreground">先查看本機資料</button>
-      {!view.syncing && <button type="button" disabled={!view.canRetry} onClick={() => { hasSeenSuccessRef.current = false; sync(); }}
+      {!view.syncing && <button type="button" disabled={!view.canRetry} onClick={() => sync()}
         className="min-h-11 rounded-control bg-primary px-4 text-sm text-white disabled:opacity-50">{!isOnline ? '連線後再載入' : '重新載入'}</button>}
     </> : undefined}>
     <InitialSyncContent input={input} error={error} />

@@ -116,8 +116,9 @@ try{
      await expectDialog('已登入，資料尚未準備完成');
      assert.equal(await page.evaluate(()=>window.__f.writes.length),0);
      await patch({status:'success',pendingCount:0});
-     await expectDialog('本次紀錄同步完成');
+     assert.equal(await page.getByRole('dialog',{name:'本次紀錄同步完成'}).count(),0);
      await expectDialog('發現新版本！');
+     await page.waitForFunction(()=>window.__f.writes.length===1);
      assert.deepEqual(await page.evaluate(()=>window.__f.writes),[['hasCompletedInitialSync:fixture-owner:owner','true']]);
      await dialog.getByRole('button',{name:'稍後提醒'}).click();
      await expectDialog(/加到主畫面/);
