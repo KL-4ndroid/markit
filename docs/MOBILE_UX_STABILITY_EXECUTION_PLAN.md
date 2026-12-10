@@ -773,6 +773,9 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - 全站結案待實機。未登入正式 App 與公開 Demo 可用於抽查；需隔離帳號、各角色及方案的正式流程，另需 iOS／Android Safari／Chrome、安裝式 PWA 與可用原生包證據。沿用 §6.2 集中清單，保留歷史版本的實機證據。不主動部署或合併。
 - 2026-12-09｜Rev.073／MUX-FINAL-01 回歸：初版候選 `4bc6abc628020adedb764be33b73c2c196dabb34` [常規 CI](https://github.com/KL-4ndroid/markit/actions/runs/48238874833) 成功；[browser CI](https://github.com/KL-4ndroid/markit/actions/runs/48238873017) 在團隊邀請 320px、200% 字級的面板邊界斷言失敗。將置中對話框的大字外層捲動限於明確啟用的 Demo 商品表單，保留一般對話框尺寸判準，並補雙引擎大字下未 opt-in 的邊界回歸。全頁 form 的 opt-in 捲動修復維持。修正與新 HEAD CI 隨 [Draft PR #39](https://github.com/KL-4ndroid/markit/pull/39) 追蹤。
 
+- 2026-12-10｜Rev.074／MUX-FINAL-02：以 Draft PR #39 的 `7e5358e1046106dde99a1861af5a1388b73c6e24` 開啟本機實際 App 路由。端點以隔離瀏覽器攔截供應合成身分、方案與回應，現場場次和商品只存在隔離 IndexedDB。補查登入重試、同步故障回復、角色與方案頁面、商品表單和還焦、長清單返回、快速收款取消與結算報告。真實帳號隔離、付款後端與 PWA／實機維持待驗。
+- MUX-FINAL-02／角色刷新呈現：本機 Chromium／WebKit 的正式 RoleGuard 容器在角色刷新時原有 `aria-busy`，原生 `inert` 因 React 執行環境的屬性處理差異而未生效。依既有角色新鮮度，以容器 ref 套用原生 `inert`，維持後端授權、同步與權限資料契約。修復與回歸證據留本機候選與 MUX_FINAL_02 報告。PR #39 保持原 Draft 與遠端 SHA，候選部署閘門仍待補。
+
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 
 ## 8. 新對話交接指令（可直接複製）

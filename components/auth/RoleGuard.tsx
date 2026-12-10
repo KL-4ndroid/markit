@@ -1,6 +1,7 @@
 'use client';
 
 import { usePathname } from 'next/navigation';
+import { useCallback } from 'react';
 import { useRoleContext } from '@/lib/role-context';
 import { RoleLoadingFallback } from './RoleLoadingFallback';
 
@@ -12,19 +13,21 @@ const PUBLIC_ROUTES = ['/privacy', '/terms', '/about', '/demo', '/join'];
 
 function ProtectedRoleGuard({ children }: RoleGuardProps) {
   const { roleRefreshState } = useRoleContext();
+  const isAuthorizationFresh = roleRefreshState.isAuthorizationFresh;
+  const setProtectedContainer = useCallback((element: HTMLDivElement | null) => {
+    // Ref assignment keeps the native lock compatible with React's differing inert prop handling.
+    element?.toggleAttribute('inert', !isAuthorizationFresh);
+  }, [isAuthorizationFresh]);
 
   if (roleRefreshState.shouldShowBlockingFallback) {
     return <RoleLoadingFallback />;
   }
 
-  // React 18 forwards unknown inert attributes only as strings.
-  // Match AppBottomNavigationBar's tested compatibility pattern.
-  const inertAttribute = roleRefreshState.isAuthorizationFresh ? undefined : ('' as unknown as boolean);
   return (
     <div
+      ref={setProtectedContainer}
       className="contents"
-      aria-busy={!roleRefreshState.isAuthorizationFresh || undefined}
-      inert={inertAttribute}
+      aria-busy={!isAuthorizationFresh || undefined}
     >
       {children}
     </div>

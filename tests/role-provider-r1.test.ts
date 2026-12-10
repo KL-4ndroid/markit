@@ -215,7 +215,8 @@ function main(): void {
 
 main();
 
-// React 18 forwards inert only when the unknown attribute is a string.
-assert.match(roleGuardSource, /const inertAttribute = roleRefreshState\.isAuthorizationFresh \? undefined : \('' as unknown as boolean\)/);
-assert.match(roleGuardSource, /inert=\{inertAttribute\}/);
-assert.match(roleGuardSource, /aria-busy=\{!roleRefreshState\.isAuthorizationFresh \|\| undefined\}/);
+// The rendered container sets the native inert attribute independently of React's prop handling.
+assert.match(roleGuardSource, /const isAuthorizationFresh = roleRefreshState\.isAuthorizationFresh/);
+assert.match(roleGuardSource, /toggleAttribute\('inert', !isAuthorizationFresh\)/);
+assert.match(roleGuardSource, /ref=\{setProtectedContainer\}/);
+assert.match(roleGuardSource, /aria-busy=\{!isAuthorizationFresh \|\| undefined\}/);
