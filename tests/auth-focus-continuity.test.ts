@@ -56,9 +56,10 @@ assert.match(roleState, /isAuthorizationFresh:\s*false/);
 assert.match(roleState, /shouldMountProtectedChildren:\s*true/);
 assert.match(roleState, /syncInfoLevel:\s*0/);
 // React 18 needs the native boolean attribute serialized as an empty string.
-assert.match(roleGuard, /const inertAttribute = roleRefreshState\.isAuthorizationFresh \? undefined : \('' as unknown as boolean\)/);
-assert.match(roleGuard, /inert=\{inertAttribute\}/);
-assert.match(roleGuard, /aria-busy=\{!roleRefreshState\.isAuthorizationFresh \|\| undefined\}/);
+assert.match(roleGuard, /const isAuthorizationFresh = roleRefreshState\.isAuthorizationFresh/);
+assert.match(roleGuard, /toggleAttribute\('inert', !isAuthorizationFresh\)/);
+assert.match(roleGuard, /ref=\{setProtectedContainer\}/);
+assert.match(roleGuard, /aria-busy=\{!isAuthorizationFresh \|\| undefined\}/);
 assert.match(roleBanner, /setTimeout\(\(\) => setShowRefreshNotice\(true\), 400\)/);
 assert.match(roleBanner, /onClick=\{refreshRole\}/);
 

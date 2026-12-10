@@ -6,7 +6,15 @@ import { useSubscriptionExperience } from './SubscriptionExperienceProvider';
 
 export function SubscriptionFeatureNotice({ advanced = false, compact = false }: { advanced?: boolean; compact?: boolean }) {
   const { tier, refresh, isLoading } = useSubscriptionExperience();
-  if (isLoading) return <p role="status" className="my-4 rounded-xl bg-atelier-paper px-4 py-3 text-sm text-muted-foreground">正在確認方案身分…</p>;
+  if (isLoading) {
+    return (
+      <div className="py-4">
+        <p role="status" className="rounded-xl bg-atelier-paper px-4 py-3 text-sm text-muted-foreground">
+          正在確認方案身分…
+        </p>
+      </div>
+    );
+  }
   if (compact && tier === 'unavailable') return <div role="status" className="my-4 flex flex-wrap items-center justify-between gap-2 rounded-control border border-border bg-atelier-paper px-4 py-2 text-sm">
     <p>目前無法確認方案，市集安排仍可使用。</p>
     <button type="button" onClick={refresh} className="min-h-11 font-medium text-primary underline">重新確認</button>

@@ -21,6 +21,8 @@ export interface AppDialogProps {
   presentation?: 'center' | 'sheet' | 'workspace';
   /** Opt in to mobile visible-height fitting for a centered dialog or sheet. */
   fitVisibleViewport?: boolean;
+  /** Allow a form with large text to grow and scroll inside the fitted frame. */
+  scrollAtLargeText?: boolean;
   /** Opt in only when a form has nested date/time controls. */
   scopeDateTimePicker?: boolean;
   className?: string;
@@ -45,6 +47,7 @@ export function AppDialog({
   dismissible = true,
   presentation = 'center',
   fitVisibleViewport = false,
+  scrollAtLargeText = false,
   scopeDateTimePicker = false,
   className,
 }: AppDialogProps) {
@@ -64,7 +67,17 @@ export function AppDialog({
       className={layer === 'critical' ? 'relative z-critical' : 'relative z-dialog'}
     >
       <div className={cn('fixed inset-0 bg-deep/35 backdrop-blur-sm', workspace && 'mobile-workspace-backdrop')} aria-hidden="true" />
-      <div ref={observeFrame && open ? viewportFrame : undefined} className={cn('fixed inset-0 overflow-y-auto', presentation === 'sheet' ? 'p-0 sm:p-4' : 'p-4', workspace && 'mobile-workspace-frame', fitDialog && 'mobile-dialog-fit-frame', fitSheet && 'mobile-dialog-fit-sheet-frame')}>
+      <div
+        ref={observeFrame && open ? viewportFrame : undefined}
+        className={cn(
+          'fixed inset-0 overflow-y-auto',
+          presentation === 'sheet' ? 'p-0 sm:p-4' : 'p-4',
+          workspace && 'mobile-workspace-frame',
+          fitDialog && 'mobile-dialog-fit-frame',
+          fitDialog && scrollAtLargeText && 'mobile-dialog-text-reflow',
+          fitSheet && 'mobile-dialog-fit-sheet-frame',
+        )}
+      >
         <div className={cn('flex min-h-full justify-center', presentation === 'sheet' ? 'items-end sm:items-center' : 'items-center', workspace && 'mobile-workspace-position', fitDialog && 'mobile-dialog-fit-position')}>
           <DialogPanel
             data-mux-picker-host={fitDialog && scopeDateTimePicker ? 'true' : undefined}

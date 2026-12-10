@@ -768,6 +768,19 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 
 - 2026-12-08｜Rev.069：`c2bf515` 常規 PASS；Noble 雙引擎 smoke PASS、fixture 21/22，分析與容器 Git 檢查各有失敗。修正 fixture 公開旗標與容器 Git 目錄信任，待新 HEAD 雙 CI。
 
+- 2026-12-09｜Rev.072／MUX-FINAL：從已合併 PR #38 的 main `888e7eb25f2b3a224ef9756a45ad61655265be58` 建立 `qa/mux-final-20261209`。同 SHA [常規 CI](https://github.com/KL-4ndroid/markit/actions/runs/48193764752) 三個 jobs 與 [browser CI](https://github.com/KL-4ndroid/markit/actions/runs/48193764985) 23 個 fixture 通過。唯讀確認正式 alias 指向 `dpl_CLZKPE3cYuYtPiHKB9F1kHbyvPQ4`，READY 且 SHA 同上。
+- MUX-FINAL-01／P1：320×568、200% 根字級下，Demo 的市集／商品表單底部操作可被快速成長的標題與 footer 擠出可視區。Demo 改用既有 viewport port；opt-in 的 centered dialog 與全頁表單按可用容器高度及字級切換單一外層捲動。既有短高度 fallback 保留。新增雙引擎 200% 回歸，確認可捲到按鈕、可點且 document 無水平溢出。更新僅及呈現層，保留流程與資料契約。新候選的精確 Actions 與 QA 結果在本分支驗收 PR 記錄。
+- 全站結案待實機。未登入正式 App 與公開 Demo 可用於抽查；需隔離帳號、各角色及方案的正式流程，另需 iOS／Android Safari／Chrome、安裝式 PWA 與可用原生包證據。沿用 §6.2 集中清單，保留歷史版本的實機證據。不主動部署或合併。
+- 2026-12-09｜Rev.073／MUX-FINAL-01 回歸：初版候選 `4bc6abc628020adedb764be33b73c2c196dabb34` [常規 CI](https://github.com/KL-4ndroid/markit/actions/runs/48238874833) 成功；[browser CI](https://github.com/KL-4ndroid/markit/actions/runs/48238873017) 在團隊邀請 320px、200% 字級的面板邊界斷言失敗。將置中對話框的大字外層捲動限於明確啟用的 Demo 商品表單，保留一般對話框尺寸判準，並補雙引擎大字下未 opt-in 的邊界回歸。全頁 form 的 opt-in 捲動修復維持。修正與新 HEAD CI 隨 [Draft PR #39](https://github.com/KL-4ndroid/markit/pull/39) 追蹤。
+
+- 2026-12-10｜Rev.074／MUX-FINAL-02：以 Draft PR #39 的 `7e5358e1046106dde99a1861af5a1388b73c6e24` 開啟本機實際 App 路由。端點以隔離瀏覽器攔截供應合成身分、方案與回應，現場場次和商品只存在隔離 IndexedDB。補查登入重試、同步故障回復、角色與方案頁面、商品表單和還焦、長清單返回、快速收款取消與結算報告。真實帳號隔離、付款後端與 PWA／實機維持待驗。
+- MUX-FINAL-02／角色刷新呈現：本機 Chromium／WebKit 的正式 RoleGuard 容器在角色刷新時原有 `aria-busy`，原生 `inert` 因 React 執行環境的屬性處理差異而未生效。依既有角色新鮮度，以容器 ref 套用原生 `inert`，維持後端授權、同步與權限資料契約。修復與回歸證據留本機候選與 MUX_FINAL_02 報告。PR #39 保持原 Draft 與遠端 SHA，候選部署閘門仍待補。
+- MUX-FINAL-02／結算報告首次顯示：Chromium 本機正式建置以合成高階店主直接開啟結算報告，320×568 與 844×390 各兩次量到 CLS 0.11854 與 0.12698。將方案載入提示的垂直外距改為容器內距，阻止其與頁面根層折疊。以相同步驟重驗後各兩次為 0.04268 與 0.03573，水平溢出皆 0px。WebKit 免費店主仍顯示方案門檻。這組證據涵蓋所列本機情境。真實環境 CLS 與裝置動態仍待驗。
+
+- 2026-12-10｜Rev.075／現有測試站補驗：依使用者確認，使用既有 READY 部署 `dpl_CLZKPE3cYuYtPiHKB9F1kHbyvPQ4`（SHA `888e7eb25f2b3a224ef9756a45ad61655265be58`）執行合成免費店主驗收。雙引擎驗證未登入報表入口與登入失敗提示。Chromium 確認合成登入成功、免費方案門檻、合成市集離線送出後跨瀏覽器工作階段只同步一筆，同瀏覽器切換另一隔離帳號時看不到原帳號市集。離線期間另一分頁待同步計數未見增加，保留待證。付費與團隊角色、實際交易、PDF／列印及真機保留待驗。PR #39 仍為 Draft，本輪未部署。
+
+- 2026-12-10｜Rev.076／新加坡部署與補驗：依使用者授權重新部署原 SHA `888e7eb25f2b3a224ef9756a45ad61655265be58`。Vercel READY 部署 `dpl_Em22UZLMGHEXgiz7zAPtocV6Q28G`（`sin1`）已接管既有測試網址。Chrome 驗證高階店主完整報表與 PDF 預覽、Operator 報表拒絕、表單捨棄與還焦，以及合成場次快速收款、商品銷售、收入補登取消後仍為 0 筆成交。使用者確認觀察到的 10 筆合成互動為本人手動測試，撤銷異常判定。滑鼠重測前後計數皆為 10，獨立鍵盤重測未完成。PDF 逐頁與列印、真機、原生及完整角色場景維持待驗。PR #39 仍為 Draft。
+
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 
 ## 8. 新對話交接指令（可直接複製）

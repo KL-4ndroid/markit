@@ -13,12 +13,12 @@ const temp = mkdtempSync(join(tmpdir(), 'feria-dialog-mux-'));
 
 // Representative DOM mirrors the opt-in AppDialog classes, not authenticated
 // app rendering or native OS keyboard behavior. Samples are injected explicitly.
-function fixture(sheet) {
+function fixture(sheet, scrollAtLargeText = false) {
   const frame = sheet ? 'p-0 sm:p-4 mobile-dialog-fit-sheet-frame' : 'p-4';
   const position = sheet ? 'items-end sm:items-center' : 'items-center';
   const panel = sheet ? 'max-h-[85dvh] pb-[env(safe-area-inset-bottom)] max-sm:rounded-b-none' : '';
   return '<!doctype html><html lang="zh-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head><body>' +
-    '<div id="frame" class="fixed inset-0 overflow-y-auto mobile-dialog-fit-frame ' + frame + '">' +
+    '<div id="frame" class="fixed inset-0 overflow-y-auto mobile-dialog-fit-frame ' + frame + (scrollAtLargeText ? ' mobile-dialog-text-reflow' : '') + '">' +
     '<div id="position" class="flex min-h-full justify-center mobile-dialog-fit-position ' + position + '">' +
     '<section id="panel" role="dialog" class="japanese-surface-card flex max-h-[90dvh] w-full max-w-lg flex-col overflow-hidden mobile-dialog-fit-panel ' + panel + '">' +
     '<header id="header" class="flex shrink-0 items-start justify-between gap-4 border-b border-primary/10 bg-soft-yellow/45 px-5 py-4"><h2 class="text-lg">測試視窗</h2><button id="close" type="button" class="min-h-11 min-w-11">關閉</button></header>' +
@@ -88,7 +88,7 @@ async function assertCompact(page,height,top,label) {
 const profiles=[['320',320,568,true],['390',390,844,true],['landscape',844,390,true]];
 try {
   const html=join(temp,'fixture.html'), cssPath=join(temp,'compiled.css');
-  writeFileSync(html,fixture(false)+'\n'+fixture(true)+'\n'+fullFixture());
+  writeFileSync(html,fixture(false,true)+'\n'+fixture(true)+'\n'+fullFixture());
   execFileSync(process.execPath,[join(root,'node_modules/tailwindcss/lib/cli.js'),'-c',join(root,'tailwind.config.ts'),'-i',join(root,'app/globals.css'),'-o',cssPath,'--content',html],{cwd:root,stdio:'inherit'});
   const css=readFileSync(cssPath,'utf8');
   for(const [engine,driver] of [['chromium',chromium],['webkit',webkit]]) {
@@ -158,6 +158,23 @@ try {
           console.log('MUX-02c form fixture PASS '+label+' open/reduced/compact/restored/fallback/short-css; draft/focus');
         } finally { await context.close(); }
       }
+      const largeText=await browser.newContext({viewport:{width:320,height:568},isMobile:true,hasTouch:true,offline:true});
+      try {
+        const page=await largeText.newPage();
+        await page.setContent(fixture(false));
+        await page.addStyleTag({content:css+'\nhtml { font-size: 200%; }'});
+        await sample(page,568,0,false);
+        assertNormal(await measure(page),568,0,engine+'/bounded dialog without large-text opt-in');
+        for(const [label,html] of [['dialog',fixture(false,true)],['fullscreen',fullFixture()]]) {
+          await page.setContent(html);
+          await page.addStyleTag({content:css+'\nhtml { font-size: 200%; }'});
+          await sample(page,568,0,false);
+          await assertCompact(page,568,0,engine+'/'+label+'/200% text');
+          const geometry=await measure(page);
+          assert.ok(geometry.scrollWidth<=geometry.width+1,engine+'/'+label+' no horizontal overflow at 200% text');
+        }
+        console.log('MUX-02 '+engine+' 200% text can scroll to dialog and fullscreen actions');
+      } finally { await largeText.close(); }
       const context=await browser.newContext({viewport:{width:1440,height:900},offline:true});
       try {
         const page=await context.newPage();
