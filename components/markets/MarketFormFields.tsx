@@ -431,7 +431,7 @@ export function MarketEquipmentFields({
             {onStatusChange ? <FormField id={inputId + '-status'} label={option.label}>
               {fieldProps => <select {...fieldProps} value={status}
                 onChange={event => onStatusChange(option.freeField, option.rentalField, event.target.value as EquipmentAvailability)}
-                disabled={disabled} className={inputClassName}>
+                disabled={disabled} className={`${inputClassName} [contain:paint]`}>
                 {Object.entries(EQUIPMENT_AVAILABILITY_LABELS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}
               </select>}
             </FormField> : null}

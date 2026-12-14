@@ -23,7 +23,7 @@ export function MarketPaymentDeadlineFields({ id, value, onChange, disabled, err
     <section className="mt-5 space-y-3 border-t border-primary/10 pt-5" aria-labelledby={`${id}-heading`}>
       <div className="flex flex-wrap items-center justify-between gap-x-3">
         <h3 id={`${id}-heading`} className="text-sm font-semibold text-foreground">繳費期限（選填）</h3>
-        <ContextHelp label="期限提醒方式">
+        <ContextHelp label="期限提醒方式" className="max-w-full text-left [overflow-wrap:anywhere]">
           <p>未設定期限不會視為逾期。標記已繳費後，期限提醒會停止。</p>
           <p>提醒顯示在 App 內；目前不會在 App 關閉後發送通知。</p>
         </ContextHelp>
