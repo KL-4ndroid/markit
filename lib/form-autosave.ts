@@ -18,8 +18,8 @@ export interface FormAutoSaveData {
 /**
  * 保存表單資料到 sessionStorage
  */
-export function saveFormData(formId: string, data: Record<string, any>, pathname?: string): void {
-  if (typeof window === 'undefined') return;
+export function saveFormData(formId: string, data: Record<string, any>, pathname?: string): boolean {
+  if (typeof window === 'undefined') return false;
   
   try {
     const saveData: FormAutoSaveData = {
@@ -31,9 +31,11 @@ export function saveFormData(formId: string, data: Record<string, any>, pathname
     
     const key = `${FORM_AUTOSAVE_PREFIX}${formId}`;
     sessionStorage.setItem(key, JSON.stringify(saveData));
+    return true;
     
   } catch (error) {
     console.error('保存表單資料失敗:', error);
+    return false;
   }
 }
 

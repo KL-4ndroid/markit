@@ -154,6 +154,7 @@ export function AddMarketForm({ isOpen, onClose, onSuccess }: AddMarketFormProps
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [draftReady, setDraftReady] = useState(false);
   const [showDraftCloseConfirm, setShowDraftCloseConfirm] = useState(false);
+  const [draftSaveFailed, setDraftSaveFailed] = useState(false);
   const [showMarketTextImportDialog, setShowMarketTextImportDialog] = useState(false);
   const [marketTextImportInput, setMarketTextImportInput] = useState('');
   const [importReview,setImportReview]=useState<{selectedCount:number;feePending:MarketFormField[]}|null>(null);
@@ -254,6 +255,7 @@ export function AddMarketForm({ isOpen, onClose, onSuccess }: AddMarketFormProps
   const handleRequestClose = () => {
     if (isSubmitting) return;
     if (hasDirtyDraft) {
+      setDraftSaveFailed(false);
       setShowDraftCloseConfirm(true);
       return;
     }
@@ -261,8 +263,9 @@ export function AddMarketForm({ isOpen, onClose, onSuccess }: AddMarketFormProps
   };
 
   const handleKeepDraftAndClose = () => {
-    if (draftId && hasMeaningfulMarketDraft(currentDraft)) {
-      saveFormData(draftId, currentDraft);
+    if (!draftId || !saveFormData(draftId, currentDraft)) {
+      setDraftSaveFailed(true);
+      return;
     }
     setShowDraftCloseConfirm(false);
     onClose();
@@ -571,7 +574,7 @@ export function AddMarketForm({ isOpen, onClose, onSuccess }: AddMarketFormProps
         onClose={() => setShowDraftCloseConfirm(false)}
         title="保留尚未完成的市集草稿？"
         fitVisibleViewport
-        description="可先離開，稍後再次新增市集時會接續目前內容。"
+        description="保留後，可在同一分頁再次新增市集時接續編輯。"
         size="sm"
         layer="critical"
         footer={(
@@ -588,8 +591,13 @@ export function AddMarketForm({ isOpen, onClose, onSuccess }: AddMarketFormProps
           </>
         )}
       >
+        {draftSaveFailed && (
+          <p role="alert" className="mb-3 rounded-control border border-status-danger-border bg-status-danger-bg p-3 text-sm text-status-danger-text">
+            草稿未能保留。已輸入的內容仍在表單中。請重試，或選擇「繼續編輯」。
+          </p>
+        )}
         <p className="text-sm leading-6 text-muted-foreground">
-          捨棄後會清除此裝置上的內容；已同步的其他資料不受影響。
+          捨棄後會清除此分頁的市集草稿。
         </p>
       </AppDialog>
     </>

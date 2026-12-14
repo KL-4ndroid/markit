@@ -66,6 +66,7 @@ function OwnerJournalWorkspace({
   const [editor, setEditor] = useState<MarketJournalDraft | null>(null);
   const [followup, setFollowup] = useState<MarketJournal | null>(null);
   const [draftStatus, setDraftStatus] = useState("");
+  const [draftStageReady, setDraftStageReady] = useState(true);
   const [saving, setSaving] = useState(false);
   const [query, setQuery] = useState("");
   const [region, setRegion] = useState("");
@@ -74,6 +75,7 @@ function OwnerJournalWorkspace({
   const [showRemoved, setShowRemoved] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const writes = useRef(Promise.resolve());
+  const latestStage = useRef<Promise<void> | null>(null);
   const alive = useRef(true);
   const data = useLiveQuery(async () => {
     const allMarkets = await db.markets
@@ -148,26 +150,35 @@ function OwnerJournalWorkspace({
   const editedMarket = editor ? byMarket.get(editor.marketId) : undefined;
   const cloudVersion = editor ? byJournal.get(editor.id) : undefined;
   const conflict = journalHasConflict(editor, cloudVersion);
+  const canOpenEditor = !saving && !loading && (!editor || draftStageReady);
 
   function persist(next: MarketJournalDraft) {
     const previousMutationId = editor?.mutationId;
     setEditor(next);
+    setDraftStageReady(false);
     setDraftStatus("正在保存草稿…");
     setError("");
-    writes.current = writes.current.then(async () => {
+    const stage = writes.current.then(async () => {
       try {
         await repository.stage(next, previousMutationId);
-        if (alive.current) setDraftStatus("草稿已保存在這台裝置，尚未送出。");
+        if (alive.current && latestStage.current === stage) {
+          setDraftStageReady(true);
+          setDraftStatus("草稿已保存在這台裝置，尚未送出。");
+        }
       } catch {
-        if (alive.current)
+        if (alive.current && latestStage.current === stage)
           setDraftStatus("草稿尚未寫入裝置，請勿離開；可複製文字保留。");
       }
     });
+    writes.current = stage;
+    latestStage.current = stage;
   }
   function edit(journal?: MarketJournal, draft?: MarketJournalDraft) {
-    if (saving || loading) return;
+    if (!canOpenEditor) return;
     const selectedMarket = journal?.marketId ?? draft?.marketId ?? marketId;
     if (!selectedMarket || !byMarket.has(selectedMarket)) return;
+    latestStage.current = null;
+    setDraftStageReady(true);
     setEditor(
       draft ?? {
         id: journal?.id ?? generateUUID(),
@@ -227,7 +238,7 @@ function OwnerJournalWorkspace({
         </div>
           <button
             className={actionClass}
-            disabled={saving || loading || !byMarket.has(marketId)}
+            disabled={!canOpenEditor || !byMarket.has(marketId)}
             onClick={() => edit()}
           >
             寫心得
@@ -476,7 +487,7 @@ function OwnerJournalWorkspace({
             </button>
             <button
               className={actionClass}
-              disabled={saving}
+              disabled={saving || !draftStageReady}
               onClick={() => setEditor(null)}
             >
               收起，保留草稿
@@ -543,7 +554,7 @@ function OwnerJournalWorkspace({
               <div className="flex flex-wrap gap-2">
                 <button
                   className={actionClass}
-                  disabled={saving || loading}
+                  disabled={!canOpenEditor}
                   onClick={() => edit(journal, draft)}
                 >
                   {draft
