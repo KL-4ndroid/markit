@@ -5,7 +5,11 @@ import { useRouter, useSearchParams } from 'next/navigation';
 import { AlertCircle, CheckCircle, Loader2, Users, WifiOff } from 'lucide-react';
 import { GlobalLoadingSkeleton } from '@/components/auth/GlobalLoadingSkeleton';
 import { useAuth } from '@/lib/supabase/auth-context';
-import { confirmDiscardLocalChangesForSignOut } from '@/lib/auth/signout-confirmation';
+import {
+  confirmDiscardLocalChangesForSignOut,
+  getSignOutBlockPresentation,
+  isSignOutBlockedByLocalChanges,
+} from '@/lib/auth/signout-confirmation';
 import {
   verifyInvitationToken,
   type InvitationVerification,
@@ -118,6 +122,13 @@ function JoinPageContent() {
       await signOut();
       router.push('/');
     } catch (error) {
+      if (isSignOutBlockedByLocalChanges(error)) {
+        const block = getSignOutBlockPresentation(error.result);
+        if (!block.canDiscard) {
+          toast.error(block.message);
+          return;
+        }
+      }
       if (confirmDiscardLocalChangesForSignOut(error)) {
         await signOut({ forceDiscardLocalChanges: true });
         router.push('/');

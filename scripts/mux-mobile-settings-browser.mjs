@@ -20,7 +20,7 @@ import {AccountSyncPanel} from './components/settings/AccountSyncPanel';
 import {InteractionSettingsPanel} from './components/settings/InteractionSettingsPanel';
 import SettingsPage from './app/settings/page';
 const root=createRoot(document.getElementById('root'));
-window.fixture={writes:0,staff:false,allowed:true,simulation:false,shifts:[],surface:'team',canAnalyze:true};
+window.fixture={writes:0,staff:false,allowed:true,simulation:false,shifts:[],surface:'team',canAnalyze:true,signOutMode:'pending',cacheClears:0,logouts:0};
 if(PerformanceObserver.supportedEntryTypes.includes('layout-shift')){
  const observer=new PerformanceObserver(list=>window.fixture.shifts.push(...list.getEntries().filter(e=>!e.hadRecentInput).map(e=>({value:e.value,time:e.startTime}))));
  observer.observe({type:'layout-shift'});
@@ -36,7 +36,37 @@ const rejectWrite = `()=>{window.fixture.writes++;throw Error('fixture must not 
 const stubs = {
   'next/link': `import React from 'react'; export default ({href,children,...props})=>React.createElement('a',{href,...props},children);`,
   'next/dynamic': `export default ()=>()=>null;`,
-  '@/lib/supabase/auth-context': `const user={id:'fixture-owner',email:'${'long-account-address-'.repeat(4)}@example.invalid'}; export class AuthenticatedCacheResetBlockedError extends Error{result={finalReport:{pendingEventCount:1,unfinishedSyncQueueCount:0,pendingSalesPhotoEvidenceCreationCount:0,pendingSalesPhotoEvidencePayloadCount:0}}}; const signOut=async options=>{if(options?.forceDiscardLocalChanges)(${rejectWrite})();throw new AuthenticatedCacheResetBlockedError('fixture blocked signout');}; export const useAuth=()=>({user,signOut,isConfigured:true});`,
+  '@/lib/supabase/auth-context': `import {guardedAuthenticatedCacheReset} from './lib/sync/authenticated-cache-reset-guard';
+    import {acquireSyncLock,releaseSyncLock,isSyncLockActive} from './lib/sync/sync-runtime-state';
+    const user={id:'fixture-owner',email:'${'long-account-address-'.repeat(4)}@example.invalid'};
+    export class AuthenticatedCacheResetBlockedError extends Error {constructor(result){super('fixture blocked signout');this.result=result;}}
+    const signOut=async options=>{
+      if(options?.forceDiscardLocalChanges)(${rejectWrite})();
+      const mode=window.fixture.signOutMode;
+      if(mode==='reconnect'||mode==='transient'){
+        acquireSyncLock();
+        window.releaseFixtureSync=()=>releaseSyncLock();
+      }
+      const getReport=async()=>{
+        const busy=isSyncLockActive(), pending=mode==='pending';
+        return {isClean:!busy&&!pending,pendingEventCount:pending?1:0,unfinishedSyncQueueCount:0,
+          pendingSalesPhotoEvidenceCreationCount:0,pendingSalesPhotoEvidencePayloadCount:0,
+          pendingProductCoverPhotoUploadCount:0,pendingProductCoverPhotoPayloadCount:0,
+          blockingReasonCodes:busy?['sync_locked']:pending?['offline','local_pending_events']:[]};
+      };
+      try{
+        const result=await guardedAuthenticatedCacheReset({scope:'full',reason:'manual_signout',userId:user.id,allowSyncAttempt:true},{
+          getReport,push:${rejectWrite},reset:async()=>{window.fixture.cacheClears++;},
+          ...(mode==='transient'?{waitForIdle:async()=>false}:{}),
+        });
+        if(result.decision==='blocked')throw new AuthenticatedCacheResetBlockedError(result);
+        window.fixture.logouts++;
+      }finally{releaseSyncLock();}
+    };
+    export const useAuth=()=>({user,signOut,isConfigured:true});`,
+  '@/lib/sync/local-pending-write-report': `export const getLocalPendingWriteReport=${rejectWrite};`,
+  '@/lib/sync/sync-push-service': `export const pushEvents=${rejectWrite};`,
+  '@/lib/db/clear-user-data': `export const resetAuthenticatedCache=${rejectWrite};`,
   '@/lib/supabase/client': `export const supabase={rpc:${rejectWrite}};`,
   '@/lib/role-context': `export const useRoleContext=()=>({isStaff:window.fixture.staff,userRole:{staffRole:'viewer'}});`,
   '@/components/subscription/SubscriptionExperienceProvider': `export const useSubscriptionExperience=()=>({tier:'free',canAnalyze:window.fixture.canAnalyze});`,
@@ -182,6 +212,24 @@ try {
           assert.equal(await force.isEnabled(), true);
           await signOut.getByRole('button', { name: '取消' }).click();
           await signOut.waitFor({ state: 'detached' });
+          await page.evaluate(() => window.renderFixture({ signOutMode: 'transient' }));
+          await page.getByRole('button', { name: '登出', exact: true }).press('Enter');
+          await page.getByRole('alert').filter({ hasText: '正在同步。請等同步完成後，再按登出。' }).waitFor();
+          assert.equal(await page.getByRole('button', { name: '捨棄並登出' }).count(), 0);
+          assert.equal(await page.evaluate(() => window.fixture.cacheClears), 0);
+
+          await page.evaluate(() => {
+            window.releaseFixtureSync = undefined;
+            window.renderFixture({ signOutMode: 'reconnect' });
+          });
+          await page.getByRole('button', { name: '登出', exact: true }).press('Enter');
+          await page.waitForFunction(() => typeof window.releaseFixtureSync === 'function');
+          assert.equal(await page.evaluate(() => window.fixture.cacheClears), 0);
+          await page.evaluate(() => window.releaseFixtureSync());
+          await page.waitForFunction(() => window.fixture.logouts === 1);
+          assert.equal(await page.evaluate(() => window.fixture.cacheClears), 1);
+          assert.equal(await page.getByRole('alert').filter({ hasText: '正在同步。請等同步完成後，再按登出。' }).count(), 0);
+
           await page.getByRole('button', { name: '重置', exact: true }).press('Enter');
           const reset = page.getByRole('dialog', { name: '重置互動記錄設定？' });
           await reset.getByRole('button', { name: '取消' }).click();
