@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { join } from 'node:path';
 
 import React from 'react';
@@ -7,7 +8,7 @@ import { renderToBuffer } from '@react-pdf/renderer';
 import { deriveRoleCapabilities } from '../lib/permissions/role-capabilities';
 import { buildSettlementReportModel } from '../lib/reporting/settlement-report';
 import { buildSettlementReportPdfViewModel } from '../lib/reporting/settlement-report-pdf-view-model';
-import { SettlementReportPdfDocument } from '../components/reports/settlement/SettlementReportPdfDocument';
+import { prepareSettlementReportPdfFont, SettlementReportPdfDocument } from '../components/reports/settlement/SettlementReportPdfDocument';
 import type { DailyStats, Market, Product } from '../types/db';
 
 type TestFn = () => void | Promise<void>;
@@ -152,6 +153,36 @@ function readMediaBoxes(buffer: Buffer): Array<{ width: number; height: number }
 }
 
 console.log('\n=== Settlement report PDF template ===');
+
+runTest('recovers from a failed font request during the first PDF export', async () => {
+  const fontBytes = readFileSync(fontPath);
+  let requests = 0;
+  const server = createServer((_request, response) => {
+    requests += 1;
+    if (requests === 1) {
+      response.writeHead(503).end();
+      return;
+    }
+    response.writeHead(200, { 'Content-Type': 'font/ttf' }).end(fontBytes);
+  });
+  await new Promise<void>((resolve, reject) => {
+    server.once('error', reject).listen(0, '127.0.0.1', resolve);
+  });
+  try {
+    const address = server.address();
+    assert.ok(address && typeof address !== 'string');
+    const fontSource = `http://127.0.0.1:${address.port}/report-font.ttf`;
+    await prepareSettlementReportPdfFont(fontSource);
+    const buffer = await renderToBuffer(
+      SettlementReportPdfDocument({ viewModel: buildFixtureViewModel(), fontSource })
+    );
+    assert.equal(requests, 4, 'Three font weights loaded, with one retry');
+    assert.equal(countPdfPages(buffer), 5);
+    assert.match(buffer.toString('latin1'), /NotoSansTC/);
+  } finally {
+    await new Promise<void>(resolve => server.close(() => resolve()));
+  }
+});
 
 runTest('renders the settlement report view model into a five-page A4 PDF buffer', async () => {
   const viewModel = buildFixtureViewModel();

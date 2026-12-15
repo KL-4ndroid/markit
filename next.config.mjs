@@ -106,6 +106,10 @@ const nextConfig = {
               headers: webSecurityHeaders,
             },
             {
+              source: '/fonts/report/NotoSansTC-VariableFont_wght.ttf',
+              headers: [{ key: 'Cache-Control', value: 'no-store' }],
+            },
+            {
               source: '/sw.js',
               headers: [
                 {
