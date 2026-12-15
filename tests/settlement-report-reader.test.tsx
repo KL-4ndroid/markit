@@ -67,3 +67,17 @@ const progressHtml=render({...progress,productIds:['p1']});
 assert.doesNotMatch(progressHtml,/id="quality"/);
 assert.match(progressHtml,/href="#costs"[^>]*>待確認/,'status-only pending profit must target a visible explanation');
 console.log('PASS scoped profit, no empty warnings, one-market controls, sales-cost date routing and status-only anchors');
+
+const missingDay = build([{...market,endDate:'2026-10-02',dates:['2026-10-01','2026-10-02']}],[stat]);
+const missingDayHtml = render({...missingDay,productIds:['p1']});
+const reviewLinks = [...missingDayHtml.matchAll(/<a\b[^>]*\bhref="([^"]*)"[^>]*>查看 1 個待補日期<\/a>/g)];
+assert.equal(reviewLinks.length,2,'mobile card and desktop row both offer the date shortcut');
+for (const [, encodedHref] of reviewLinks) {
+  const detail = new URL(encodedHref.replaceAll('&amp;','&'),'https://fixture.invalid');
+  assert.equal(detail.searchParams.get('task'),'performance');
+  assert.equal(detail.searchParams.get('reportDate'),'2026-10-02');
+  assert.equal(detail.searchParams.get('reportStart'),'2026-10-01');
+  assert.equal(detail.searchParams.get('reportEnd'),'2026-10-31');
+  assert.equal(detail.searchParams.get('report-focusMarket'),'m1');
+}
+console.log('PASS report date shortcuts retain the date, period and row in both layouts');
