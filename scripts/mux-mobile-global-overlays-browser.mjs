@@ -19,6 +19,7 @@ const source=`
 import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {GlobalOverlayHost} from './components/global-overlays/GlobalOverlayHost';
+import {LoginModal} from './components/auth/LoginModal';
 import {installSessionStatePort} from './lib/platform/session-state-capability';
 window.__f={mounted:true,actor:'fixture-owner',invitation:false,online:false,status:'offline',pendingCount:2,stage:'ready',retry:0,writes:[],messages:[],listeners:0,removals:0};
 const f=window.__f;
@@ -36,12 +37,17 @@ Object.defineProperty(navigator,'userAgent',{configurable:true,value:'Mozilla/5.
 localStorage.removeItem('pwa-install-first-shown');
 function Fixture(){
  const [,render]=useState(0);
+ const [loginOpen,setLoginOpen]=useState(false);
  window.__patch=p=>{Object.assign(f,p);render(n=>n+1);};
- return <><button id="background">隔離背景操作</button>{f.mounted&&<GlobalOverlayHost/>}</>;
+ return <><button id="background">隔離背景操作</button>{f.mounted?<GlobalOverlayHost/>:<>
+   <button type="button" onClick={()=>setLoginOpen(true)}>開啟測試登入</button>
+   <LoginModal isOpen={loginOpen} onClose={()=>setLoginOpen(false)} onLoginSuccess={()=>{f.loggedIn=true;setLoginOpen(false);}}/>
+ </>}</>;
 }
 createRoot(document.getElementById('root')).render(<Fixture/>);
 `;
 const stubs={
+ '@/lib/supabase/client':"export const supabase={auth:{async signInWithPassword(){if(window.__f.failLogin)throw Error('Failed to fetch');return {data:{user:{id:'fixture-owner',email:'fixture@example.test'}},error:null};}}};",
  'next/dynamic':"import React from 'react';export default function dynamic(load){const Lazy=React.lazy(()=>load().then(defaultExport=>({default:defaultExport})));return props=>React.createElement(React.Suspense,{fallback:null},React.createElement(Lazy,props));}",
  '@/components/staff/StaffInvitationDialog':"import React,{useEffect} from 'react';import {AppDialog} from '@/components/ui/AppDialog';export function StaffInvitationDialog({isSuppressed,onVisibilityChange}){const open=window.__f.invitation;useEffect(()=>{onVisibilityChange?.(open);return()=>onVisibilityChange?.(false);},[open,onVisibilityChange]);return React.createElement(AppDialog,{open:open&&!isSuppressed,title:'隔離邀請',onClose:()=>window.__patch({invitation:false}),fitVisibleViewport:true},React.createElement('button',{onClick:()=>window.__patch({invitation:false})},'稍後處理邀請'));}",
  '@/lib/supabase/auth-context':"const users={'fixture-owner':{id:'fixture-owner'},'fixture-other':{id:'fixture-other'}};export function useAuth(){return {user:users[window.__f.actor],isConfigured:true};}",
@@ -137,6 +143,35 @@ try{
      await patch({mounted:false});
      await page.waitForFunction(()=>window.__f.listeners===window.__f.removals);
      assert.deepEqual(await page.evaluate(()=>window.__f.messages),[]);
+     await page.evaluate(()=>{
+      const originalSet=Storage.prototype.setItem;
+      Storage.prototype.setItem=function(key,value){
+       if(this===localStorage&&key==='remembered_email')throw new DOMException('Fixture blocked optional preference','QuotaExceededError');
+       return originalSet.call(this,key,value);
+      };
+     });
+     await page.getByRole('button',{name:'開啟測試登入'}).click();
+     const login=page.getByRole('dialog',{name:/^登入/});
+     const email=login.getByLabel('Email',{exact:true});
+     const password=login.getByLabel('密碼',{exact:true});
+     const submit=login.locator('button[type=submit]');
+     await submit.click();
+     await login.getByText('請輸入 Email 和密碼。',{exact:true}).waitFor();
+     assert.equal(await email.evaluate(el=>document.activeElement===el),true,label+' empty email gets focus');
+     await email.fill('fixture@example.test');
+     await submit.click();
+     assert.equal(await password.evaluate(el=>document.activeElement===el),true,label+' empty password gets focus');
+     await password.fill('synthetic-fixture-password');
+     await login.getByRole('checkbox',{name:'記住 Email'}).check();
+     await patch({failLogin:true});
+     await submit.click();
+     await login.getByText('暫時無法連上登入服務，請確認網路後重試。',{exact:true}).waitFor();
+     assert.equal(await email.inputValue(),'fixture@example.test');
+     await patch({failLogin:false});
+     await submit.click();
+     await page.waitForFunction(()=>window.__f.loggedIn||document.querySelector('form [role=alert]'));
+     assert.equal(await page.evaluate(()=>window.__f.loggedIn),true,label+' optional preference failure must not block login');
+     await login.waitFor({state:'detached'});
      assert.deepEqual(errors,[],label+' browser errors');
      passed++;console.log('MUX-05d-4b overlay priority/lifecycle PASS '+label);
     }catch(error){
