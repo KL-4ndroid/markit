@@ -29,6 +29,7 @@ export type SettlementReportPdfDocumentProps = {
 };
 
 const PDF_FONT_FAMILY = 'Noto Sans TC';
+const PDF_FONT_WEIGHTS = [400, 500, 700];
 const registeredFontSources = new Set<string>();
 const WARNING_DISPLAY_LIMIT = 5;
 const ACTION_DISPLAY_LIMIT = 2;
@@ -36,7 +37,7 @@ const ACTION_DISPLAY_LIMIT = 2;
 export function registerSettlementReportPdfFont(fontSource: string): void {
   if (registeredFontSources.has(fontSource)) return;
 
-  for (const fontWeight of [400, 500, 700]) {
+  for (const fontWeight of PDF_FONT_WEIGHTS) {
     Font.register({
       family: PDF_FONT_FAMILY,
       src: fontSource,
@@ -45,6 +46,26 @@ export function registerSettlementReportPdfFont(fontSource: string): void {
   }
 
   registeredFontSources.add(fontSource);
+}
+
+export async function prepareSettlementReportPdfFont(fontSource: string): Promise<void> {
+  registerSettlementReportPdfFont(fontSource);
+
+  await Promise.all(PDF_FONT_WEIGHTS.map(async (fontWeight) => {
+    const source = Font.getFont({ fontFamily: PDF_FONT_FAMILY, fontWeight });
+    for (const attempt of [1, 2]) {
+      const load = source.load();
+      const pending = source.loadResultPromise;
+      try {
+        await load;
+        return;
+      } catch (error) {
+        // React PDF retains failed loads. Clear only the rejected promise for this face.
+        if (source.loadResultPromise === pending) source.loadResultPromise = null;
+        if (attempt === 2) throw error;
+      }
+    }
+  }));
 }
 
 const colors = {

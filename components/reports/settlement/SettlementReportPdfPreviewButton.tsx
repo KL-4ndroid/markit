@@ -53,10 +53,11 @@ export function SettlementReportPdfPreviewButton({
         isCurrent: () => current.current?.allowed === true && current.current.model === viewModel,
         files: { previewFile: previewPlatformFile, saveFile: savePlatformFile },
         build: async () => {
-          const [{ pdf }, { SettlementReportPdfDocument }] = await Promise.all([
+          const [{ pdf }, { SettlementReportPdfDocument, prepareSettlementReportPdfFont }] = await Promise.all([
             import('@react-pdf/renderer'),
             import('./SettlementReportPdfDocument'),
           ]);
+          await prepareSettlementReportPdfFont(viewModel.font.assetPath);
           const documentElement = React.createElement(SettlementReportPdfDocument, {
             viewModel,
             fontSource: viewModel.font.assetPath,
