@@ -58,6 +58,14 @@ try{
      await action('9').click();for(let i=0;i<6;i++)await action('00').click();
      await noOverflow();
      await action('清除金額').click();
+     assert.equal(await quickDone().isDisabled(),true,label+' pointer clear resets amount');
+     await action('9').click();
+     await action('1').focus();
+     await page.keyboard.press('Shift+Tab');
+     assert.equal(await action('清除金額').evaluate(el=>el===document.activeElement),true,label+' keyboard reaches clear amount');
+     await page.keyboard.press('Space');
+     assert.equal(await quickDone().isDisabled(),true,label+' keyboard clear resets amount');
+     assert.equal(await page.evaluate(()=>window.__calls.length),0,label+' keyboard clear records nothing');
      await action('3').click();await action('00').click();
      await shrink();
      const mobile=dialog.getByRole('radio',{name:'行動支付',exact:true});

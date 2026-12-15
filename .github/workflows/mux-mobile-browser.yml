@@ -11,6 +11,7 @@ on:
       - 'scripts/mux-mobile-nested-browser.mjs'
       - 'scripts/mux-mobile-product-browser.mjs'
       - 'scripts/mux-mobile-market-browser.mjs'
+      - 'scripts/mux-mobile-market-draft-browser.mjs'
       - 'scripts/mux-mobile-field-ops-browser.mjs'
       - 'scripts/mux-mobile-journal-browser.mjs'
       - 'scripts/mux-mobile-sales-browser.mjs'
@@ -50,6 +51,7 @@ on:
       - 'scripts/mux-mobile-nested-browser.mjs'
       - 'scripts/mux-mobile-product-browser.mjs'
       - 'scripts/mux-mobile-market-browser.mjs'
+      - 'scripts/mux-mobile-market-draft-browser.mjs'
       - 'scripts/mux-mobile-field-ops-browser.mjs'
       - 'scripts/mux-mobile-journal-browser.mjs'
       - 'scripts/mux-mobile-sales-browser.mjs'
@@ -143,6 +145,8 @@ jobs:
         run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-product-browser.mjs
       - name: Run real React market form fields fixture
         run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-market-browser.mjs
+      - name: Verify market draft storage failure and reopen
+        run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-market-draft-browser.mjs
       - name: Run real React field operations fixture
         run: MUX_PLAYWRIGHT_ROOT="$RUNNER_TEMP/mux-playwright" node scripts/mux-mobile-field-ops-browser.mjs
       - name: Run real React private journal and template fixture

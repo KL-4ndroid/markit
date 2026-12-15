@@ -151,6 +151,17 @@ try{
       await custom.click();
       const dateInputs=page.getByRole('form',{name:'自訂報告期間'}).locator('input[type=date]');
       assert.equal(await dateInputs.count(),2);
+      await dateInputs.nth(0).fill('2026-11-20');
+      const endDate=dateInputs.nth(1);
+      await endDate.fill('2026-11-19');
+      await page.getByRole('button',{name:'查看報告',exact:true}).click();
+      const periodError=page.getByText('結束日期不可早於開始日期。',{exact:true});
+      await periodError.waitFor();
+      assert.equal(await endDate.getAttribute('aria-invalid'),'true');
+      assert.equal(await endDate.getAttribute('aria-describedby'),await periodError.getAttribute('id'));
+      assert.equal(await endDate.evaluate(el=>document.activeElement===el),true);
+      await endDate.fill('2026-11-21');
+      await periodError.waitFor({state:'detached'});
       assert.ok(await dateInputs.evaluateAll(els=>els.every(el=>el.getBoundingClientRect().width>0&&el.getBoundingClientRect().right<=document.documentElement.clientWidth+1)));
       assert.ok(await cash.getByText('現金差額：NT$0（目前記錄相符）',{exact:false}).first().isVisible());
       assert.equal(await page.evaluate(()=>window.__writes),0);

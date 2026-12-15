@@ -28,20 +28,25 @@ export function ReportPeriodControls({ period, today, forceCustom=false, onApply
   return <div className="rounded-control border border-atelier-line bg-atelier-paper p-3">
     <div className="flex flex-wrap items-center gap-2" role="group" aria-label="報告期間快捷選擇">
       {([['本月',current],['上月',previous]] as const).map(([label,next])=><button key={label} type="button" aria-pressed={selected(next) && !custom} className={`${linkClass} px-3 ${selected(next) && !custom ? 'bg-primary text-white' : 'bg-atelier-canvas'}`} onClick={()=>{setCustom(false);setError(null);onApply(next);}}>{label}</button>)}
-      <button type="button" aria-expanded={custom} aria-controls={custom ? 'report-custom-period' : undefined} className={`${linkClass} px-3 ${custom || (!selected(current) && !selected(previous)) ? 'bg-primary text-white' : 'bg-atelier-canvas'}`} onClick={()=>setCustom(value=>!value)}>自訂</button>
+      <button type="button" aria-expanded={custom} aria-controls={custom ? 'report-custom-period' : undefined} className={`${linkClass} px-3 ${custom || (!selected(current) && !selected(previous)) ? 'bg-primary text-white' : 'bg-atelier-canvas'}`} onClick={()=>{setError(null);setCustom(value=>!value);}}>自訂</button>
     </div>
     <p className="mt-2 text-sm text-muted-foreground">{formatDisplayDateRange(period.startDate,period.endDate)}</p>
-    {custom && <form id="report-custom-period" className="mt-3 grid min-w-0 gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" aria-label="自訂報告期間" onSubmit={event=>{
+    {custom && <form id="report-custom-period" className="mt-3 grid min-w-0 gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" aria-label="自訂報告期間" onChange={()=>setError(null)} onSubmit={event=>{
       event.preventDefault();
-      const fields = new FormData(event.currentTarget);
+      const form = event.currentTarget;
+      const fields = new FormData(form);
       const draft = {kind:period.kind,startDate:String(fields.get('start')),endDate:String(fields.get('end'))};
-      if (!isValidReportPeriod(draft)) {setError('請確認日期，結束日期不可早於開始日期。');return;}
+      if (!isValidReportPeriod(draft)) {
+        setError('結束日期不可早於開始日期。');
+        form.querySelector<HTMLInputElement>('input[name=end]')?.focus();
+        return;
+      }
       setError(null);setCustom(false);onApply(draft);
     }}>
       <label className="min-w-0 text-sm font-medium">開始日期<input name="start" type="date" required className={`${fieldClass} mt-1 w-full`} defaultValue={period.startDate} /></label>
-      <label className="min-w-0 text-sm font-medium">結束日期<input name="end" type="date" required className={`${fieldClass} mt-1 w-full`} defaultValue={period.endDate} /></label>
+      <label className="min-w-0 text-sm font-medium">結束日期<input name="end" type="date" required aria-invalid={Boolean(error) || undefined} aria-describedby={error ? 'report-period-error' : undefined} className={`${fieldClass} mt-1 w-full`} defaultValue={period.endDate} /></label>
       <button type="submit" className="min-h-11 rounded-control bg-primary px-4 text-sm font-medium text-white">查看報告</button>
-      {error && <p role="alert" className="text-sm text-danger sm:col-span-3">{error}</p>}
+      {error && <p id="report-period-error" role="alert" className="text-sm text-danger sm:col-span-3">{error}</p>}
     </form>}
   </div>;
 }
@@ -71,6 +76,11 @@ export function SettlementReportReader({report,productIds,exportActions,view,onV
   const costDates = reading.issues.find(issue=>issue.key === 'cost')?.datesByMarket;
   const upcomingRows = reading.rows.filter(row=>row.state === 'upcoming');
   const href = (type:'market'|'product',id:string,task?:string,date?:string) => buildReportEntityHref(type,id,report.period,state,task,date);
+  const marketReviewLinks = (row: ReadingMarketRow) => <div className="mt-2 flex flex-wrap gap-x-4">
+    {row.missingDates.length > 0 && <Link href={href('market',row.marketId,'performance',row.missingDates[0])} className={linkClass}>查看 {row.missingDates.length} 個待補日期</Link>}
+    {row.state === 'recorded' && !row.costRecorded && <Link href={href('market',row.marketId,'performance',costDates?.[row.marketId]?.[0])} className={linkClass}>核對每日銷售成本</Link>}
+    {journalsAvailable && <Link href={href('market',row.marketId,'journal')} className={linkClass}>出攤心得</Link>}
+  </div>;
   const titleLink = (type:'market'|'product',id:string,name:string,task?:string,date?:string) => type === 'market' || knownProducts.has(id)
     ? <Link href={href(type,id,task,date)} className={`${linkClass} min-w-0 break-words [overflow-wrap:anywhere]`}><span>{name}</span><ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" /></Link>
     : <span className="break-words [overflow-wrap:anywhere]">{name}<small className="mt-1 block text-xs text-muted-foreground">商品資料待補齊</small></span>;
@@ -131,10 +141,9 @@ export function SettlementReportReader({report,productIds,exportActions,view,onV
           {titleLink('market',row.marketId,row.marketName)}<p className="text-xs leading-5 text-muted-foreground">{formatDisplayDateRange(row.startDate,row.endDate)} · {states[row.state]}{row.isPartial ? ' · 金額僅計本期日期' : ''}</p>
           <dl className="mt-3 grid min-w-0 grid-cols-2 gap-3 text-sm"><div><dt className="text-muted-foreground">收入</dt><dd className="mt-1 font-semibold tabular-nums">{revenue(row)}</dd></div><div><dt className="text-muted-foreground">估計淨利</dt><dd className="mt-1 tabular-nums">{row.state === 'recorded' ? profit(row) : '—'}</dd></div></dl>
           {row.state === 'recorded' && <p className="mt-2 text-xs text-muted-foreground">{row.dealCount} 筆成交 · {row.recordedDays} 個紀錄日{row.dailyRevenue !== null ? ` · 每場紀錄日平均 ${formatCurrency(row.dailyRevenue)}` : ''}</p>}
-          {row.missingDates.length > 0 && <Link href={href('market',row.marketId,'performance')} className={linkClass}>查看 {row.missingDates.length} 個待補日期</Link>}
-          <div className="mt-2 flex flex-wrap gap-x-4">{journalsAvailable && <Link className={linkClass} href={href('market',row.marketId,'journal')}>回顧出攤心得</Link>}{row.state === 'recorded' && !row.costRecorded && <Link className={linkClass} href={href('market',row.marketId,'performance',costDates?.[row.marketId]?.[0])}>核對每日銷售成本</Link>}</div>
+          {marketReviewLinks(row)}
         </div>)}</div>
-        <div className="mt-4 hidden md:block"><table className="w-full table-fixed text-left text-sm"><caption className="sr-only">市集紀錄狀態、收入與估計淨利比較</caption><thead><tr className="border-b border-atelier-line"><th scope="col" className="w-2/5 py-3">市集／紀錄狀態</th><th scope="col">收入</th><th scope="col">每日平均</th><th scope="col">估計淨利</th></tr></thead><tbody>{markets.map(row=><tr key={row.marketId} id={`table-market-${row.marketId}`} className="border-b border-atelier-line"><th scope="row" className="py-3 pr-4 font-medium">{titleLink('market',row.marketId,row.marketName)}<p className="text-xs font-normal text-muted-foreground">{formatDisplayDateRange(row.startDate,row.endDate)} · {states[row.state]} · {row.recordedDays} 個紀錄日</p>{journalsAvailable && <Link className={linkClass} href={href('market',row.marketId,'journal')}>出攤心得</Link>}</th><td className="break-words tabular-nums">{revenue(row)}</td><td className="break-words tabular-nums">{row.dailyRevenue === null ? '—' : formatCurrency(row.dailyRevenue)}</td><td className="break-words tabular-nums">{row.state === 'recorded' ? profit(row) : '—'}</td></tr>)}</tbody></table></div>
+        <div className="mt-4 hidden md:block"><table className="w-full table-fixed text-left text-sm"><caption className="sr-only">市集紀錄狀態、收入與估計淨利比較</caption><thead><tr className="border-b border-atelier-line"><th scope="col" className="w-2/5 py-3">市集／紀錄狀態</th><th scope="col">收入</th><th scope="col">每日平均</th><th scope="col">估計淨利</th></tr></thead><tbody>{markets.map(row=><tr key={row.marketId} id={`table-market-${row.marketId}`} className="border-b border-atelier-line"><th scope="row" className="py-3 pr-4 font-medium">{titleLink('market',row.marketId,row.marketName)}<p className="text-xs font-normal text-muted-foreground">{formatDisplayDateRange(row.startDate,row.endDate)} · {states[row.state]} · {row.recordedDays} 個紀錄日</p>{marketReviewLinks(row)}</th><td className="break-words tabular-nums">{revenue(row)}</td><td className="break-words tabular-nums">{row.dailyRevenue === null ? '—' : formatCurrency(row.dailyRevenue)}</td><td className="break-words tabular-nums">{row.state === 'recorded' ? profit(row) : '—'}</td></tr>)}</tbody></table></div>
         {markets.length < sorted.length && <button type="button" className={`${linkClass} mt-3 w-full justify-center border border-atelier-line px-3`} onClick={()=>change({...state,markets:markets.length+10})}>顯示更多市集（已顯示 {markets.length}／{sorted.length} 場）</button>}
         <p className="mt-3 text-xs leading-6 text-muted-foreground">每場紀錄日平均按各場有紀錄日期計算，沒有完整日期紀錄時暫不比較；不代表每小時收入。</p>
       </>}

@@ -79,14 +79,18 @@ export function LoginModal({
     setAuthError('');
     setIsSlowAuth(false);
 
-    const savedEmail = localStorage.getItem('remembered_email');
-    if (savedEmail) {
-      setEmail(savedEmail);
-      setRememberMe(true);
+    try {
+      const savedEmail = localStorage.getItem('remembered_email');
+      if (savedEmail) {
+        setEmail(savedEmail);
+        setRememberMe(true);
+      }
+    } catch {
+      // Optional preference storage is not required to enter an email.
     }
   }, [isOpen]);
 
-  const handleSubmit = async (event: React.FormEvent) => {
+  const handleSubmit = async (event: React.FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setAuthError('');
 
@@ -95,12 +99,14 @@ export function LoginModal({
     if (!normalizedEmail || !password) {
       const message = '請輸入 Email 和密碼。';
       setAuthError(message);
+      event.currentTarget.querySelector<HTMLInputElement>(normalizedEmail ? 'input[name=password]' : 'input[name=email]')?.focus();
       return;
     }
 
     if (isSignup && password.length < 6) {
       const message = '密碼至少需要 6 位字元。';
       setAuthError(message);
+      event.currentTarget.querySelector<HTMLInputElement>('input[name=password]')?.focus();
       return;
     }
 
@@ -120,10 +126,14 @@ export function LoginModal({
 
         if (data.user) {
           const invitationToken = sessionStorage.getItem('invitation_token');
-          if (rememberMe) {
-            localStorage.setItem('remembered_email', normalizedEmail);
-          } else {
-            localStorage.removeItem('remembered_email');
+          try {
+            if (rememberMe) {
+              localStorage.setItem('remembered_email', normalizedEmail);
+            } else {
+              localStorage.removeItem('remembered_email');
+            }
+          } catch {
+            if (rememberMe) toast.info('這次無法記住 Email，下次登入請重新輸入。');
           }
 
           onLoginSuccess(

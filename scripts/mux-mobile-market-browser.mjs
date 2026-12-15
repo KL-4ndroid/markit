@@ -47,6 +47,15 @@ try{
             await page.waitForFunction(()=>window.__muxListeners()===1);
             await page.evaluate(h=>window.__muxSample({height:h,top:0}),height);
             const form=page.locator('#synthetic-market');
+            if(width===320){
+              const largeText=await page.addStyleTag({content:'html { font-size: 32px !important; }'});
+              const help=page.getByRole('button',{name:'查看期限提醒方式'});
+              await help.scrollIntoViewIfNeeded();
+              await help.click({trial:true});
+              assert.ok(await help.evaluate(el=>el.getBoundingClientRect().right<=el.closest('section').getBoundingClientRect().right+1),label+' large-text help stays inside deadline section');
+              assert.ok(await form.evaluate(el=>el.scrollWidth<=el.clientWidth+1),label+' large-text native selects stay inside form');
+              await largeText.evaluate(el=>el.remove());
+            }
             await page.locator('#save').click();
             await page.waitForFunction(()=>document.activeElement?.id==='fixture-name');
             assert.equal(await page.locator('#fixture-name').getAttribute('aria-invalid'),'true',label+' required name');

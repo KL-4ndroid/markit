@@ -5,7 +5,8 @@ import { join } from 'node:path';
 import React from 'react';
 import { renderToBuffer } from '@react-pdf/renderer';
 import { deriveRoleCapabilities } from '../lib/permissions/role-capabilities';
-import { buildSettlementReportModel } from '../lib/reporting/settlement-report';
+import { buildSettlementReportModel, type BuildSettlementReportModelInput } from '../lib/reporting/settlement-report';
+import { buildReadableSettlementReport } from '../lib/reporting/settlement-report-reading';
 import { buildSettlementReportPdfViewModel } from '../lib/reporting/settlement-report-pdf-view-model';
 import { SettlementReportPdfDocument } from '../components/reports/settlement/SettlementReportPdfDocument';
 import { compactPdfText, wrapPdfText } from '../lib/reporting/pdf-display-text';
@@ -99,8 +100,8 @@ function product(overrides: Partial<Product> = {}): Product {
   };
 }
 
-function buildReadableFixtureViewModel() {
-  const report = buildSettlementReportModel({
+function buildReadableFixtureViewModel(factual = false) {
+  const input: BuildSettlementReportModelInput = {
     capabilities: ownerCapabilities(),
     brandName: '日光手作飾品',
     period: {
@@ -164,8 +165,8 @@ function buildReadableFixtureViewModel() {
       product(),
       product({ id: 'product-2', name: '天然石手鍊', price: 500, cost: 180 }),
     ],
-  });
-
+  };
+  const report = factual ? buildReadableSettlementReport({ ...input, generatedAtDate: '2026-06-07' }) : buildSettlementReportModel(input);
   return buildSettlementReportPdfViewModel({ report });
 }
 
@@ -202,6 +203,20 @@ runTest('renders a readable owner-only fixture PDF for browser visual validation
   }
 });
 
+runTest('renders the current factual report with source totals and five A4 pages', async () => {
+  const viewModel = buildReadableFixtureViewModel(true);
+  assert.equal(viewModel.pages[0].mode, 'facts');
+  assert.equal(viewModel.pages[0].metrics.find(metric => metric.label === '已記錄收入')?.value, '$48,200');
+  const buffer = await renderToBuffer(SettlementReportPdfDocument({ viewModel, fontSource: fontPath }));
+  assert.equal(countPdfPages(buffer), 5);
+  const boxes = readMediaBoxes(buffer);
+  assert.equal(boxes.length, 5);
+  assert.ok(boxes.every(box => Math.abs(box.width - 595.28) < 0.02 && Math.abs(box.height - 841.89) < 0.02));
+  if (process.env.WRITE_SETTLEMENT_PDF_ARTIFACT === '1') {
+    mkdirSync(join(projectRoot, '.codex-artifacts'), { recursive: true });
+    writeFileSync(join(projectRoot, '.codex-artifacts', 'settlement-report-factual.pdf'), buffer);
+  }
+});
 runTest('fixture keeps the initial settlement PDF scope owner-only and data-source free', () => {
   const viewModel = buildReadableFixtureViewModel();
 
