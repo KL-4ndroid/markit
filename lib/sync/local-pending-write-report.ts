@@ -1,5 +1,5 @@
 import { db } from '@/lib/db';
-import { isSyncLockActive } from '@/lib/sync/sync-runtime-state';
+import { getSyncLockGeneration, isSyncLockActive } from '@/lib/sync/sync-runtime-state';
 import type { Event } from '@/types/db';
 import { getNetworkPort } from '@/lib/platform/network-capability';
 
@@ -63,7 +63,8 @@ function isActorMismatch(event: Event, userId?: string): boolean {
 
 export async function getLocalPendingWriteReport(userId?: string): Promise<LocalPendingWriteReport> {
   const isOnline = getNetworkPort().getCurrentStatus().connected;
-  const syncLocked = isSyncLockActive();
+  const lockGeneration = getSyncLockGeneration();
+  let syncLocked = isSyncLockActive();
   const blockingReasonCodes = new Set<LocalPendingWriteBlockingReason>();
   const pendingEventCountByType: Record<string, number> = {};
   const pendingEventCountByActorId: Record<string, number> = {};
@@ -133,6 +134,9 @@ export async function getLocalPendingWriteReport(userId?: string): Promise<Local
     }
     if (actorMismatchEventIds.length > 0) blockingReasonCodes.add('actor_mismatch');
 
+    // IndexedDB reads yield. Treat a sync that started during the scan as transient too.
+    syncLocked ||= isSyncLockActive() || getSyncLockGeneration() !== lockGeneration;
+    if (syncLocked) blockingReasonCodes.add('sync_locked');
     const codes = Array.from(blockingReasonCodes);
 
     return {

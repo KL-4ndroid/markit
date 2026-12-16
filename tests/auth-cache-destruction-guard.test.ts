@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { existsSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { db } from '../lib/db';
-import { acquireSyncLock, releaseSyncLock } from '../lib/sync/sync-runtime-state';
+import { acquireSyncLock, releaseSyncLock, setActiveSyncIdentity, waitForSyncIdle } from '../lib/sync/sync-runtime-state';
+import { getSignOutBlockPresentation } from '../lib/auth/signout-confirmation';
 import { getLocalPendingWriteReport } from '../lib/sync/local-pending-write-report';
 import { guardedAuthenticatedCacheReset } from '../lib/sync/authenticated-cache-reset-guard';
 import { resetAuthenticatedCache } from '../lib/db/clear-user-data';
@@ -313,6 +314,98 @@ runTest('guard syncs once then clears when pending local events are resolved', a
 
   assert.equal(result.decision, 'cleared_after_sync');
   assert.deepEqual(calls, ['push', 'reset']);
+});
+
+runTest('manual sign-out waits for a reconnect lock then checks the local report again', async () => {
+  const calls: string[] = [];
+  assert.equal(acquireSyncLock(), true);
+  try {
+    const pending = report({ syncLocked: true, pendingEventCount: 1, isClean: false, blockingReasonCodes: ['sync_locked', 'local_pending_events'] });
+    const signOut = guardedAuthenticatedCacheReset(
+      { scope: 'full', reason: 'manual_signout', userId: 'user-1', allowSyncAttempt: true },
+      {
+        getReport: async () => {
+          calls.push('report');
+          return calls.length === 1 ? pending : report({});
+        },
+        push: async () => { throw new Error('must not duplicate the reconnect push'); },
+        reset: async () => { calls.push('reset'); },
+      },
+    );
+    await Promise.resolve();
+    assert.deepEqual(calls, ['report']);
+    releaseSyncLock();
+    const result = await signOut;
+    assert.equal(result.decision, 'cleared_after_sync');
+    assert.equal(result.initialReport, pending);
+    assert.deepEqual(calls, ['report', 'report', 'reset']);
+  } finally {
+    releaseSyncLock();
+  }
+});
+
+runTest('manual sign-out preserves local data if reconnect stays busy or exposes a draft', async () => {
+  const held = report({ syncLocked: true, isClean: false, blockingReasonCodes: ['sync_locked'] });
+  const draft = report({ pendingMarketJournalDraftCount: 1, isClean: false, blockingReasonCodes: ['local_pending_market_journal'] });
+  for (const [idle, expected] of [[false, held], [true, draft]] as const) {
+    let reads = 0;
+    const result = await guardedAuthenticatedCacheReset(
+      { scope: 'full', reason: 'manual_signout', userId: 'user-1', allowSyncAttempt: true },
+      {
+        getReport: async () => ++reads === 1 ? held : draft,
+        waitForIdle: async () => idle,
+        push: async () => { throw new Error('must not send a draft'); },
+        reset: async () => { assert.fail('must not clear data'); },
+      },
+    );
+    assert.equal(result.decision, 'blocked');
+    assert.equal(result.finalReport, expected);
+    assert.equal(reads, idle ? 2 : 1);
+    const presentation = getSignOutBlockPresentation(result);
+    assert.equal(presentation.canDiscard, idle);
+    assert.match(presentation.message, idle ? /1 篇心得草稿/ : /正在同步/);
+  }
+});
+
+runTest('sync idle wait never resumes the sign-out of a replaced identity', async () => {
+  setActiveSyncIdentity('owner-a');
+  assert.equal(acquireSyncLock(), true);
+  try {
+    assert.equal(await waitForSyncIdle(0), false);
+    const waiting = waitForSyncIdle();
+    setActiveSyncIdentity('owner-b');
+    releaseSyncLock();
+    assert.equal(await waiting, false);
+  } finally {
+    setActiveSyncIdentity(null);
+    releaseSyncLock();
+  }
+});
+
+runTest('manual sign-out cannot clear a new identity after the reconnect recheck', async () => {
+  const held = report({ syncLocked: true, isClean: false, blockingReasonCodes: ['sync_locked'] });
+  let reads = 0;
+  setActiveSyncIdentity('old-owner');
+  try {
+    const result = await guardedAuthenticatedCacheReset(
+      { scope: 'full', reason: 'manual_signout', userId: 'old-owner', allowSyncAttempt: true },
+      {
+        getReport: async () => {
+          if (++reads === 1) return held;
+          setActiveSyncIdentity('new-owner');
+          return report({});
+        },
+        waitForIdle: async () => true,
+        push: async () => assert.fail('must not push on behalf of the new account'),
+        reset: async () => assert.fail('must not clear the new account'),
+      },
+    );
+    assert.equal(result.decision, 'blocked');
+    assert.deepEqual(result.blockingReasonCodes, ['actor_mismatch']);
+    assert.equal(getSignOutBlockPresentation(result).canDiscard, false);
+  } finally {
+    setActiveSyncIdentity(null);
+  }
 });
 
 runTest('guard blocks offline pending writes without clearing cache', async () => {

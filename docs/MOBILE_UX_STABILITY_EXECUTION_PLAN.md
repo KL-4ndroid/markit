@@ -4,7 +4,7 @@
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）
 - 使用者已授權逐批實作，並要求每批更新本文件以便跨對話交接。
-- 現行工作：使用者 2026-12-08 授權合併外觀主題 PR #36 並恢復原 MUX 計畫。正式 main `c5a4f36768f55d0c76cfb31adc8b15adc63361d6`／Production READY／alias 精確核對；main push CI 47979988314／47979988372 均 PASS。PR #34 以兩父 commit 同步最新 main，保留兩套可選主題及 Skills，不帶入 PR #35 首頁大改版。Rev.063：使用者明確授權此階段 checkpoint 合併 main；aead80b 常規 FAIL（舊 auth-focus 靜態 inert regex），browser 查詢時執行中；修正靜態契約以驗 React18 native inert，不改 runtime 或放寬安全測試，新 HEAD 待雙 CI，通過前不 merge、不新增功能、不主動部署。集中人工驗收維持。既有實機待補，FDR 全站改版擱置。
+- 現行工作（Rev.079）：已發布 MUX／全站 UI/UX 及 PDF 修復，已驗收正式基準 `f2499a0`。使用者核准 OSQ A–E 集中收尾；候選整合與待驗狀態見 Rev.079、Issue #40。下方歷史階段記錄保留，非現行完整驗收結論。
 - 主責範圍：正式 Féria Web／iOS PWA／Android PWA；原生 WebView 相容性，保留桌面資料密度。Demo、測試救援、獨立 admin 與原生商店流程不納入本次改版。
 
 ## 1. 目標與安全邊界
@@ -783,6 +783,17 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 
 每批更新：階段、子任務、檔案、分支、PR、實際 CI run ID、精確 head、merge SHA、Preview／production 狀態、未驗項目、下步。文件與程式同一 PR；驗收後以追加紀錄或下一批文件更新留證。不要硬寫本次自我引用 commit SHA；以 GitHub live 查詢為準。
 
-## 8. 新對話交接指令（可直接複製）
+
+### 2026-12-16｜Rev.079：OSQ A–E 集中收尾（整合候選，非全面驗收）
+
+- 使用者同意依序完成 A–E；既有 MUX 開發收尾及 UI/UX 四批發布已完成，不恢復 FDR/Admin/原生上架等 HOLD。基準 main `f2499a0e638b7041a312fe7025d6f1575f784362`，PR #42 PDF 修復正式使用者人工 5/5 PASS，[結案紀錄](https://github.com/KL-4ndroid/markit/pull/42#issuecomment-7760900975)。保留 b3ec7bc 原首次匯出 FAIL。PR #39、#41、#42 歷史與實機證據不得刪除；以 [Issue #40](https://github.com/KL-4ndroid/markit/issues/40) 為剩餘逐項台帳。Rev.077/078 為本地／Issue 歷史封存，非舊 main 已提交版本。
+- A：整合已保存的 `codex/osq-journal-read` HEAD `20104fb3e41313147122d2d52d7bb38a12e945b4`（原修復 35821fb）、`codex/osq-reconnect-logout` HEAD `80cb31212ab4fcde4312e3804f3fe4dfa93e1df0`。共同基準 a1edb13；兩支皆較新 main 落後九提交，非配置變更無重疊。保留原分支及提交歷史，合併候選分支 `codex/osq-final-integration` 使用最新 main 的 tree，沿用十二個原 blob，保留原 Vercel 設定並增加三個 OSQ 分支 deploymentEnabled=false；不手動部署。原候選常規 [49204812096](https://github.com/KL-4ndroid/markit/actions/runs/49204812096) 與 D05 [49245489039](https://github.com/KL-4ndroid/markit/actions/runs/49245489039)、[49245488920](https://github.com/KL-4ndroid/markit/actions/runs/49245488920) PASS；不替代整合 HEAD 雙 CI。098 專項 PGlite 是可選本機隔離腳本（非完整 manifest）；原隔離證據保留，不宣稱新 HEAD 已重跑 SQL 專項。
+- 098：正式 market-pulse-collab 已登記 `20261214042317_098_restore_private_market_journal_owner_reads`，現行 owner SELECT predicate 已使用 staff_accessible_markets、auth.uid、owner access_type、未刪除市場；只補 repo migration/rollback/測試保存，禁止重複套用、bulk push 或改正式資料。正常登入 A/B/員工等最終功能隔離待既有實測證據核銷。D05：同一身分的 reconnect lock 最多等待 2500ms，重讀 pending 報告，仍有草稿或未知狀態不當作 clean；沿用既有 cache reset 與明確丟棄契約。原 D05 測試與 fixture 保留。不得在正式業務資料執行強制丟棄。
+- B：以 f2499a0 原始碼確認 QA-06 回呼缺口：components/markets/MarketDetailScreen.tsx:1091–1108 DB 不健康時 return，deleteDealEvent 失敗 catch 後 resolve；components/markets/DealDetailModal.tsx:82–97 await onDelete 後 onClose，只有 reject 才留在詳情並提示。lib/markets/event-deletion-service.ts 已有權限、重複刪除及 writer 失敗 throw。風險為失敗仍關閉詳情，非已證明資料遺失／庫存錯誤。B 原始碼審查完成；依 #40 原授權邊界，獨立最小回呼修復與故障測試需另行核准，不混入 A。
+- C：沿用 OSQ-B/C 已有同分頁 pending 0→1→0、延遲同步只一筆、A/B 合成隔離、角色刷新、待送登出阻擋/取消、同 context A→B 受測 stores 證據，不重做。D05 新版本同 session reconnect→登出、098 一般身分 owner/其他品牌/同品牌員工正負讀回、Manager/Viewer/輕量方案、照片隔離缺有效隔離登入與實際證據時維持 NOT_RUN/BLOCKED_ENV。不能以 CI、catalog 或服務帳號替代普通登入實測。
+- D：以原 DEVICE_QA_FINAL 與 §6.2 集中人工補驗：Android Chrome/PWA 首輪、相機/相簿取消與系統返回、VoiceOver/TalkBack、真實離線待送與重連、PWA 更新（僅有可用更新時）、正式 WebKit Demo 200%、正式高階 CLS（≤0.1）及必要列印證據。既有 iPhone 7/7、PDF 5/5 不重跑；真機未驗不得代填，無可用裝置/原生包留 BLOCKED_ENV。
+- E：本修訂與整合候選同 PR，保留原 Rev.076 以前日誌；Issue #40 追蹤實際新 HEAD、CI/合併/production 和待驗狀態。候選尚需雙 CI，main 未在本紀錄自動變更；合併後再依 live SHA 驗證自動部署、本地 fast-forward 同步。僅 PDF 缺陷 CLOSED_PASS，完整 QA 仍未結案。禁止不相關功能、手動部署、正式 SQL 再套用、擴張 HOLD 或假造 PASS。
+
+## 8. 新對話交接指令（以 Rev.079 最新追加紀錄及 Issue #40 優先；以下舊指令僅供歷史留存，不重啟已結案的 MUX 開發）
 
 > 正式接續 Féria（KL-4ndroid/markit）MUX 全站手機操作穩定性計畫。先讀 AGENTS.md 與 docs/MOBILE_UX_STABILITY_EXECUTION_PLAN.md，核對 GitHub main、目前 MUX 分支／PR、最新 HEAD 對應雙 CI 及實機證據；依 Rev.049 使用者授權，逐批不主動部署 Vercel、Preview 非開發阻塞，正式發布再驗部署；依 Rev.051／6.2 累積未驗人工項，MUX-08 大部分開發完成後於 MUX-09 統一 Work／實機驗收，除重大安全阻塞外不要求使用者逐批操作。依第 2、4、7 節完成當前最小未完成任務，已通過的 V2.4.1 與業務／資料安全契約不可退步。每批更新本文件，通過驗收再整合；不需重新盤點已結案工作，不把其他未授權 PR 一併合併。若工具無法執行瀏覽器或實機測試，明示阻塞並完成可做的驗收。以實際 GitHub 結果而非舊對話狀態為準。

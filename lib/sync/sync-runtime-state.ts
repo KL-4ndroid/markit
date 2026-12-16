@@ -99,6 +99,16 @@ export function isSyncLockActive(): boolean {
   return isSyncLocked;
 }
 
+// Manual sign-out can wait briefly for a reconnect sync that already owns the lock.
+export async function waitForSyncIdle(timeoutMs = 2500): Promise<boolean> {
+  const identity = getActiveSyncIdentity();
+  const deadline = Date.now() + timeoutMs;
+  while (isSyncLockActive() && getActiveSyncIdentity() === identity && Date.now() < deadline) {
+    await new Promise<void>(resolve => setTimeout(resolve, Math.min(50, Math.max(0, deadline - Date.now()))));
+  }
+  return !isSyncLockActive() && getActiveSyncIdentity() === identity;
+}
+
 export function hasSetupSyncIntervals(): boolean {
   return hasSetupIntervals;
 }

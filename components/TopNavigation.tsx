@@ -13,7 +13,11 @@ import { useAuth } from '@/lib/supabase/auth-context';
 import { useRoleContext } from '@/lib/role-context';
 import { getTheme } from '@/lib/theme-config';
 import { SyncStatusIndicator } from '@/components/common/SyncStatusIndicator';
-import { confirmDiscardLocalChangesForSignOut } from '@/lib/auth/signout-confirmation';
+import {
+  confirmDiscardLocalChangesForSignOut,
+  getSignOutBlockPresentation,
+  isSignOutBlockedByLocalChanges,
+} from '@/lib/auth/signout-confirmation';
 import { LogIn, LogOut, User, Shield, Eye, Edit3 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useRouter } from 'next/navigation';
@@ -33,7 +37,14 @@ export function TopNavigation() {
       await signOut();
       toast.success('已登出');
       setShowUserMenu(false);
-    } catch (error: any) {
+    } catch (error) {
+      if (isSignOutBlockedByLocalChanges(error)) {
+        const block = getSignOutBlockPresentation(error.result);
+        if (!block.canDiscard) {
+          toast.error(block.message);
+          return;
+        }
+      }
       if (confirmDiscardLocalChangesForSignOut(error)) {
         await signOut({ forceDiscardLocalChanges: true });
         toast.success('已登出');
@@ -41,7 +52,7 @@ export function TopNavigation() {
         return;
       }
 
-      toast.error('登出失敗：' + error.message);
+      toast.error(error instanceof Error ? '登出失敗：' + error.message : '登出失敗，請稍後再試。');
     }
   };
 
