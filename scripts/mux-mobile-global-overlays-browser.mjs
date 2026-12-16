@@ -121,9 +121,18 @@ try{
      await patch({status:'success',pendingCount:2});
      await expectDialog('已登入，資料尚未準備完成');
      assert.equal(await page.evaluate(()=>window.__f.writes.length),0);
+     // Observe the actual dialog DOM during the handoff, not only the final PWA prompt.
+     await page.evaluate(()=>{
+      const flashes=[];
+      const inspect=()=>{for(const el of document.querySelectorAll('[role="dialog"]'))if(el.textContent?.includes('本次紀錄同步完成'))flashes.push('completion dialog');};
+      const observer=new MutationObserver(inspect);
+      observer.observe(document.body,{childList:true,subtree:true,characterData:true});
+      window.__stopCompletionProbe=()=>{inspect();observer.disconnect();return flashes;};
+     });
      await patch({status:'success',pendingCount:0});
      assert.equal(await page.getByRole('dialog',{name:'本次紀錄同步完成'}).count(),0);
      await expectDialog('發現新版本！');
+     assert.deepEqual(await page.evaluate(()=>window.__stopCompletionProbe()),[],label+' no completion dialog during handoff');
      await page.waitForFunction(()=>window.__f.writes.length===1);
      assert.deepEqual(await page.evaluate(()=>window.__f.writes),[['hasCompletedInitialSync:fixture-owner:owner','true']]);
      await dialog.getByRole('button',{name:'稍後提醒'}).click();

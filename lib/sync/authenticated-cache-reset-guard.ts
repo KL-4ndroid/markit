@@ -4,6 +4,7 @@ import {
   type LocalPendingWriteReport,
 } from '@/lib/sync/local-pending-write-report';
 import { pushEvents } from '@/lib/sync/sync-push-service';
+import { getActiveSyncIdentity, waitForSyncIdle } from '@/lib/sync/sync-runtime-state';
 import {
   resetAuthenticatedCache,
   type AuthCacheResetScope,
@@ -52,6 +53,7 @@ interface GuardedResetDependencies {
   getReport: typeof getLocalPendingWriteReport;
   push: typeof pushEvents;
   reset: typeof resetAuthenticatedCache;
+  waitForIdle?: typeof waitForSyncIdle;
 }
 
 function uniqueReasons(reasons: GuardedCacheResetBlockingReason[]): GuardedCacheResetBlockingReason[] {
@@ -71,6 +73,7 @@ export async function guardedAuthenticatedCacheReset(
   }
 ): Promise<GuardedAuthenticatedCacheResetResult> {
   const allowSyncAttempt = options.allowSyncAttempt === true;
+  const initialSyncIdentity = getActiveSyncIdentity();
   const initialReport = await deps.getReport(options.userId);
 
   if (initialReport.isClean) {
@@ -97,14 +100,46 @@ export async function guardedAuthenticatedCacheReset(
     };
   }
 
-  const hardBlocks = hardBlockReasons(initialReport);
+  let report = initialReport;
+  const blocks = hardBlockReasons(report);
+  if (
+    options.reason === 'manual_signout' && options.userId && allowSyncAttempt &&
+    blocks.length === 1 && blocks[0] === 'sync_locked' &&
+    getActiveSyncIdentity() === initialSyncIdentity &&
+    await (deps.waitForIdle ?? waitForSyncIdle)()
+  ) {
+    report = await deps.getReport(options.userId);
+    if (getActiveSyncIdentity() !== initialSyncIdentity) {
+      return {
+        decision: 'blocked',
+        reason: options.reason,
+        scope: options.scope,
+        initialReport,
+        finalReport: report,
+        blockingReasonCodes: ['actor_mismatch'],
+      };
+    }
+    if (report.isClean) {
+      await deps.reset(options.scope, options.userId);
+      return {
+        decision: 'cleared_after_sync',
+        reason: options.reason,
+        scope: options.scope,
+        initialReport,
+        finalReport: report,
+        blockingReasonCodes: [],
+      };
+    }
+  }
+
+  const hardBlocks = hardBlockReasons(report);
   if (hardBlocks.length > 0) {
     return {
       decision: 'blocked',
       reason: options.reason,
       scope: options.scope,
       initialReport,
-      finalReport: initialReport,
+      finalReport: report,
       blockingReasonCodes: hardBlocks,
     };
   }
@@ -139,7 +174,7 @@ export async function guardedAuthenticatedCacheReset(
       reason: options.reason,
       scope: options.scope,
       initialReport,
-      finalReport: initialReport,
+      finalReport: report,
       blockingReasonCodes: ['sync_failed'],
     };
   }

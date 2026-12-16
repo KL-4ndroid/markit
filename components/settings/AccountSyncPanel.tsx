@@ -20,14 +20,13 @@ import { Button } from '@/components/ui/Button';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { SyncStatus } from '@/hooks/useSync';
 import { useRoleContext } from '@/lib/role-context';
-import { isSignOutBlockedByLocalChanges } from '@/lib/auth/signout-confirmation';
+import { getSignOutBlockPresentation, isSignOutBlockedByLocalChanges } from '@/lib/auth/signout-confirmation';
 import { useSyncContext } from '@/lib/sync-context';
 import { getSyncPresentation } from '@/lib/sync/sync-presentation';
 import { SUBSCRIPTION_PRESENTATION } from '@/lib/subscription/subscription-presentation';
 import { useAuth } from '@/lib/supabase/auth-context';
 import { CashDraftList } from '@/components/settings/CashDraftList';
 import { financialReviewsEnabled } from '@/lib/markets/financial-reviews';
-import type { LocalPendingWriteReport } from '@/lib/sync/local-pending-write-report';
 
 const SYNC_STATUS_ICONS = {
   waiting: Cloud,
@@ -43,7 +42,8 @@ export function AccountSyncPanel() {
   const { userRole, isStaff } = useRoleContext();
   const { status, lastSyncAt, pendingCount, error, sync, isOnline } = useSyncContext();
   const [isSigningOut, setIsSigningOut] = useState(false);
-  const [blockedReport, setBlockedReport] = useState<LocalPendingWriteReport | null>(null);
+  const [discardMessage, setDiscardMessage] = useState<string | null>(null);
+  const [signOutMessage, setSignOutMessage] = useState<string | null>(null);
   const syncPresentation = getSyncPresentation({
     status,
     lastSyncAt,
@@ -54,13 +54,16 @@ export function AccountSyncPanel() {
   const StatusIcon = SYNC_STATUS_ICONS[syncPresentation.kind];
 
   const handleSignOut = async () => {
+    setSignOutMessage(null);
     setIsSigningOut(true);
     try {
       await signOut();
       toast.success('已登出');
     } catch (signOutError) {
       if (isSignOutBlockedByLocalChanges(signOutError)) {
-        setBlockedReport(signOutError.result.finalReport);
+        const block = getSignOutBlockPresentation(signOutError.result);
+        if (block.canDiscard) setDiscardMessage(block.message);
+        else setSignOutMessage(block.message);
       } else {
         const message = signOutError instanceof Error ? signOutError.message : '請稍後再試';
         toast.error(`登出失敗：${message}`);
@@ -74,7 +77,7 @@ export function AccountSyncPanel() {
     setIsSigningOut(true);
     try {
       await signOut({ forceDiscardLocalChanges: true });
-      setBlockedReport(null);
+      setDiscardMessage(null);
       toast.success('已登出');
     } catch (signOutError) {
       const message = signOutError instanceof Error ? signOutError.message : '請稍後再試';
@@ -190,17 +193,16 @@ export function AccountSyncPanel() {
         >
           登出
         </Button>
+        {signOutMessage && <p role="alert" className="mt-2 text-sm text-muted-foreground">{signOutMessage}</p>}
       </section>
 
       <ConfirmDialog
         fitVisibleViewport
-        open={blockedReport !== null}
-        onClose={() => setBlockedReport(null)}
+        open={discardMessage !== null}
+        onClose={() => setDiscardMessage(null)}
         onConfirm={() => void confirmForceSignOut()}
         title="仍有資料尚未同步"
-        description={blockedReport
-          ? `目前有 ${blockedReport.pendingEventCount} 筆事件、${blockedReport.unfinishedSyncQueueCount} 筆同步工作、${blockedReport.pendingSalesPhotoEvidenceCreationCount + blockedReport.pendingSalesPhotoEvidencePayloadCount} 筆照片資料、${blockedReport.pendingMarketJournalDraftCount ?? 0} 篇心得草稿，以及 ${blockedReport.pendingMarketCashDraftCount ?? 0} 份現金草稿尚未送達雲端。心得與現金草稿請回原功能儲存；強制登出會捨棄這些本機內容。`
-          : ''}
+        description={discardMessage ?? ''}
         confirmLabel="捨棄並登出"
         tone="danger"
         confirmationText="登出"
