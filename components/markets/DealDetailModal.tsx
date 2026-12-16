@@ -26,7 +26,7 @@ interface DealDetailModalProps {
   deal: Event<DealClosedPayload> | null;
   onClose: () => void;
   onEdit?: (deal: Event<DealClosedPayload>) => void;
-  onDelete?: (deal: Event<DealClosedPayload>) => void;
+  onDelete?: (deal: Event<DealClosedPayload>) => Promise<void>;
   photoEvidence?: SalesPhotoEvidenceOwnerImageDescriptor | null;
   expiredPhotoEvidence?: SalesPhotoEvidenceOwnerExpiredState | null;
 }

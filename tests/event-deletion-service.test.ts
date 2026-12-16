@@ -1,4 +1,8 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import { runInNewContext } from 'node:vm';
+import ts from 'typescript';
 import {
   assertEventDeletionAllowed,
   assertEventCanBeDeleted,
@@ -37,7 +41,69 @@ function dealEvent(overrides: Partial<Event<DealClosedPayload>> = {}): Event<Dea
   };
 }
 
+// Run the actual owner-screen callback with synthetic dependencies, without
+// mounting the app or touching IndexedDB, cloud data, or a real transaction.
+async function verifyOwnerDetailDeletionCallback(): Promise<void> {
+  const source = ts.createSourceFile(
+    'MarketDetailScreen.tsx',
+    readFileSync(join(__dirname, '..', 'components/markets/MarketDetailScreen.tsx'), 'utf8'),
+    ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX,
+  );
+  function findCallback(node: ts.Node): ts.ArrowFunction | undefined {
+    if (ts.isVariableDeclaration(node) && node.name.getText(source) === 'handleDeleteDeal'
+      && node.initializer && ts.isCallExpression(node.initializer)
+      && node.initializer.expression.getText(source) === 'useCallback') {
+      const arg = node.initializer.arguments[0];
+      if (arg && ts.isArrowFunction(arg)) return arg;
+    }
+    return ts.forEachChild(node, findCallback);
+  }
+  const callback = findCallback(source);
+  assert.ok(callback, 'owner detail must have a deletion callback');
+  const code = ts.transpileModule(`(${callback.getText(source)})`, {
+    compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.None },
+  }).outputText;
+  const deal = dealEvent();
+  const writes: boolean[] = [];
+  const effects: string[] = [];
+  const writerFailure = new Error('synthetic writer rejected');
+
+  function action(dbHealthy: boolean, isStaff: boolean, fail = false) {
+    return runInNewContext(code, {
+      dbStatus: { ok: dbHealthy },
+      isStaff,
+      deleteDealEvent: async (event: Event<DealClosedPayload>, options: { allowDelete: boolean }) => {
+        assert.equal(event, deal);
+        writes.push(options.allowDelete);
+        if (fail || !options.allowDelete) throw writerFailure;
+        return { totalAmount: 300 };
+      },
+      setSavedSale: () => effects.push('saved-sale'),
+      toast: { success: () => effects.push('success') },
+      formatCurrency: (amount: number) => String(amount),
+    }) as (event: Event<DealClosedPayload>) => Promise<void>;
+  }
+
+  await assert.rejects(() => action(false, false)(deal), /Local database is not ready/);
+  assert.deepEqual(writes, [], 'unhealthy DB must not call the writer');
+  assert.deepEqual(effects, [], 'unhealthy DB must not report success');
+
+  await assert.rejects(() => action(true, false, true)(deal), error => error === writerFailure);
+  assert.deepEqual(writes, [true]);
+  assert.deepEqual(effects, [], 'writer rejection must reach the modal without success effects');
+
+  await assert.rejects(() => action(true, true)(deal), error => error === writerFailure);
+  assert.deepEqual(writes, [true, false], 'staff permission must not be broadened');
+  assert.deepEqual(effects, []);
+
+  await action(true, false)(deal);
+  assert.deepEqual(writes, [true, false, true], 'one explicit successful retry');
+  assert.deepEqual(effects, ['saved-sale', 'success']);
+  console.log('PASS owner deal detail callback rejects unhealthy DB, writer and authorization failures');
+}
+
 async function main(): Promise<void> {
+  await verifyOwnerDetailDeletionCallback();
   const manualResult = await resolveDealDeletionResult(dealEvent({
     payload: {
       market_id: 'market-1',

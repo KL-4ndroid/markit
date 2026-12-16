@@ -800,6 +800,13 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - A 修正：InitialSyncDialog 在所有既有 hooks 後對 view.succeeded 直接不掛載 AppDialog，避免關閉 lifecycle 帶入成功標題；保留 role gate、completion marker 計時、pending/error/offline 路徑、overlay priority。原 count=0 不放寬；增加 MutationObserver 在完成→更新提示 handoff 期間觀察 DOM，禁止短暫完成 dialog。只修呈現生命週期，不改同步服務或 DB。待新精確 HEAD 雙 CI。
 - 使用者同意按既定 A–E 計畫繼續，包含 QA-06 最小回呼修復。保留獨立修改與驗收，不混入本次 A 修正；不更動交易 writer、金額、庫存、權限。C/D 未驗仍列管，E 以 Issue #40 與精確 CI/production/local SHA 補完。不重跑已驗 PDF 與 iPhone，不重套 098，不主動部署、不恢復 HOLD。
 
-## 8. 新對話交接指令（以 Rev.080 及後續最新追加紀錄、Issue #40 優先；以下舊指令僅供歷史留存，不重啟已結案的 MUX 開發）
+### 2026-12-16｜Rev.081：QA-06 獨立修復候選
+
+- 使用者同意執行 QA-06。從 PR #43 A 修正 HEAD `b09cb8a7bf424d19d0561fcd8457cc327128a15e` 堆疊獨立分支 `codex/qa06-deal-delete-callback`；獨立 commit/PR，可並行 CI，A 先通過門檻。A 修復不混入 B 的獨立差異。
+- MarketDetailScreen callback：DB 不健康 reject，既有 deleteDealEvent 的權限、writer、tombstone、payload、財務及庫存契約不變；移除吞掉錯誤的 catch、父層重複關閉，成功後保留 savedSale 清理及 toast。DealDetailModal 的 onDelete 明確為 Promise<void>，沿用原失敗提示、重試、成功才關閉，不新增平台 API。
+- 現有 manifest 的 event-deletion-service.test.ts 以 TypeScript AST 取出實際 owner callback，在隔離 VM 注入合成 writer/DB/toast，驗 DB 不健康零寫入、writer reject、staff gate、成功重試；沿用既有雙引擎實際 DealDetailModal fixture。精確新 HEAD 尚待雙 CI，非正式交易驗收。
+- C/D 未驗仍保留；098 不再套 SQL，PDF 5/5 與 iPhone 7/7 不重跑，不主動部署、不改正式資料或恢復 HOLD。E 待合併後核對正式部署及本地 SHA。
+
+## 8. 新對話交接指令（以 Rev.081 及後續最新追加紀錄、Issue #40 優先；以下舊指令僅供歷史留存，不重啟已結案的 MUX 開發）
 
 > 正式接續 Féria（KL-4ndroid/markit）MUX 全站手機操作穩定性計畫。先讀 AGENTS.md 與 docs/MOBILE_UX_STABILITY_EXECUTION_PLAN.md，核對 GitHub main、目前 MUX 分支／PR、最新 HEAD 對應雙 CI 及實機證據；依 Rev.049 使用者授權，逐批不主動部署 Vercel、Preview 非開發阻塞，正式發布再驗部署；依 Rev.051／6.2 累積未驗人工項，MUX-08 大部分開發完成後於 MUX-09 統一 Work／實機驗收，除重大安全阻塞外不要求使用者逐批操作。依第 2、4、7 節完成當前最小未完成任務，已通過的 V2.4.1 與業務／資料安全契約不可退步。每批更新本文件，通過驗收再整合；不需重新盤點已結案工作，不把其他未授權 PR 一併合併。若工具無法執行瀏覽器或實機測試，明示阻塞並完成可做的驗收。以實際 GitHub 結果而非舊對話狀態為準。

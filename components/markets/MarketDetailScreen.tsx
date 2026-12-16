@@ -1088,24 +1088,17 @@ export function MarketDetailScreen() {
   };
 
   // 處理刪除成交記錄 - 優化版本
-  const handleDeleteDeal = useCallback(async (deal: Event<DealClosedPayload>) => {
-    if (dbStatus?.ok === false) return;
-    try {
-      const result = await deleteDealEvent(deal, { allowDelete: !isStaff });
-      setSavedSale(current => current?.transaction.dealEventId === deal.id ? null : current);
+  const handleDeleteDeal = useCallback(async (deal: Event<DealClosedPayload>): Promise<void> => {
+    // Reject every unsuccessful deletion. DealDetailModal owns error feedback,
+    // retry and closing only after the existing deletion service succeeds.
+    if (dbStatus?.ok === false) throw new Error('Local database is not ready');
+    const result = await deleteDealEvent(deal, { allowDelete: !isStaff });
+    setSavedSale(current => current?.transaction.dealEventId === deal.id ? null : current);
 
-      toast.success('成交記錄已刪除', {
-        description: `已扣回 ${formatCurrency(result.totalAmount)}`,
-      });
-
-      if (selectedDeal?.id === deal.id) {
-        handleCloseDealDetail();
-      }
-    } catch (error) {
-      console.error('刪除成交記錄失敗:', error);
-      toast.error('刪除失敗，請稍後再試');
-    }
-  }, [selectedDeal, dbStatus, isStaff]);
+    toast.success('成交記錄已刪除', {
+      description: `已扣回 ${formatCurrency(result.totalAmount)}`,
+    });
+  }, [dbStatus, isStaff]);
   const isDetailLoading = dbStatus === null || shouldShowMarketDetailLoading({
     isInitialized: dbStatus?.ok !== false,
     localLookupComplete,
