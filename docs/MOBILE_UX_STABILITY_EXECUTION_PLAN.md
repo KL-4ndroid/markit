@@ -794,6 +794,12 @@ MUX-09：全部矩陣，逐步關閉風險與待驗收項目，正式部署後�
 - D：以原 DEVICE_QA_FINAL 與 §6.2 集中人工補驗：Android Chrome/PWA 首輪、相機/相簿取消與系統返回、VoiceOver/TalkBack、真實離線待送與重連、PWA 更新（僅有可用更新時）、正式 WebKit Demo 200%、正式高階 CLS（≤0.1）及必要列印證據。既有 iPhone 7/7、PDF 5/5 不重跑；真機未驗不得代填，無可用裝置/原生包留 BLOCKED_ENV。
 - E：本修訂與整合候選同 PR，保留原 Rev.076 以前日誌；Issue #40 追蹤實際新 HEAD、CI/合併/production 和待驗狀態。候選尚需雙 CI，main 未在本紀錄自動變更；合併後再依 live SHA 驗證自動部署、本地 fast-forward 同步。僅 PDF 缺陷 CLOSED_PASS，完整 QA 仍未結案。禁止不相關功能、手動部署、正式 SQL 再套用、擴張 HOLD 或假造 PASS。
 
-## 8. 新對話交接指令（以 Rev.079 最新追加紀錄及 Issue #40 優先；以下舊指令僅供歷史留存，不重啟已結案的 MUX 開發）
+### 2026-12-16｜Rev.080：OSQ 整合回歸與 QA-06 獨立修復授權
+
+- PR #43 整合初版 `0776885c359770cd9517ce221f75a742aeb66fc2` 常規 [49767981330](https://github.com/KL-4ndroid/markit/actions/runs/49767981330) SUCCESS；browser [49767981319](https://github.com/KL-4ndroid/markit/actions/runs/49767981319) FAIL，job 153319185674，其他 fixture 成功（含 settings、transaction detail）。global overlay WebKit/390 在 `scripts/mux-mobile-global-overlays-browser.mjs:125` 初次同步已成功時短暫找到完成 dialog，1 !== 0；其後診斷為 PWA update prompt。不能推定為已證明的正式站資料或同步問題。
+- A 修正：InitialSyncDialog 在所有既有 hooks 後對 view.succeeded 直接不掛載 AppDialog，避免關閉 lifecycle 帶入成功標題；保留 role gate、completion marker 計時、pending/error/offline 路徑、overlay priority。原 count=0 不放寬；增加 MutationObserver 在完成→更新提示 handoff 期間觀察 DOM，禁止短暫完成 dialog。只修呈現生命週期，不改同步服務或 DB。待新精確 HEAD 雙 CI。
+- 使用者同意按既定 A–E 計畫繼續，包含 QA-06 最小回呼修復。保留獨立修改與驗收，不混入本次 A 修正；不更動交易 writer、金額、庫存、權限。C/D 未驗仍列管，E 以 Issue #40 與精確 CI/production/local SHA 補完。不重跑已驗 PDF 與 iPhone，不重套 098，不主動部署、不恢復 HOLD。
+
+## 8. 新對話交接指令（以 Rev.080 及後續最新追加紀錄、Issue #40 優先；以下舊指令僅供歷史留存，不重啟已結案的 MUX 開發）
 
 > 正式接續 Féria（KL-4ndroid/markit）MUX 全站手機操作穩定性計畫。先讀 AGENTS.md 與 docs/MOBILE_UX_STABILITY_EXECUTION_PLAN.md，核對 GitHub main、目前 MUX 分支／PR、最新 HEAD 對應雙 CI 及實機證據；依 Rev.049 使用者授權，逐批不主動部署 Vercel、Preview 非開發阻塞，正式發布再驗部署；依 Rev.051／6.2 累積未驗人工項，MUX-08 大部分開發完成後於 MUX-09 統一 Work／實機驗收，除重大安全阻塞外不要求使用者逐批操作。依第 2、4、7 節完成當前最小未完成任務，已通過的 V2.4.1 與業務／資料安全契約不可退步。每批更新本文件，通過驗收再整合；不需重新盤點已結案工作，不把其他未授權 PR 一併合併。若工具無法執行瀏覽器或實機測試，明示阻塞並完成可做的驗收。以實際 GitHub 結果而非舊對話狀態為準。

@@ -61,6 +61,10 @@ export function InitialSyncDialog({ isSuppressed = false, onVisibilityChange }: 
     }
   }, [status, showDialog, initialSyncKey]);
 
+  // A completed sync has no modal. Unmount the dialog rather than passing a
+  // success title to a closing Headless UI instance during its lifecycle handoff.
+  if (view.succeeded) return null;
+
   return <AppDialog open={showDialog && !isSuppressed} onClose={() => {}} title={view.title} dismissible={false} fitVisibleViewport
     footer={view.canContinue ? <>
       <button type="button" onClick={() => setIsOpen(false)} className="min-h-11 rounded-control border border-primary/20 px-4 text-sm text-foreground">先查看本機資料</button>
