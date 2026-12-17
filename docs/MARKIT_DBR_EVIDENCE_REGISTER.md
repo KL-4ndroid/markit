@@ -1,4 +1,4 @@
-# MARKIT DBR evidence register — Rev.001
+# MARKIT DBR evidence register — Rev.002
 Date: 2026-12-18 Asia/Taipei. Source baseline: 920efe310e761e5d5b3220743a19d378b02ac0b3. Public repository: metadata/aggregate-only; no user identifiers, payloads, secrets or backup contents. Observations from this session, not claims of lasting state.
 | ID | Evidence | Result / limitation |
 |---|---|---|
@@ -26,3 +26,8 @@ Observed routines (MD5 of pg_get_functiondef, diagnostic only): visible_row 986e
 ## Reproduction
 Use only independently verified production target and BEGIN READ ONLY with bounded statement_timeout and ROLLBACK. E04: SELECT approved contract and access_catalog; for each jsonb_object_keys section use bidirectional EXCEPT ALL over jsonb_array_elements, counts and MD5; normalize exactly one named tuple with ordinality and compare exact equality. E05: reuse exact canonical JSON expression from 097 readback under same search_path, compute live and normalized fingerprints; do not run migration. E06: pg_class, pg_namespace, pg_attribute, pg_policy, pg_index, pg_proc, pg_get_viewdef, pg_relation_is_updatable, has_table_privilege. Split captures to avoid result truncation; multi-statement connector may return only last SELECT. Recheck before next action.
 Historical PERF measurements remain PoC only (governance sec 2). No new latency, role-behavior, backup restore or rollback PASS in this batch.
+
+## E12–E14 (DBR-A-002)
+E12 live READ ONLY: deletion private schemas anon/authenticated/service_role CREATE false, direct table SELECT/INSERT/UPDATE/DELETE grants 0; only deletion_engine_private has USAGE for all 3; preview_grant absent. Canonical 097 policy deparse uses unqualified staff_accessible_markets under public,pg_catalog; access_catalog uses public-qualified name. Routine EXECUTE and complete dependency inventory outstanding.
+E13 source artifact: scripts/lib/dbr-098-fixture-compat.ts, scripts/lib/dbr-098-fixture-checks.ts, tests/dbr-098-fixture-compat.test.ts. Fixture guard, exact old/new full tuple and dual-document compare, scoped receipt, independent readback, isolated inverse, negative and conservation assertions. Existing runner uses network none, no managed DB; this is implemented source only, not yet test PASS. No customer data.
+E14 CI path filters extended in existing Admin storage rehearsal, no added workflow or deployment. Test scope 096+097 modeled baseline and synthetic journal; full production baseline, staff role matrix, concurrency and real Auth/PostgREST not certified. New CI IDs and results to be queried by resulting commit; baseline CI cannot substitute.

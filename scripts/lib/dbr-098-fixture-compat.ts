@@ -1,0 +1,131 @@
+// DBR SAFE-02: synthetic-only 098 compatibility rehearsal. No managed target.
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { buildAccountDeletionMigration } from './account-deletion-migration';
+import { buildRegistrationCompatibility, registrationCatalogDocumentSql } from './account-deletion-registration-compat';
+import { quoteSql as q } from './account-deletion-catalog-fixture';
+
+export const DBR098_SOURCE = 'supabase/migrations/098_restore_private_market_journal_owner_reads.sql';
+export const DBR098_INVERSE = 'supabase/rollbacks/098_restore_private_market_journal_owner_reads.sql';
+const VERSION = 'dbr-098-fixture-v1';
+const RECEIPT = 'dbr098Fixture';
+const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+const read = (path: string) => readFileSync(path, 'utf8').replaceAll('\r\n', '\n');
+
+// Exact reviewed PG17 deparse; qualification differs by catalog search_path.
+const predicate = (post: boolean, qualified: boolean) =>
+  "((owner_id = auth.uid()) AND (EXISTS ( SELECT 1\n   FROM " +
+  (qualified ? 'public.' : '') + (post ? 'staff_accessible_markets' : 'markets') +
+  " m\n  WHERE ((m.id = market_journals.market_id) AND (m.owner_id = auth.uid())" +
+  (post ? " AND (m.access_type = 'owner'::text)" : '') +
+  " AND (NOT COALESCE(m.is_deleted, false))))))";
+
+export function buildDbr098Fixture() {
+  const original = buildAccountDeletionMigration();
+  const registration = buildRegistrationCompatibility();
+  const source = read(DBR098_SOURCE), inverse = read(DBR098_INVERSE);
+  const sourceSha = sha(source), inverseSha = sha(inverse);
+  const inverseDdl = inverse.slice(inverse.indexOf('ALTER POLICY')).replace(/\nCOMMIT;\s*$/, '');
+  if (!inverseDdl.startsWith('ALTER POLICY market_journals_owner_read ON public.market_journals') ||
+      !inverseDdl.endsWith(';')) throw new Error('DBR098 inverse source requires review');
+  const ack = "SET deletion.dbr098_fixture='synthetic-only';";
+  const guard = `
+ IF current_database() <> 'deletion_engine_test'
+    OR session_user <> 'postgres' OR current_user <> 'postgres'
+    OR current_setting('deletion.dbr098_fixture',true) IS DISTINCT FROM 'synthetic-only'
+    OR nullif(current_setting('app.settings.project_ref',true),'') IS NOT NULL
+    OR nullif(current_setting('supabase.project_ref',true),'') IS NOT NULL
+ THEN RAISE EXCEPTION 'dbr098_fixture_only'; END IF;
+`;
+  const document = '(' + registrationCatalogDocumentSql() + ')';
+  const prepare = `
+ SELECT * INTO STRICT installed FROM deletion_release_private.installation;
+ IF installed.version IS DISTINCT FROM ${q(original.version)}
+    OR installed.project_ref IS DISTINCT FROM ${q(original.projectRef)}
+    OR installed.payload_sha IS DISTINCT FROM ${q(original.payloadSha)}
+    OR installed.target_ack->'registration097'->>'version' IS DISTINCT FROM ${q(registration.version)}
+    OR installed.target_ack->'registration097'->>'payloadSha' IS DISTINCT FROM ${q(registration.payloadSha)}
+    OR installed.target_ack->'registration097'->>'source097Sha' IS DISTINCT FROM ${q(registration.source097Sha)}
+ THEN RAISE EXCEPTION 'dbr098_installation_mismatch'; END IF;
+ IF (SELECT count(*) FROM deletion_release_private.controls)<>1
+    OR NOT EXISTS(SELECT 1 FROM deletion_release_private.controls WHERE slot AND NOT runtime_enabled)
+    OR EXISTS(SELECT 1 FROM deletion_engine_private.frozen)
+    OR EXISTS(SELECT 1 FROM public.account_deletion_requests)
+    OR to_regclass('deletion_release_private.preview_grant') IS NOT NULL
+ THEN RAISE EXCEPTION 'dbr098_inactive_required'; END IF;
+ SELECT contract INTO STRICT approved FROM deletion_engine_private.approved_access;
+ live := deletion_engine_private.access_catalog();
+ doc := ${document};
+ SELECT ord INTO STRICT ai FROM jsonb_array_elements(approved->'policies') WITH ORDINALITY z(p,ord)
+  WHERE p->>0='public.market_journals' AND p->>1='market_journals_owner_read';
+ SELECT ord INTO STRICT si FROM jsonb_array_elements(doc->'policies') WITH ORDINALITY z(p,ord)
+  WHERE p->>0='public' AND p->>1='market_journals' AND p->>2='market_journals_owner_read';
+ ap := ARRAY['policies',(ai-1)::text]; sp := ARRAY['policies',(si-1)::text];
+ old_a := jsonb_build_array('public.market_journals','market_journals_owner_read',true,'r',
+   ARRAY['authenticated'::regrole::oid],${q(predicate(false,true))},NULL);
+ new_a := jsonb_set(old_a,'{5}',to_jsonb(${q(predicate(true,true))}::text));
+ old_s := jsonb_build_array('public','market_journals','market_journals_owner_read',true,'r',
+   ARRAY['authenticated'::regrole::oid],${q(predicate(false,false))},NULL);
+ new_s := jsonb_set(old_s,'{6}',to_jsonb(${q(predicate(true,false))}::text));
+ IF doc#>sp IS DISTINCT FROM new_s THEN RAISE EXCEPTION 'dbr098_schema_policy_mismatch'; END IF;
+ prior_doc := jsonb_set(doc,sp,old_s,false);
+ stamp := installed.target_ack->${q(RECEIPT)};
+`;
+  const verifyInstalled = `
+ IF stamp IS NULL OR approved#>ap IS DISTINCT FROM new_a OR approved IS DISTINCT FROM live
+    OR installed.schema_hash IS DISTINCT FROM md5(doc::text)
+    OR stamp IS DISTINCT FROM jsonb_build_object(
+      'version',${q(VERSION)},'scope','synthetic-only','sourceSha',${q(sourceSha)},'inverseSha',${q(inverseSha)},
+      'beforeAccessHash',md5(jsonb_set(approved,ap,old_a,false)::text),'afterAccessHash',md5(approved::text),
+      'beforeSchemaHash',md5(prior_doc::text),'afterSchemaHash',md5(doc::text))
+ THEN RAISE EXCEPTION 'dbr098_receipt_or_drift'; END IF;
+ PERFORM deletion_engine_private.assert_catalog();
+`;
+  const declare = 'DECLARE installed record; approved jsonb; live jsonb; doc jsonb; prior_doc jsonb; expected jsonb; stamp jsonb; old_a jsonb; new_a jsonb; old_s jsonb; new_s jsonb; ai bigint; si bigint; ap text[]; sp text[];';
+  const transaction = (body: string, readonly = false) => `BEGIN${readonly ? ' READ ONLY' : ''};
+SET LOCAL lock_timeout='5s';
+SET LOCAL statement_timeout='60s';
+SET LOCAL search_path=public,pg_catalog;
+DO $dbr098$ ${declare}
+BEGIN
+ ${guard}
+ ${readonly ? '' : "PERFORM pg_advisory_xact_lock(hashtextextended('feria:account-deletion:migration:096',0));\n LOCK TABLE public.markets,public.events,public.market_journals IN ACCESS EXCLUSIVE MODE;\n LOCK TABLE deletion_release_private.installation,deletion_release_private.controls,deletion_engine_private.approved_access IN ACCESS EXCLUSIVE MODE;"}
+ ${prepare}
+ ${body}
+END $dbr098$;
+${readonly ? "SELECT 'DBR098_FIXTURE_READBACK_PASS';\nROLLBACK;" : 'COMMIT;'}
+`;
+  const installSql = transaction(`
+ IF stamp IS NOT NULL THEN RAISE EXCEPTION 'dbr098_already_installed'; END IF;
+ IF approved#>ap IS DISTINCT FROM old_a THEN RAISE EXCEPTION 'dbr098_approved_policy_mismatch'; END IF;
+ expected := jsonb_set(approved,ap,new_a,false);
+ IF live IS DISTINCT FROM expected OR installed.schema_hash IS DISTINCT FROM md5(prior_doc::text)
+ THEN RAISE EXCEPTION 'dbr098_unreviewed_drift'; END IF;
+ -- Reconstruct only the reviewed policy from the old approved document.
+ UPDATE deletion_engine_private.approved_access SET contract=expected;
+ UPDATE deletion_release_private.installation SET schema_hash=md5(doc::text),
+   target_ack=target_ack||jsonb_build_object(${q(RECEIPT)},jsonb_build_object(
+    'version',${q(VERSION)},'scope','synthetic-only','sourceSha',${q(sourceSha)},'inverseSha',${q(inverseSha)},
+    'beforeAccessHash',md5(approved::text),'afterAccessHash',md5(expected::text),
+    'beforeSchemaHash',md5(prior_doc::text),'afterSchemaHash',md5(doc::text)));
+ IF deletion_engine_private.access_catalog() IS DISTINCT FROM expected
+   OR ${document} IS DISTINCT FROM doc
+   OR NOT EXISTS(SELECT 1 FROM deletion_release_private.controls WHERE slot AND NOT runtime_enabled)
+ THEN RAISE EXCEPTION 'dbr098_postcheck'; END IF;
+ PERFORM deletion_engine_private.assert_catalog();
+ -- DBR098_LATE_FAILURE_TEST_ANCHOR
+`);
+  // Isolated inverse only: restore pre-098 policy AND original governed contract.
+  // This reverts Free journal behavior and is NOT a production rollback.
+  const rollbackSql = transaction(verifyInstalled + `
+ expected := jsonb_set(approved,ap,old_a,false);
+ EXECUTE ${q(inverseDdl)};
+ IF deletion_engine_private.access_catalog() IS DISTINCT FROM expected
+    OR ${document} IS DISTINCT FROM prior_doc
+ THEN RAISE EXCEPTION 'dbr098_inverse_drift'; END IF;
+ UPDATE deletion_engine_private.approved_access SET contract=expected;
+ UPDATE deletion_release_private.installation SET schema_hash=md5(prior_doc::text),target_ack=target_ack-${q(RECEIPT)};
+ PERFORM deletion_engine_private.assert_catalog();
+`);
+  return { ack, installSql, rollbackSql, readbackSql: transaction(verifyInstalled, true), sourceSha, inverseSha };
+}

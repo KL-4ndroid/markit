@@ -3,6 +3,10 @@ on:
   pull_request:
     paths:
       - 'apps/admin/**'
+      - 'scripts/lib/dbr-098-fixture-*.ts'
+      - 'scripts/verify-account-deletion-migration.ts'
+      - 'supabase/migrations/098_restore_private_market_journal_owner_reads.sql'
+      - 'supabase/rollbacks/098_restore_private_market_journal_owner_reads.sql'
       - '.github/workflows/admin-storage-rehearsal.yml'
   workflow_dispatch:
 permissions:
