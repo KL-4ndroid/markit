@@ -38,20 +38,29 @@ async function main() {
     console.log('PASS bounded ordered reads, small-account budget, lookahead failure, cancellation and bounded ID filters');
 
     let hydrateFailure = false, foreignHydration = false, eventFailure = false, contextActive = true;
-    const seenEventQueries: { or: boolean; ranges: number[] }[] = [];
+    let accessFailure = false, memberReadInFlight = false, firstPageOverlapped = false;
+    const seenEventQueries: { or: boolean; ranges: number[]; cursor: boolean }[] = [];
     const history = Array.from({ length: 1501 }, (_, i) => ({ id: `cloud-${i}`, type: 'field_note_created',
       market_id: ids[i % ids.length], actor_id: 'owner', payload: {}, timestamp: new Date(1000 + i).toISOString(), created_at: new Date(2000 + i).toISOString() }));
     (supabase as any).rpc = async () => ({ data: { ownerId: 'owner', enforced: true, scope: 'paid' }, error: null });
     (supabase as any).from = (table: string) => {
       let selected = '*', range = [0, 999], group: string[] | undefined;
-      const query = { or: false, ranges: range };
+      const query = { or: false, ranges: range, cursor: false };
       if (table === 'owner_accessible_events') seenEventQueries.push(query);
       const builder: any = {
-        select: (value: string) => { selected = value; return builder; }, eq: () => builder, order: () => builder, gte: () => builder,
+        select: (value: string) => { selected = value; return builder; }, eq: () => builder, order: () => builder, gte: () => { query.cursor = true; return builder; },
         or: () => { query.or = true; return builder; }, is: () => builder,
         in: (_field: string, value: string[]) => { group = value; assert.ok(value.length <= 100); return builder; },
         range: (start: number, end: number) => { range = [start, end]; query.ranges = range; return builder; },
         then: (resolve: any, reject: any) => {
+          if (table === 'market_members') {
+            memberReadInFlight = true;
+            return new Promise(resolveRead => setTimeout(() => {
+              memberReadInFlight = false;
+              resolveRead(accessFailure ? { data: null, error: new Error('access failed') } : { data: [{ market_id: ids[0] }], error: null });
+            }, 10)).then(resolve, reject);
+          }
+          if (table === 'owner_accessible_events' && range[0] === 0 && memberReadInFlight) firstPageOverlapped = true;
           if (eventFailure && table === 'owner_accessible_events' && range[0] === 1000) return Promise.resolve({ data: null, error: new Error('page failed') }).then(resolve, reject);
           if (hydrateFailure && group?.includes(ids[150])) return Promise.resolve({ data: null, error: new Error('hydrate failed') }).then(resolve, reject);
           let data = table === 'market_members' ? [{ market_id: ids[0] }]
@@ -74,11 +83,19 @@ async function main() {
     const hydrated = await batchHydrateMarkets(new Set(ids), 3);
     assert.equal(hydrated.hydrated.size, 1201); assert.equal(hydrated.missing.size, 0);
     assert.equal((await db.markets.get(ids[0]))?.totalRevenue, 0, 'hydration retains projection reset');
+    accessFailure = true;
+    await assert.rejects(pullOwnerEvents('owner', () => {}, 3), /access failed/);
+    assert.equal(await db.events.count(), 0, 'discovery failure cannot apply prefetched events');
+    assert.equal((await db.settings.get(1))?.lastSyncAt, 123);
+    accessFailure = false;
+    firstPageOverlapped = false;
     eventFailure = true;
     await assert.rejects(pullOwnerEvents('owner', () => {}, 3), /page failed/);
     assert.equal(await db.events.count(), 0); assert.equal((await db.settings.get(1))?.lastSyncAt, 123);
     assert.equal((await db.settings.get(1))?.ownerReplayRevision, undefined);
     eventFailure = false;
+    firstPageOverlapped = false;
+    seenEventQueries.length = 0;
     const progress: string[] = [];
     await pullOwnerEvents('owner', (_current, _total, text) => { if (text) progress.push(text); }, 3, () => { if (!contextActive) throw new Error('SYNC_CONTEXT_CHANGED'); });
     assert.equal(await db.events.count(), 1501);
@@ -86,6 +103,14 @@ async function main() {
     assert.equal((await db.settings.get(1))?.lastSyncAt, 3500);
     assert.ok(progress.some(label => label.includes('已讀取 1502 筆')));
     assert.ok(seenEventQueries.every(query => !query.or), 'the owner-scoped view avoids a URL proportional to all market IDs');
+    assert.equal(firstPageOverlapped, true, 'known full restore overlaps the first history page with discovery');
+    assert.equal(seenEventQueries.filter(query => query.ranges[0] === 0).length, 1, 'prefetch does not duplicate the first page');
+    firstPageOverlapped = false;
+    seenEventQueries.length = 0;
+    await pullOwnerEvents('owner', () => {}, 3);
+    assert.equal(firstPageOverlapped, false, 'incremental read waits for local-market verification');
+    assert.ok(seenEventQueries.length > 0 && seenEventQueries.every(query => query.cursor), 'incremental cursor still filters all pages');
+    assert.equal(await db.events.count(), 1501, 'incremental retry remains idempotent');
     contextActive = false;
     await assert.rejects(pullOwnerEvents('owner', () => {}, 3, () => { throw new Error('SYNC_CONTEXT_CHANGED'); }), /SYNC_CONTEXT_CHANGED/);
     console.log('PASS 1201 markets and 1501 events, hydration all-or-fail, no foreign rows, cursor failure boundary and progress');

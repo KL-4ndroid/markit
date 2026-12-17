@@ -13,7 +13,7 @@ import { getEventMarketId, getTombstoneTargetEventId } from '@/lib/events/event-
 import type { InfoLevel } from '@/lib/data-sanitization';
 import type { Event } from '@/types/db';
 import { parseSubscriptionReadScope } from '@/lib/subscription/read-access';
-import { readCloudPages } from './bounded-cloud-reading';
+import { CLOUD_READ_PAGE_SIZE, readCloudPages } from './bounded-cloud-reading';
 
 const REPLAY_REVISION = 'dependency-order-v2-product-owners';
 type CloudCreatedAtRow = { created_at?: unknown };
@@ -49,34 +49,53 @@ export async function pullOwnerEvents(
   let needsHistoryVerification = settings?.ownerReplayRevision !== replayRevision;
   let lastSyncAt = needsHistoryVerification ? null : await getLastSyncTimestamp();
   onProgress(0, 0, '正在讀取市集與歷史紀錄', 'incremental');
-  const accessTiming = startSyncPhase('owner.market-access');
-  const marketIds = await getOwnerAccessibleMarketIds(userId, assertActive);
-  accessTiming(marketIds.length);
-  const localMarketsTiming = startSyncPhase('owner.local-markets');
-  const localMarkets = await db.markets.bulkGet(marketIds);
-  localMarketsTiming(localMarkets.length);
-  if (localMarkets.some(market => !market)) {
-    needsHistoryVerification = true;
-    lastSyncAt = null;
-  }
-
-  // Avoid silently truncating accounts above the API row limit.
-  const accessibleIds = new Set(marketIds);
-  const downloadTiming = startSyncPhase('owner.event-download');
-  const downloadedEvents = await readCloudPages<Record<string, any>>(async (start, end) => {
+  // The owner view already enforces authenticated identity and subscription
+  // scope. Only a known full restore may overlap its first page with market
+  // discovery; an incremental cursor must wait for the local-market check.
+  const readEventPage = async (start: number, end: number, cursor: number | null): Promise<Record<string, any>[]> => {
     assertActive();
     let query = supabase.from('owner_accessible_events').select('*').order('created_at').order('id').range(start, end);
     // Include the boundary: the cursor has millisecond precision, PostgreSQL can
     // have microseconds. Event IDs make the overlap safe.
-    if (lastSyncAt) query = query.gte('created_at', new Date(lastSyncAt).toISOString());
-    // The security-barrier view already limits rows to this authenticated owner
-    // and subscription scope (migration 092). Avoid an unbounded UUID URL list;
-    // retain the exact accessible-market intersection locally below.
+    if (cursor) query = query.gte('created_at', new Date(cursor).toISOString());
     const pageTiming = startSyncPhase('owner.event-page');
     const { data, error } = await query;
     pageTiming(data?.length);
     if (error) throw error;
     return data ?? [];
+  };
+  const prefetchedDownloadTiming = lastSyncAt === null ? startSyncPhase('owner.event-download') : null;
+  const accessTiming = startSyncPhase('owner.market-access');
+  const [accessResult, firstPageResult] = await Promise.allSettled([
+    getOwnerAccessibleMarketIds(userId, assertActive).then(ids => {
+      accessTiming(ids.length);
+      return ids;
+    }),
+    lastSyncAt === null ? readEventPage(0, CLOUD_READ_PAGE_SIZE - 1, null) : Promise.resolve(undefined),
+  ] as const);
+  // Drain both reads even on failure. No hydration, replay, cursor update or
+  // subsequent page may start if discovery or the first page failed.
+  assertActive();
+  if (accessResult.status === 'rejected') throw accessResult.reason;
+  if (firstPageResult.status === 'rejected') throw firstPageResult.reason;
+  const marketIds = accessResult.value;
+  const firstPage = firstPageResult.value;
+  const localMarketsTiming = startSyncPhase('owner.local-markets');
+  const localMarkets = await db.markets.bulkGet(marketIds);
+  localMarketsTiming(localMarkets.length);
+  assertActive();
+  if (localMarkets.some(market => !market)) {
+    needsHistoryVerification = true;
+    lastSyncAt = null;
+  }
+
+  // Retain the exact accessible-market intersection locally. Reuse the first
+  // full-history page, if prefetched, without a duplicate request.
+  const accessibleIds = new Set(marketIds);
+  const downloadTiming = prefetchedDownloadTiming ?? startSyncPhase('owner.event-download');
+  const downloadedEvents = await readCloudPages<Record<string, any>>(async (start, end) => {
+    if (start === 0 && firstPage !== undefined) return firstPage;
+    return readEventPage(start, end, lastSyncAt);
   }, { assertActive, onPage: count => onProgress(count, 0, `正在讀取歷史紀錄（已讀取 ${count} 筆）`, 'incremental') });
   downloadTiming(downloadedEvents.length);
   const newEvents = downloadedEvents.filter(event => event.market_id == null || accessibleIds.has(event.market_id));
@@ -132,16 +151,16 @@ export async function verifyAndRepairOwnerHistory(
     const source = byId.get(getTombstoneTargetEventId(e));
     return source && source.timestamp >= e.timestamp && getEventMarketId(source) === getEventMarketId(e);
   }).map(getEventMarketId));
+  if (affectedMarkets.size === 0) return verified;
   const cloudByMarket = new Map<string, Set<string>>();
   for (const event of cloudEvents) {
     const marketId = getEventMarketId(event);
-    if (!marketId || !event.id) continue;
+    if (!marketId || !affectedMarkets.has(marketId) || !event.id) continue;
     const ids = cloudByMarket.get(marketId) ?? new Set<string>();
     ids.add(event.id);
     cloudByMarket.set(marketId, ids);
   }
   for (const [marketId, ids] of cloudByMarket) {
-    if (!affectedMarkets.has(marketId)) continue;
     assertActive();
     await db.transaction('rw', [db.events, db.markets, db.dailyStats], async () => {
       const market = await db.markets.get(marketId);
