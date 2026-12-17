@@ -18,3 +18,5 @@ Parent 4c006adf30271c652bccaeb1970d10df25a7ddc1. A-003 Admin 50112851141 PASS jo
 
 ## 2026-12-18 / DBR-A-005
 Parent cfe69221aad36bd3f998d11bd76330363d250f71. Admin 50114843448 job 154521137275 success, verified FULL clean baseline and FULL role/ACL/private row marker, inverse and cleanup (E19). Bounded READ ONLY metadata query executed; exact dual hashes reverified, 17 ACL entries match latest MVP12; all three typed view manifests/direct dependencies/selected routine hashes captured (E20). Added reproducible metadata-only SQL, sanitized JSON and recovery checklist. Corrected connector wrapper parsing before committing complete verified result. Backup-list action absent; provider backup and restricted archive unverified. No hosted data/nonce output, writes, deployment, merge, production candidate or CORE. Rev.005; next: remaining indirect dependency and Auth/PostgREST evidence, consolidate owner-only backup/destination verification.
+
+A-005 count correction: verified committed JSON array lengths 9/47/49, not preliminary manual 9/46/48. Corrected narrative only; captured metadata unchanged.
