@@ -1,4 +1,4 @@
-# MARKIT DBR V2.2 execution plan — Rev.004
+# MARKIT DBR V2.2 execution plan — Rev.005
 Date: 2026-12-18 Asia/Taipei. Authority: MARKIT-DBR-RISK-001 / governance Rev.001, pinned 920efe310e761e5d5b3220743a19d378b02ac0b3. This plan does not supersede governance. User authorized batch A and branch-only work; PERF remains paused; production NO-GO.
 ## Gates
 | Task | Status | Completion criteria / next step |
@@ -41,3 +41,6 @@ A-002 Web and Admin CI both failed before DBR SQL execution at inverse source fo
 
 ## DBR-A-004 validated basic fixture / full-model extension
 A-003 Admin CI 50112851141 job 154514147928 logs establish actual DBR098 096/097 exact repair/readback/inverse and negative/lock/row tests PASS. Web 50112851130 PASS; MUX 50112850992 in_progress at first observation. SAFE-02 basic model PASS, full-model and production release BLOCKED. Add independent clean container mode --dbr-full-isolated to existing CI; actual unchanged MVP10/11/12 candidate chain, no deletion request removal, both runtime gates off, role probes and private row digests. Add mandatory latest MVP12 column ACL receipt match and reject partial/misclassified Admin baseline; 097 schema digest omits column ACL. Full model new evidence pending. Actual Auth/PostgREST and provider backup/restore, exact hosted dependency/ACL manifest and restricted rollback archive remain outstanding. No managed repair SQL or production changes.
+
+## DBR-A-005 complete modeled repair / hosted metadata
+A-004 Admin 50114843448 job 154521137275 FULL clean baseline and repair/readback/inverse markers PASS, including column ACL and staff roles/revoke/downgrade/freeze/private rows (E19). SAFE-02 full modeled repair PASS; SAFE-04 PostgreSQL model PASS; neither is exact hosted Auth/PostgREST certification. E20 repeated hosted metadata: 3 typed views (9/46/48), direct dependencies, selected routine ACL/config/digests, column ACL 17 rows matches MVP12, same dual drift hashes, dormant controls. SAFE-01 direct target view inventory PASS within scope; indirect/dynamic dependencies and restricted archive incomplete. SAFE-03 provider backup and restricted archive BLOCKED; see recovery checklist. No managed production candidate. CORE remains gated.

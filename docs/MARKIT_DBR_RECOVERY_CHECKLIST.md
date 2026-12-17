@@ -1,0 +1,21 @@
+# DBR V2.2 recovery evidence checklist — Rev.001
+Authority: MARKIT-DBR-RISK-001. Design only; no production execution authorization.
+
+## Evidence and remaining release blockers
+| Evidence | Required result | Current |
+|---|---|---|
+| Provider backup inventory | Verify project, actual successful backup timestamp, retention/window and available recovery granularity | BLOCKED: no backup-list action exposed by connector |
+| Restricted recovery archive | Approved private destination, access control, encrypted storage, exact pre-change definitions/ACL/owner/options/columns/dependencies and approved contract/installation receipt, SHA-256 and verified retrieval | BLOCKED: no approved destination or verified retrieval |
+| Operational coverage | DB, external object storage/photos, Auth, local pending queues and drafts separately accounted for | PARTIAL: documented distinction, no actual recovery evidence |
+| Restore rehearsal | Existing authorized isolated environment; synthetic data only; no production overwrite | BLOCKED: provider recovery not rehearsed, no new resource authorized |
+| Governed inverse | DBR-specific exact inverse; preserve 098 free-owner behavior and deletion fences; no CASCADE or blanket re-sign | BLOCKED: modeled inverse deliberately reverts 098, not production rollback |
+
+## Restricted archive procedure (not executed)
+1. Verify target against project and deployment; stop on unreviewed baseline drift. Use bounded read-only transaction.
+2. Capture exact pre-change view definitions, owner/options/ACL, ordered typed columns and complete dependency scope; preserve original approved_access and full installation receipt in approved restricted archive only. Never print/commit raw target_ack, nonce, credentials or customer identifiers/payloads.
+3. Generate per-file SHA-256 manifest, timestamp, target identity, canonical schema/access/column ACL hashes, source revision and capture tool version; verify by reading back from approved destination. Public Git contains only sanitized metadata/digests. A hash is not a restorable artifact.
+4. Test abort, concurrent DDL and rights changes, late failure, exact inverse in clean isolated model. If 098 cannot be retained with a valid post-commit inverse, use separately approved forward-fix; do not restore mismatched approval contract and call it valid.
+5. Provider backup restore is disaster recovery, not routine rollback. Never overwrite live DB, resurrect deleted accounts, or clear pending local data. Reconcile later transactions and deletion tombstones under separate incident authorization.
+
+## Consolidated owner verification
+If the missing provider evidence remains unavailable through readonly tools, one owner session may be required for backup timestamp/retention and approved archive destination. Do not click Restore, enable PITR, change billing, or copy secrets into chat. Project health does not prove backup availability. No device/Muse operation needed for current source work.
