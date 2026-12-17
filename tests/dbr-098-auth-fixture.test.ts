@@ -36,3 +36,14 @@ assert.match(httpSource,/HostConfig\.PortBindings/);
 assert.match(httpSource,/NetworkSettings\.Ports/);
 assert.doesNotMatch(httpSource,/console\.(?:log|error)\((?:errorDetail|docker\(\['logs')/);
 console.log('PASS DBR startup diagnostic classification and guarded cleanup source contract');
+
+// Internal-network regression: host publication must not be a dependency.
+assert.doesNotMatch(httpSource,/'-p','127\\.0\\.0\\.1/);
+assert.match(httpSource,/DBR host ports forbidden/);
+assert.match(httpSource,/DBR effective published ports forbidden/);
+assert.match(httpSource,/docker\\(\\['exec','-i',client,'node','-e',fetchScript,authOrigin,restOrigin\\]/);
+assert.match(httpSource,/redirect:'error'/);
+assert.match(httpSource,/--cap-drop','ALL'/);
+assert.match(httpSource,/--read-only'/);
+assert.match(httpSource,/DBR internal endpoint only/);
+console.log('PASS DBR private HTTP transport source guard; actual service behavior requires CI');

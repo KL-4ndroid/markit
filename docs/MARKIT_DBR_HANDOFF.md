@@ -1,4 +1,4 @@
-# MARKIT DBR handoff — Rev.008
+# MARKIT DBR handoff — Rev.009
 Date 2026-12-18. Resume DBR-A-007, not paused PERF. Repo KL-4ndroid/markit, branch codex/markit-login-perf, PR #46 (draft), governance 920efe310e761e5d5b3220743a19d378b02ac0b3, MARKIT-DBR-RISK-001. Read governance, AGENTS, PERF handoff, execution plan, progress log and evidence register. Get live branch/PR HEAD and CI; the latest docs commit cannot contain its own SHA; verify via Git. Base main and deployment were 3171cb69523257aa6b49066a2b6144ae0bff863f; PR base F-01 064ae09525ec13981c03eab4d44e2f91c55aaad4 at last check.
 ## Safe resume
 1. Verify no intervening changes and re-run bounded readonly checks if drift/time requires. E04/E05 prove exact 098 drift within measured scopes; do not repeat expensive historical PoC or claim role safety. Preserve 098 free-owner behavior. No blind re-sign, no runtime enablement.
@@ -28,3 +28,6 @@ Read `MARKIT_DBR_CURRENT_STATE.json` and this section first. A-006 Admin CI fail
 
 ## A-008 resume checkpoint (latest)
 Next DBR-A-009. A-007 exact ff1a104 CI: Web/MUX PASS; Admin steps 5–7 actual basic/full SQL PASS E25, step 8 FAIL GoTrue startup before real auth. Underlying Docker/HTTP cause not proven. New stage classification and guarded container lifecycle implemented (E26); query exact HEAD runs, inspect image-pull/container-create/container-start/endpoint/health and exit/log categories, fix evidenced fixture cause, require real HTTP marker and verified service/DB/network cleanup. No broad catalog approval, no RLS or authenticator weakening, no CORE before SAFE, no production write or deployment. Backup/archive/restore evidence still blocked; group owner action when needed. No ongoing background execution.
+
+## A-009 resume checkpoint (latest)
+Next DBR-A-010. 3f8ed85 Admin 50123366336 job 154551140661: steps 5–7 PASS, step 8 endpoint FAIL while GoTrue running, verified cleanup. Internal-only host publication is probable cause; A-009 uses dedicated private HTTP client, no published ports, same internal network and existing role/SQL contracts. Check latest exact HEAD CI and real marker plus all four cleanup resources; debug only evidenced fixture errors. E28 broader metadata dependency scan completed, dynamic/external limits remain. E29 backup and restricted archive owner verification still blocked. No CORE or production action authorized.

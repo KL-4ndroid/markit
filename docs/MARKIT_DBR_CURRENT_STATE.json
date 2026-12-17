@@ -1,38 +1,20 @@
 {
   "schema": "markit-dbr-current-state-v1",
-  "revision": "Rev.008",
-  "batch": "DBR-A-008",
+  "revision": "Rev.009",
+  "batch": "DBR-A-009",
   "date": "2026-12-18",
   "repository": "KL-4ndroid/markit",
   "branch": "codex/markit-login-perf",
   "pr": 46,
-  "checkpointParent": "ff1a104dcb13e3b54605fac5146e1b174e5c1e85",
+  "checkpointParent": "3f8ed85b3119398e80983324d1504bbf79809837",
   "headResolution": "Query live PR/branch; this file intentionally does not contain its own commit SHA.",
   "production": "NO-GO",
   "perf": "PAUSED",
   "latestObservedCI": [
     {
-      "head": "ff1a104dcb13e3b54605fac5146e1b174e5c1e85",
-      "run": 50120256781,
-      "jobs": [
-        154540248269,
-        154540248902,
-        154540248951
-      ],
-      "workflow": "Web",
-      "status": "PASS"
-    },
-    {
-      "head": "ff1a104dcb13e3b54605fac5146e1b174e5c1e85",
-      "run": 50120256829,
-      "job": 154540245333,
-      "workflow": "MUX",
-      "status": "PASS"
-    },
-    {
-      "head": "ff1a104dcb13e3b54605fac5146e1b174e5c1e85",
-      "run": 50120256859,
-      "job": 154540248174,
+      "head": "3f8ed85b3119398e80983324d1504bbf79809837",
+      "run": 50123366336,
+      "job": 154551140661,
       "workflow": "Admin",
       "status": "FAIL",
       "passedSteps": [
@@ -41,8 +23,20 @@
         7
       ],
       "failedStep": 8,
-      "root": "GoTrue startup failure; underlying Docker/HTTP cause suppressed by catch; not proven",
-      "cleanup": "DB and internal network removed"
+      "root": "GoTrue running=true exit=0 oom=false; endpoint validation failed; probable internal bridge host publication unsupported; exact binding field not logged",
+      "cleanup": "GoTrue, DB and internal network removed"
+    },
+    {
+      "head": "3f8ed85b3119398e80983324d1504bbf79809837",
+      "run": 50123365470,
+      "workflow": "Web",
+      "status": "PENDING"
+    },
+    {
+      "head": "3f8ed85b3119398e80983324d1504bbf79809837",
+      "run": 50123365155,
+      "workflow": "MUX",
+      "status": "PENDING"
     }
   ],
   "historicalEvidence": {
@@ -60,18 +54,19 @@
         "direct dependency",
         "dual governance fingerprints",
         "MVP12 column ACL match",
-        "major pinned callers"
+        "major pinned callers",
+        "E28 all non-system routine literal scan 332/13 schemas; bounded inbound graph depth 2"
       ],
       "blocked": [
         "restricted recovery archive",
-        "indirect/dynamic dependency coverage"
+        "dynamic/external dependencies cannot be excluded by metadata"
       ]
     },
     "SAFE-02": {
       "status": "PARTIAL_BLOCKED",
       "passed": [
         "exact drift diagnosis",
-        "latest complete SQL model E25 at ff1a104"
+        "latest complete SQL model E27 at 3f8ed85"
       ],
       "pending": [
         "real HTTP evidence",
@@ -93,10 +88,10 @@
     "SAFE-04": {
       "status": "PARTIAL_BLOCKED",
       "passed": [
-        "latest basic and full SQL model E25 at ff1a104"
+        "latest basic and full SQL model E27 at 3f8ed85"
       ],
       "pending": [
-        "GoTrue startup root cause; actual password sessions and PostgREST parity"
+        "private network real GoTrue sessions and PostgREST parity; A-009 candidate CI pending"
       ]
     },
     "CORE-01..09": {
@@ -111,17 +106,18 @@
   },
   "currentBatch": {
     "implemented": [
-      "explicit image pull/create/start/endpoint/health stage classification",
-      "retained failed containers for sanitized diagnosis and verified cleanup",
-      "source regression in existing test manifest",
-      "updated five governance records/index"
+      "private unprivileged HTTP client on existing internal network, no host ports",
+      "source regression",
+      "read-only bounded routine and reverse dependency scan",
+      "backup provider documentation cross-check",
+      "five records and index"
     ],
-    "validation": "PENDING exact new HEAD CI; actual startup root not yet proven"
+    "validation": "PENDING exact new HEAD CI; endpoint mechanism probable, not yet confirmed by corrective run"
   },
   "next": [
-    "Read latest Admin step 8 detailed stage/category and exit; fix evidenced underlying cause, verify real HTTP parity and cleanup",
-    "Complete owner-only backup and approved archive evidence in one consolidated handoff",
-    "Do not start CORE until SAFE gates; no managed migration or production authorization"
+    "Check exact new HEAD CI; verify actual GoTrue sessions, PostgREST before/after parity and client/service/DB/network cleanup",
+    "Consolidate owner backup timestamp/retention and approved restricted archive destination; no restore or paid changes",
+    "CORE remains gated"
   ],
   "authorization": {
     "productionMutation": false,

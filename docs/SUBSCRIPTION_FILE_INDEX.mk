@@ -714,3 +714,5 @@ Supabase `onAuthStateChange`、`subscription.unsubscribe()` 與網路監聽的�
 2026-12-18 DBR-A-007：新增 [機器可讀進度](MARKIT_DBR_CURRENT_STATE.json)、[安全回復清單](MARKIT_DBR_RECOVERY_CHECKLIST.md)、[客戶端依賴契約](MARKIT_DBR_CLIENT_DEPENDENCY_CONTRACT.md)、[098 正式邊界](MARKIT_DBR_098_PRODUCTION_BOUNDARY.md)、[唯讀安全契約 SQL](subscription/candidate/MARKIT_DBR_SAFE01_METADATA_READBACK.sql)、[安全 Metadata](subscription/evidence/MARKIT_DBR_SAFE01_METADATA_2026-12-18.json)、[完整隔離基準](../scripts/lib/dbr-098-full-baseline.ts)、[HTTP 服務](../scripts/lib/dbr-098-http-services.ts)、[HTTP 驗收](../scripts/lib/dbr-098-http-checks.ts)、[Auth SQL 來源](../scripts/lib/dbr-098-auth-fixture.ts)、[回歸測試](../tests/dbr-098-auth-fixture.test.ts)。以 Rev.007 及實際 CI 為準；正式 NO-GO。
 
 2026-12-18 DBR-A-008：更新 [HTTP 服務](../scripts/lib/dbr-098-http-services.ts) 與 [既有回歸測試](../tests/dbr-098-auth-fixture.test.ts) 的隔離啟動階段、分類診斷及清理；五份 DBR 台帳 Rev.008 / E26，實際 HTTP 仍未通過，正式 NO-GO。
+
+2026-12-18 DBR-A-009：更新 HTTP 隔離傳輸、既有回歸測試、[依賴契約](MARKIT_DBR_CLIENT_DEPENDENCY_CONTRACT.md) 與 [回復清單](MARKIT_DBR_RECOVERY_CHECKLIST.md)；Rev.009/E29，實際 HTTP 驗收未完成，正式 NO-GO。

@@ -1,4 +1,4 @@
-# MARKIT DBR V2.2 execution plan — Rev.008
+# MARKIT DBR V2.2 execution plan — Rev.009
 Date: 2026-12-18 Asia/Taipei. Authority: MARKIT-DBR-RISK-001 / governance Rev.001, pinned 920efe310e761e5d5b3220743a19d378b02ac0b3. This plan does not supersede governance. User authorized batch A and branch-only work; PERF remains paused; production NO-GO.
 ## Gates
 | Task | Status | Completion criteria / next step |
@@ -53,3 +53,6 @@ A-006 Web/MUX PASS, Admin FAIL job 154530869948 step 6 at PostgreSQL syntax erro
 
 ## A-008 latest SQL evidence / HTTP startup isolation
 A-007 exact ff1a104 HEAD Admin 50120256859 job 154540248174 steps 5–7 PASS; step 8 FAIL before GoTrue ready. Actual SQL repair/readback/inverse, role/ACL, lock and row conservation markers confirmed; no HTTP sign-in or PostgREST proof. Web 50120256781 and MUX 50120256829 PASS at that HEAD. Existing catch and --rm conceal underlying failure; do not infer network/image/DB cause. A-008 separates pull/create/start/endpoint/health, retains failed service container only until verified cleanup, emits fixed diagnostic categories and checks configured/effective loopback bindings. No change to network internal, role, SQL, test success condition or production boundary. New CI PENDING. SAFE-03 backup/archive/recovery remains BLOCKED; CORE gated.
+
+## A-009 private HTTP transport and expanded dependency evidence
+E27 exact 3f8ed85 Admin 50123366336 job 154551140661 steps 5–7 SQL PASS; step 8 endpoint FAIL, GoTrue running=true exit=0 oom=false; GoTrue/DB/network removed. Docker internal-only bridge publication may be ineffective (Moby discussion 53256); exact failed binding field was not logged. Remove host publication dependency, keep internal-only network; run real fetch inside dedicated unprivileged read-only Node fixture client (pinned image tag), no host port, secrets via stdin, allowlisted service origins, no redirect; all existing parity/role gates unchanged. New CI pending. E28 expanded read-only 332 routines across 13 schemas, bounded catalog reverse graph max depth 2, only journal policy and 6 generated types; dynamic/external scope not proven. SAFE-03 remains blocked on actual provider backup and approved recovery archive; no CORE.
