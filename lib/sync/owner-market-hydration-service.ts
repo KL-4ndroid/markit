@@ -1,3 +1,4 @@
+import { startSyncPhase } from './sync-phase-timing';
 import { db } from '@/lib/db';
 import { supabase } from '@/lib/supabase/client';
 import { marketRowToLocal } from '@/lib/data-mappers';
@@ -29,7 +30,9 @@ export async function batchHydrateMarkets(
   }
 
   const notYetLocal: string[] = [];
+  const localTiming = startSyncPhase('owner.hydration-local');
   const localMarkets = await db.markets.bulkGet(toFetch);
+  localTiming(localMarkets.length);
   for (const [index, marketId] of toFetch.entries()) {
     const exists = localMarkets[index];
     if (!exists) {
@@ -46,7 +49,9 @@ export async function batchHydrateMarkets(
   let markets;
   try {
     markets = await readCloudIdBatches(notYetLocal, async ids => {
+      const timing = startSyncPhase('owner.hydration-page');
       const { data, error } = await supabase.from('owner_accessible_markets').select('*').in('id', ids);
+      timing(data?.length);
       if (error) throw error;
       if (data?.some(row => !ids.includes(row.id))) throw new Error('Unexpected hydration market');
       return data ?? [];
@@ -74,7 +79,9 @@ export async function batchHydrateMarkets(
       hydrated.add(market.id);
     }
     assertActive();
+    const writeTiming = startSyncPhase('owner.hydration-write');
     await db.markets.bulkPut(localRows);
+    writeTiming(localRows.length);
   }
 
   for (const id of notYetLocal) {

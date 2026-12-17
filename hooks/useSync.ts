@@ -17,6 +17,7 @@ import {
   classifySyncFailure,
   handlePermissionSyncError,
 } from '@/lib/sync/sync-error-policy';
+import { startSyncPhase } from '@/lib/sync/sync-phase-timing';
 import { pushEvents } from '@/lib/sync/sync-push-service';
 import { completeSyncState } from '@/lib/sync/sync-completion';
 import { subscribeLocalPendingCount } from '@/lib/sync/local-pending-count-observer';
@@ -198,12 +199,14 @@ export function useSync(options: UseSyncOptions = {}) {
       downloadProgress: { current: 0, total: 0, currentItem: '正在確認同步資料' },
     }));
 
+    const attemptTiming = startSyncPhase('sync.attempt');
     try {
       assertActive();
       initialPendingCount = await db.events.where('sync_status').anyOf(['pending', 'local_only']).count();
       assertActive();
       updateGlobalState(prev => ({ ...prev, pendingCount: initialPendingCount }));
       // 1. Push local pending events.
+      const pushTiming = startSyncPhase('sync.push');
       await pushEvents(user.id, (current, total, currentItem) => {
         if (!ownsSyncAttempt()) return;
         updateGlobalState(prev => ({
@@ -213,6 +216,8 @@ export function useSync(options: UseSyncOptions = {}) {
       });
       assertActive();
 
+      pushTiming();
+      const pullTiming = startSyncPhase('sync.pull');
       // 2. Pull cloud events directly. Snapshot sync is disabled until it can be redesigned around
       // complete event history rather than projection-only tables.
       await pullAllEvents(user.id, (current, total, currentItem, phase) => {
@@ -223,6 +228,7 @@ export function useSync(options: UseSyncOptions = {}) {
         }));
       }, effectiveInfoLevel, assertActive);
 
+      pullTiming();
       // 3. 更新狀態
       const pendingCount = await db.events
         .where('sync_status')
@@ -285,6 +291,7 @@ export function useSync(options: UseSyncOptions = {}) {
       }));
     } finally {
       // ✅ 釋放全局同步鎖
+      attemptTiming();
       const needsNewAttempt = !ownsSyncAttempt();
       releaseSyncLock(lockGeneration);
       isSyncingRef.current = false;
