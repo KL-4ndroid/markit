@@ -1,12 +1,12 @@
 {
   "schema": "markit-dbr-current-state-v1",
-  "revision": "Rev.013",
-  "batch": "DBR-A-013",
+  "revision": "Rev.014",
+  "batch": "DBR-A-014",
   "date": "2026-12-18",
   "repository": "KL-4ndroid/markit",
   "branch": "codex/markit-login-perf",
   "pr": 46,
-  "checkpointParent": "13842dba69ea4abbbe239ad8cc1acc679218cf09",
+  "checkpointParent": "80f092eb7ea411682de85d4b3271b46f4af6ce6c",
   "headResolution": "Query live PR/branch; this file intentionally does not contain its own commit SHA.",
   "production": "NO-GO",
   "perf": "PAUSED",
@@ -16,50 +16,39 @@
       "run": 50127819659,
       "job": 154566729848,
       "workflow": "Admin",
-      "status": "PASS",
-      "passedSteps": [
-        5,
-        6,
-        7,
-        8
-      ],
-      "scope": "E39 active Admin real RPC rollback-only retry, dual lock and HTTP parity; all five isolated resources removed"
+      "status": "PASS"
     },
     {
       "head": "13842dba69ea4abbbe239ad8cc1acc679218cf09",
       "run": 50127819804,
-      "jobs": [
-        154566730847,
-        154566731719,
-        154566731809
-      ],
       "workflow": "Web",
       "status": "PASS"
     },
     {
       "head": "13842dba69ea4abbbe239ad8cc1acc679218cf09",
       "run": 50127820021,
-      "job": 154566729891,
       "workflow": "MUX",
+      "status": "PASS"
+    },
+    {
+      "head": "80f092eb7ea411682de85d4b3271b46f4af6ce6c",
+      "run": 50128975238,
+      "job": 154570821070,
+      "workflow": "Admin",
+      "status": "PENDING",
+      "observation": "post-checkout cleanup step 16 in progress"
+    },
+    {
+      "head": "80f092eb7ea411682de85d4b3271b46f4af6ce6c",
+      "run": 50128975265,
+      "workflow": "Web",
       "status": "PENDING"
     },
     {
-      "head": "3d3832c75a85073c2417f87e10b691243140639e",
-      "run": 50126853111,
-      "workflow": "Admin",
-      "status": "PASS"
-    },
-    {
-      "head": "3d3832c75a85073c2417f87e10b691243140639e",
-      "run": 50126853150,
-      "workflow": "Web",
-      "status": "PASS"
-    },
-    {
-      "head": "3d3832c75a85073c2417f87e10b691243140639e",
-      "run": 50126853110,
+      "head": "80f092eb7ea411682de85d4b3271b46f4af6ce6c",
+      "run": 50128975159,
       "workflow": "MUX",
-      "status": "PASS"
+      "status": "PENDING"
     }
   ],
   "historicalEvidence": {
@@ -80,7 +69,8 @@
         "major pinned callers",
         "E28 all non-system routine literal scan 332/13 schemas; bounded inbound graph depth 2",
         "E34 hosted exact fingerprints unchanged, exact single access predicate delta, one row each installation/approval/controls/admin gate, no preview grant",
-        "E40 hosted Admin metadata inventory and direct role membership flags, 32 app-role pairs no membership"
+        "E40 hosted Admin metadata inventory and direct role membership flags, 32 app-role pairs no membership",
+        "E43 bounded effective Admin private ACL and 40 login/group membership pair checks; no tested app access and no executor membership"
       ],
       "blocked": [
         "restricted recovery archive",
@@ -93,11 +83,13 @@
         "exact drift diagnosis reverified E34",
         "full SQL and real HTTP parity E33 at 202b74c",
         "E39 active Admin ON/deletion OFF actual concurrent RPC, lock/rollback/retry/HTTP parity and conservation PASS at 13842db",
-        "E40 selected MVP receipt checks and direct Admin role flags"
+        "E40 selected MVP receipt checks and direct Admin role flags",
+        "E43 hosted effective ACL subset observed; no new approval"
       ],
       "pending": [
-        "committed cross-transaction retry not covered by rollback-only test; independent managed review of private catalog, full role graph/effective ACLs, receipt provenance and cooperating lock boundaries",
-        "approved recovery evidence and authorization; no executable managed migration"
+        "E44 committed synthetic restricted LOGIN retry implemented; exact CI evidence pending",
+        "E45 independent managed release candidate review, provenance and cooperating lock boundaries; no executable managed SQL authorized",
+        "owner recovery evidence and separate authorization"
       ]
     },
     "SAFE-03": {
@@ -120,7 +112,7 @@
         "E39 active Admin ON real RPC concurrent/rollback-only retry and full HTTP acceptance"
       ],
       "pending": [
-        "hosted equivalence not asserted; committed retry and independent managed review remain in SAFE-02"
+        "hosted equivalence not asserted; committed retry CI in SAFE-02 pending"
       ]
     },
     "CORE-01..09": {
@@ -135,16 +127,17 @@
   },
   "currentBatch": {
     "implemented": [
-      "E39 actual Admin active scenario and Web CI PASS; parent all three PASS",
-      "E40 hosted bounded READ ONLY Admin private metadata fingerprint and role/receipt subset inventory",
-      "E41 scope count and grouped remaining work; 16 gates, 1 isolated PASS, 3 partial/blocked, 12 pending/gated"
+      "E42 all three A-012 CI PASS",
+      "E43 bounded readonly effective Admin ACL and transitive membership subset",
+      "E44 final disposable committed Admin retry with exact table digest delta and zero retry delta",
+      "E45 consolidated SAFE closure and CI batching contract; no scope expansion"
     ],
-    "validation": "A-012 exact HEAD Admin/Web PASS; MUX in progress at observation; A-013 documentation-only; no new runtime change or production authorization"
+    "validation": "New code unexecuted locally; one batch submission, exact CI pending; no managed release or production authorization"
   },
   "next": [
-    "A-014 consolidate SAFE closure: synthetic committed Admin retry on separate target and bounded independent review packet, only if necessary to close existing SAFE-02 evidence; no new scope",
-    "Owner backup metadata plus restricted archive approval required; no actual restore or paid changes",
-    "Complete SAFE gates before CORE; group CORE-01/02, CORE-03/04/05, CORE-06/07/08, CORE-09 separate authorized release; SYNC-01 release blocker may move early if proven"
+    "A-015 consume one grouped CI result set; fix only concrete failures in current SAFE scope",
+    "Owner backup metadata, encrypted restricted archive authorization and retrieval; independent managed review remains BLOCKED",
+    "Once original SAFE gates actually PASS, start grouped CORE-01/02; no opportunistic extra research or release without evidence"
   ],
   "authorization": {
     "productionMutation": false,
@@ -153,5 +146,16 @@
     "credentialChange": false,
     "paidResources": false,
     "customerDataClearOrRestore": false
+  },
+  "ciBatching": {
+    "policy": "Consolidate related changes and required evidence in one meaningful branch submission per major work batch; use existing CI triggers, no manual rerun except actual failure or relevant change; do not skip mandatory gates or modify workflow triggers",
+    "remainingBatches": [
+      "B SAFE-01..03 closure",
+      "C CORE-01..02",
+      "D CORE-03..05",
+      "E CORE-06..08",
+      "F SYNC-01..02 (early SYNC-01 if release blocker)",
+      "G CORE-09 separately authorized + SYNC-03"
+    ]
   }
 }

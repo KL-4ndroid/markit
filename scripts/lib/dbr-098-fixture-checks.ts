@@ -209,6 +209,51 @@ export async function verifyDbr098Fixture(f: Fixture) {
   sql('SELECT deletion_engine_private.assert_catalog();');
   reject(c.ack+c.readbackSql,'dbr098_schema_policy_mismatch');
   pass('DBR098 isolated inverse restores exact pre-098 governed policy, receipt, schema and operational rows; no runtime enablement');
-  if(admin){assert.equal(gateState(),'true:false');pass('DBR098 active Admin: exact inverse preserves Admin ON and deletion OFF');}
+  if(admin){
+    assert.equal(gateState(),'true:false');
+    pass('DBR098 active Admin: exact inverse preserves Admin ON and deletion OFF');
+    // Final disposable-fixture phase only. Earlier parity and inverse checks
+    // ran with zero operational deltas. Reapply 098 and the exact fixture
+    // governance repair, then deliberately commit one authorized synthetic
+    // plan transition. Each sqlAs call launches a fresh psql connection.
+    sql(readFileSync(DBR098_SOURCE,'utf8'));
+    sql(c.ack+c.installSql);
+    assert.equal(readState(),repaired);
+    assert.equal(hashData(),data);
+    assert.equal(privateState(),privateData);
+    const asAdmin=f.sqlAs!;
+    const confirm=admin.confirm+';';
+    const accountOthers=()=>sql(`SELECT md5(coalesce(jsonb_agg(to_jsonb(a) ORDER BY a.owner_id),'[]'::jsonb)::text)
+      FROM public.subscription_accounts a WHERE a.owner_id<>'${other}';`);
+    const untouchedAccounts=accountOthers();
+    const changedKeys=(before:string,after:string)=>{
+      const a=JSON.parse(before) as Record<string,string>,b=JSON.parse(after) as Record<string,string>;
+      assert.deepEqual(Object.keys(a).sort(),Object.keys(b).sort());
+      return Object.keys(a).filter(key=>a[key]!==b[key]).sort();
+    };
+    assert.equal(sql(`SELECT public.subscription_effective_plan('${other}');`),'free');
+    assert.equal(sql('SELECT count(*) FROM stallight_admin_private.plan_receipts;'),'0');
+    const receipt=asAdmin(confirm,admin.role);
+    assert.match(receipt,/^[a-f0-9-]{36}$/);
+    assert.equal(sql(`SELECT public.subscription_effective_plan('${other}');`),'pro');
+    assert.equal(sql(`SELECT count(*) FROM stallight_admin_private.plan_receipts r
+      JOIN stallight_admin_private.plan_previews p ON p.id=r.preview_id
+      WHERE r.id='${receipt}' AND p.owner_id='${other}' AND r.before_plan='free' AND r.after_plan='pro';`),'1');
+    const committedData=hashData(), committedPrivate=privateState();
+    assert.deepEqual(changedKeys(data,committedData),['public.subscription_accounts']);
+    assert.deepEqual(changedKeys(privateData,committedPrivate),['stallight_admin_private.plan_receipts']);
+    assert.equal(accountOthers(),untouchedAccounts);
+    assert.equal(readState(),repaired);
+    // Simulate a lost response: a distinct restricted LOGIN/transaction
+    // retries the same preview, not a new plan operation.
+    assert.equal(asAdmin(confirm,admin.role),receipt);
+    assert.equal(sql('SELECT count(*) FROM stallight_admin_private.plan_receipts;'),'1');
+    assert.equal(hashData(),committedData);
+    assert.equal(privateState(),committedPrivate);
+    assert.equal(readState(),repaired);
+    assert.equal(sql(c.ack+c.readbackSql),'DBR098_FIXTURE_READBACK_PASS');
+    assert.equal(gateState(),'true:false');
+    pass('DBR098 active Admin: committed restricted LOGIN retry across separate transactions returns exactly one durable receipt; only target entitlement and receipt changed; retry changes nothing');
+  }
   if (f.fullBaseline) pass('DBR098 FULL 096/097/MVP10/11/12: column ACL/partial receipt drift denied, Viewer/Operator/Manager journal privacy, staff revoke/downgrade/freeze and private-row conservation verified');
 }

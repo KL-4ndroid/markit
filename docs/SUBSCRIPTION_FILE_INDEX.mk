@@ -724,3 +724,5 @@ Supabase `onAuthStateChange`、`subscription.unsubscribe()` 與網路監聽的�
 2026-12-18 DBR-A-012：Rev.012/E38，新增合成 Admin ON／刪除 OFF、雙鎖順序與實際管理 RPC 併發驗收；新 CI PENDING，正式 NO-GO。
 
 2026-12-18 DBR-A-013：Rev.013/E41，Admin ON 真實隔離併發及 Web CI PASS；正式 Admin metadata 唯讀盤點，剩餘 15 個主要任務，正式 NO-GO。
+
+2026-12-18 DBR-A-014：Rev.014/E45，SAFE 技術集中收尾，新增隔離跨交易持久回執測試及有效 ACL 唯讀證據，集中 CI；正式 NO-GO。
