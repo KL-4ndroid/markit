@@ -1,52 +1,65 @@
 {
   "schema": "markit-dbr-current-state-v1",
-  "revision": "Rev.012",
-  "batch": "DBR-A-012",
+  "revision": "Rev.013",
+  "batch": "DBR-A-013",
   "date": "2026-12-18",
   "repository": "KL-4ndroid/markit",
   "branch": "codex/markit-login-perf",
   "pr": 46,
-  "checkpointParent": "3d3832c75a85073c2417f87e10b691243140639e",
+  "checkpointParent": "13842dba69ea4abbbe239ad8cc1acc679218cf09",
   "headResolution": "Query live PR/branch; this file intentionally does not contain its own commit SHA.",
   "production": "NO-GO",
   "perf": "PAUSED",
   "latestObservedCI": [
     {
-      "head": "202b74c9fbd8a7acbaed510e8f6c3fd214f85f97",
-      "run": 50125620650,
-      "job": 154559041985,
+      "head": "13842dba69ea4abbbe239ad8cc1acc679218cf09",
+      "run": 50127819659,
+      "job": 154566729848,
       "workflow": "Admin",
-      "status": "PASS"
+      "status": "PASS",
+      "passedSteps": [
+        5,
+        6,
+        7,
+        8
+      ],
+      "scope": "E39 active Admin real RPC rollback-only retry, dual lock and HTTP parity; all five isolated resources removed"
     },
     {
-      "head": "202b74c9fbd8a7acbaed510e8f6c3fd214f85f97",
-      "run": 50125620661,
+      "head": "13842dba69ea4abbbe239ad8cc1acc679218cf09",
+      "run": 50127819804,
+      "jobs": [
+        154566730847,
+        154566731719,
+        154566731809
+      ],
       "workflow": "Web",
       "status": "PASS"
     },
     {
-      "head": "202b74c9fbd8a7acbaed510e8f6c3fd214f85f97",
-      "run": 50125620619,
+      "head": "13842dba69ea4abbbe239ad8cc1acc679218cf09",
+      "run": 50127820021,
+      "job": 154566729891,
       "workflow": "MUX",
-      "status": "PASS"
+      "status": "PENDING"
     },
     {
       "head": "3d3832c75a85073c2417f87e10b691243140639e",
       "run": 50126853111,
       "workflow": "Admin",
-      "status": "PENDING"
+      "status": "PASS"
     },
     {
       "head": "3d3832c75a85073c2417f87e10b691243140639e",
       "run": 50126853150,
       "workflow": "Web",
-      "status": "PENDING"
+      "status": "PASS"
     },
     {
       "head": "3d3832c75a85073c2417f87e10b691243140639e",
       "run": 50126853110,
       "workflow": "MUX",
-      "status": "PENDING"
+      "status": "PASS"
     }
   ],
   "historicalEvidence": {
@@ -66,7 +79,8 @@
         "MVP12 column ACL match",
         "major pinned callers",
         "E28 all non-system routine literal scan 332/13 schemas; bounded inbound graph depth 2",
-        "E34 hosted exact fingerprints unchanged, exact single access predicate delta, one row each installation/approval/controls/admin gate, no preview grant"
+        "E34 hosted exact fingerprints unchanged, exact single access predicate delta, one row each installation/approval/controls/admin gate, no preview grant",
+        "E40 hosted Admin metadata inventory and direct role membership flags, 32 app-role pairs no membership"
       ],
       "blocked": [
         "restricted recovery archive",
@@ -77,12 +91,13 @@
       "status": "PARTIAL_BLOCKED",
       "passed": [
         "exact drift diagnosis reverified E34",
-        "full SQL and real HTTP parity E33 at 202b74c"
+        "full SQL and real HTTP parity E33 at 202b74c",
+        "E39 active Admin ON/deletion OFF actual concurrent RPC, lock/rollback/retry/HTTP parity and conservation PASS at 13842db",
+        "E40 selected MVP receipt checks and direct Admin role flags"
       ],
       "pending": [
-        "E38 active Admin candidate implemented; exact new HEAD concurrency, retry and conservation CI pending",
-        "Admin private catalog/role coverage and independent managed review",
-        "approved recovery evidence and authorization"
+        "committed cross-transaction retry not covered by rollback-only test; independent managed review of private catalog, full role graph/effective ACLs, receipt provenance and cooperating lock boundaries",
+        "approved recovery evidence and authorization; no executable managed migration"
       ]
     },
     "SAFE-03": {
@@ -101,10 +116,11 @@
     "SAFE-04": {
       "status": "PASS_ISOLATED",
       "passed": [
-        "E30 and E33 actual full SQL/real HTTP repeat and verified cleanup"
+        "E30/E33 full SQL and real HTTP",
+        "E39 active Admin ON real RPC concurrent/rollback-only retry and full HTTP acceptance"
       ],
       "pending": [
-        "separate active Admin runtime synthetic concurrency variant required for managed equivalence; no production authorization"
+        "hosted equivalence not asserted; committed retry and independent managed review remain in SAFE-02"
       ]
     },
     "CORE-01..09": {
@@ -119,17 +135,16 @@
   },
   "currentBatch": {
     "implemented": [
-      "E37 prior exact 202b74c all three CI PASS",
-      "E38 isolated full-mode dual lock 096 then Admin before tables and independent gate guards",
-      "real HTTP variant models Admin ON, restricted synthetic Admin LOGIN/session/plan preview, actual confirm held and retry rollback, exact row/gate conservation",
-      "five records/index"
+      "E39 actual Admin active scenario and Web CI PASS; parent all three PASS",
+      "E40 hosted bounded READ ONLY Admin private metadata fingerprint and role/receipt subset inventory",
+      "E41 scope count and grouped remaining work; 16 gates, 1 isolated PASS, 3 partial/blocked, 12 pending/gated"
     ],
-    "validation": "PENDING new HEAD; code written, not executed locally; committed Admin retry not tested (rollback-only intentional); no managed equivalence claim"
+    "validation": "A-012 exact HEAD Admin/Web PASS; MUX in progress at observation; A-013 documentation-only; no new runtime change or production authorization"
   },
   "next": [
-    "A-013 verify exact new HEAD Admin active markers, Web/MUX and previous docs-only runs; fix actual failures",
-    "Review Admin private catalog and receipt/role coverage; owner backup/archive still blocked",
-    "CORE gated"
+    "A-014 consolidate SAFE closure: synthetic committed Admin retry on separate target and bounded independent review packet, only if necessary to close existing SAFE-02 evidence; no new scope",
+    "Owner backup metadata plus restricted archive approval required; no actual restore or paid changes",
+    "Complete SAFE gates before CORE; group CORE-01/02, CORE-03/04/05, CORE-06/07/08, CORE-09 separate authorized release; SYNC-01 release blocker may move early if proven"
   ],
   "authorization": {
     "productionMutation": false,

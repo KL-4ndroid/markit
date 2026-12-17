@@ -722,3 +722,5 @@ Supabase `onAuthStateChange`、`subscription.unsubscribe()` 與網路監聽的�
 2026-12-18 DBR-A-011：Rev.011/E36，實際新版 Admin PASS、正式唯讀指紋重查及 Admin 啟用狀態差異；[098 正式邊界](MARKIT_DBR_098_PRODUCTION_BOUNDARY.md)、[回復清單](MARKIT_DBR_RECOVERY_CHECKLIST.md) 與五份進度文件更新。未提供正式 SQL，NO-GO。
 
 2026-12-18 DBR-A-012：Rev.012/E38，新增合成 Admin ON／刪除 OFF、雙鎖順序與實際管理 RPC 併發驗收；新 CI PENDING，正式 NO-GO。
+
+2026-12-18 DBR-A-013：Rev.013/E41，Admin ON 真實隔離併發及 Web CI PASS；正式 Admin metadata 唯讀盤點，剩餘 15 個主要任務，正式 NO-GO。
