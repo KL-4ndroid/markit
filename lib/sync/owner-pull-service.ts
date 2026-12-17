@@ -47,7 +47,9 @@ export async function pullOwnerEvents(
   const replayRevision = `${userId}:${REPLAY_REVISION}:${readScope.scope}`;
   // Verify complete cloud history once before correcting caches built by the old order.
   let needsHistoryVerification = settings?.ownerReplayRevision !== replayRevision;
+  const cursorReadTiming = startSyncPhase('owner.cursor-read');
   let lastSyncAt = needsHistoryVerification ? null : await getLastSyncTimestamp();
+  cursorReadTiming();
   onProgress(0, 0, '正在讀取市集與歷史紀錄', 'incremental');
   // The owner view already enforces authenticated identity and subscription
   // scope. Only a known full restore may overlap its first page with market
@@ -60,7 +62,7 @@ export async function pullOwnerEvents(
     if (cursor) query = query.gte('created_at', new Date(cursor).toISOString());
     const pageTiming = startSyncPhase('owner.event-page');
     const { data, error } = await query;
-    pageTiming(data?.length);
+    pageTiming(data?.length, error ? 'error' : 'success');
     if (error) throw error;
     return data ?? [];
   };
@@ -89,6 +91,8 @@ export async function pullOwnerEvents(
     lastSyncAt = null;
   }
 
+  startSyncPhase(lastSyncAt === null ? 'owner.full-restore' : 'owner.incremental')();
+
   // Retain the exact accessible-market intersection locally. Reuse the first
   // full-history page, if prefetched, without a duplicate request.
   const accessibleIds = new Set(marketIds);
@@ -113,7 +117,9 @@ export async function pullOwnerEvents(
   hydrationTiming(hydration.hydrated.size);
   if (hydration.failed.size) throw new Error('Market hydration failed');
   assertActive();
+  const canonicalTiming = startSyncPhase('owner.canonicalize');
   const canonical = newEvents.filter(e => !hydration.missing.has(getEventMarketId(e) ?? '')).map(createCanonicalSyncedEvent);
+  canonicalTiming(canonical.length);
   onProgress(0, canonical.length, '正在整理歷史紀錄', 'incremental');
   const replayTiming = startSyncPhase('owner.replay');
   await replayOwnerEvents(canonical, {
@@ -135,7 +141,11 @@ export async function pullOwnerEvents(
   reconciliationTiming(touchedMarketIds.size);
   assertActive();
   const latestCreatedAt = getLatestCloudEventTimestamp(newEvents);
-  if (latestCreatedAt !== null) await updateLastSyncTimestamp(latestCreatedAt);
+  if (latestCreatedAt !== null) {
+    const cursorWriteTiming = startSyncPhase('owner.cursor-write');
+    await updateLastSyncTimestamp(latestCreatedAt);
+    cursorWriteTiming();
+  }
 }
 
 /** Exact cloud/local event sets with no pending writes are required for repair. */

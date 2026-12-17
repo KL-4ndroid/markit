@@ -111,6 +111,8 @@ export function LoginModal({
       return;
     }
 
+    const submitTiming = mode === 'login' ? startSyncPhase('auth.submit') : undefined;
+    let submitSucceeded = false;
     setIsLoading(true);
     const slowAuthTimer = window.setTimeout(() => {
       setIsSlowAuth(true);
@@ -122,7 +124,13 @@ export function LoginModal({
         const { data, error } = await supabase.auth.signInWithPassword({
           email: normalizedEmail,
           password,
-        }).finally(authTiming);
+        }).then(result => {
+          authTiming(undefined, result.error ? 'error' : 'success');
+          return result;
+        }, error => {
+          authTiming(undefined, 'error');
+          throw error;
+        });
 
         if (error) throw error;
 
@@ -143,6 +151,7 @@ export function LoginModal({
             data.user.email || normalizedEmail,
             invitationToken ? { invitationLogin: true } : undefined
           );
+          submitSucceeded = true;
         } else {
           throw new Error('登入失敗，請確認 Email 和密碼後再試一次。');
         }
@@ -199,6 +208,7 @@ export function LoginModal({
       const message = getFriendlyAuthError(error, mode);
       setAuthError(message);
     } finally {
+      submitTiming?.(undefined, submitSucceeded ? 'success' : 'error');
       window.clearTimeout(slowAuthTimer);
       setIsSlowAuth(false);
       setIsLoading(false);

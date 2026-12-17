@@ -1,0 +1,133 @@
+import { APP_METADATA } from '@/lib/app-metadata';
+
+export type TraceOutcome = 'finished' | 'success' | 'pending' | 'error' | 'cancelled' | 'network' | 'permission' | 'unexpected';
+const LIMIT = 600;
+const RESOURCE_LIMIT = 300;
+type Phase = { phase: string; start: number; end?: number; rows?: number; outcome?: TraceOutcome };
+type LongTask = { start: number; duration: number };
+type Capture = {
+  start: number; end?: number; live: boolean; phases: Phase[]; dropped: number;
+  longTasks: LongTask[]; droppedLongTasks: number; observer?: PerformanceObserver;
+  longTaskSupported: boolean;
+};
+let capture: Capture | undefined;
+const ms = (value: number) => Math.round(value * 10) / 10;
+const validCount = (value?: number): value is number => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0;
+const validOutcomes = new Set<TraceOutcome>(['finished','success','pending','error','cancelled','network','permission','unexpected']);
+// Fixed endpoint labels only. Never export a URL, host, path parameter, query, header, body, error message or account identifier.
+const restLabels = new Set(['owner_accessible_events','owner_accessible_markets','market_members','staff_relationships','profiles','staff_accessible_markets','staff_accessible_products','staff_accessible_events','events','settings','user_settings','products','markets']);
+export function classifyTraceResource(name: string): string {
+  try {
+    const path = new URL(name).pathname;
+    const match = path.match(/\/rest\/v1\/([^/]+)\/?$/);
+    if (match && restLabels.has(match[1])) return 'rest.' + match[1];
+    if (/\/rest\/v1\/rpc\/read_subscription_data_scope\/?$/.test(path)) return 'rpc.read_subscription_data_scope';
+    if (/\/auth\/v1\/token\/?$/.test(path)) return 'auth.token';
+    if (/\/auth\/v1\/user\/?$/.test(path)) return 'auth.user';
+    if (/\/auth\/v1\/logout\/?$/.test(path)) return 'auth.logout';
+    if (/\/api\//.test(path)) return 'app.api';
+    if (/\.js$/.test(path)) return 'asset.js';
+    if (/\.css$/.test(path)) return 'asset.css';
+    if (/\.(woff2?|ttf)$/.test(path)) return 'asset.font';
+  } catch { /* Unsupported URL is deliberately anonymous. */ }
+  return 'other';
+}
+
+function collectLongTasks(target: Capture, entries: PerformanceEntry[]) {
+  for (const entry of entries) {
+    if (entry.startTime < target.start || (target.end !== undefined && entry.startTime + entry.duration > target.end)) continue;
+    if (target.longTasks.length >= LIMIT) { target.droppedLongTasks++; continue; }
+    target.longTasks.push({ start: entry.startTime, duration: entry.duration });
+  }
+}
+
+function start(options: { live?: boolean } = {}) {
+  capture?.observer?.disconnect();
+  const target: Capture = { start: performance.now(), live: options.live === true, phases: [], dropped: 0,
+    longTasks: [], droppedLongTasks: 0, longTaskSupported: false };
+  capture = target;
+  try {
+    if (typeof PerformanceObserver !== 'undefined' && PerformanceObserver.supportedEntryTypes?.includes('longtask')) {
+      target.observer = new PerformanceObserver(list => collectLongTasks(target, list.getEntries()));
+      target.observer.observe({ entryTypes: ['longtask'] });
+      target.longTaskSupported = true;
+    }
+  } catch { target.observer?.disconnect(); target.observer = undefined; }
+  console.info('[MARKIT LOGIN TRACE] started; perform login, then run markitLoginTrace.report()');
+}
+
+export function beginLoginTracePhase(phase: string, at: number): (end: number, rows?: number, outcome?: TraceOutcome) => void {
+  const target = capture;
+  if (!target || target.end !== undefined) return () => undefined;
+  if (target.phases.length >= LIMIT) { target.dropped++; return () => undefined; }
+  const record: Phase = { phase, start: at };
+  target.phases.push(record);
+  if (target.live) console.info('[MARKIT LOGIN TRACE] start', phase, ms(at - target.start));
+  return (end, rows, outcome) => {
+    if (capture !== target || target.end !== undefined || record.end !== undefined) return;
+    record.end = end;
+    if (validCount(rows)) record.rows = rows;
+    record.outcome = outcome && validOutcomes.has(outcome) ? outcome : 'finished';
+    if (target.live) console.info('[MARKIT LOGIN TRACE] end', phase, ms(end - at), record.outcome, record.rows ?? '');
+  };
+}
+
+function snapshot() {
+  const target = capture;
+  if (!target) return { schema: 'markit-login-trace-v1', error: 'not_started', version: APP_METADATA.versionLabel };
+  const end = target.end ?? performance.now();
+  if (target.observer) collectLongTasks(target, target.observer.takeRecords());
+  const allResources = (performance.getEntriesByType('resource') as PerformanceResourceTiming[])
+    .filter(e => e.startTime >= target.start && e.responseEnd <= end)
+    .sort((a,b) => a.startTime - b.startTime);
+  const resources = allResources.slice(0, RESOURCE_LIMIT).map(e => ({
+    endpoint: classifyTraceResource(e.name), startMs: ms(e.startTime - target.start), durationMs: ms(e.duration),
+    ttfbMs: e.requestStart > 0 && e.responseStart >= e.requestStart ? ms(e.responseStart - e.requestStart) : null,
+    transferBytes: e.transferSize > 0 ? e.transferSize : null,
+    encodedBytes: e.encodedBodySize > 0 ? e.encodedBodySize : null,
+    decodedBytes: e.decodedBodySize > 0 ? e.decodedBodySize : null,
+    status: e.responseStatus > 0 ? e.responseStatus : null,
+  }));
+  const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
+  const phases = target.phases.map(p => ({
+    phase: p.phase, startMs: ms(p.start - target.start),
+    endMs: p.end === undefined ? null : ms(p.end - target.start),
+    durationMs: ms((p.end ?? end) - p.start),
+    outcome: p.end === undefined ? 'unfinished' : p.outcome,
+    ...(p.rows === undefined ? {} : { rowCount: p.rows }),
+  }));
+  return {
+    schema: 'markit-login-trace-v1', version: APP_METADATA.versionLabel, commit: APP_METADATA.commitSha || null,
+    capture: target.end === undefined ? 'running' : 'stopped', durationMs: ms(end - target.start),
+    pageNavigation: nav ? { type: nav.type, responseStartMs: ms(nav.responseStart), domContentLoadedMs: ms(nav.domContentLoadedEventEnd), loadMs: ms(nav.loadEventEnd) } : null,
+    phases, droppedPhases: target.dropped, resources, droppedResources: Math.max(0, allResources.length - RESOURCE_LIMIT),
+    longTaskSupported: target.longTaskSupported,
+    longTasks: target.longTasks.map(e => ({ startMs: ms(e.start - target.start), durationMs: ms(e.duration) })),
+    droppedLongTasks: target.droppedLongTasks,
+    limitations: ['UI milestones are React effect timestamps, not paint or verified input latency.',
+      'Overlapping phase durations must not be summed. finished means returned, not necessarily success.',
+      'Resource timing excludes requests started before capture and requests not yet completed; browser buffer limits may omit entries.',
+      'Null resource sizes/status/TTFB may reflect cross-origin restrictions or cache; not proof of zero.',
+      'Only the current document is captured; reload discards the trace. No raw URLs, credentials, account IDs, payloads or error text are exported.'],
+  };
+}
+function report() {
+  const json = JSON.stringify(snapshot(), null, 2);
+  console.log('[MARKIT LOGIN TRACE REPORT]\n' + json);
+  return json;
+}
+function stop() {
+  if (capture && capture.end === undefined) {
+    capture.end = performance.now();
+    if (capture.observer) collectLongTasks(capture, capture.observer.takeRecords());
+    capture.observer?.disconnect();
+  }
+  return report();
+}
+export const loginConsoleTrace = { start, snapshot, report, stop };
+export function installLoginConsoleTrace() {
+  if (typeof window === 'undefined') return;
+  try {
+    (window as Window & { markitLoginTrace?: typeof loginConsoleTrace }).markitLoginTrace = loginConsoleTrace;
+  } catch { /* Optional diagnostics must not affect authentication. */ }
+}

@@ -18,6 +18,7 @@ import {
   handlePermissionSyncError,
 } from '@/lib/sync/sync-error-policy';
 import { startSyncPhase } from '@/lib/sync/sync-phase-timing';
+import type { TraceOutcome } from '@/lib/sync/login-console-trace';
 import { pushEvents } from '@/lib/sync/sync-push-service';
 import { completeSyncState } from '@/lib/sync/sync-completion';
 import { subscribeLocalPendingCount } from '@/lib/sync/local-pending-count-observer';
@@ -200,9 +201,13 @@ export function useSync(options: UseSyncOptions = {}) {
     }));
 
     const attemptTiming = startSyncPhase('sync.attempt');
+    let attemptOutcome: TraceOutcome = 'cancelled';
+    let finalPendingCount: number | undefined;
     try {
       assertActive();
+      const pendingBeforeTiming = startSyncPhase('sync.pending-before');
       initialPendingCount = await db.events.where('sync_status').anyOf(['pending', 'local_only']).count();
+      pendingBeforeTiming(initialPendingCount);
       assertActive();
       updateGlobalState(prev => ({ ...prev, pendingCount: initialPendingCount }));
       // 1. Push local pending events.
@@ -230,12 +235,16 @@ export function useSync(options: UseSyncOptions = {}) {
 
       pullTiming();
       // 3. 更新狀態
+      const pendingAfterTiming = startSyncPhase('sync.pending-after');
       const pendingCount = await db.events
         .where('sync_status')
         .anyOf(['pending', 'local_only'])
         .count();
       
+      pendingAfterTiming(pendingCount);
       assertActive();
+      finalPendingCount = pendingCount;
+      attemptOutcome = pendingCount === 0 ? 'success' : 'pending';
       updateGlobalState(prev => completeSyncState(prev, pendingCount, Date.now()));
 
     } catch (error: unknown) {
@@ -245,6 +254,7 @@ export function useSync(options: UseSyncOptions = {}) {
         return;
       }
       const failureKind = classifySyncFailure(error);
+      attemptOutcome = failureKind;
 
       if (failureKind === 'network') {
         console.warn('⚠️ 網路連線失敗，將在下次自動重試');
@@ -291,7 +301,7 @@ export function useSync(options: UseSyncOptions = {}) {
       }));
     } finally {
       // ✅ 釋放全局同步鎖
-      attemptTiming();
+      attemptTiming(finalPendingCount, attemptOutcome);
       const needsNewAttempt = !ownsSyncAttempt();
       releaseSyncLock(lockGeneration);
       isSyncingRef.current = false;
