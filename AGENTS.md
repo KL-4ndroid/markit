@@ -55,3 +55,21 @@ Use pinned project-local skills under `.agents/skills/` as design engineering re
 ## Design Refinement (FDR)
 
 Read docs/FDR_EXECUTION_PLAN.md and docs/STALLIGHT_DESIGN_SYSTEM_2.md before design work. FDR-01 appearance-only trial authorized by user (Rev.003). Do not apply the earlier full homepage redesign or other layout changes. PR #36 appearance themes are merged; MUX PR #34 is resumed by user authorization. Keep existing layout and use Jakub’s Skills for scoped UI quality. Do not merge the earlier full homepage trial PR #35. Concepts are local static design files outside app/public. Preserve all business contracts and release gates.
+
+## MARKIT Database Performance Recovery (DBR) — mandatory safety gate
+
+Before any DBR, database read performance, owner View, subscription/read scope,
+account deletion, sync cursor, replay, cache repair or related deployment work,
+read `docs/MARKIT_DBR_SAFETY_GOVERNANCE.md` (MARKIT-DBR-RISK-001, DBR V2.2).
+It is the canonical DBR safety baseline and overrides earlier PERF performance
+recommendations, without weakening existing stricter security contracts.
+V2.1 is PoC PASS only; production is NO-GO. Existing deletion access-catalog
+drift (market_journals_owner_read) is a P0 blocker pending independent review.
+Do not blindly regenerate approved_access/schema hashes, bypass deletion or RLS
+guards, clear IndexedDB/pending writes, advance past incomplete history, copy
+production secrets to Preview, or modify the production database based on
+timings. Follow SAFE → CORE → SYNC, require evidence for every gate, preserve
+existing semantics and rehearse exact rollback. Separate explicit user approval
+is required for production changes, credentials, runtime enablement, merges
+and deployment. Document preservation is not authorization to resume paused PERF
+or implement DBR. Verify live state rather than relying on historical results.
