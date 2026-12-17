@@ -716,3 +716,5 @@ Supabase `onAuthStateChange`、`subscription.unsubscribe()` 與網路監聽的�
 2026-12-18 DBR-A-008：更新 [HTTP 服務](../scripts/lib/dbr-098-http-services.ts) 與 [既有回歸測試](../tests/dbr-098-auth-fixture.test.ts) 的隔離啟動階段、分類診斷及清理；五份 DBR 台帳 Rev.008 / E26，實際 HTTP 仍未通過，正式 NO-GO。
 
 2026-12-18 DBR-A-009：更新 HTTP 隔離傳輸、既有回歸測試、[依賴契約](MARKIT_DBR_CLIENT_DEPENDENCY_CONTRACT.md) 與 [回復清單](MARKIT_DBR_RECOVERY_CHECKLIST.md)；Rev.009/E29，實際 HTTP 驗收未完成，正式 NO-GO。
+
+2026-12-18 DBR-A-010：真實隔離 HTTP 驗收 E30 PASS（ddce3e5），修正 [來源回歸測試](../tests/dbr-098-auth-fixture.test.ts) 正則語法；更新 [回復清單](MARKIT_DBR_RECOVERY_CHECKLIST.md) 及五份進度記錄 Rev.010/E32；新版 CI 尚待，正式 NO-GO。

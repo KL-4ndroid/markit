@@ -1,40 +1,49 @@
 {
   "schema": "markit-dbr-current-state-v1",
-  "revision": "Rev.009",
-  "batch": "DBR-A-009",
+  "revision": "Rev.010",
+  "batch": "DBR-A-010",
   "date": "2026-12-18",
   "repository": "KL-4ndroid/markit",
   "branch": "codex/markit-login-perf",
   "pr": 46,
-  "checkpointParent": "3f8ed85b3119398e80983324d1504bbf79809837",
+  "checkpointParent": "ddce3e59812791e58c39c9eb5daa870bb0bdfff5",
   "headResolution": "Query live PR/branch; this file intentionally does not contain its own commit SHA.",
   "production": "NO-GO",
   "perf": "PAUSED",
   "latestObservedCI": [
     {
-      "head": "3f8ed85b3119398e80983324d1504bbf79809837",
-      "run": 50123366336,
-      "job": 154551140661,
+      "head": "ddce3e59812791e58c39c9eb5daa870bb0bdfff5",
+      "run": 50124401346,
+      "job": 154554778156,
       "workflow": "Admin",
-      "status": "FAIL",
+      "status": "PASS",
       "passedSteps": [
         5,
         6,
-        7
+        7,
+        8
       ],
-      "failedStep": 8,
-      "root": "GoTrue running=true exit=0 oom=false; endpoint validation failed; probable internal bridge host publication unsupported; exact binding field not logged",
-      "cleanup": "GoTrue, DB and internal network removed"
+      "scope": "real isolated GoTrue/PostgREST plus full SQL model; E30",
+      "cleanup": "PostgREST, GoTrue, HTTP client, DB and internal network removed"
     },
     {
-      "head": "3f8ed85b3119398e80983324d1504bbf79809837",
-      "run": 50123365470,
+      "head": "ddce3e59812791e58c39c9eb5daa870bb0bdfff5",
+      "run": 50124401328,
+      "jobs": [
+        154554779234,
+        154554779679,
+        154554779875
+      ],
       "workflow": "Web",
-      "status": "PENDING"
+      "status": "FAIL",
+      "failedJob": 154554779875,
+      "failedStep": 6,
+      "root": "A-009 test regular-expression over-escaping: Unterminated group; runtime service source unaffected"
     },
     {
-      "head": "3f8ed85b3119398e80983324d1504bbf79809837",
-      "run": 50123365155,
+      "head": "ddce3e59812791e58c39c9eb5daa870bb0bdfff5",
+      "run": 50124401336,
+      "job": 154554778640,
       "workflow": "MUX",
       "status": "PENDING"
     }
@@ -66,17 +75,17 @@
       "status": "PARTIAL_BLOCKED",
       "passed": [
         "exact drift diagnosis",
-        "latest complete SQL model E27 at 3f8ed85"
+        "full SQL model and real HTTP parity E30 at ddce3e5"
       ],
       "pending": [
-        "real HTTP evidence",
         "managed candidate independent review and authorization"
       ]
     },
     "SAFE-03": {
       "status": "BLOCKED",
       "passed": [
-        "isolated exact inverse and transaction abort"
+        "isolated exact inverse and transaction abort",
+        "E32 existing local pending-write guard source reviewed; no actual device or backup recovery proof"
       ],
       "blocked": [
         "provider backup success timestamp/retention",
@@ -86,12 +95,12 @@
       ]
     },
     "SAFE-04": {
-      "status": "PARTIAL_BLOCKED",
+      "status": "PASS_ISOLATED",
       "passed": [
-        "latest basic and full SQL model E27 at 3f8ed85"
+        "E30 exact ddce3e5 three-stage Admin CI: basic/full SQL, real GoTrue JWT sessions and non-bypass PostgREST parity; verified isolation cleanup"
       ],
       "pending": [
-        "private network real GoTrue sessions and PostgREST parity; A-009 candidate CI pending"
+        "new HEAD Web regression rerun; no hosted equivalence or production release implied"
       ]
     },
     "CORE-01..09": {
@@ -106,18 +115,17 @@
   },
   "currentBatch": {
     "implemented": [
-      "private unprivileged HTTP client on existing internal network, no host ports",
-      "source regression",
-      "read-only bounded routine and reverse dependency scan",
-      "backup provider documentation cross-check",
-      "five records and index"
+      "E30 actual full SQL/real HTTP log certification",
+      "fixed test-only escaped regular expression by exact literal checks; 9 literal expectations checked against pinned source in JS",
+      "E32 consolidated backup/archive/recovery owner evidence requirements",
+      "updated five records and index"
     ],
-    "validation": "PENDING exact new HEAD CI; endpoint mechanism probable, not yet confirmed by corrective run"
+    "validation": "Admin PASS on ddce3e5 only; new HEAD Web and other applicable CI PENDING; no production authorization"
   },
   "next": [
-    "Check exact new HEAD CI; verify actual GoTrue sessions, PostgREST before/after parity and client/service/DB/network cleanup",
-    "Consolidate owner backup timestamp/retention and approved restricted archive destination; no restore or paid changes",
-    "CORE remains gated"
+    "Verify new HEAD Web and applicable Admin/MUX results; retain E30 tied to original tested SHA",
+    "Obtain owner backup metadata and approved restricted archive destination in one consolidated decision; no restore or paid changes",
+    "Independent managed 098 review and approval remain outstanding; CORE gated"
   ],
   "authorization": {
     "productionMutation": false,

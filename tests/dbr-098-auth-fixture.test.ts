@@ -38,12 +38,13 @@ assert.doesNotMatch(httpSource,/console\.(?:log|error)\((?:errorDetail|docker\(\
 console.log('PASS DBR startup diagnostic classification and guarded cleanup source contract');
 
 // Internal-network regression: host publication must not be a dependency.
-assert.doesNotMatch(httpSource,/'-p','127\\.0\\.0\\.1/);
-assert.match(httpSource,/DBR host ports forbidden/);
-assert.match(httpSource,/DBR effective published ports forbidden/);
-assert.match(httpSource,/docker\\(\\['exec','-i',client,'node','-e',fetchScript,authOrigin,restOrigin\\]/);
-assert.match(httpSource,/redirect:'error'/);
-assert.match(httpSource,/--cap-drop','ALL'/);
-assert.match(httpSource,/--read-only'/);
-assert.match(httpSource,/DBR internal endpoint only/);
+assert.equal(httpSource.includes("'-p'"),false,"HTTP source absent: '-p'");
+assert.equal(httpSource.includes("'--publish'"),false,"HTTP source absent: '--publish'");
+assert.equal(httpSource.includes("DBR host ports forbidden"),true,"HTTP source present: DBR host ports forbidden");
+assert.equal(httpSource.includes("DBR effective published ports forbidden"),true,"HTTP source present: DBR effective published ports forbidden");
+assert.equal(httpSource.includes("docker(['exec','-i',client,'node','-e',fetchScript,authOrigin,restOrigin]"),true,"HTTP source present: docker(['exec','-i',client,'node','-e',fetchScript,authOrigin,restOrigin]");
+assert.equal(httpSource.includes("redirect:'error'"),true,"HTTP source present: redirect:'error'");
+assert.equal(httpSource.includes("--cap-drop','ALL'"),true,"HTTP source present: --cap-drop','ALL'");
+assert.equal(httpSource.includes("--read-only'"),true,"HTTP source present: --read-only'");
+assert.equal(httpSource.includes("DBR internal endpoint only"),true,"HTTP source present: DBR internal endpoint only");
 console.log('PASS DBR private HTTP transport source guard; actual service behavior requires CI');

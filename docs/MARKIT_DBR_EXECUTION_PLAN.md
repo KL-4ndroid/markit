@@ -1,12 +1,12 @@
-# MARKIT DBR V2.2 execution plan — Rev.009
+# MARKIT DBR V2.2 execution plan — Rev.010
 Date: 2026-12-18 Asia/Taipei. Authority: MARKIT-DBR-RISK-001 / governance Rev.001, pinned 920efe310e761e5d5b3220743a19d378b02ac0b3. This plan does not supersede governance. User authorized batch A and branch-only work; PERF remains paused; production NO-GO.
 ## Gates
 | Task | Status | Completion criteria / next step |
 |---|---|---|
 | SAFE-01 | PARTIAL / BLOCKED | Live metadata, 3 view contracts and both governance fingerprints observed (E03–E06); export full bounded metadata inventory, dependencies, ACLs and exact definitions into approved restricted recovery storage; independent review. |
-| SAFE-02 | Diagnosis and full SQL model PASS (E19); latest full SQL model PASS (E25); HTTP startup unresolved; production BLOCKED | 098 only within both measured governance scopes, ledger confirmed; preserve policy; implement and rehearse narrowly scoped compatibility procedure below in isolated environment; negative roles/freeze/readback; no production write. |
+| SAFE-02 | PARTIAL / BLOCKED | Exact drift diagnosis, full SQL and real HTTP parity PASS at ddce3e5 (E30); independent managed target review, recovery evidence and explicit authorization remain required. |
 | SAFE-03 | Design PARTIAL / BLOCKED | Verify actual backup retention, last successful backup, recoverability, restore isolation and storage objects; capture exact rollback artifacts; rehearse on synthetic data. No restore or backup changes authorized. |
-| SAFE-04 | SQL model PASS (E19); real HTTP BLOCKED/PENDING | A-007 exact HEAD steps 6/7 PASS; real HTTP step 8 FAIL before sign-in (E25). A-008 stage/cleanup diagnostic fix pending exact CI. Existing test_prg inactive; no Supabase branches. |
+| SAFE-04 | PASS (isolated scope, E30) | Exact ddce3e5 Admin steps 5–8 PASS with actual GoTrue/PostgREST, no published ports and verified cleanup. New HEAD Web test correction pending; no hosted certification. |
 | CORE-01 | PENDING | History view: per-statement actor/scope, preserve time predicate pushdown and all old masks/visible_row. |
 | CORE-02 | PENDING | Market view: once-per-row masked JSON, all 47 columns and original type/NULL/guard semantics. |
 | CORE-03 | PENDING | Bidirectional EXCEPT ALL in same real roles, order, types, JSON, NULL, duplicates, pagination and filters. |
@@ -56,3 +56,6 @@ A-007 exact ff1a104 HEAD Admin 50120256859 job 154540248174 steps 5–7 PASS; st
 
 ## A-009 private HTTP transport and expanded dependency evidence
 E27 exact 3f8ed85 Admin 50123366336 job 154551140661 steps 5–7 SQL PASS; step 8 endpoint FAIL, GoTrue running=true exit=0 oom=false; GoTrue/DB/network removed. Docker internal-only bridge publication may be ineffective (Moby discussion 53256); exact failed binding field was not logged. Remove host publication dependency, keep internal-only network; run real fetch inside dedicated unprivileged read-only Node fixture client (pinned image tag), no host port, secrets via stdin, allowlisted service origins, no redirect; all existing parity/role gates unchanged. New CI pending. E28 expanded read-only 332 routines across 13 schemas, bounded catalog reverse graph max depth 2, only journal policy and 6 generated types; dynamic/external scope not proven. SAFE-03 remains blocked on actual provider backup and approved recovery archive; no CORE.
+
+## A-010 real HTTP acceptance and test-only regression correction
+E30 exact ddce3e5 Admin 50124401346 job 154554778156 steps 5–8 PASS; verified three GoTrue sessions, real non-bypass PostgREST, exact before/after event/market/journal JSON, two tied-time range pages and inclusive boundary, role/mask/anonymous and negative SQL tests; five isolated resources removed. SAFE-04 isolated scope PASS, not hosted equivalence. Web run 50124401328 job 154554779875 step 6 FAIL: malformed overescaped regex in A-009 static source test; other two Web jobs PASS, build steps not reached. Correct only test literals; source checks evaluated against exact pinned HTTP source (9/9), no change to runtime fixture, SQL or security conditions. New HEAD CI PENDING, MUX old run in progress. SAFE-03 still blocked, owner evidence grouped in recovery checklist; CORE gated.
