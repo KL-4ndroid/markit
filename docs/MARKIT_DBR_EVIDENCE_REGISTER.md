@@ -1,4 +1,4 @@
-# MARKIT DBR evidence register — Rev.005
+# MARKIT DBR evidence register — Rev.006
 Date: 2026-12-18 Asia/Taipei. Source baseline: 920efe310e761e5d5b3220743a19d378b02ac0b3. Public repository: metadata/aggregate-only; no user identifiers, payloads, secrets or backup contents. Observations from this session, not claims of lasting state.
 | ID | Evidence | Result / limitation |
 |---|---|---|
@@ -45,3 +45,6 @@ E19: A-004 Admin 50114843448 success, job 154521137275. Actual logs: FULL clean 
 E20: actually executed `docs/subscription/candidate/MARKIT_DBR_SAFE01_METADATA_READBACK.sql` produced sanitized `docs/subscription/evidence/MARKIT_DBR_SAFE01_METADATA_2026-12-18.json`; dual hashes unchanged from E04/E05, runtime false, requests/frozen zero; column ACL 17 records digest abe0026210dc28b8df16b1fe85f17d26 matches MVP12. Definition/column hashes: owner events aa33589ff78d1cff64417c76b2e360ef/f534750f749ae09ef1834cbf30879c1e; owner markets 722205487eba6b524a46623d694b6bac/8669fb00b71f887a22005cc9f7b5e14c; staff markets 7f13cfab400fe98923a2555355671efe/9e21d0ac57f73ce349434f60451864ad. Direct reverse dependency of staff markets: market_journals_owner_read. Text search of selected routine prosrc found no literal target view references; dynamic/unscanned dependencies not excluded. No raw receipt/nonce or customer rows retrieved. Backup and restricted archive BLOCKED; no production rollback certification.
 
 E20 count correction: exact stored array cardinalities are owner events 9, owner markets 47, staff markets 49. Earlier E06 narrative said 46 for owner markets and preliminary A-005 prose undercounted both market views by one. The ordered JSON arrays and their verified hashes are authoritative; no column added/removed and no production change.
+
+## E21–E22 (A-006)
+E21: pinned client sources lib/sync/owner-pull-service.ts:59, owner-market-hydration-service.ts:53, lib/supabase/markets.ts:29/50/91/124/145, lib/sync/staff-pull-service.ts:30–66, staff-typed-client/types/PermissionGate; documented query contracts and limitations. E20 view counts authoritative 9/47/49. E22: added real isolated GoTrue/PostgREST fixture source, internal network/loopback/no bind mount guards, non-bypass authenticator and HTTP parity. Source only PENDING new CI; not actual HTTP PASS. Separate 098 production boundary design: postcommit automatic inverse preserving 098 and old mismatch is invalid. Backup and restricted recovery remain BLOCKED. No hosted changes.

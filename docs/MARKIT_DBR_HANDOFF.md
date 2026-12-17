@@ -1,5 +1,5 @@
-# MARKIT DBR handoff — Rev.005
-Date 2026-12-18. Resume DBR-A-005, not paused PERF. Repo KL-4ndroid/markit, branch codex/markit-login-perf, PR #46 (draft), governance 920efe310e761e5d5b3220743a19d378b02ac0b3, MARKIT-DBR-RISK-001. Read governance, AGENTS, PERF handoff, execution plan, progress log and evidence register. Get live branch/PR HEAD and CI; the latest docs commit cannot contain its own SHA; verify via Git. Base main and deployment were 3171cb69523257aa6b49066a2b6144ae0bff863f; PR base F-01 064ae09525ec13981c03eab4d44e2f91c55aaad4 at last check.
+# MARKIT DBR handoff — Rev.006
+Date 2026-12-18. Resume DBR-A-006, not paused PERF. Repo KL-4ndroid/markit, branch codex/markit-login-perf, PR #46 (draft), governance 920efe310e761e5d5b3220743a19d378b02ac0b3, MARKIT-DBR-RISK-001. Read governance, AGENTS, PERF handoff, execution plan, progress log and evidence register. Get live branch/PR HEAD and CI; the latest docs commit cannot contain its own SHA; verify via Git. Base main and deployment were 3171cb69523257aa6b49066a2b6144ae0bff863f; PR base F-01 064ae09525ec13981c03eab4d44e2f91c55aaad4 at last check.
 ## Safe resume
 1. Verify no intervening changes and re-run bounded readonly checks if drift/time requires. E04/E05 prove exact 098 drift within measured scopes; do not repeat expensive historical PoC or claim role safety. Preserve 098 free-owner behavior. No blind re-sign, no runtime enablement.
 2. SAFE-01 finish complete metadata, dependency/ACL capture, verify backup details and restricted recovery artifact; SAFE-03 backup availability not proven. Public Git contains no production payloads, credentials or customer data.
@@ -19,3 +19,6 @@ A-003 basic DBR098 096/097 SQL PASS in CI 50112851141 job 154514147928 (four exa
 
 ## A-005 resume checkpoint
 A-004 FULL model DBR098 PASS (Admin 50114843448 job 154521137275 exact FULL markers). E20 reproducible metadata readback and JSON capture typed columns, direct dependencies, selected security routines, both drift hashes and MVP12 column ACL match. Read recovery checklist. Metadata is not a backup; modeled inverse is not production rollback. No approved private destination or provider backup list evidence. Full SAFE gates not certified, CORE gated. Next: verify remaining CI; finish indirect/client dependencies and Auth/PostgREST evidence; consolidate owner-only backup/destination verification when needed. No production writes or additional cost.
+
+## A-006 resume checkpoint
+New real HTTP fixture mode --dbr-http-isolated, existing CI job; inspect actual GoTrue/PostgREST startup and REAL HTTP marker, not just SQL. Dedicated no-bypass authenticator, network internal, synthetic credentials only. Do not change immutable 096/097 sources or weaken private network/auth guards to pass. Read client dependency contract and 098 production boundary; exact hosted backup/restricted archive and managed repair remain blocked. No production approval. New HEAD CI via Git.

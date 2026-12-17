@@ -19,3 +19,5 @@ Authority: MARKIT-DBR-RISK-001. Design only; no production execution authorizati
 
 ## Consolidated owner verification
 If the missing provider evidence remains unavailable through readonly tools, one owner session may be required for backup timestamp/retention and approved archive destination. Do not click Restore, enable PITR, change billing, or copy secrets into chat. Project health does not prove backup availability. No device/Muse operation needed for current source work.
+
+A-006 design clarification: see `MARKIT_DBR_098_PRODUCTION_BOUNDARY.md`. The 098 governance-only repair has atomic abort before commit; after commit, reverting only the receipt creates invalid governance, and reverting 098 harms Free journals. Any post-commit correction must be separately reviewed forward-fix, not mislabeled production rollback. Subsequent CORE exact inverse must return to valid post-098 baseline. Backup/approval requirements unchanged.

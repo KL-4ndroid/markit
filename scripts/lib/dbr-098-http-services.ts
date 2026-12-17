@@ -1,0 +1,104 @@
+// DBR synthetic-only real GoTrue and PostgREST; no hosted endpoint, dotenv,
+// production credentials or changes to immutable 096/097 source files.
+import assert from 'node:assert/strict';
+import { randomBytes, createHmac } from 'node:crypto';
+type Docker = (args:string[],input?:string)=>string;
+type Actor = { id:string; email:string; token:string };
+export type DbrHttpActors = Record<'owner'|'other'|'staff',Actor>;
+export async function startDbrHttpServices(input:{docker:Docker;db:string;network:string;purpose:string}) {
+  const {docker,db,network,purpose}=input;
+  const auth=db+'-auth',rest=db+'-rest',secret=randomBytes(48).toString('hex');
+  const password=randomBytes(24).toString('hex')+'Aa1!';
+  const label='feria-purpose='+purpose;
+  const inspect=(name:string)=>JSON.parse(docker(['inspect',name]))[0];
+  const networkInfo=JSON.parse(docker(['network','inspect',network]))[0];
+  assert.equal(networkInfo.Internal,true);
+  assert.equal(networkInfo.Labels['feria-purpose'],purpose);
+  const check=(name:string)=>{
+    const c=inspect(name);
+    assert.equal(c.Config.Labels['feria-purpose'],purpose);
+    assert.equal(c.HostConfig.NetworkMode,network);
+    assert.equal(c.Mounts.filter((m:{Type:string})=>m.Type==='bind').length,0);
+    assert.deepEqual(Object.keys(c.NetworkSettings.Networks),[network]);
+    return c;
+  };
+  check(db);
+  const endpoint=(name:string,port:string)=>{
+    const c=check(name), bindings=c.NetworkSettings.Ports[port];
+    assert.equal(bindings.length,1);
+    assert.equal(bindings[0].HostIp,'127.0.0.1');
+    assert.match(bindings[0].HostPort,/^\d+$/);
+    return 'http://127.0.0.1:'+bindings[0].HostPort;
+  };
+  const started=new Set<string>();
+  const run=(name:string,args:string[])=>{
+    try {docker(['run','--rm','-d','--name',name,'--network',network,'--label',label,...args]);started.add(name);}
+    catch {throw Error('DBR fixture container start failed');}
+  };
+  const close=()=>{
+    for(const name of [...started].reverse()){check(name);docker(['rm','-fv',name]);started.delete(name);}
+  };
+  async function ready(url:string) {
+    for(let i=0;i<100;i++){try{const r=await fetch(url,{signal:AbortSignal.timeout(1000),redirect:'error'});if(r.ok)return;}catch{}await new Promise(r=>setTimeout(r,150));}
+    throw Error('DBR local HTTP service health failed');
+  }
+  const jwt=(role:string)=>{
+    const h=Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url');
+    const p=Buffer.from(JSON.stringify({role,iss:'supabase',aud:'authenticated',exp:Math.floor(Date.now()/1000)+3600})).toString('base64url');
+    return h+'.'+p+'.'+createHmac('sha256',secret).update(h+'.'+p).digest('base64url');
+  };
+  const service=jwt('service_role'),anon=jwt('anon');
+  let authUrl='',restUrl='';
+  async function request(url:string,token:string,method='GET',body?:unknown,headers:Record<string,string>={}) {
+    assert.match(url,/^http:\/\/127\.0\.0\.1:\d+\//);
+    const r=await fetch(url,{method,headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',...headers},
+      body:body===undefined?undefined:JSON.stringify(body),signal:AbortSignal.timeout(8000),redirect:'error'});
+    let data:unknown=null;try{data=await r.json();}catch{}
+    return {status:r.status,data};
+  }
+  try {
+    run(auth,['-p','127.0.0.1::9999','-e','GOTRUE_API_HOST=0.0.0.0','-e','GOTRUE_API_PORT=9999',
+      '-e','API_EXTERNAL_URL=http://127.0.0.1','-e','GOTRUE_SITE_URL=http://127.0.0.1','-e','GOTRUE_DB_DRIVER=postgres',
+      '-e','GOTRUE_DB_DATABASE_URL=postgres://postgres@'+db+':5432/deletion_engine_test?sslmode=disable&search_path=auth',
+      '-e','GOTRUE_DB_NAMESPACE=auth','-e','GOTRUE_JWT_SECRET='+secret,'-e','GOTRUE_JWT_ADMIN_ROLES=service_role',
+      '-e','GOTRUE_JWT_AUD=authenticated','-e','GOTRUE_JWT_DEFAULT_GROUP=authenticated','-e','GOTRUE_MAILER_AUTOCONFIRM=true',
+      '-e','GOTRUE_DISABLE_SIGNUP=false','public.ecr.aws/supabase/gotrue:v2.196.0']);
+    authUrl=endpoint(auth,'9999/tcp');await ready(authUrl+'/health');
+  } catch {close();throw Error('DBR isolated GoTrue startup failed');}
+  return {
+    async users():Promise<DbrHttpActors>{
+      const out={} as DbrHttpActors;
+      for(const kind of ['owner','other','staff'] as const){
+        const email='dbr-'+kind+'-'+randomBytes(8).toString('hex')+'@example.test';
+        const created=await request(authUrl+'/admin/users',service,'POST',{email,password,email_confirm:true,role:'authenticated'});
+        assert.equal(created.status,200,'GoTrue create synthetic user');
+        const id=(created.data as {id:string}).id;assert.match(id,/^[a-f0-9-]{36}$/);
+        const login=await request(authUrl+'/token?grant_type=password',anon,'POST',{email,password});
+        assert.equal(login.status,200,'GoTrue password sign-in');
+        const token=(login.data as {access_token:string}).access_token;
+        assert.ok(typeof token==='string'&&token.split('.').length===3,'GoTrue issued token');
+        const verified=await request(authUrl+'/user',token);
+        assert.equal(verified.status,200,'GoTrue verified bearer');
+        assert.equal((verified.data as {id:string}).id,id);
+        out[kind]={id,email,token};
+      }
+      return out;
+    },
+    async startRest(){
+      run(rest,['-p','127.0.0.1::3000','-e','PGRST_DB_URI=postgres://dbr_rest_authenticator@'+db+':5432/deletion_engine_test',
+        '-e','PGRST_DB_SCHEMAS=public','-e','PGRST_DB_ANON_ROLE=anon','-e','PGRST_JWT_SECRET='+secret,
+        'public.ecr.aws/supabase/postgrest:v16.1']);
+      restUrl=endpoint(rest,'3000/tcp');await ready(restUrl+'/');
+    },
+    async read(table:'owner_accessible_events'|'owner_accessible_markets'|'staff_accessible_markets'|'market_journals',query:string,actor?:Actor,range?:string){
+      assert.ok(restUrl);
+      const r=await request(restUrl+'/'+table+'?'+query,actor?.token??anon,'GET',undefined,range?{'Range-Unit':'items',Range:range}:{});
+      return r;
+    },
+    async invalidToken(table:'owner_accessible_events'){
+      return request(restUrl+'/'+table+'?select=id','invalid-token');
+    },
+    close,
+  };
+}
+export type DbrHttpServices=Awaited<ReturnType<typeof startDbrHttpServices>>;

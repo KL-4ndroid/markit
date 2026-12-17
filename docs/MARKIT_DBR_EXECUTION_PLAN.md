@@ -1,4 +1,4 @@
-# MARKIT DBR V2.2 execution plan — Rev.005
+# MARKIT DBR V2.2 execution plan — Rev.006
 Date: 2026-12-18 Asia/Taipei. Authority: MARKIT-DBR-RISK-001 / governance Rev.001, pinned 920efe310e761e5d5b3220743a19d378b02ac0b3. This plan does not supersede governance. User authorized batch A and branch-only work; PERF remains paused; production NO-GO.
 ## Gates
 | Task | Status | Completion criteria / next step |
@@ -44,3 +44,6 @@ A-003 Admin CI 50112851141 job 154514147928 logs establish actual DBR098 096/097
 
 ## DBR-A-005 complete modeled repair / hosted metadata
 A-004 Admin 50114843448 job 154521137275 FULL clean baseline and repair/readback/inverse markers PASS, including column ACL and staff roles/revoke/downgrade/freeze/private rows (E19). SAFE-02 full modeled repair PASS; SAFE-04 PostgreSQL model PASS; neither is exact hosted Auth/PostgREST certification. E20 repeated hosted metadata: 3 typed views (9/47/49), direct dependencies, selected routine ACL/config/digests, column ACL 17 rows matches MVP12, same dual drift hashes, dormant controls. SAFE-01 direct target view inventory PASS within scope; indirect/dynamic dependencies and restricted archive incomplete. SAFE-03 provider backup and restricted archive BLOCKED; see recovery checklist. No managed production candidate. CORE remains gated.
+
+## A-006 HTTP boundary and dependency extension
+Added isolated GoTrue/PostgREST mode on a private internal Docker network; real password sign-in and bearer, non-superuser/no-BYPASSRLS authenticator with only anon/authenticated role membership; full 096/097/MVP10/11/12 source chain. HTTP parity for owner event ordering/range/boundary, market ID hydration, staff access_type/masks, paid/free journal and negative anonymous/unrelated/invalid-token. New CI pending; SQL model previously PASS. Reviewed client call sites in separate contract. Production 098 post-commit inverse cannot retain both pre-098 mismatch and valid 098 semantics; design is atomic abort then approved forward correction if needed, separate CORE inverse. No executable managed migration; SAFE-03 remains blocked.

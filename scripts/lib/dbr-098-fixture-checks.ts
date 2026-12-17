@@ -11,6 +11,8 @@ type Fixture = {
   owner: string; other: string; market: string;
   holdTransaction(source: string): Promise<() => Promise<void>>;
   fullBaseline?: boolean;
+  realStaff?:{id:string;email:string};
+  httpProbe?:(phase:'before'|'after',journal:string)=>Promise<void>;
   insert(table: string, row: Record<string, unknown>): void;
 };
 export async function verifyDbr098Fixture(f: Fixture) {
@@ -23,11 +25,11 @@ export async function verifyDbr098Fixture(f: Fixture) {
   // Persist a synthetic journal in the disposable database so conservation
   // checks cover an actual pre-existing journal across install and inverse.
   sql(fixtureRows);
-  const staff = randomUUID();
+  const staff = f.realStaff?.id??randomUUID();
   if (f.fullBaseline) {
-    sql("INSERT INTO auth.users(id,email) VALUES('"+staff+"','"+staff+"@example.test');");
-    f.insert('profiles',{id:staff,email:staff+'@example.test',display_name:'Synthetic DBR staff'});
-    f.insert('staff_relationships',{owner_id:owner,staff_id:staff,staff_email:staff+'@example.test',status:'active',role:'operator',permissions:{can_view:true,can_edit:true,infoLevel:2}});
+    if(!f.realStaff) sql("INSERT INTO auth.users(id,email) VALUES('"+staff+"','"+staff+"@example.test');");
+    f.insert('profiles',{id:staff,email:f.realStaff?.email??staff+'@example.test',display_name:'Synthetic DBR staff'});
+    f.insert('staff_relationships',{owner_id:owner,staff_id:staff,staff_email:f.realStaff?.email??staff+'@example.test',status:'active',role:'operator',permissions:{can_view:true,can_edit:true,infoLevel:2}});
   }
   // Capture private rows too, excluding only the two intentional receipt/contract
   // changes. All content is synthetic and only digests leave the SQL session.
@@ -105,6 +107,7 @@ export async function verifyDbr098Fixture(f: Fixture) {
   };
   assert.deepEqual(probe(),['1','1','0','0']);
   staffProbe();
+  await f.httpProbe?.('before',journal);
   sql(c.ack+c.installSql);
   const repaired = readState();
   assert.notEqual(repaired,drifted);
@@ -113,6 +116,8 @@ export async function verifyDbr098Fixture(f: Fixture) {
   assert.equal(sql(c.ack+c.readbackSql),'DBR098_FIXTURE_READBACK_PASS');
   assert.deepEqual(probe(),['1','1','0','0']);
   staffProbe();
+  await f.httpProbe?.('after',journal);
+  if(f.httpProbe) pass('DBR098 REAL HTTP: GoTrue-issued JWT, non-bypass PostgREST authenticator, exact event/market/journal JSON parity, paid/free/staff/anonymous/cross-account boundaries');
   reject("BEGIN;SET LOCAL ROLE anon;SELECT count(*) FROM public.market_journals;ROLLBACK;",'permission denied');
   reject(c.ack+c.installSql,'dbr098_already_installed');
   reject(c.ack+'BEGIN;CREATE TABLE public.dbr098_unreviewed(id uuid);'+body(c.rollbackSql)+'ROLLBACK;','dbr098_receipt_or_drift');

@@ -5,14 +5,14 @@ import { readFileSync } from 'node:fs';
 import { buildPermissionMvpCatalogInstall } from './permission-mvp-catalog-install';
 import { operationalRowsFingerprint } from './account-deletion-registration-compat-checks';
 
-type Fixture = { sql(source: string, role?: string): string; pass(message: string): void };
+type Fixture = { sql(source: string, role?: string): string; pass(message: string): void; realAuth?:boolean };
 export function installDbrFullBaseline(f: Fixture) {
   const {sql,pass}=f;
   assert.equal(sql("SELECT current_database()||':'||session_user;"),'deletion_engine_test:postgres');
   assert.equal(sql("SELECT count(*) FROM public.account_deletion_requests;"),'0');
   assert.equal(sql("SELECT count(*) FROM deletion_engine_private.frozen;"),'0');
   const install=buildPermissionMvpCatalogInstall();
-  sql("ALTER TABLE auth.sessions ADD COLUMN aal text,ADD COLUMN factor_id uuid,ADD COLUMN created_at timestamptz,ADD COLUMN refreshed_at timestamptz,ADD COLUMN not_after timestamptz; CREATE TABLE auth.mfa_factors(id uuid PRIMARY KEY,user_id uuid,status text,factor_type text);");
+  if(!f.realAuth) sql("ALTER TABLE auth.sessions ADD COLUMN aal text,ADD COLUMN factor_id uuid,ADD COLUMN created_at timestamptz,ADD COLUMN refreshed_at timestamptz,ADD COLUMN not_after timestamptz; CREATE TABLE auth.mfa_factors(id uuid PRIMARY KEY,user_id uuid,status text,factor_type text);");
   const before=operationalRowsFingerprint(sql);
   const root='docs/admin-console/sql/';
   const bootstrap='permission_mvp_catalog_fixture_bootstrap';

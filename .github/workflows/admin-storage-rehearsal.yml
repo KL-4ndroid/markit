@@ -78,3 +78,5 @@ jobs:
         run: npx tsx scripts/verify-account-deletion-migration.ts --permission-mvp-isolated
       - name: Verify DBR098 with clean Permission MVP 1.2 baseline
         run: npx tsx scripts/verify-account-deletion-migration.ts --dbr-full-isolated
+      - name: Verify DBR098 through real isolated GoTrue and PostgREST
+        run: npx tsx scripts/verify-account-deletion-migration.ts --dbr-http-isolated
