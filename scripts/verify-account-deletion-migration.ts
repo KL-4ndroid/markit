@@ -16,11 +16,13 @@ import { restoreTestPrgRoutineLineEndings } from './lib/account-deletion-test-pr
 
 import { verifyPermissionMvpCatalog } from './lib/permission-mvp-catalog-checks';
 import { verifyDbr098Fixture } from './lib/dbr-098-fixture-checks';
+import { installDbrFullBaseline } from './lib/dbr-098-full-baseline';
 
 async function main() {
-  const adminCatalog = process.argv[2] === '--permission-mvp-isolated';
+  const fullDbr = process.argv[2] === '--dbr-full-isolated';
+  const adminCatalog = fullDbr || process.argv[2] === '--permission-mvp-isolated';
   const registrationOnly = adminCatalog || process.argv[2] === '--registration-isolated';
-  assert.deepEqual(process.argv.slice(2), [adminCatalog ? '--permission-mvp-isolated' : registrationOnly ? '--registration-isolated' : '--isolated']);
+  assert.deepEqual(process.argv.slice(2), [fullDbr ? '--dbr-full-isolated' : adminCatalog ? '--permission-mvp-isolated' : registrationOnly ? '--registration-isolated' : '--isolated']);
   assert.ok(!process.env.DOCKER_HOST && !process.env.DOCKER_CONTEXT && !process.env.VERCEL && !process.env.VERCEL_ENV);
   const candidate = buildAccountDeletionMigration();
   assert.equal(readFileSync(DELETION_MIGRATION_PATH, 'utf8').replaceAll('\r\n', '\n'), candidate.sql, 'Regenerate candidate first');
@@ -86,6 +88,9 @@ async function main() {
   try {
     docker(['run', '--rm', '-d', '--network', 'none', '--name', db, '--label', `feria-purpose=${purpose}`, '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', '-e', 'POSTGRES_DB=deletion_engine_test',
       ...(adminCatalog ? ['-e', 'POSTGRES_USER='+fixtureBootstrap] : []), 'postgres:17-alpine']); started = true;
+    assert.equal(docker(['inspect','--format','{{.HostConfig.NetworkMode}}',db]),'none');
+    assert.equal(docker(['inspect','--format','{{len .HostConfig.Binds}}',db]),'0');
+    assert.equal(docker(['inspect','--format','{{index .Config.Labels "feria-purpose"}}',db]),purpose);
     for (let i = 0; i < 60; i++) { try { sql('SELECT 1', undefined, adminCatalog ? fixtureBootstrap : undefined); break; } catch { if (i === 59) throw Error('Fixture DB unavailable'); await new Promise(r => setTimeout(r, 100)); } }
     if (adminCatalog) {
       sql('CREATE ROLE postgres LOGIN SUPERUSER; ALTER DATABASE deletion_engine_test OWNER TO postgres;',
@@ -125,7 +130,9 @@ async function main() {
       for (const [id, who] of [[market, owner], [otherMarket, other]]) insert('markets', { id, owner_id:who, name:'Synthetic conditions', location:'Synthetic', start_date:'2026-11-20', end_date:'2026-11-20', status:'registered' });
       verifyRegistrationCompatibility({ sql: s => sql(s), reject: (s, code) => reject(s, code), pass, insert, owner, other, market, otherMarket, hostedPathFixture: true });
       if (adminCatalog) {
-        await verifyDbr098Fixture({ sql: s => sql(s), reject: (s, code) => reject(s, code), pass, owner, other, market, holdTransaction });
+        if (fullDbr) installDbrFullBaseline({sql:(s,role)=>sql(s,undefined,role),pass});
+        await verifyDbr098Fixture({ sql: s => sql(s), reject: (s, code) => reject(s, code), pass, owner, other, market, holdTransaction, insert, fullBaseline:fullDbr });
+        if (fullDbr) return;
         await verifyPermissionMvpCatalog({ holdTransaction, sql: (s, role) => sql(s, undefined, role),
           reject: (s, error, role) => reject(s, error, undefined, role), pass, insert, owner, other, market });
         return;

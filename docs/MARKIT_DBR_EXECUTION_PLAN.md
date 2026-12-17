@@ -1,4 +1,4 @@
-# MARKIT DBR V2.2 execution plan — Rev.003
+# MARKIT DBR V2.2 execution plan — Rev.004
 Date: 2026-12-18 Asia/Taipei. Authority: MARKIT-DBR-RISK-001 / governance Rev.001, pinned 920efe310e761e5d5b3220743a19d378b02ac0b3. This plan does not supersede governance. User authorized batch A and branch-only work; PERF remains paused; production NO-GO.
 ## Gates
 | Task | Status | Completion criteria / next step |
@@ -38,3 +38,6 @@ Added fixture-only SQL generator and integration to existing disposable PostgreS
 
 ## DBR-A-003 corrective checkpoint
 A-002 Web and Admin CI both failed before DBR SQL execution at inverse source formatting guard. Fixed exact extraction to handle separator whitespace but reject changed predicate or extra statements; corrected expected assert_catalog error code against installed function source. Added persistent synthetic journal conservation, wrong stored hash rejection, governance advisory lock timeout test and explicit lock on request/frozen tables for fixture writes. These changes are unverified until CI. Actual production receipts include Permission MVP 10/11/12; current DBR fixture remains before those layers, so full baseline remains blocked. Do not weaken guard or remove cancelled requests to manufacture full-baseline PASS. Provider backup proof still unavailable. No managed candidate.
+
+## DBR-A-004 validated basic fixture / full-model extension
+A-003 Admin CI 50112851141 job 154514147928 logs establish actual DBR098 096/097 exact repair/readback/inverse and negative/lock/row tests PASS. Web 50112851130 PASS; MUX 50112850992 in_progress at first observation. SAFE-02 basic model PASS, full-model and production release BLOCKED. Add independent clean container mode --dbr-full-isolated to existing CI; actual unchanged MVP10/11/12 candidate chain, no deletion request removal, both runtime gates off, role probes and private row digests. Add mandatory latest MVP12 column ACL receipt match and reject partial/misclassified Admin baseline; 097 schema digest omits column ACL. Full model new evidence pending. Actual Auth/PostgREST and provider backup/restore, exact hosted dependency/ACL manifest and restricted rollback archive remain outstanding. No managed repair SQL or production changes.

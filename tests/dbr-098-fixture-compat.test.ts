@@ -23,3 +23,9 @@ assert.match(c.rollbackSql,/ALTER POLICY market_journals_owner_read/);
 assert.match(c.readbackSql,/^BEGIN READ ONLY;/);
 assert.doesNotMatch(c.readbackSql,/UPDATE deletion_engine_private|UPDATE deletion_release_private|LOCK TABLE/);
 console.log('PASS DBR098 isolated candidate source contract; not a database behavior test');
+
+const full=buildDbr098Fixture(true);
+assert.match(full.installSql,/dbr098_column_acl_drift/);
+assert.match(full.readbackSql,/permission-mvp-1.2-member-directory-v1/);
+assert.match(full.rollbackSql,/dbr098_full_receipt_required/);
+assert.match(c.installSql,/dbr098_full_receipt_required/);

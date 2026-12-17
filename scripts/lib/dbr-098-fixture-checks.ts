@@ -10,10 +10,12 @@ type Fixture = {
   sql(source: string): string; reject(source: string, code: string): void; pass(message: string): void;
   owner: string; other: string; market: string;
   holdTransaction(source: string): Promise<() => Promise<void>>;
+  fullBaseline?: boolean;
+  insert(table: string, row: Record<string, unknown>): void;
 };
 export async function verifyDbr098Fixture(f: Fixture) {
   const { sql, reject, pass, owner, other, market } = f;
-  const c = buildDbr098Fixture();
+  const c = buildDbr098Fixture(f.fullBaseline === true);
   const readState = () => sql("SET search_path=public,pg_catalog; SELECT jsonb_build_object('catalog',deletion_engine_private.access_catalog(),'approved',(SELECT contract FROM deletion_engine_private.approved_access),'schema',("+migrationCatalogSql()+"),'installation',(SELECT to_jsonb(i) FROM deletion_release_private.installation i),'controls',(SELECT jsonb_agg(to_jsonb(c)) FROM deletion_release_private.controls c))::text;");
   const hashData = () => operationalRowsFingerprint(sql);
   const journal = randomUUID(), mutation = randomUUID();
@@ -21,7 +23,30 @@ export async function verifyDbr098Fixture(f: Fixture) {
   // Persist a synthetic journal in the disposable database so conservation
   // checks cover an actual pre-existing journal across install and inverse.
   sql(fixtureRows);
-  const baseline = readState(), data = hashData();
+  const staff = randomUUID();
+  if (f.fullBaseline) {
+    sql("INSERT INTO auth.users(id,email) VALUES('"+staff+"','"+staff+"@example.test');");
+    f.insert('profiles',{id:staff,email:staff+'@example.test',display_name:'Synthetic DBR staff'});
+    f.insert('staff_relationships',{owner_id:owner,staff_id:staff,staff_email:staff+'@example.test',status:'active',role:'operator',permissions:{can_view:true,can_edit:true,infoLevel:2}});
+  }
+  // Capture private rows too, excluding only the two intentional receipt/contract
+  // changes. All content is synthetic and only digests leave the SQL session.
+  const privateState = () => sql(`BEGIN;
+    CREATE FUNCTION pg_temp.dbr_private_hash() RETURNS jsonb LANGUAGE plpgsql AS $hash$
+    DECLARE r record; d text; result jsonb := '{}'::jsonb;
+    BEGIN
+      FOR r IN SELECT n.nspname,c.relname FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace
+       WHERE (n.nspname LIKE 'deletion_%' OR n.nspname='stallight_admin_private') AND c.relkind='r'
+       AND (n.nspname,c.relname) NOT IN (('deletion_release_private','installation'),('deletion_engine_private','approved_access'))
+      LOOP
+        EXECUTE format('SELECT md5(coalesce(string_agg(to_jsonb(t)::text, E''\\n'' ORDER BY to_jsonb(t)::text),'''')) FROM %I.%I t',
+          r.nspname,r.relname) INTO d;
+        result := result||jsonb_build_object(r.nspname||'.'||r.relname,d);
+      END LOOP;
+      RETURN result;
+    END $hash$;
+    SELECT pg_temp.dbr_private_hash();ROLLBACK;`);
+  const baseline = readState(), data = hashData(), privateData = privateState();
   sql('SELECT deletion_engine_private.assert_catalog();');
   sql(readFileSync(DBR098_SOURCE, 'utf8'));
   const drifted = readState();
@@ -32,13 +57,20 @@ export async function verifyDbr098Fixture(f: Fixture) {
   try { reject(c.ack+c.installSql,'lock timeout'); } finally { await unlock(); }
   assert.equal(readState(),drifted);
   assert.equal(hashData(),data);
+  assert.equal(privateState(),privateData);
   pass('DBR098 held governance lock times out without modifying schema, approval or data');
   const body = (s: string) => s.replace(/^BEGIN;\n/,'').replace(/COMMIT;\s*$/,'');
   const rejectChange = (change: string, error: string) => {
     reject(c.ack+'BEGIN;'+change+body(c.installSql)+'ROLLBACK;',error);
     assert.equal(readState(),drifted);
     assert.equal(hashData(),data);
+  assert.equal(privateState(),privateData);
   };
+  if (f.fullBaseline) {
+    rejectChange("UPDATE deletion_release_private.installation SET target_ack=target_ack-'permissionMvp12';",'dbr098_full_receipt_required');
+    rejectChange("GRANT SELECT(display_name) ON public.profiles TO stallight_admin_pro_api;",'dbr098_column_acl_drift');
+    reject(buildDbr098Fixture(false).ack+buildDbr098Fixture(false).installSql,'dbr098_full_receipt_required');
+  }
   rejectChange('CREATE TABLE public.dbr098_unreviewed(id uuid);','dbr098_unreviewed_drift');
   rejectChange('ALTER POLICY market_journals_owner_read ON public.market_journals TO anon;','dbr098_schema_policy_mismatch');
   rejectChange('ALTER TABLE public.products DISABLE ROW LEVEL SECURITY;','dbr098_unreviewed_drift');
@@ -48,29 +80,52 @@ export async function verifyDbr098Fixture(f: Fixture) {
   reject(c.ack+c.installSql.replace('-- DBR098_LATE_FAILURE_TEST_ANCHOR',"RAISE EXCEPTION 'dbr098_late_failure';"),'dbr098_late_failure');
   assert.equal(readState(),drifted);
   assert.equal(hashData(),data);
+  assert.equal(privateState(),privateData);
   pass('DBR098 rejects unacknowledged fixture, wrong target, policy role/RLS/additional schema drift and freeze; late failure rolls back receipt and contract');
 
   const free = "INSERT INTO public.subscription_read_guard_settings(singleton,enforce_all)VALUES(true,true) ON CONFLICT(singleton)DO UPDATE SET enforce_all=true; UPDATE public.subscription_accounts SET plan_code='free',plan_source='free' WHERE owner_id='"+owner+"';";
   const countAs = (actor: string, changes = '') => sql("BEGIN;"+changes+"SET LOCAL request.jwt.claim.sub='"+actor+"';SET LOCAL request.jwt.claim.role='authenticated';SET LOCAL ROLE authenticated;SELECT count(*) FROM public.market_journals WHERE id='"+journal+"';ROLLBACK;");
   const frozen = "INSERT INTO deletion_engine_private.frozen(actor_hash,request_id) VALUES(encode(extensions.digest('"+owner+"','sha256'),'hex'),'"+randomUUID()+"');";
   const probe = () => [countAs(owner),countAs(owner,free),countAs(other),countAs(owner,frozen)];
+  const staffProbe = () => {
+    if (!f.fullBaseline) return;
+    for (const role of ['viewer','operator','manager']) {
+      const update = "UPDATE public.staff_relationships SET role='"+role+"',permissions='"+(role==='viewer'?'{"can_view":true,"can_edit":false,"infoLevel":0}':'{"can_view":true,"can_edit":true,"infoLevel":2}')+"' WHERE owner_id='"+owner+"' AND staff_id='"+staff+"';";
+      const asStaff = "SET LOCAL request.jwt.claim.sub='"+staff+"';SET LOCAL request.jwt.claim.role='authenticated';SET LOCAL ROLE authenticated;";
+      const marketCount = "SELECT count(*) FROM public.staff_accessible_markets WHERE id='"+market+"';";
+      assert.equal(sql("BEGIN;"+update+asStaff+marketCount+"ROLLBACK;"),'1');
+      assert.equal(countAs(staff,update),'0');
+      assert.equal(sql("BEGIN;"+update+frozen+asStaff+marketCount+"ROLLBACK;"),'0');
+      assert.equal(sql("BEGIN;"+update+"INSERT INTO deletion_engine_private.frozen(actor_hash,request_id) VALUES(encode(extensions.digest('"+staff+"','sha256'),'hex'),'"+randomUUID()+"');"+asStaff+marketCount+"ROLLBACK;"),'0');
+      assert.equal(sql("BEGIN;"+update+free+asStaff+marketCount+"ROLLBACK;"),'0');
+    }
+    const revoked = "UPDATE public.staff_relationships SET status='pending' WHERE owner_id='"+owner+"' AND staff_id='"+staff+"';";
+    assert.equal(countAs(staff,revoked),'0');
+    assert.equal(sql("BEGIN;"+revoked+"SET LOCAL request.jwt.claim.sub='"+staff+"';SET LOCAL request.jwt.claim.role='authenticated';SET LOCAL ROLE authenticated;SELECT count(*) FROM public.staff_accessible_markets WHERE id='"+market+"';ROLLBACK;"),'0');
+  };
   assert.deepEqual(probe(),['1','1','0','0']);
+  staffProbe();
   sql(c.ack+c.installSql);
   const repaired = readState();
   assert.notEqual(repaired,drifted);
   assert.equal(hashData(),data);
+  assert.equal(privateState(),privateData);
   assert.equal(sql(c.ack+c.readbackSql),'DBR098_FIXTURE_READBACK_PASS');
   assert.deepEqual(probe(),['1','1','0','0']);
+  staffProbe();
   reject("BEGIN;SET LOCAL ROLE anon;SELECT count(*) FROM public.market_journals;ROLLBACK;",'permission denied');
   reject(c.ack+c.installSql,'dbr098_already_installed');
   reject(c.ack+'BEGIN;CREATE TABLE public.dbr098_unreviewed(id uuid);'+body(c.rollbackSql)+'ROLLBACK;','dbr098_receipt_or_drift');
   assert.equal(readState(),repaired);
   assert.equal(hashData(),data);
+  assert.equal(privateState(),privateData);
   pass('DBR098 precise approval commits, readback passes, paid/free owner visibility and unrelated/frozen/anon denial preserved; duplicate/unknown inverse drift rejected');
   sql(c.ack+c.rollbackSql);
   assert.equal(readState(),baseline);
   assert.equal(hashData(),data);
+  assert.equal(privateState(),privateData);
   sql('SELECT deletion_engine_private.assert_catalog();');
   reject(c.ack+c.readbackSql,'dbr098_schema_policy_mismatch');
   pass('DBR098 isolated inverse restores exact pre-098 governed policy, receipt, schema and operational rows; no runtime enablement');
+  if (f.fullBaseline) pass('DBR098 FULL 096/097/MVP10/11/12: column ACL/partial receipt drift denied, Viewer/Operator/Manager journal privacy, staff revoke/downgrade/freeze and private-row conservation verified');
 }

@@ -1,4 +1,4 @@
-# MARKIT DBR evidence register — Rev.003
+# MARKIT DBR evidence register — Rev.004
 Date: 2026-12-18 Asia/Taipei. Source baseline: 920efe310e761e5d5b3220743a19d378b02ac0b3. Public repository: metadata/aggregate-only; no user identifiers, payloads, secrets or backup contents. Observations from this session, not claims of lasting state.
 | ID | Evidence | Result / limitation |
 |---|---|---|
@@ -35,3 +35,7 @@ E14 CI path filters extended in existing Admin storage rehearsal, no added workf
 ## E15–E16 (DBR-A-003)
 E15: live A-002 CI results: MUX 50105626347 success, Admin 50105625983 failure (job 154488635926), Web 50105625828 failure (job 154488633047). Both log `DBR098 inverse source requires review` at builder line 30. DBR SQL not reached; existing 097 rollback/reapply passed; disposable DB removed. Corrective source changes in A-003 are PENDING validation, not PASS.
 E16: live production READ ONLY: runtime false, frozen 0, deletion requests 0. Installation receipt keys include registration097 and permissionMvp10/11/12 (keys only, no values/nonce). anon/authenticated/service_role have EXECUTE on visible_row, rpc_allowed, assert_rpc; all three denied access_catalog, assert_catalog, assert_table_catalog, identity_allowed. This is effective function ACL metadata, not behavior proof. No role or credential change. Current DBR fixture precedes Permission MVP 10/11/12; full modeled receipt/schema and exact production comparison remain outstanding. Backup inventory still BLOCKED.
+
+## E17–E18 (DBR-A-004)
+E17: A-003 Admin CI 50112851141 job 154514147928 logs confirm four DBR098 markers (held lock timeout; unknown drift/wrong target/freeze/late-failure rejection; precise approval/readback/paid-free owner/unrelated-frozen-anon; exact inverse and operational row preservation); disposable DB removed. Existing 096/097 and Permission MVP tests PASS, but tested DBR before Admin package. Web 50112851130 success; MUX 50112850992 in_progress at first check. Basic fixture evidence PASS only.
+E18: new full-model source `scripts/lib/dbr-098-full-baseline.ts`, `--dbr-full-isolated` separate network-none container within existing CI, unchanged candidate chain, disabled gates, no request deletion; DBR full-mode receipt/column ACL guards and staff/row probes. 097 canonical fingerprint excludes column ACL; MVP12 independently attests them, now guarded. New CI pending; no hosted role behavior or backup certification. Existing CI resource reused; no managed mode added. No new live production query this batch.

@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { buildAccountDeletionMigration } from './account-deletion-migration';
 import { buildRegistrationCompatibility, registrationCatalogDocumentSql } from './account-deletion-registration-compat';
 import { quoteSql as q } from './account-deletion-catalog-fixture';
+import { buildPermissionMvpCatalogInstall } from './permission-mvp-catalog-install';
 
 export const DBR098_SOURCE = 'supabase/migrations/098_restore_private_market_journal_owner_reads.sql';
 export const DBR098_INVERSE = 'supabase/rollbacks/098_restore_private_market_journal_owner_reads.sql';
@@ -30,7 +31,7 @@ export function extractDbr098Inverse(source: string) {
   return expected;
 }
 
-export function buildDbr098Fixture() {
+export function buildDbr098Fixture(fullBaseline = false) {
   const original = buildAccountDeletionMigration();
   const registration = buildRegistrationCompatibility();
   const source = read(DBR098_SOURCE), inverse = read(DBR098_INVERSE);
@@ -46,6 +47,25 @@ export function buildDbr098Fixture() {
  THEN RAISE EXCEPTION 'dbr098_fixture_only'; END IF;
 `;
   const document = '(' + registrationCatalogDocumentSql() + ')';
+  const columnAcl = `(SELECT md5(coalesce(jsonb_agg(jsonb_build_array(n.nspname,c.relname,a.attname,a.attacl)
+    ORDER BY n.nspname,c.relname,a.attnum),'[]'::jsonb)::text)
+    FROM pg_attribute a JOIN pg_class c ON c.oid=a.attrelid JOIN pg_namespace n ON n.oid=c.relnamespace
+    WHERE a.attnum>0 AND NOT a.attisdropped AND a.attacl IS NOT NULL
+      AND (n.nspname='public' OR n.nspname LIKE 'deletion_%'))`;
+  // The canonical 097 hash omits column ACLs. The installed MVP12 receipt
+  // attests them separately. Never accept a partial Admin receipt chain.
+  const baselineGuard = fullBaseline ? `
+ IF installed.target_ack->'permissionMvp10'->>'version' IS DISTINCT FROM ${q(buildPermissionMvpCatalogInstall().contract)}
+    OR installed.target_ack->'permissionMvp10'->>'sourceSha256' IS DISTINCT FROM ${q(buildPermissionMvpCatalogInstall().sourceHash)}
+    OR installed.target_ack->'permissionMvp11'->>'version' IS DISTINCT FROM 'permission-mvp-1.1-096-097-v1'
+    OR installed.target_ack->'permissionMvp12'->>'version' IS DISTINCT FROM 'permission-mvp-1.2-member-directory-v1'
+ THEN RAISE EXCEPTION 'dbr098_full_receipt_required'; END IF;
+ IF installed.target_ack->'permissionMvp12'->>'columnAclMd5' IS DISTINCT FROM ${columnAcl}
+ THEN RAISE EXCEPTION 'dbr098_column_acl_drift'; END IF;
+` : `
+ IF installed.target_ack ?| ARRAY['permissionMvp10','permissionMvp11','permissionMvp12']
+ THEN RAISE EXCEPTION 'dbr098_full_receipt_required'; END IF;
+`;
   const prepare = `
  SELECT * INTO STRICT installed FROM deletion_release_private.installation;
  IF installed.version IS DISTINCT FROM ${q(original.version)}
@@ -55,6 +75,7 @@ export function buildDbr098Fixture() {
     OR installed.target_ack->'registration097'->>'payloadSha' IS DISTINCT FROM ${q(registration.payloadSha)}
     OR installed.target_ack->'registration097'->>'source097Sha' IS DISTINCT FROM ${q(registration.source097Sha)}
  THEN RAISE EXCEPTION 'dbr098_installation_mismatch'; END IF;
+ ${baselineGuard}
  IF (SELECT count(*) FROM deletion_release_private.controls)<>1
     OR NOT EXISTS(SELECT 1 FROM deletion_release_private.controls WHERE slot AND NOT runtime_enabled)
     OR EXISTS(SELECT 1 FROM deletion_engine_private.frozen)
