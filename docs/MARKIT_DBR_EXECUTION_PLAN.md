@@ -1,12 +1,12 @@
-# MARKIT DBR V2.2 execution plan — Rev.007
+# MARKIT DBR V2.2 execution plan — Rev.008
 Date: 2026-12-18 Asia/Taipei. Authority: MARKIT-DBR-RISK-001 / governance Rev.001, pinned 920efe310e761e5d5b3220743a19d378b02ac0b3. This plan does not supersede governance. User authorized batch A and branch-only work; PERF remains paused; production NO-GO.
 ## Gates
 | Task | Status | Completion criteria / next step |
 |---|---|---|
 | SAFE-01 | PARTIAL / BLOCKED | Live metadata, 3 view contracts and both governance fingerprints observed (E03–E06); export full bounded metadata inventory, dependencies, ACLs and exact definitions into approved restricted recovery storage; independent review. |
-| SAFE-02 | Diagnosis and full SQL model PASS (E19); latest runner regression repair PENDING; production BLOCKED | 098 only within both measured governance scopes, ledger confirmed; preserve policy; implement and rehearse narrowly scoped compatibility procedure below in isolated environment; negative roles/freeze/readback; no production write. |
+| SAFE-02 | Diagnosis and full SQL model PASS (E19); latest full SQL model PASS (E25); HTTP startup unresolved; production BLOCKED | 098 only within both measured governance scopes, ledger confirmed; preserve policy; implement and rehearse narrowly scoped compatibility procedure below in isolated environment; negative roles/freeze/readback; no production write. |
 | SAFE-03 | Design PARTIAL / BLOCKED | Verify actual backup retention, last successful backup, recoverability, restore isolation and storage objects; capture exact rollback artifacts; rehearse on synthetic data. No restore or backup changes authorized. |
-| SAFE-04 | SQL model PASS (E19); real HTTP BLOCKED/PENDING | Latest A-006 runner failed before SQL; HTTP step skipped. Fix A-007 and verify new CI. Existing test_prg inactive; no Supabase branches. |
+| SAFE-04 | SQL model PASS (E19); real HTTP BLOCKED/PENDING | A-007 exact HEAD steps 6/7 PASS; real HTTP step 8 FAIL before sign-in (E25). A-008 stage/cleanup diagnostic fix pending exact CI. Existing test_prg inactive; no Supabase branches. |
 | CORE-01 | PENDING | History view: per-statement actor/scope, preserve time predicate pushdown and all old masks/visible_row. |
 | CORE-02 | PENDING | Market view: once-per-row masked JSON, all 47 columns and original type/NULL/guard semantics. |
 | CORE-03 | PENDING | Bidirectional EXCEPT ALL in same real roles, order, types, JSON, NULL, duplicates, pagination and filters. |
@@ -50,3 +50,6 @@ Added isolated GoTrue/PostgREST mode on a private internal Docker network; real 
 
 ## A-007 CI regression and progress controls
 A-006 Web/MUX PASS, Admin FAIL job 154530869948 step 6 at PostgreSQL syntax error `AS $SELECT`; full SQL step 7 and real HTTP step 8 skipped. Extract pure tagged-dollar-quote auth source used by both modes, add source regression in complete test manifest, add two genuine HTTP range pages with same created_at/id ordering, stage-only HTTP diagnostics. New CI pending; do not reinterpret skipped as PASS. `MARKIT_DBR_CURRENT_STATE.json` is machine-readable checkpoint, parent/evidence HEAD not self-reference; always query current branch/CI. SAFE-03 owner-only backup/restricted archive still BLOCKED. No production changes.
+
+## A-008 latest SQL evidence / HTTP startup isolation
+A-007 exact ff1a104 HEAD Admin 50120256859 job 154540248174 steps 5–7 PASS; step 8 FAIL before GoTrue ready. Actual SQL repair/readback/inverse, role/ACL, lock and row conservation markers confirmed; no HTTP sign-in or PostgREST proof. Web 50120256781 and MUX 50120256829 PASS at that HEAD. Existing catch and --rm conceal underlying failure; do not infer network/image/DB cause. A-008 separates pull/create/start/endpoint/health, retains failed service container only until verified cleanup, emits fixed diagnostic categories and checks configured/effective loopback bindings. No change to network internal, role, SQL, test success condition or production boundary. New CI PENDING. SAFE-03 backup/archive/recovery remains BLOCKED; CORE gated.

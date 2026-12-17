@@ -1,4 +1,4 @@
-# MARKIT DBR evidence register — Rev.007
+# MARKIT DBR evidence register — Rev.008
 Date: 2026-12-18 Asia/Taipei. Source baseline: 920efe310e761e5d5b3220743a19d378b02ac0b3. Public repository: metadata/aggregate-only; no user identifiers, payloads, secrets or backup contents. Observations from this session, not claims of lasting state.
 | ID | Evidence | Result / limitation |
 |---|---|---|
@@ -51,3 +51,7 @@ E21: pinned client sources lib/sync/owner-pull-service.ts:59, owner-market-hydra
 
 ## E23–E24 (A-007)
 E23: A-006 commit b6664575edf58eac7a5b4a4432235891be1746ba; Web 50117596929 and MUX 50117596919 success; Admin 50117596939 failure job 154530869948 step 6, SQL `syntax error at or near "$"` at `AS $SELECT`, disposable DB removed; step 7 and 8 skipped. No HTTP evidence. E24: A-007 pure auth SQL builder tagged delimiters, static regression and two-row same-time HTTP paging probe implemented; new exact HEAD CI PENDING. The existing E19 full-model result remains tied to cfe69221aad36bd3f998d11bd76330363d250f71, not inherited by failed revision. Machine-readable current state records both evidence and remaining blockers.
+
+## E25–E26 (A-008)
+E25: exact A-007 HEAD ff1a104dcb13e3b54605fac5146e1b174e5c1e85. Admin run 50120256859 job 154540248174: step 5 success; step 6 exact basic DBR098 lock/drift/freeze/late abort/repair/readback/inverse/operational row markers PASS; step 7 FULL 096/097/MVP10/11/12 clean chain, both runtime gates off, zero requests, column ACL/partial receipt negatives, Viewer/Operator/Manager privacy, revoke/downgrade/freeze and private-row conservation PASS; both DB removals logged. Step 8 real HTTP started GoTrue at 18:01:00Z, removed DB and network, failed 18:01:01Z at dbr-098-http-services.ts:69; no ready/password/PostgREST markers. Underlying cause unknown, not a database behavior failure or HTTP PASS. Web run 50120256781 jobs 154540248269/154540248902/154540248951 all success, logs confirm build/admin isolation/mobile static boundaries; MUX 50120256829 job 154540245333 success, logs confirm Chromium/WebKit fixture matrices. No hosted or physical-device certification.
+E26: source changes to dbr-098-http-services.ts and existing dbr-098-auth-fixture.test.ts; explicit image pull, tracked create/start, endpoint/health stage and fixed allowlisted diagnostics, retained stopped fixture with guarded removal, configured/effective loopback checks. Does not fix an unproven underlying Docker failure. No new dependency or workflow, no raw diagnostic secrets, no change to SQL/ACL/HTTP parity. Validation PENDING exact new HEAD CI.

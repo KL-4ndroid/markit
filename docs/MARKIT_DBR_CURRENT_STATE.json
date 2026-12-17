@@ -1,40 +1,48 @@
 {
   "schema": "markit-dbr-current-state-v1",
-  "revision": "Rev.007",
-  "batch": "DBR-A-007",
+  "revision": "Rev.008",
+  "batch": "DBR-A-008",
   "date": "2026-12-18",
   "repository": "KL-4ndroid/markit",
   "branch": "codex/markit-login-perf",
   "pr": 46,
-  "checkpointParent": "b6664575edf58eac7a5b4a4432235891be1746ba",
+  "checkpointParent": "ff1a104dcb13e3b54605fac5146e1b174e5c1e85",
   "headResolution": "Query live PR/branch; this file intentionally does not contain its own commit SHA.",
   "production": "NO-GO",
   "perf": "PAUSED",
   "latestObservedCI": [
     {
-      "head": "b6664575edf58eac7a5b4a4432235891be1746ba",
-      "run": 50117596929,
+      "head": "ff1a104dcb13e3b54605fac5146e1b174e5c1e85",
+      "run": 50120256781,
+      "jobs": [
+        154540248269,
+        154540248902,
+        154540248951
+      ],
       "workflow": "Web",
       "status": "PASS"
     },
     {
-      "head": "b6664575edf58eac7a5b4a4432235891be1746ba",
-      "run": 50117596919,
+      "head": "ff1a104dcb13e3b54605fac5146e1b174e5c1e85",
+      "run": 50120256829,
+      "job": 154540245333,
       "workflow": "MUX",
       "status": "PASS"
     },
     {
-      "head": "b6664575edf58eac7a5b4a4432235891be1746ba",
-      "run": 50117596939,
-      "job": 154530869948,
+      "head": "ff1a104dcb13e3b54605fac5146e1b174e5c1e85",
+      "run": 50120256859,
+      "job": 154540248174,
       "workflow": "Admin",
       "status": "FAIL",
-      "failedStep": 6,
-      "skippedSteps": [
-        7,
-        8
+      "passedSteps": [
+        5,
+        6,
+        7
       ],
-      "root": "Malformed SQL dollar quote"
+      "failedStep": 8,
+      "root": "GoTrue startup failure; underlying Docker/HTTP cause suppressed by catch; not proven",
+      "cleanup": "DB and internal network removed"
     }
   ],
   "historicalEvidence": {
@@ -63,10 +71,10 @@
       "status": "PARTIAL_BLOCKED",
       "passed": [
         "exact drift diagnosis",
-        "full SQL model at historical HEAD"
+        "latest complete SQL model E25 at ff1a104"
       ],
       "pending": [
-        "latest CI regression fix",
+        "real HTTP evidence",
         "managed candidate independent review and authorization"
       ]
     },
@@ -85,11 +93,10 @@
     "SAFE-04": {
       "status": "PARTIAL_BLOCKED",
       "passed": [
-        "historical SQL model"
+        "latest basic and full SQL model E25 at ff1a104"
       ],
       "pending": [
-        "latest SQL rerun",
-        "real GoTrue/PostgREST step 8 previously SKIPPED"
+        "GoTrue startup root cause; actual password sessions and PostgREST parity"
       ]
     },
     "CORE-01..09": {
@@ -104,19 +111,17 @@
   },
   "currentBatch": {
     "implemented": [
-      "tagged auth SQL builder",
-      "static regression manifest",
-      "two-row equal-time HTTP range probe",
-      "sanitized service-stage log",
-      "updated governance docs/index"
+      "explicit image pull/create/start/endpoint/health stage classification",
+      "retained failed containers for sanitized diagnosis and verified cleanup",
+      "source regression in existing test manifest",
+      "updated five governance records/index"
     ],
-    "validation": "PENDING exact new HEAD CI"
+    "validation": "PENDING exact new HEAD CI; actual startup root not yet proven"
   },
   "next": [
-    "Query exact live HEAD CI, inspect all failed/skipped step logs.",
-    "Verify REAL HTTP marker and cleanup; repair fixture only.",
-    "Complete owner-only backup and approved archive evidence in a single handoff when needed.",
-    "Do not implement CORE before SAFE gates or apply production migration without separate approval."
+    "Read latest Admin step 8 detailed stage/category and exit; fix evidenced underlying cause, verify real HTTP parity and cleanup",
+    "Complete owner-only backup and approved archive evidence in one consolidated handoff",
+    "Do not start CORE until SAFE gates; no managed migration or production authorization"
   ],
   "authorization": {
     "productionMutation": false,

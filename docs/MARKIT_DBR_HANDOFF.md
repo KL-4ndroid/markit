@@ -1,4 +1,4 @@
-# MARKIT DBR handoff — Rev.007
+# MARKIT DBR handoff — Rev.008
 Date 2026-12-18. Resume DBR-A-007, not paused PERF. Repo KL-4ndroid/markit, branch codex/markit-login-perf, PR #46 (draft), governance 920efe310e761e5d5b3220743a19d378b02ac0b3, MARKIT-DBR-RISK-001. Read governance, AGENTS, PERF handoff, execution plan, progress log and evidence register. Get live branch/PR HEAD and CI; the latest docs commit cannot contain its own SHA; verify via Git. Base main and deployment were 3171cb69523257aa6b49066a2b6144ae0bff863f; PR base F-01 064ae09525ec13981c03eab4d44e2f91c55aaad4 at last check.
 ## Safe resume
 1. Verify no intervening changes and re-run bounded readonly checks if drift/time requires. E04/E05 prove exact 098 drift within measured scopes; do not repeat expensive historical PoC or claim role safety. Preserve 098 free-owner behavior. No blind re-sign, no runtime enablement.
@@ -25,3 +25,6 @@ New real HTTP fixture mode --dbr-http-isolated, existing CI job; inspect actual 
 
 ## A-007 resume checkpoint (latest)
 Read `MARKIT_DBR_CURRENT_STATE.json` and this section first. A-006 Admin CI failed before DBR at malformed single-dollar SQL; both subsequent steps skipped. Fixed source with pure tagged quote builder and static regression. New CI status unknown until query exact current HEAD. Verify Admin step 6, step 7 and step 8, REAL HTTP marker and resource cleanup; if failed, diagnose fixture only. Web/MUX A-006 PASS. E19 full SQL model historical PASS, not latest certification. SAFE-03 provider backup, approved archive and restore evidence blocked. No managed candidate, CORE, production mutation or release. Do not repeat already-passed diagnosis or ask manual tasks piecemeal.
+
+## A-008 resume checkpoint (latest)
+Next DBR-A-009. A-007 exact ff1a104 CI: Web/MUX PASS; Admin steps 5–7 actual basic/full SQL PASS E25, step 8 FAIL GoTrue startup before real auth. Underlying Docker/HTTP cause not proven. New stage classification and guarded container lifecycle implemented (E26); query exact HEAD runs, inspect image-pull/container-create/container-start/endpoint/health and exit/log categories, fix evidenced fixture cause, require real HTTP marker and verified service/DB/network cleanup. No broad catalog approval, no RLS or authenticator weakening, no CORE before SAFE, no production write or deployment. Backup/archive/restore evidence still blocked; group owner action when needed. No ongoing background execution.

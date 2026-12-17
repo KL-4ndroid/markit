@@ -5,6 +5,19 @@ import { randomBytes, createHmac } from 'node:crypto';
 type Docker = (args:string[],input?:string)=>string;
 type Actor = { id:string; email:string; token:string };
 export type DbrHttpActors = Record<'owner'|'other'|'staff',Actor>;
+// Classify only fixed categories: never emit raw docker stderr, URLs, env or logs.
+export function classifyDbrStartupFailure(detail:unknown):string {
+  const s=String(detail??'');
+  if (/manifest unknown|manifest not found|no matching manifest/i.test(s)) return 'image-manifest';
+  if (/pull access denied|unauthorized|authentication required|too many requests|toomanyrequests/i.test(s)) return 'registry-access';
+  if (/port is already allocated|failed to bind|port publishing|port mapping|published port/i.test(s)) return 'port-binding';
+  if (/network.*not found|network.*unreachable|no route to host|internal network/i.test(s)) return 'network';
+  if (/connection refused|database connection|failed to connect|password authentication failed/i.test(s)) return 'database-or-connection';
+  if (/migration|schema.*does not exist/i.test(s)) return 'migration-or-schema';
+  if (/configuration|invalid.*config|missing.*required/i.test(s)) return 'configuration';
+  if (/timeout|deadline exceeded|timed out/i.test(s)) return 'timeout';
+  return 'unclassified';
+}
 export async function startDbrHttpServices(input:{docker:Docker;db:string;network:string;purpose:string}) {
   const {docker,db,network,purpose}=input;
   const auth=db+'-auth',rest=db+'-rest',secret=randomBytes(48).toString('hex');
@@ -14,29 +27,69 @@ export async function startDbrHttpServices(input:{docker:Docker;db:string;networ
   const networkInfo=JSON.parse(docker(['network','inspect',network]))[0];
   assert.equal(networkInfo.Internal,true);
   assert.equal(networkInfo.Labels['feria-purpose'],purpose);
-  const check=(name:string)=>{
+  const check=(name:string,requireAttached=true)=>{
     const c=inspect(name);
     assert.equal(c.Config.Labels['feria-purpose'],purpose);
     assert.equal(c.HostConfig.NetworkMode,network);
     assert.equal(c.Mounts.filter((m:{Type:string})=>m.Type==='bind').length,0);
-    assert.deepEqual(Object.keys(c.NetworkSettings.Networks),[network]);
+    if(requireAttached) assert.deepEqual(Object.keys(c.NetworkSettings.Networks),[network]);
     return c;
   };
   check(db);
   const endpoint=(name:string,port:string)=>{
-    const c=check(name), bindings=c.NetworkSettings.Ports[port];
-    assert.equal(bindings.length,1);
+    const c=check(name), bindings=c.NetworkSettings.Ports?.[port];
+    const configured=c.HostConfig.PortBindings?.[port];
+    assert.ok(Array.isArray(configured)&&configured.length===1&&configured[0].HostIp==='127.0.0.1','DBR configured loopback binding missing');
+    assert.ok(Array.isArray(bindings)&&bindings.length===1,'DBR effective loopback binding missing');
     assert.equal(bindings[0].HostIp,'127.0.0.1');
     assert.match(bindings[0].HostPort,/^\d+$/);
     return 'http://127.0.0.1:'+bindings[0].HostPort;
   };
   const started=new Set<string>();
+  const errorDetail=(e:unknown)=> {
+    const x=e as {stderr?:unknown;message?:unknown};
+    return String(x?.stderr??x?.message??'');
+  };
   const run=(name:string,args:string[])=>{
-    try {docker(['run','--rm','-d','--name',name,'--network',network,'--label',label,...args]);started.add(name);}
-    catch {throw Error('DBR fixture container start failed');}
+    const serviceName=name===auth?'GoTrue':'PostgREST';
+    const image=args[args.length-1];
+    // Retain failed/stopped fixture containers until verified cleanup; --rm
+    // previously destroyed the only evidence of early startup failure.
+    let stage='image-pull';
+    try {
+      docker(['pull',image]);
+      stage='container-create';
+      docker(['create','--name',name,'--network',network,'--label',label,...args]);
+      started.add(name);
+      check(name,false);
+      stage='container-start';
+      docker(['start',name]);
+    } catch(e) {
+      console.error('DBR HTTP '+serviceName+' '+stage+' '+classifyDbrStartupFailure(errorDetail(e)));
+      throw Error('DBR fixture '+serviceName+' '+stage+' failed');
+    }
+  };
+  const report=(name:string,stage:string,e:unknown)=>{
+    const serviceName=name===auth?'GoTrue':'PostgREST';
+    console.error('DBR HTTP '+serviceName+' stage='+stage+' category='+classifyDbrStartupFailure(errorDetail(e)));
+    if(!started.has(name))return;
+    try {
+      const c=check(name,false);
+      const exit=Number.isInteger(c.State.ExitCode)?String(c.State.ExitCode):'unknown';
+      console.error('DBR HTTP '+serviceName+' running='+String(c.State.Running===true)+' exit='+exit+
+        ' oom='+String(c.State.OOMKilled===true)+' stateCategory='+classifyDbrStartupFailure(c.State.Error));
+      // Docker service logs remain in memory; emit only a fixed classification.
+      console.error('DBR HTTP '+serviceName+' logCategory='+classifyDbrStartupFailure(docker(['logs','--tail','80',name])));
+    } catch {console.error('DBR HTTP '+serviceName+' diagnostic unavailable');}
   };
   const close=()=>{
-    for(const name of [...started].reverse()){check(name);docker(['rm','-fv',name]);started.delete(name);}
+    let failed=false;
+    for(const name of [...started].reverse()){
+      try {check(name,false);docker(['rm','-fv',name]);started.delete(name);
+        console.log('PASS DBR isolated '+(name===auth?'GoTrue':'PostgREST')+' removed');}
+      catch {failed=true;console.error('DBR fixture service cleanup failed');}
+    }
+    if(failed)throw Error('DBR fixture verified cleanup failed');
   };
   async function ready(url:string) {
     for(let i=0;i<100;i++){try{const r=await fetch(url,{signal:AbortSignal.timeout(1000),redirect:'error'});if(r.ok)return;}catch{}await new Promise(r=>setTimeout(r,150));}
@@ -56,6 +109,7 @@ export async function startDbrHttpServices(input:{docker:Docker;db:string;networ
     let data:unknown=null;try{data=await r.json();}catch{}
     return {status:r.status,data};
   }
+  let authStage='container';
   try {
     console.log('DBR HTTP: start isolated GoTrue');
     run(auth,['-p','127.0.0.1::9999','-e','GOTRUE_API_HOST=0.0.0.0','-e','GOTRUE_API_PORT=9999',
@@ -64,9 +118,10 @@ export async function startDbrHttpServices(input:{docker:Docker;db:string;networ
       '-e','GOTRUE_DB_NAMESPACE=auth','-e','GOTRUE_JWT_SECRET='+secret,'-e','GOTRUE_JWT_ADMIN_ROLES=service_role',
       '-e','GOTRUE_JWT_AUD=authenticated','-e','GOTRUE_JWT_DEFAULT_GROUP=authenticated','-e','GOTRUE_MAILER_AUTOCONFIRM=true',
       '-e','GOTRUE_DISABLE_SIGNUP=false','public.ecr.aws/supabase/gotrue:v2.196.0']);
-    authUrl=endpoint(auth,'9999/tcp');await ready(authUrl+'/health');
+    authStage='endpoint';authUrl=endpoint(auth,'9999/tcp');
+    authStage='health';await ready(authUrl+'/health');
     console.log('DBR HTTP: GoTrue ready on verified loopback');
-  } catch {close();throw Error('DBR isolated GoTrue startup failed');}
+  } catch(e) {report(auth,authStage,e);close();throw Error('DBR isolated GoTrue startup failed at '+authStage);}
   return {
     async users():Promise<DbrHttpActors>{
       const out={} as DbrHttpActors;
@@ -88,11 +143,15 @@ export async function startDbrHttpServices(input:{docker:Docker;db:string;networ
       return out;
     },
     async startRest(){
+      let stage='container';
+      try {
       run(rest,['-p','127.0.0.1::3000','-e','PGRST_DB_URI=postgres://dbr_rest_authenticator@'+db+':5432/deletion_engine_test',
         '-e','PGRST_DB_SCHEMAS=public','-e','PGRST_DB_ANON_ROLE=anon','-e','PGRST_JWT_SECRET='+secret,
         'public.ecr.aws/supabase/postgrest:v16.1']);
-      restUrl=endpoint(rest,'3000/tcp');await ready(restUrl+'/');
+      stage='endpoint';restUrl=endpoint(rest,'3000/tcp');
+      stage='health';await ready(restUrl+'/');
       console.log('DBR HTTP: PostgREST ready on verified loopback');
+      } catch(e) {report(rest,stage,e);throw Error('DBR isolated PostgREST startup failed at '+stage);}
     },
     async read(table:'owner_accessible_events'|'owner_accessible_markets'|'staff_accessible_markets'|'market_journals',query:string,actor?:Actor,range?:string){
       assert.ok(restUrl);
