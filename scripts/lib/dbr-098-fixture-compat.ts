@@ -31,7 +31,8 @@ export function extractDbr098Inverse(source: string) {
   return expected;
 }
 
-export function buildDbr098Fixture(fullBaseline = false) {
+export function buildDbr098Fixture(fullBaseline = false, activeAdmin = false) {
+  if(activeAdmin&&!fullBaseline)throw Error('DBR active Admin requires full baseline');
   const original = buildAccountDeletionMigration();
   const registration = buildRegistrationCompatibility();
   const source = read(DBR098_SOURCE), inverse = read(DBR098_INVERSE);
@@ -66,6 +67,14 @@ export function buildDbr098Fixture(fullBaseline = false) {
  IF installed.target_ack ?| ARRAY['permissionMvp10','permissionMvp11','permissionMvp12']
  THEN RAISE EXCEPTION 'dbr098_full_receipt_required'; END IF;
 `;
+  // Fixture-only: verify both runtime states independently; never toggle a gate
+  // inside the governance repair. Full mode acquires Admin after 096, before tables.
+  const adminGuard=fullBaseline ? `
+ IF (SELECT count(*) FROM stallight_admin_private.runtime_gate)<>1
+    OR NOT EXISTS(SELECT 1 FROM stallight_admin_private.runtime_gate WHERE singleton AND enabled=${activeAdmin?'true':'false'})
+ THEN RAISE EXCEPTION 'dbr098_admin_gate_mismatch'; END IF;
+`:'';
+  const adminLock=fullBaseline ? "PERFORM pg_advisory_xact_lock(78261204,1);\n ":'';
   const prepare = `
  SELECT * INTO STRICT installed FROM deletion_release_private.installation;
  IF installed.version IS DISTINCT FROM ${q(original.version)}
@@ -76,6 +85,7 @@ export function buildDbr098Fixture(fullBaseline = false) {
     OR installed.target_ack->'registration097'->>'source097Sha' IS DISTINCT FROM ${q(registration.source097Sha)}
  THEN RAISE EXCEPTION 'dbr098_installation_mismatch'; END IF;
  ${baselineGuard}
+ ${adminGuard}
  IF (SELECT count(*) FROM deletion_release_private.controls)<>1
     OR NOT EXISTS(SELECT 1 FROM deletion_release_private.controls WHERE slot AND NOT runtime_enabled)
     OR EXISTS(SELECT 1 FROM deletion_engine_private.frozen)
@@ -118,7 +128,7 @@ SET LOCAL search_path=public,pg_catalog;
 DO $dbr098$ ${declare}
 BEGIN
  ${guard}
- ${readonly ? '' : "PERFORM pg_advisory_xact_lock(hashtextextended('feria:account-deletion:migration:096',0));\n LOCK TABLE public.markets,public.events,public.market_journals IN ACCESS EXCLUSIVE MODE;\n LOCK TABLE deletion_release_private.installation,deletion_release_private.controls,deletion_engine_private.approved_access IN ACCESS EXCLUSIVE MODE;\n LOCK TABLE public.account_deletion_requests,deletion_engine_private.frozen IN SHARE MODE;"}
+ ${readonly ? '' : "PERFORM pg_advisory_xact_lock(hashtextextended('feria:account-deletion:migration:096',0));\n "+adminLock+"LOCK TABLE public.markets,public.events,public.market_journals IN ACCESS EXCLUSIVE MODE;\n LOCK TABLE deletion_release_private.installation,deletion_release_private.controls,deletion_engine_private.approved_access IN ACCESS EXCLUSIVE MODE;\n LOCK TABLE public.account_deletion_requests,deletion_engine_private.frozen IN SHARE MODE;"}
  ${prepare}
  ${body}
 END $dbr098$;
@@ -142,6 +152,7 @@ ${readonly ? "SELECT 'DBR098_FIXTURE_READBACK_PASS';\nROLLBACK;" : 'COMMIT;'}
    OR NOT EXISTS(SELECT 1 FROM deletion_release_private.controls WHERE slot AND NOT runtime_enabled)
  THEN RAISE EXCEPTION 'dbr098_postcheck'; END IF;
  PERFORM deletion_engine_private.assert_catalog();
+ ${adminGuard}
  -- DBR098_LATE_FAILURE_TEST_ANCHOR
 `);
   // Isolated inverse only: restore pre-098 policy AND original governed contract.
@@ -155,6 +166,7 @@ ${readonly ? "SELECT 'DBR098_FIXTURE_READBACK_PASS';\nROLLBACK;" : 'COMMIT;'}
  UPDATE deletion_engine_private.approved_access SET contract=expected;
  UPDATE deletion_release_private.installation SET schema_hash=md5(prior_doc::text),target_ack=target_ack-${q(RECEIPT)};
  PERFORM deletion_engine_private.assert_catalog();
+ ${adminGuard}
 `);
   return { ack, installSql, rollbackSql, readbackSql: transaction(verifyInstalled, true), sourceSha, inverseSha };
 }

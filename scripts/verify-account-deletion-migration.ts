@@ -159,7 +159,7 @@ async function main() {
           await live.startRest();
           probe=dbrHttpProbe(live,actors,{market,otherMarket,otherJournal,eventIds});
         }
-        await verifyDbr098Fixture({ sql: s => sql(s), reject: (s, code) => reject(s, code), pass, owner, other, market, holdTransaction, insert, fullBaseline:fullDbr, realStaff:actors?.staff, httpProbe:probe });
+        await verifyDbr098Fixture({ sql: s => sql(s), reject: (s, code) => reject(s, code), pass, owner, other, market, holdTransaction, insert, fullBaseline:fullDbr, activeAdmin:httpDbr, sqlAs:(s,role)=>sql(s,undefined,role), realStaff:actors?.staff, httpProbe:probe });
         if (fullDbr) return;
         await verifyPermissionMvpCatalog({ holdTransaction, sql: (s, role) => sql(s, undefined, role),
           reject: (s, error, role) => reject(s, error, undefined, role), pass, insert, owner, other, market });

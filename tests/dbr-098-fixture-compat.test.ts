@@ -29,3 +29,17 @@ assert.match(full.installSql,/dbr098_column_acl_drift/);
 assert.match(full.readbackSql,/permission-mvp-1.2-member-directory-v1/);
 assert.match(full.rollbackSql,/dbr098_full_receipt_required/);
 assert.match(c.installSql,/dbr098_full_receipt_required/);
+
+const active=buildDbr098Fixture(true,true);
+const lock096=active.installSql.indexOf("feria:account-deletion:migration:096");
+const adminLock=active.installSql.indexOf("pg_advisory_xact_lock(78261204,1)");
+const tableLock=active.installSql.indexOf("LOCK TABLE");
+assert.ok(lock096>=0&&adminLock>lock096&&tableLock>adminLock,'dual lock order before table locks');
+assert.ok(active.installSql.includes("singleton AND enabled=true"));
+assert.ok(full.installSql.includes("singleton AND enabled=false"));
+assert.ok(active.rollbackSql.includes("singleton AND enabled=true"));
+assert.ok(active.readbackSql.includes("singleton AND enabled=true"));
+assert.ok(!active.readbackSql.includes("pg_advisory_xact_lock"));
+assert.ok(!active.installSql.includes("UPDATE stallight_admin_private.runtime_gate"));
+assert.throws(()=>buildDbr098Fixture(false,true),/requires full baseline/);
+console.log('PASS DBR098 active Admin source boundary; real concurrent behavior requires isolated CI');
