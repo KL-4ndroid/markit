@@ -29,10 +29,12 @@ export function InitialSyncDialog({ isSuppressed = false, onVisibilityChange }: 
   const initialSyncKey = user ? `${INITIAL_SYNC_KEY}:${user.id}:${roleMode}` : INITIAL_SYNC_KEY;
   const isEligible = Boolean(user && isConfigured && isRoleReady);
   const [isOpen, setIsOpen] = useState(() => isEligible && !getHasCompletedInitialSync(initialSyncKey));
-  const [isTakingLonger, setIsTakingLonger] = useState(false);
+  const [slowSyncKey, setSlowSyncKey] = useState<string | null>(null);
+  const isTakingLonger = slowSyncKey === initialSyncKey;
   const input = { status, pendingCount, isOnline, isTakingLonger, downloadProgress, uploadProgress };
   const view = getInitialSyncPresentation(input);
   const showDialog = isEligible && isOpen && !view.succeeded;
+  const isWaiting = showDialog && isOnline && (status === SyncStatus.SYNCING || status === SyncStatus.IDLE);
 
   useEffect(() => { onVisibilityChange?.(showDialog); }, [showDialog, onVisibilityChange]);
   useEffect(() => () => onVisibilityChange?.(false), [onVisibilityChange]);
@@ -53,13 +55,12 @@ export function InitialSyncDialog({ isSuppressed = false, onVisibilityChange }: 
   }, [isEligible, view.succeeded, isOpen, initialSyncKey]);
 
   useEffect(() => {
-    // A slow/failed/offline attempt must never be marked as completed.
-    if ((status === SyncStatus.SYNCING || status === SyncStatus.IDLE) && showDialog) {
-      setIsTakingLonger(false);
-      const timeoutId = setTimeout(() => setIsTakingLonger(true), 30000);
-      return () => clearTimeout(timeoutId);
-    }
-  }, [status, showDialog, initialSyncKey]);
+    // IDLE and SYNCING are one wait episode. Switching between them cannot reset its budget.
+    setSlowSyncKey(null);
+    if (!isWaiting) return;
+    const timeoutId = setTimeout(() => setSlowSyncKey(initialSyncKey), 30000);
+    return () => clearTimeout(timeoutId);
+  }, [isWaiting, initialSyncKey]);
 
   // A completed sync has no modal. Unmount the dialog rather than passing a
   // success title to a closing Headless UI instance during its lifecycle handoff.

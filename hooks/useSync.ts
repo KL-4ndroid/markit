@@ -29,9 +29,8 @@ import {
   getGlobalSyncState,
   getSyncLockGeneration,
   hasExecutedInitialSyncFlag,
-  hasSetupSyncIntervals,
+  claimSyncIntervals,
   markInitialSyncExecuted,
-  markSyncIntervalsSetup,
   releaseSyncLock,
   resetSyncRuntimeState,
   setActiveSyncIdentity,
@@ -82,7 +81,6 @@ export function useSync(options: UseSyncOptions = {}) {
   const [isOnline, setIsOnline] = useState(() => getNetworkPort().getCurrentStatus().connected);
 
   const syncTimeoutRef = useRef<NodeJS.Timeout>();
-  const intervalRef = useRef<NodeJS.Timeout>();
   const isSyncingRef = useRef(false);
   const syncFnRef = useRef<() => Promise<void>>();
   const throttledSyncFnRef = useRef<() => void>();
@@ -125,7 +123,7 @@ export function useSync(options: UseSyncOptions = {}) {
   }, [syncIdentity]);
 
   // ✅ force_initial_sync 專用 effect
-  // 不被 hasSetupIntervals 阻擋，確保條件就緒時才消耗 flag
+  // 不被定期同步排程阻擋，確保條件就緒時才消耗 flag
   useEffect(() => {
     if (
       !enabled ||
@@ -181,9 +179,11 @@ export function useSync(options: UseSyncOptions = {}) {
 
     // ✅ 在同步開始前記錄 pendingCount（用於決定是否顯示大彈窗）
     let initialPendingCount = getGlobalSyncState().pendingCount;
+    const ownsSyncAttempt = () =>
+      currentIdentityRef.current === syncIdentity && getActiveSyncIdentity() === syncIdentity
+      && getSyncLockGeneration() === lockGeneration;
     const assertActive = () => {
-      if (currentIdentityRef.current !== syncIdentity || getActiveSyncIdentity() !== syncIdentity
-        || getLifecyclePort().getCurrentState() !== 'active') {
+      if (!ownsSyncAttempt() || getLifecyclePort().getCurrentState() !== 'active') {
         throw new Error('SYNC_CONTEXT_CHANGED');
       }
     };
@@ -205,7 +205,7 @@ export function useSync(options: UseSyncOptions = {}) {
       updateGlobalState(prev => ({ ...prev, pendingCount: initialPendingCount }));
       // 1. Push local pending events.
       await pushEvents(user.id, (current, total, currentItem) => {
-        if (currentIdentityRef.current !== syncIdentity) return;
+        if (!ownsSyncAttempt()) return;
         updateGlobalState(prev => ({
           ...prev,
           uploadProgress: { current, total, currentItem },
@@ -216,7 +216,7 @@ export function useSync(options: UseSyncOptions = {}) {
       // 2. Pull cloud events directly. Snapshot sync is disabled until it can be redesigned around
       // complete event history rather than projection-only tables.
       await pullAllEvents(user.id, (current, total, currentItem, phase) => {
-        if (currentIdentityRef.current !== syncIdentity) return;
+        if (!ownsSyncAttempt()) return;
         updateGlobalState(prev => ({
           ...prev,
           downloadProgress: { current, total, currentItem, phase },
@@ -233,7 +233,7 @@ export function useSync(options: UseSyncOptions = {}) {
       updateGlobalState(prev => completeSyncState(prev, pendingCount, Date.now()));
 
     } catch (error: unknown) {
-      if (currentIdentityRef.current !== syncIdentity || getActiveSyncIdentity() !== syncIdentity) return;
+      if (!ownsSyncAttempt()) return;
       if (error instanceof Error && error.message === 'SYNC_CONTEXT_CHANGED') {
         updateGlobalState(prev => ({ ...prev, status: SyncStatus.IDLE, downloadProgress: undefined }));
         return;
@@ -285,9 +285,11 @@ export function useSync(options: UseSyncOptions = {}) {
       }));
     } finally {
       // ✅ 釋放全局同步鎖
+      const needsNewAttempt = !ownsSyncAttempt();
       releaseSyncLock(lockGeneration);
       isSyncingRef.current = false;
-      if (currentIdentityRef.current && currentIdentityRef.current !== syncIdentity) {
+      if (needsNewAttempt && currentIdentityRef.current
+        && currentIdentityRef.current === getActiveSyncIdentity()) {
         void syncFnRef.current?.();
       }
     }
@@ -304,7 +306,11 @@ export function useSync(options: UseSyncOptions = {}) {
       clearTimeout(syncTimeoutRef.current);
     }
 
+    const scheduledIdentity = currentIdentityRef.current;
     syncTimeoutRef.current = setTimeout(() => {
+      syncTimeoutRef.current = undefined;
+      if (!scheduledIdentity || currentIdentityRef.current !== scheduledIdentity
+        || getActiveSyncIdentity() !== scheduledIdentity) return;
       syncFnRef.current?.();
     }, throttle);
   }, [throttle]);
@@ -346,44 +352,49 @@ export function useSync(options: UseSyncOptions = {}) {
     if (lifecycleState === 'active') throttledSyncFnRef.current?.();
   }), []);
 
-  // 定期同步
+  useEffect(() => () => {
+    if (syncTimeoutRef.current) {
+      clearTimeout(syncTimeoutRef.current);
+      syncTimeoutRef.current = undefined;
+    }
+  }, [syncIdentity]);
+
+  // 定期同步。以有效身分為設定基準，避免 token/user 物件更新時拆掉排程。
   useEffect(() => {
-    if (!enabled || !isConfigured || !user || !syncIdentity) {
-      return;
-    }
+    if (!syncIdentity) return;
 
-    // ✅ 防止重複設置（全局鎖）
-    if (hasSetupSyncIntervals()) {
-      return;
-    }
+    const releaseIntervals = claimSyncIntervals(syncIdentity);
+    if (!releaseIntervals) return;
+    let active = true;
 
-    markSyncIntervalsSetup();
-
-    // ✅ 初始同步（只執行一次）
     if (!hasExecutedInitialSyncFlag()) {
       markInitialSyncExecuted();
       void syncFnRef.current?.();
     }
 
-    // 策略 1: 定期檢查待同步事件（每 5 分鐘）
-    // Check local pending events periodically.
-    intervalRef.current = setInterval(async () => {
-      const pendingCount = await db.events
-        .where('sync_status')
-        .anyOf(['pending', 'local_only'])
-        .count();
-      
-      if (pendingCount > 0) {
-        syncFnRef.current?.();
+    const intervalId = setInterval(async () => {
+      try {
+        const pendingCount = await db.events
+          .where('sync_status')
+          .anyOf(['pending', 'local_only'])
+          .count();
+
+        if (active && pendingCount > 0 && currentIdentityRef.current === syncIdentity
+          && getActiveSyncIdentity() === syncIdentity) {
+          void syncFnRef.current?.();
+        }
+      } catch {
+        // IndexedDB may be temporarily unavailable; do not fabricate an empty queue.
+        if (active) console.warn('定期同步無法確認待同步筆數，將於下次重試');
       }
     }, interval);
 
     return () => {
-      if (intervalRef.current) {
-        clearInterval(intervalRef.current);
-      }
+      active = false;
+      clearInterval(intervalId);
+      releaseIntervals();
     };
-  }, [enabled, isConfigured, user, interval, syncIdentity]);
+  }, [interval, syncIdentity]);
 
   // ✅ 使用 useMemo 避免每次渲染都創建新對象
   return useMemo(() => ({

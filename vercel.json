@@ -15,7 +15,8 @@
       "codex/osq-journal-read": false,
       "codex/osq-reconnect-logout": false,
       "codex/osq-final-integration": false,
-      "codex/qa06-deal-delete-callback": false
+      "codex/qa06-deal-delete-callback": false,
+      "codex/markit-f01-sync-recovery": false
     }
   }
 }

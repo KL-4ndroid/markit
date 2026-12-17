@@ -74,7 +74,7 @@ const initial = read('components/sync/InitialSyncDialog.tsx');
 assert.match(initial, /showDialog = isEligible && isOpen && !view\.succeeded/);
 assert.match(initial, /if \(isEligible && view\.succeeded && isOpen\)[\s\S]*?setTimeout\([\s\S]*?setHasCompletedInitialSync\(initialSyncKey, true\)[\s\S]*?clearTimeout\(timeoutId\)/);
 assert.match(initial, /getSessionStatePort\(\)/);
-assert.match(initial, /setIsTakingLonger\(true\), 30000\)[\s\S]*\[status, showDialog, initialSyncKey\]/, 'changing pending counts must not restart the slow-load escape timer');
+assert.match(initial, /setSlowSyncKey\(initialSyncKey\), 30000\)[\s\S]*\[isWaiting, initialSyncKey\]/, 'pending counts and oscillations between idle and syncing must not restart the wait budget');
 assert.doesNotMatch(initial, /\b(?:window|document|localStorage|sessionStorage|navigator)\b/);
 assert.doesNotMatch(read('lib/sync/initial-sync-presentation.ts'), /\b(?:window|document|navigator|localStorage|fetch)\b/);
 console.log('PASS login phases, truthful sync scopes, bounded progress and fail-closed role retry UX');

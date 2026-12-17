@@ -18,7 +18,7 @@ export interface SyncState {
 }
 
 let hasExecutedInitialSync = false;
-let hasSetupIntervals = false;
+let syncIntervalOwner: symbol | null = null;
 let isSyncLocked = false;
 let syncLockGeneration = 0;
 let activeSyncIdentity: string | null = null;
@@ -52,7 +52,7 @@ export function updateGlobalState(updater: (prev: SyncState) => SyncState): void
 
 export function resetSyncRuntimeState(): void {
   hasExecutedInitialSync = false;
-  hasSetupIntervals = false;
+  syncIntervalOwner = null;
   isSyncLocked = false;
   syncLockGeneration++;
   updateGlobalState(() => ({
@@ -109,12 +109,14 @@ export async function waitForSyncIdle(timeoutMs = 2500): Promise<boolean> {
   return !isSyncLockActive() && getActiveSyncIdentity() === identity;
 }
 
-export function hasSetupSyncIntervals(): boolean {
-  return hasSetupIntervals;
-}
-
-export function markSyncIntervalsSetup(): void {
-  hasSetupIntervals = true;
+// The specific effect instance owns the scheduler. Old cleanup cannot release a new lease.
+export function claimSyncIntervals(identity: string): (() => void) | null {
+  if (activeSyncIdentity !== identity || syncIntervalOwner !== null) return null;
+  const owner = Symbol();
+  syncIntervalOwner = owner;
+  return () => {
+    if (syncIntervalOwner === owner) syncIntervalOwner = null;
+  };
 }
 
 export function hasExecutedInitialSyncFlag(): boolean {
