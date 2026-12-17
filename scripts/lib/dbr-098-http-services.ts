@@ -57,6 +57,7 @@ export async function startDbrHttpServices(input:{docker:Docker;db:string;networ
     return {status:r.status,data};
   }
   try {
+    console.log('DBR HTTP: start isolated GoTrue');
     run(auth,['-p','127.0.0.1::9999','-e','GOTRUE_API_HOST=0.0.0.0','-e','GOTRUE_API_PORT=9999',
       '-e','API_EXTERNAL_URL=http://127.0.0.1','-e','GOTRUE_SITE_URL=http://127.0.0.1','-e','GOTRUE_DB_DRIVER=postgres',
       '-e','GOTRUE_DB_DATABASE_URL=postgres://postgres@'+db+':5432/deletion_engine_test?sslmode=disable&search_path=auth',
@@ -64,6 +65,7 @@ export async function startDbrHttpServices(input:{docker:Docker;db:string;networ
       '-e','GOTRUE_JWT_AUD=authenticated','-e','GOTRUE_JWT_DEFAULT_GROUP=authenticated','-e','GOTRUE_MAILER_AUTOCONFIRM=true',
       '-e','GOTRUE_DISABLE_SIGNUP=false','public.ecr.aws/supabase/gotrue:v2.196.0']);
     authUrl=endpoint(auth,'9999/tcp');await ready(authUrl+'/health');
+    console.log('DBR HTTP: GoTrue ready on verified loopback');
   } catch {close();throw Error('DBR isolated GoTrue startup failed');}
   return {
     async users():Promise<DbrHttpActors>{
@@ -82,6 +84,7 @@ export async function startDbrHttpServices(input:{docker:Docker;db:string;networ
         assert.equal((verified.data as {id:string}).id,id);
         out[kind]={id,email,token};
       }
+      console.log('DBR HTTP: three synthetic GoTrue password sessions verified');
       return out;
     },
     async startRest(){
@@ -89,6 +92,7 @@ export async function startDbrHttpServices(input:{docker:Docker;db:string;networ
         '-e','PGRST_DB_SCHEMAS=public','-e','PGRST_DB_ANON_ROLE=anon','-e','PGRST_JWT_SECRET='+secret,
         'public.ecr.aws/supabase/postgrest:v16.1']);
       restUrl=endpoint(rest,'3000/tcp');await ready(restUrl+'/');
+      console.log('DBR HTTP: PostgREST ready on verified loopback');
     },
     async read(table:'owner_accessible_events'|'owner_accessible_markets'|'staff_accessible_markets'|'market_journals',query:string,actor?:Actor,range?:string){
       assert.ok(restUrl);

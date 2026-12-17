@@ -19,6 +19,7 @@ import { verifyDbr098Fixture } from './lib/dbr-098-fixture-checks';
 import { installDbrFullBaseline } from './lib/dbr-098-full-baseline';
 import { startDbrHttpServices, type DbrHttpServices, type DbrHttpActors } from './lib/dbr-098-http-services';
 import { dbrHttpProbe } from './lib/dbr-098-http-checks';
+import { dbrFixtureAuthSql } from './lib/dbr-098-auth-fixture';
 
 async function main() {
   const httpDbr = process.argv[2] === '--dbr-http-isolated';
@@ -113,12 +114,7 @@ async function main() {
       sql('CREATE ROLE dbr_rest_authenticator LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB; GRANT anon,authenticated TO dbr_rest_authenticator;');
       assert.equal(sql("SELECT rolsuper,rolbypassrls,rolinherit,pg_has_role(oid,'service_role','MEMBER') FROM pg_roles WHERE rolname='dbr_rest_authenticator';"),'f|f|f|f');
     } else sql('CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,raw_user_meta_data jsonb);CREATE TABLE auth.sessions(id uuid PRIMARY KEY,user_id uuid REFERENCES auth.users(id));');
-    if(httpDbr) sql(`CREATE OR REPLACE FUNCTION auth.uid()RETURNS uuid LANGUAGE sql STABLE AS $SELECT coalesce(nullif(current_setting('request.jwt.claim.sub',true),''),nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'sub')::uuid$;
-      CREATE OR REPLACE FUNCTION auth.role()RETURNS text LANGUAGE sql STABLE AS $SELECT coalesce(nullif(current_setting('request.jwt.claim.role',true),''),nullif(current_setting('request.jwt.claims',true),'')::jsonb->>'role')$;
-      GRANT USAGE ON SCHEMA auth TO anon,authenticated,service_role;`);
-    else sql(`CREATE FUNCTION auth.uid()RETURNS uuid LANGUAGE sql STABLE AS $SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$;
-      CREATE FUNCTION auth.role()RETURNS text LANGUAGE sql STABLE AS $SELECT current_setting('request.jwt.claim.role',true)$;
-      GRANT USAGE ON SCHEMA auth TO anon,authenticated,service_role;`);
+    sql(dbrFixtureAuthSql(httpDbr));
     sql(capturedOperationalFixtureDdl());
     if (adminCatalog) {
       // The structural fixture omits defaults. These two are required by the
@@ -152,13 +148,16 @@ async function main() {
         if(live&&actors){
           // Seed a distinct free owner's journal and a non-empty event page.
           // All seeds precede DBR conservation snapshots.
-          const otherJournal=randomUUID(),event=randomUUID();
+          const otherJournal=randomUUID(),eventIds=[randomUUID(),randomUUID()].sort(), eventAt=new Date().toISOString();
           sql(`INSERT INTO public.subscription_read_guard_settings(singleton,enforce_all) VALUES(true,true) ON CONFLICT(singleton) DO UPDATE SET enforce_all=true;
             UPDATE public.subscription_accounts SET plan_code='free',plan_source='free' WHERE owner_id='${other}';
             INSERT INTO public.market_journals(id,owner_id,market_id,author_id,body,revision,mutation_id,created_at,updated_at) VALUES ('${otherJournal}','${other}','${otherMarket}','${other}','Synthetic free journal',1,'${randomUUID()}',clock_timestamp(),clock_timestamp());
-            INSERT INTO public.events(id,actor_id,market_id,type,payload,"timestamp",created_at,sync_status) VALUES ('${event}','${owner}','${market}','market_updated','{"market_id":"${market}","updates":{"registrationConditions":{"tableFree":"self"}}}',clock_timestamp(),clock_timestamp(),'synced');`);
+            BEGIN;SET LOCAL request.jwt.claim.sub='${owner}';SET LOCAL request.jwt.claim.role='authenticated';SET LOCAL ROLE authenticated;
+            INSERT INTO public.events(id,actor_id,market_id,type,payload,"timestamp",created_at,sync_status) VALUES
+            ('${eventIds[0]}','${owner}','${market}','market_updated','{"market_id":"${market}","updates":{"registrationConditions":{"tableFree":"self"}}}','${eventAt}','${eventAt}','synced'),
+            ('${eventIds[1]}','${owner}','${market}','market_updated','{"market_id":"${market}","updates":{"registrationConditions":{"tableFree":"self"}}}','${eventAt}','${eventAt}','synced');COMMIT;`);
           await live.startRest();
-          probe=dbrHttpProbe(live,actors,{market,otherMarket,otherJournal,event});
+          probe=dbrHttpProbe(live,actors,{market,otherMarket,otherJournal,eventIds});
         }
         await verifyDbr098Fixture({ sql: s => sql(s), reject: (s, code) => reject(s, code), pass, owner, other, market, holdTransaction, insert, fullBaseline:fullDbr, realStaff:actors?.staff, httpProbe:probe });
         if (fullDbr) return;

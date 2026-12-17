@@ -1,0 +1,129 @@
+{
+  "schema": "markit-dbr-current-state-v1",
+  "revision": "Rev.007",
+  "batch": "DBR-A-007",
+  "date": "2026-12-18",
+  "repository": "KL-4ndroid/markit",
+  "branch": "codex/markit-login-perf",
+  "pr": 46,
+  "checkpointParent": "b6664575edf58eac7a5b4a4432235891be1746ba",
+  "headResolution": "Query live PR/branch; this file intentionally does not contain its own commit SHA.",
+  "production": "NO-GO",
+  "perf": "PAUSED",
+  "latestObservedCI": [
+    {
+      "head": "b6664575edf58eac7a5b4a4432235891be1746ba",
+      "run": 50117596929,
+      "workflow": "Web",
+      "status": "PASS"
+    },
+    {
+      "head": "b6664575edf58eac7a5b4a4432235891be1746ba",
+      "run": 50117596919,
+      "workflow": "MUX",
+      "status": "PASS"
+    },
+    {
+      "head": "b6664575edf58eac7a5b4a4432235891be1746ba",
+      "run": 50117596939,
+      "job": 154530869948,
+      "workflow": "Admin",
+      "status": "FAIL",
+      "failedStep": 6,
+      "skippedSteps": [
+        7,
+        8
+      ],
+      "root": "Malformed SQL dollar quote"
+    }
+  ],
+  "historicalEvidence": {
+    "head": "cfe69221aad36bd3f998d11bd76330363d250f71",
+    "run": 50114843448,
+    "job": 154521137275,
+    "result": "PASS",
+    "scope": "096/097/MVP10/11/12 synthetic SQL exact 098 repair and inverse"
+  },
+  "gates": {
+    "SAFE-01": {
+      "status": "PARTIAL_BLOCKED",
+      "passed": [
+        "metadata typed columns 9/47/49",
+        "direct dependency",
+        "dual governance fingerprints",
+        "MVP12 column ACL match",
+        "major pinned callers"
+      ],
+      "blocked": [
+        "restricted recovery archive",
+        "indirect/dynamic dependency coverage"
+      ]
+    },
+    "SAFE-02": {
+      "status": "PARTIAL_BLOCKED",
+      "passed": [
+        "exact drift diagnosis",
+        "full SQL model at historical HEAD"
+      ],
+      "pending": [
+        "latest CI regression fix",
+        "managed candidate independent review and authorization"
+      ]
+    },
+    "SAFE-03": {
+      "status": "BLOCKED",
+      "passed": [
+        "isolated exact inverse and transaction abort"
+      ],
+      "blocked": [
+        "provider backup success timestamp/retention",
+        "approved restricted archive and verified retrieval",
+        "authorized recovery rehearsal",
+        "governed production correction"
+      ]
+    },
+    "SAFE-04": {
+      "status": "PARTIAL_BLOCKED",
+      "passed": [
+        "historical SQL model"
+      ],
+      "pending": [
+        "latest SQL rerun",
+        "real GoTrue/PostgREST step 8 previously SKIPPED"
+      ]
+    },
+    "CORE-01..09": {
+      "status": "PENDING_GATED"
+    },
+    "SYNC-01": {
+      "status": "PENDING_RELEASE_BLOCKER"
+    },
+    "SYNC-02..03": {
+      "status": "PENDING"
+    }
+  },
+  "currentBatch": {
+    "implemented": [
+      "tagged auth SQL builder",
+      "static regression manifest",
+      "two-row equal-time HTTP range probe",
+      "sanitized service-stage log",
+      "updated governance docs/index"
+    ],
+    "validation": "PENDING exact new HEAD CI"
+  },
+  "next": [
+    "Query exact live HEAD CI, inspect all failed/skipped step logs.",
+    "Verify REAL HTTP marker and cleanup; repair fixture only.",
+    "Complete owner-only backup and approved archive evidence in a single handoff when needed.",
+    "Do not implement CORE before SAFE gates or apply production migration without separate approval."
+  ],
+  "authorization": {
+    "productionMutation": false,
+    "mainMerge": false,
+    "deployment": false,
+    "credentialChange": false,
+    "paidResources": false,
+    "customerDataClearOrRestore": false
+  }
+}

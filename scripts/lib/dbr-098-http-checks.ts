@@ -3,21 +3,28 @@
 import assert from 'node:assert/strict';
 import type {DbrHttpActors,DbrHttpServices} from './dbr-098-http-services';
 
-export function dbrHttpProbe(s:DbrHttpServices,actors:DbrHttpActors,ids:{market:string;otherMarket:string;otherJournal:string;event:string}) {
+export function dbrHttpProbe(s:DbrHttpServices,actors:DbrHttpActors,ids:{market:string;otherMarket:string;otherJournal:string;eventIds:string[]}) {
   let before:unknown;
   return async (phase:'before'|'after',journal:string)=>{
     const read=async (table:Parameters<DbrHttpServices['read']>[0],query:string,actor:keyof DbrHttpActors,range?:string)=>{
       const r=await s.read(table,query,actors[actor],range);
-      assert.ok(r.status===200||r.status===206,'DBR authenticated HTTP response');
+      assert.ok(r.status===200||r.status===206,'DBR authenticated HTTP response: '+table+'/'+actor+' status='+r.status);
       assert.ok(Array.isArray(r.data),'DBR HTTP rows');
       return r.data as Record<string,unknown>[];
     };
-    const events=await read('owner_accessible_events','select=*&order=created_at.asc,id.asc&id=eq.'+ids.event,'owner','0-9');
-    assert.equal(events.length,1);assert.equal(events[0].id,ids.event);
-    const eventBoundary=await read('owner_accessible_events','select=*&order=created_at.asc,id.asc&created_at=gte.'+encodeURIComponent(String(events[0].created_at))+'&id=eq.'+ids.event,'owner','0-9');
+    const eventFilter='id=in.('+ids.eventIds.join(',')+')';
+    const eventQuery='select=*&order=created_at.asc,id.asc&'+eventFilter;
+    const events=await read('owner_accessible_events',eventQuery,'owner','0-9');
+    assert.equal(events.length,2);
+    assert.deepEqual(events.map(e=>e.id),ids.eventIds);
+    assert.equal(events[0].created_at,events[1].created_at,'same timestamp fixture');
+    const first=await read('owner_accessible_events',eventQuery,'owner','0-0');
+    const second=await read('owner_accessible_events',eventQuery,'owner','1-1');
+    assert.deepEqual([...first,...second],events,'two real HTTP range pages');
+    const eventBoundary=await read('owner_accessible_events',eventQuery+'&created_at=gte.'+encodeURIComponent(String(events[0].created_at)),'owner','0-9');
     assert.deepEqual(eventBoundary,events);
-    assert.equal((await read('owner_accessible_events','select=*&id=eq.'+ids.event,'other')).length,0);
-    assert.equal((await read('owner_accessible_events','select=*&id=eq.'+ids.event,'staff')).length,0);
+    assert.equal((await read('owner_accessible_events','select=*&'+eventFilter,'other')).length,0);
+    assert.equal((await read('owner_accessible_events','select=*&'+eventFilter,'staff')).length,0);
     const markets=await read('owner_accessible_markets','select=*&id=in.('+ids.market+','+ids.otherMarket+')','owner');
     assert.equal(markets.length,1);assert.equal(markets[0].id,ids.market);
     const freeMarkets=await read('owner_accessible_markets','select=*&id=in.('+ids.market+','+ids.otherMarket+')','other');

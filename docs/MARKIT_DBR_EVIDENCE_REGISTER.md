@@ -1,4 +1,4 @@
-# MARKIT DBR evidence register — Rev.006
+# MARKIT DBR evidence register — Rev.007
 Date: 2026-12-18 Asia/Taipei. Source baseline: 920efe310e761e5d5b3220743a19d378b02ac0b3. Public repository: metadata/aggregate-only; no user identifiers, payloads, secrets or backup contents. Observations from this session, not claims of lasting state.
 | ID | Evidence | Result / limitation |
 |---|---|---|
@@ -48,3 +48,6 @@ E20 count correction: exact stored array cardinalities are owner events 9, owner
 
 ## E21–E22 (A-006)
 E21: pinned client sources lib/sync/owner-pull-service.ts:59, owner-market-hydration-service.ts:53, lib/supabase/markets.ts:29/50/91/124/145, lib/sync/staff-pull-service.ts:30–66, staff-typed-client/types/PermissionGate; documented query contracts and limitations. E20 view counts authoritative 9/47/49. E22: added real isolated GoTrue/PostgREST fixture source, internal network/loopback/no bind mount guards, non-bypass authenticator and HTTP parity. Source only PENDING new CI; not actual HTTP PASS. Separate 098 production boundary design: postcommit automatic inverse preserving 098 and old mismatch is invalid. Backup and restricted recovery remain BLOCKED. No hosted changes.
+
+## E23–E24 (A-007)
+E23: A-006 commit b6664575edf58eac7a5b4a4432235891be1746ba; Web 50117596929 and MUX 50117596919 success; Admin 50117596939 failure job 154530869948 step 6, SQL `syntax error at or near "$"` at `AS $SELECT`, disposable DB removed; step 7 and 8 skipped. No HTTP evidence. E24: A-007 pure auth SQL builder tagged delimiters, static regression and two-row same-time HTTP paging probe implemented; new exact HEAD CI PENDING. The existing E19 full-model result remains tied to cfe69221aad36bd3f998d11bd76330363d250f71, not inherited by failed revision. Machine-readable current state records both evidence and remaining blockers.
