@@ -1,4 +1,15 @@
-import { APP_METADATA } from '@/lib/app-metadata';
+// Next replaces public build metadata at compile time. Standalone browser
+// fixtures do not have a Node process global; diagnostics must still load.
+function readTraceBuildMetadata() {
+  try {
+    const version = process.env.NEXT_PUBLIC_APP_VERSION?.trim() || 'development';
+    const commit = process.env.NEXT_PUBLIC_APP_COMMIT_SHA || '';
+    return { versionLabel: commit ? `${version} (${commit})` : version, commitSha: commit };
+  } catch {
+    return { versionLabel: 'development', commitSha: '' };
+  }
+}
+const APP_METADATA = readTraceBuildMetadata();
 
 export type TraceOutcome = 'finished' | 'success' | 'pending' | 'error' | 'cancelled' | 'network' | 'permission' | 'unexpected';
 const LIMIT = 600;
