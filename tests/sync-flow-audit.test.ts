@@ -269,7 +269,10 @@ runTest('owner pull uses created_at cursor and owner projection reconciliation',
 
   assert.match(hookSource, /import \{ pullOwnerEvents \} from ['"]@\/lib\/sync\/owner-pull-service['"]/);
   assert.match(body, /await getLastSyncTimestamp\(\)/);
-  assert.match(body, /\.gte\(['"]created_at['"],\s*new Date\(lastSyncAt\)\.toISOString\(\)\)/);
+  assert.match(body, /\.gte\(['"]created_at['"],\s*new Date\(cursor\)\.toISOString\(\)\)/);
+  assert.match(body, /lastSyncAt === null \? readEventPage\(0, CLOUD_READ_PAGE_SIZE - 1, null\)/);
+  assert.match(body, /if \(start === 0 && firstPage !== undefined\) return firstPage/);
+  assert.match(body, /return readEventPage\(start, end, lastSyncAt\)/);
   assert.match(body, /getLatestCloudEventTimestamp\(newEvents\)/);
   assert.match(body, /const hydrationIds\s*=\s*new Set\(marketIds\)/);
   assert.match(body, /hydrationIds\.add\(id\)/);

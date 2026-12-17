@@ -111,6 +111,14 @@ async function main() {
     assert.equal(firstPageOverlapped, false, 'incremental read waits for local-market verification');
     assert.ok(seenEventQueries.length > 0 && seenEventQueries.every(query => query.cursor), 'incremental cursor still filters all pages');
     assert.equal(await db.events.count(), 1501, 'incremental retry remains idempotent');
+    await db.markets.delete(ids[0]);
+    firstPageOverlapped = false;
+    seenEventQueries.length = 0;
+    await pullOwnerEvents('owner', () => {}, 3);
+    assert.equal(firstPageOverlapped, false, 'a missing market discovered after cursor selection does not prefetch an incremental page');
+    assert.ok(seenEventQueries.length > 0 && seenEventQueries.every(query => !query.cursor), 'missing market still forces full history');
+    assert.ok(await db.markets.get(ids[0]), 'missing market is hydrated');
+    assert.equal(await db.events.count(), 1501);
     contextActive = false;
     await assert.rejects(pullOwnerEvents('owner', () => {}, 3, () => { throw new Error('SYNC_CONTEXT_CHANGED'); }), /SYNC_CONTEXT_CHANGED/);
     console.log('PASS 1201 markets and 1501 events, hydration all-or-fail, no foreign rows, cursor failure boundary and progress');
