@@ -1,12 +1,12 @@
-# MARKIT DBR V2.2 execution plan — Rev.010
+# MARKIT DBR V2.2 execution plan — Rev.011
 Date: 2026-12-18 Asia/Taipei. Authority: MARKIT-DBR-RISK-001 / governance Rev.001, pinned 920efe310e761e5d5b3220743a19d378b02ac0b3. This plan does not supersede governance. User authorized batch A and branch-only work; PERF remains paused; production NO-GO.
 ## Gates
 | Task | Status | Completion criteria / next step |
 |---|---|---|
 | SAFE-01 | PARTIAL / BLOCKED | Live metadata, 3 view contracts and both governance fingerprints observed (E03–E06); export full bounded metadata inventory, dependencies, ACLs and exact definitions into approved restricted recovery storage; independent review. |
-| SAFE-02 | PARTIAL / BLOCKED | Exact drift diagnosis, full SQL and real HTTP parity PASS at ddce3e5 (E30); independent managed target review, recovery evidence and explicit authorization remain required. |
+| SAFE-02 | PARTIAL / BLOCKED | E33 isolated real HTTP PASS, E34 exact hosted drift confirmed; E35 active Admin gate/dual-lock concurrency and private catalog scope not yet proven. Independent managed review and recovery approval remain. |
 | SAFE-03 | Design PARTIAL / BLOCKED | Verify actual backup retention, last successful backup, recoverability, restore isolation and storage objects; capture exact rollback artifacts; rehearse on synthetic data. No restore or backup changes authorized. |
-| SAFE-04 | PASS (isolated scope, E30) | Exact ddce3e5 Admin steps 5–8 PASS with actual GoTrue/PostgREST, no published ports and verified cleanup. New HEAD Web test correction pending; no hosted certification. |
+| SAFE-04 | PASS (isolated scope, E30/E33) | Two exact HEAD Admin CI PASS; active Admin runtime variant needed for hosted equivalence; no hosted certification. |
 | CORE-01 | PENDING | History view: per-statement actor/scope, preserve time predicate pushdown and all old masks/visible_row. |
 | CORE-02 | PENDING | Market view: once-per-row masked JSON, all 47 columns and original type/NULL/guard semantics. |
 | CORE-03 | PENDING | Bidirectional EXCEPT ALL in same real roles, order, types, JSON, NULL, duplicates, pagination and filters. |
@@ -59,3 +59,6 @@ E27 exact 3f8ed85 Admin 50123366336 job 154551140661 steps 5–7 SQL PASS; step 
 
 ## A-010 real HTTP acceptance and test-only regression correction
 E30 exact ddce3e5 Admin 50124401346 job 154554778156 steps 5–8 PASS; verified three GoTrue sessions, real non-bypass PostgREST, exact before/after event/market/journal JSON, two tied-time range pages and inclusive boundary, role/mask/anonymous and negative SQL tests; five isolated resources removed. SAFE-04 isolated scope PASS, not hosted equivalence. Web run 50124401328 job 154554779875 step 6 FAIL: malformed overescaped regex in A-009 static source test; other two Web jobs PASS, build steps not reached. Correct only test literals; source checks evaluated against exact pinned HTTP source (9/9), no change to runtime fixture, SQL or security conditions. New HEAD CI PENDING, MUX old run in progress. SAFE-03 still blocked, owner evidence grouped in recovery checklist; CORE gated.
+
+## A-011 hosted equivalence review and owner evidence
+E33 exact 202b74c Admin 50125620650 job 154559041985 steps 5–8 PASS; five cleanup markers. Web 50125620661 job 154559042351 reached build step 11, other jobs PASS; MUX 50125620619 in progress. E34 fresh hosted READ ONLY same approved/live access and schema hashes, 17-column-ACL digest, 9/47/49 view contracts; single exact predicate delta true. Runtime deletion false, requests/frozen 0, preview grant absent, singleton rows; **Admin runtime true**. E35 production design review: isolated DBR repair has Admin gate false, and fixture lock only 096 while MVP1.1/1.2 take 096 then Admin (78261204,1); active Admin authorize_pro_write uses try lock. Need synthetic active Admin gate concurrency variant, keep deletion off, dual lock in consistent order, no admin outage or gate toggle in production. Canonical digest scope excludes stallight_admin_private and roles/memberships as independent catalog coverage; exact receipt source checks and independent target authorization needed. Not an independent sign-off or executable managed migration. E36 owner packet in recovery checklist; backup/archive still blocked. No CORE.

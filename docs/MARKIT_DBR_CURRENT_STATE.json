@@ -1,20 +1,20 @@
 {
   "schema": "markit-dbr-current-state-v1",
-  "revision": "Rev.010",
-  "batch": "DBR-A-010",
+  "revision": "Rev.011",
+  "batch": "DBR-A-011",
   "date": "2026-12-18",
   "repository": "KL-4ndroid/markit",
   "branch": "codex/markit-login-perf",
   "pr": 46,
-  "checkpointParent": "ddce3e59812791e58c39c9eb5daa870bb0bdfff5",
+  "checkpointParent": "202b74c9fbd8a7acbaed510e8f6c3fd214f85f97",
   "headResolution": "Query live PR/branch; this file intentionally does not contain its own commit SHA.",
   "production": "NO-GO",
   "perf": "PAUSED",
   "latestObservedCI": [
     {
-      "head": "ddce3e59812791e58c39c9eb5daa870bb0bdfff5",
-      "run": 50124401346,
-      "job": 154554778156,
+      "head": "202b74c9fbd8a7acbaed510e8f6c3fd214f85f97",
+      "run": 50125620650,
+      "job": 154559041985,
       "workflow": "Admin",
       "status": "PASS",
       "passedSteps": [
@@ -23,27 +23,25 @@
         7,
         8
       ],
-      "scope": "real isolated GoTrue/PostgREST plus full SQL model; E30",
-      "cleanup": "PostgREST, GoTrue, HTTP client, DB and internal network removed"
+      "scope": "E33 actual full SQL and real HTTP repeat",
+      "cleanup": "all five isolated resources removed"
     },
     {
-      "head": "ddce3e59812791e58c39c9eb5daa870bb0bdfff5",
-      "run": 50124401328,
+      "head": "202b74c9fbd8a7acbaed510e8f6c3fd214f85f97",
+      "run": 50125620661,
       "jobs": [
-        154554779234,
-        154554779679,
-        154554779875
+        154559042351,
+        154559043101,
+        154559043106
       ],
       "workflow": "Web",
-      "status": "FAIL",
-      "failedJob": 154554779875,
-      "failedStep": 6,
-      "root": "A-009 test regular-expression over-escaping: Unterminated group; runtime service source unaffected"
+      "status": "PENDING",
+      "observation": "main job reached production build step 11, prior full manifest no longer blocked; other two jobs PASS"
     },
     {
-      "head": "ddce3e59812791e58c39c9eb5daa870bb0bdfff5",
-      "run": 50124401336,
-      "job": 154554778640,
+      "head": "202b74c9fbd8a7acbaed510e8f6c3fd214f85f97",
+      "run": 50125620619,
+      "job": 154559041811,
       "workflow": "MUX",
       "status": "PENDING"
     }
@@ -64,7 +62,8 @@
         "dual governance fingerprints",
         "MVP12 column ACL match",
         "major pinned callers",
-        "E28 all non-system routine literal scan 332/13 schemas; bounded inbound graph depth 2"
+        "E28 all non-system routine literal scan 332/13 schemas; bounded inbound graph depth 2",
+        "E34 hosted exact fingerprints unchanged, exact single access predicate delta, one row each installation/approval/controls/admin gate, no preview grant"
       ],
       "blocked": [
         "restricted recovery archive",
@@ -74,11 +73,13 @@
     "SAFE-02": {
       "status": "PARTIAL_BLOCKED",
       "passed": [
-        "exact drift diagnosis",
-        "full SQL model and real HTTP parity E30 at ddce3e5"
+        "exact drift diagnosis reverified E34",
+        "full SQL and real HTTP parity E33 at 202b74c"
       ],
       "pending": [
-        "managed candidate independent review and authorization"
+        "P0 managed-equivalence blocker: actual Admin runtime gate enabled vs isolated disabled during DBR repair; dual-lock ordering and active admin operations/retry/private-row conservation rehearsal required",
+        "independent managed candidate review and authorization",
+        "approved recovery evidence"
       ]
     },
     "SAFE-03": {
@@ -97,10 +98,10 @@
     "SAFE-04": {
       "status": "PASS_ISOLATED",
       "passed": [
-        "E30 exact ddce3e5 three-stage Admin CI: basic/full SQL, real GoTrue JWT sessions and non-bypass PostgREST parity; verified isolation cleanup"
+        "E30 and E33 actual full SQL/real HTTP repeat and verified cleanup"
       ],
       "pending": [
-        "new HEAD Web regression rerun; no hosted equivalence or production release implied"
+        "separate active Admin runtime synthetic concurrency variant required for managed equivalence; no production authorization"
       ]
     },
     "CORE-01..09": {
@@ -115,17 +116,17 @@
   },
   "currentBatch": {
     "implemented": [
-      "E30 actual full SQL/real HTTP log certification",
-      "fixed test-only escaped regular expression by exact literal checks; 9 literal expectations checked against pinned source in JS",
-      "E32 consolidated backup/archive/recovery owner evidence requirements",
-      "updated five records and index"
+      "E33 exact HEAD repeated Admin CI and Web regression progress",
+      "E34 read-only hosted baseline and exact single policy delta reverified",
+      "E35 managed design review identifies active Admin gate/dual lock gap and hosted private catalog coverage limitations",
+      "E36 grouped owner evidence packet finalized"
     ],
-    "validation": "Admin PASS on ddce3e5 only; new HEAD Web and other applicable CI PENDING; no production authorization"
+    "validation": "Admin PASS on 202b74c; Web build/MUX in progress at observation; documentation-only new checkpoint, no inherited CI claim; managed candidate NO-GO"
   },
   "next": [
-    "Verify new HEAD Web and applicable Admin/MUX results; retain E30 tied to original tested SHA",
-    "Obtain owner backup metadata and approved restricted archive destination in one consolidated decision; no restore or paid changes",
-    "Independent managed 098 review and approval remain outstanding; CORE gated"
+    "A-012: add isolated active Admin gate scenario without changing deletion runtime, validate dual advisory lock order and blocked/retry behavior and no private/operational row changes; no hosted gate toggle",
+    "Owner supply backup inventory and specific restricted archive authorization; no actual restore or paid changes",
+    "Complete independent managed candidate review after new proof; CORE gated"
   ],
   "authorization": {
     "productionMutation": false,
