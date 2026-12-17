@@ -1,5 +1,6 @@
 'use client';
 
+import { startSyncPhase } from '@/lib/sync/sync-phase-timing';
 import { subscribeSubscriptionExperienceChanged } from '@/lib/subscription/experience';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -51,10 +52,12 @@ export function useAccountCapabilities(input: {
     }
 
     setIsLoading(true);
+    const capabilityTiming = startSyncPhase('subscription.capabilities');
     void readAccountCapabilities({
       accessToken: input.accessToken ?? '',
       network,
     }).then(nextResult => {
+      capabilityTiming();
       if (requestIdRef.current !== requestId) return;
       const sameToken = resultTokenRef.current === (input.accessToken ?? '');
       resultTokenRef.current = input.accessToken ?? '';

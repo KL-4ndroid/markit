@@ -1,4 +1,5 @@
 'use client';
+import { startSyncPhase } from '@/lib/sync/sync-phase-timing';
 import { APP_BRAND } from '@/lib/app-brand';
 
 import { useEffect, useId, useState } from 'react';
@@ -117,10 +118,11 @@ export function LoginModal({
 
     try {
       if (mode === 'login') {
+        const authTiming = startSyncPhase('auth.sign-in');
         const { data, error } = await supabase.auth.signInWithPassword({
           email: normalizedEmail,
           password,
-        });
+        }).finally(authTiming);
 
         if (error) throw error;
 

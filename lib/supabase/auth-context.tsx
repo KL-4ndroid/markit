@@ -8,6 +8,7 @@
 
 'use client';
 
+import { startSyncPhase } from '@/lib/sync/sync-phase-timing';
 import { createContext, useContext, useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { User, Session } from '@supabase/supabase-js';
@@ -142,6 +143,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     // 獲取初始 Session
+    const initialSessionTiming = startSyncPhase('auth.initial-session');
     supabase.auth.getSession()
       .then(({ data: { session }, error }) => {
         if (error) {
@@ -163,7 +165,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         setSession(null);
         setUser(null);
         setLoading(false);
-      });
+      }).finally(initialSessionTiming);
 
     // ✅ 移除定期檢查 Session 的邏輯
     // Supabase 的 autoRefreshToken 會自動處理 token 刷新

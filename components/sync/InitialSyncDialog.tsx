@@ -1,5 +1,6 @@
 'use client';
 
+import { startSyncPhase } from '@/lib/sync/sync-phase-timing';
 import { useEffect, useState } from 'react';
 import { useAuth } from '@/lib/supabase/auth-context';
 import { SyncStatus } from '@/hooks/useSync';
@@ -35,6 +36,10 @@ export function InitialSyncDialog({ isSuppressed = false, onVisibilityChange }: 
   const view = getInitialSyncPresentation(input);
   const showDialog = isEligible && isOpen && !view.succeeded;
   const isWaiting = showDialog && isOnline && (status === SyncStatus.SYNCING || status === SyncStatus.IDLE);
+
+  useEffect(() => {
+    if (isEligible) startSyncPhase(showDialog && !isSuppressed ? 'ui.initial-dialog-visible' : 'ui.initial-dialog-hidden')();
+  }, [isEligible, showDialog, isSuppressed]);
 
   useEffect(() => { onVisibilityChange?.(showDialog); }, [showDialog, onVisibilityChange]);
   useEffect(() => () => onVisibilityChange?.(false), [onVisibilityChange]);
