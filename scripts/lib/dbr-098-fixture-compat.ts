@@ -20,14 +20,22 @@ const predicate = (post: boolean, qualified: boolean) =>
   (post ? " AND (m.access_type = 'owner'::text)" : '') +
   " AND (NOT COALESCE(m.is_deleted, false))))))";
 
+// Validate the exact reviewed DDL, not just its first/last token. Only outer
+// whitespace and CRLF normalization are allowed. This is fixture-only.
+export function extractDbr098Inverse(source: string) {
+  const normalized = source.replaceAll('\r\n','\n');
+  const m = normalized.match(/^-- Restore the SELECT predicate from migration 076\. Apply only after reviewing\n-- the impact on free owners\. This does not change journal rows\.\nBEGIN;\nSET LOCAL lock_timeout = '5s';\s*([\s\S]*?)\s*COMMIT;\s*$/);
+  const expected = "ALTER POLICY market_journals_owner_read ON public.market_journals\nUSING (\n  market_journals.owner_id = auth.uid()\n  AND EXISTS (\n    SELECT 1\n    FROM public.markets AS m\n    WHERE m.id = market_journals.market_id\n      AND m.owner_id = auth.uid()\n      AND NOT COALESCE(m.is_deleted, false)\n  )\n);";
+  if (!m || m[1].trim() !== expected) throw new Error('DBR098 inverse source requires review');
+  return expected;
+}
+
 export function buildDbr098Fixture() {
   const original = buildAccountDeletionMigration();
   const registration = buildRegistrationCompatibility();
   const source = read(DBR098_SOURCE), inverse = read(DBR098_INVERSE);
   const sourceSha = sha(source), inverseSha = sha(inverse);
-  const inverseDdl = inverse.slice(inverse.indexOf('ALTER POLICY')).replace(/\nCOMMIT;\s*$/, '');
-  if (!inverseDdl.startsWith('ALTER POLICY market_journals_owner_read ON public.market_journals') ||
-      !inverseDdl.endsWith(';')) throw new Error('DBR098 inverse source requires review');
+  const inverseDdl = extractDbr098Inverse(inverse);
   const ack = "SET deletion.dbr098_fixture='synthetic-only';";
   const guard = `
  IF current_database() <> 'deletion_engine_test'
@@ -89,7 +97,7 @@ SET LOCAL search_path=public,pg_catalog;
 DO $dbr098$ ${declare}
 BEGIN
  ${guard}
- ${readonly ? '' : "PERFORM pg_advisory_xact_lock(hashtextextended('feria:account-deletion:migration:096',0));\n LOCK TABLE public.markets,public.events,public.market_journals IN ACCESS EXCLUSIVE MODE;\n LOCK TABLE deletion_release_private.installation,deletion_release_private.controls,deletion_engine_private.approved_access IN ACCESS EXCLUSIVE MODE;"}
+ ${readonly ? '' : "PERFORM pg_advisory_xact_lock(hashtextextended('feria:account-deletion:migration:096',0));\n LOCK TABLE public.markets,public.events,public.market_journals IN ACCESS EXCLUSIVE MODE;\n LOCK TABLE deletion_release_private.installation,deletion_release_private.controls,deletion_engine_private.approved_access IN ACCESS EXCLUSIVE MODE;\n LOCK TABLE public.account_deletion_requests,deletion_engine_private.frozen IN SHARE MODE;"}
  ${prepare}
  ${body}
 END $dbr098$;

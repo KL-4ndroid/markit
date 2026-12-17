@@ -1,5 +1,12 @@
 import assert from 'node:assert/strict';
-import { buildDbr098Fixture } from '../scripts/lib/dbr-098-fixture-compat';
+import { readFileSync } from 'node:fs';
+import { buildDbr098Fixture, DBR098_INVERSE, extractDbr098Inverse } from '../scripts/lib/dbr-098-fixture-compat';
+const inverse = readFileSync(DBR098_INVERSE,'utf8').replaceAll('\r\n','\n');
+const extracted = extractDbr098Inverse(inverse);
+assert.ok(extracted.endsWith(';'));
+assert.equal(extractDbr098Inverse(inverse.replace(/\nCOMMIT;/,'\n\n\nCOMMIT;')),extracted);
+assert.throws(()=>extractDbr098Inverse(inverse.replace('NOT COALESCE','COALESCE')),/requires review/);
+assert.throws(()=>extractDbr098Inverse(inverse.replace('COMMIT;','SELECT 1;\nCOMMIT;')),/requires review/);
 const c=buildDbr098Fixture();
 for(const s of [c.installSql,c.rollbackSql,c.readbackSql]){
   assert.match(s,/current_database\(\) <> 'deletion_engine_test'/);

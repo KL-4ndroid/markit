@@ -125,7 +125,7 @@ async function main() {
       for (const [id, who] of [[market, owner], [otherMarket, other]]) insert('markets', { id, owner_id:who, name:'Synthetic conditions', location:'Synthetic', start_date:'2026-11-20', end_date:'2026-11-20', status:'registered' });
       verifyRegistrationCompatibility({ sql: s => sql(s), reject: (s, code) => reject(s, code), pass, insert, owner, other, market, otherMarket, hostedPathFixture: true });
       if (adminCatalog) {
-        verifyDbr098Fixture({ sql: s => sql(s), reject: (s, code) => reject(s, code), pass, owner, other, market });
+        await verifyDbr098Fixture({ sql: s => sql(s), reject: (s, code) => reject(s, code), pass, owner, other, market, holdTransaction });
         await verifyPermissionMvpCatalog({ holdTransaction, sql: (s, role) => sql(s, undefined, role),
           reject: (s, error, role) => reject(s, error, undefined, role), pass, insert, owner, other, market });
         return;

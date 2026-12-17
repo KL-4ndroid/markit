@@ -1,4 +1,4 @@
-# MARKIT DBR evidence register — Rev.002
+# MARKIT DBR evidence register — Rev.003
 Date: 2026-12-18 Asia/Taipei. Source baseline: 920efe310e761e5d5b3220743a19d378b02ac0b3. Public repository: metadata/aggregate-only; no user identifiers, payloads, secrets or backup contents. Observations from this session, not claims of lasting state.
 | ID | Evidence | Result / limitation |
 |---|---|---|
@@ -31,3 +31,7 @@ Historical PERF measurements remain PoC only (governance sec 2). No new latency,
 E12 live READ ONLY: deletion private schemas anon/authenticated/service_role CREATE false, direct table SELECT/INSERT/UPDATE/DELETE grants 0; only deletion_engine_private has USAGE for all 3; preview_grant absent. Canonical 097 policy deparse uses unqualified staff_accessible_markets under public,pg_catalog; access_catalog uses public-qualified name. Routine EXECUTE and complete dependency inventory outstanding.
 E13 source artifact: scripts/lib/dbr-098-fixture-compat.ts, scripts/lib/dbr-098-fixture-checks.ts, tests/dbr-098-fixture-compat.test.ts. Fixture guard, exact old/new full tuple and dual-document compare, scoped receipt, independent readback, isolated inverse, negative and conservation assertions. Existing runner uses network none, no managed DB; this is implemented source only, not yet test PASS. No customer data.
 E14 CI path filters extended in existing Admin storage rehearsal, no added workflow or deployment. Test scope 096+097 modeled baseline and synthetic journal; full production baseline, staff role matrix, concurrency and real Auth/PostgREST not certified. New CI IDs and results to be queried by resulting commit; baseline CI cannot substitute.
+
+## E15–E16 (DBR-A-003)
+E15: live A-002 CI results: MUX 50105626347 success, Admin 50105625983 failure (job 154488635926), Web 50105625828 failure (job 154488633047). Both log `DBR098 inverse source requires review` at builder line 30. DBR SQL not reached; existing 097 rollback/reapply passed; disposable DB removed. Corrective source changes in A-003 are PENDING validation, not PASS.
+E16: live production READ ONLY: runtime false, frozen 0, deletion requests 0. Installation receipt keys include registration097 and permissionMvp10/11/12 (keys only, no values/nonce). anon/authenticated/service_role have EXECUTE on visible_row, rpc_allowed, assert_rpc; all three denied access_catalog, assert_catalog, assert_table_catalog, identity_allowed. This is effective function ACL metadata, not behavior proof. No role or credential change. Current DBR fixture precedes Permission MVP 10/11/12; full modeled receipt/schema and exact production comparison remain outstanding. Backup inventory still BLOCKED.

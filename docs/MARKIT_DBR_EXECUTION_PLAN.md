@@ -1,4 +1,4 @@
-# MARKIT DBR V2.2 execution plan — Rev.002
+# MARKIT DBR V2.2 execution plan — Rev.003
 Date: 2026-12-18 Asia/Taipei. Authority: MARKIT-DBR-RISK-001 / governance Rev.001, pinned 920efe310e761e5d5b3220743a19d378b02ac0b3. This plan does not supersede governance. User authorized batch A and branch-only work; PERF remains paused; production NO-GO.
 ## Gates
 | Task | Status | Completion criteria / next step |
@@ -35,3 +35,6 @@ All SAFE gates remain non-PASS as complete gates. No CORE implementation until b
 
 ## DBR-A-002 candidate boundary
 Added fixture-only SQL generator and integration to existing disposable PostgreSQL runner; no managed target mode. Reconstruct expected Access Catalog from old approved document, exact full old/new predicate tuples and canonical schema normalization. Guard checks fixture DB/role/explicit acknowledgement, 096/097 receipt, disabled runtime, no freeze/request/preview grant; exact new readback. Inverse restores pre-098 policy and its original governed receipt **in fixture only**, not approved for production because it reverts Free journal behavior. No production candidate or deploy-ready rollback generated. Existing Admin storage rehearsal path filter extended only to DBR files/runner/098 SQL; no new workflow, resources or remote credentials. Await actual CI. The fixture tests 096+097 modeled baseline, not exact production Permission MVP 11/12; further full-role and exact baseline rehearsal needed. SAFE-03 remains blocked on provider backup/restricted artifacts.
+
+## DBR-A-003 corrective checkpoint
+A-002 Web and Admin CI both failed before DBR SQL execution at inverse source formatting guard. Fixed exact extraction to handle separator whitespace but reject changed predicate or extra statements; corrected expected assert_catalog error code against installed function source. Added persistent synthetic journal conservation, wrong stored hash rejection, governance advisory lock timeout test and explicit lock on request/frozen tables for fixture writes. These changes are unverified until CI. Actual production receipts include Permission MVP 10/11/12; current DBR fixture remains before those layers, so full baseline remains blocked. Do not weaken guard or remove cancelled requests to manufacture full-baseline PASS. Provider backup proof still unavailable. No managed candidate.
