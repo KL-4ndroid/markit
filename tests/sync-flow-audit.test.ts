@@ -1,6 +1,17 @@
 import assert from 'node:assert/strict';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import {
+  acquireSyncLock,
+  claimSyncIntervals,
+  getSyncLockGeneration,
+  hasExecutedInitialSyncFlag,
+  isSyncLockActive,
+  markInitialSyncExecuted,
+  releaseSyncLock,
+  resetInitialSyncFlag,
+  setActiveSyncIdentity,
+} from '../lib/sync/sync-runtime-state';
 
 type TestFn = () => Promise<void> | void;
 
@@ -96,8 +107,11 @@ runTest('sync runtime state service owns global state and lock contracts', () =>
   assert.match(hookSource, /if\s*\(!acquireSyncLock\(\)\)/);
   assert.match(hookSource, /releaseSyncLock\(lockGeneration\)[\s\S]*status:\s*SyncStatus\.OFFLINE/);
   assert.match(hookSource, /finally\s*\{[\s\S]*releaseSyncLock\(lockGeneration\)/);
-  assert.match(hookSource, /if\s*\(hasSetupSyncIntervals\(\)\)/);
-  assert.match(hookSource, /markSyncIntervalsSetup\(\)/);
+  assert.match(hookSource, /const releaseIntervals = claimSyncIntervals\(syncIdentity\)/);
+  assert.match(hookSource, /clearInterval\(intervalId\);\s*releaseIntervals\(\);/);
+  assert.match(hookSource, /\[interval, syncIdentity\]/);
+  assert.match(hookSource, /getSyncLockGeneration\(\) === lockGeneration/);
+  assert.match(hookSource, /if \(active && pendingCount > 0 && currentIdentityRef.current === syncIdentity/);
   assert.match(hookSource, /if\s*\(!hasExecutedInitialSyncFlag\(\)\)/);
   assert.match(hookSource, /markInitialSyncExecuted\(\)/);
   assert.doesNotMatch(hookSource, /let\s+(hasExecutedInitialSync|hasSetupIntervals|isSyncLocked|activeSyncIdentity|globalSyncState)\b/);
@@ -105,8 +119,46 @@ runTest('sync runtime state service owns global state and lock contracts', () =>
   assert.match(acquireBody, /if\s*\(isSyncLocked\)\s*return false/);
   assert.match(acquireBody, /isSyncLocked\s*=\s*true/);
   assert.match(resetBody, /hasExecutedInitialSync\s*=\s*false/);
-  assert.match(resetBody, /hasSetupIntervals\s*=\s*false/);
+  assert.match(resetBody, /syncIntervalOwner\s*=\s*null/);
   assert.match(resetBody, /isSyncLocked\s*=\s*false/);
+});
+
+runTest('F-01 scheduler lease can restart on cleanup and stale cleanup cannot release a new login', () => {
+  const identity = 'fixture:owner';
+  resetInitialSyncFlag();
+  try {
+    assert.equal(claimSyncIntervals(identity), null, 'signed out session must not own a scheduler');
+    setActiveSyncIdentity(identity);
+    const releaseFirst = claimSyncIntervals(identity);
+    assert.ok(releaseFirst);
+    assert.equal(claimSyncIntervals(identity), null, 'one scheduler per scope');
+
+    markInitialSyncExecuted();
+    releaseFirst();
+    const releaseReplacement = claimSyncIntervals(identity);
+    assert.ok(releaseReplacement, 'same-session effect restart can schedule again');
+    assert.equal(hasExecutedInitialSyncFlag(), true, 'do not duplicate the initial sync');
+    releaseFirst();
+    assert.equal(claimSyncIntervals(identity), null, 'old cleanup must not release the replacement');
+
+    assert.equal(acquireSyncLock(), true);
+    const staleLock = getSyncLockGeneration();
+    resetInitialSyncFlag();
+    setActiveSyncIdentity(identity);
+    assert.equal(hasExecutedInitialSyncFlag(), false, 'same account is still a new login');
+    const releaseNewLogin = claimSyncIntervals(identity);
+    assert.ok(releaseNewLogin);
+    assert.equal(acquireSyncLock(), true);
+    assert.notEqual(getSyncLockGeneration(), staleLock);
+    releaseSyncLock(staleLock);
+    assert.equal(isSyncLockActive(), true, 'stale attempt must not unlock the new attempt');
+    releaseReplacement();
+    assert.equal(claimSyncIntervals(identity), null, 'old login cleanup must not release the new scheduler');
+    releaseNewLogin();
+    releaseSyncLock();
+  } finally {
+    resetInitialSyncFlag();
+  }
 });
 
 runTest('sync count service preserves local and cloud count contracts', () => {

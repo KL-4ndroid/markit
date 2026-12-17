@@ -18,6 +18,7 @@ const temp=mkdtempSync(join(tmpdir(),'feria-mux-overlays-'));
 const source=`
 import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
+import {flushSync} from 'react-dom';
 import {GlobalOverlayHost} from './components/global-overlays/GlobalOverlayHost';
 import {LoginModal} from './components/auth/LoginModal';
 import {installSessionStatePort} from './lib/platform/session-state-capability';
@@ -38,7 +39,7 @@ localStorage.removeItem('pwa-install-first-shown');
 function Fixture(){
  const [,render]=useState(0);
  const [loginOpen,setLoginOpen]=useState(false);
- window.__patch=p=>{Object.assign(f,p);render(n=>n+1);};
+ window.__patch=p=>{Object.assign(f,p);flushSync(()=>render(n=>n+1));};
  return <><button id="background">隔離背景操作</button>{f.mounted?<GlobalOverlayHost/>:<>
    <button type="button" onClick={()=>setLoginOpen(true)}>開啟測試登入</button>
    <LoginModal isOpen={loginOpen} onClose={()=>setLoginOpen(false)} onLoginSuccess={()=>{f.loggedIn=true;setLoginOpen(false);}}/>
@@ -115,8 +116,15 @@ try{
      assert.equal(await page.evaluate(()=>window.__f.retry),1);
      await patch({status:'syncing'});
      await expectDialog('已登入，正在準備資料');
-     await page.clock.fastForward(31000);
-     await dialog.getByRole('button',{name:'先查看本機資料'}).waitFor();
+     const continueLocal=dialog.getByRole('button',{name:'先查看本機資料'});
+     await page.clock.fastForward(14000);
+     await patch({status:'idle'});
+     await page.clock.runFor(100);
+     assert.equal(await continueLocal.count(),0,label+' no early bypass');
+     await patch({status:'syncing'});
+     await page.clock.runFor(100);
+     await page.clock.fastForward(17000);
+     await continueLocal.waitFor();
      assert.equal(await page.evaluate(()=>window.__f.writes.length),0);
      await patch({status:'success',pendingCount:2});
      await expectDialog('已登入，資料尚未準備完成');
@@ -149,6 +157,19 @@ try{
      assert.deepEqual(await page.evaluate(()=>window.__f.writes),[['hasCompletedInitialSync:fixture-owner:owner','true']]);
      await dialog.getByRole('button',{name:'先查看本機資料'}).click();
      await page.waitForFunction(()=>document.querySelectorAll('[role=dialog]').length===0);
+     // Exercise signed-out → same-account return without reloading the tab.
+     await patch({actor:null,stage:'background_refreshing',status:'idle'});
+     await page.clock.runFor(100);
+     await patch({actor:'fixture-other',stage:'ready',status:'syncing',online:true});
+     await expectDialog('已登入，正在準備資料');
+     assert.equal(await continueLocal.count(),0,label+' fresh login starts a new wait');
+     await page.clock.fastForward(31000);
+     await continueLocal.click();
+     await page.waitForFunction(()=>document.querySelectorAll('[role=dialog]').length===0);
+     await page.locator('#background').click();
+     await page.locator('#background').focus();
+     assert.equal(await page.locator('#background').evaluate(el=>document.activeElement===el),true,label+' background focus returns');
+     assert.deepEqual(await page.evaluate(()=>window.__f.writes),[['hasCompletedInitialSync:fixture-owner:owner','true']],label+' leaving wait must not mark sync complete');
      await patch({mounted:false});
      await page.waitForFunction(()=>window.__f.listeners===window.__f.removals);
      assert.deepEqual(await page.evaluate(()=>window.__f.messages),[]);
