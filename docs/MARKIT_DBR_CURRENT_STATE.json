@@ -1,54 +1,34 @@
 {
   "schema": "markit-dbr-current-state-v1",
-  "revision": "Rev.014",
-  "batch": "DBR-A-014",
+  "revision": "Rev.018",
+  "batch": "DBR-A-018",
   "date": "2026-12-18",
   "repository": "KL-4ndroid/markit",
   "branch": "codex/markit-login-perf",
   "pr": 46,
-  "checkpointParent": "80f092eb7ea411682de85d4b3271b46f4af6ce6c",
+  "checkpointParent": "55868a35f618f31adecae38706462a071c5f99cc",
   "headResolution": "Query live PR/branch; this file intentionally does not contain its own commit SHA.",
   "production": "NO-GO",
   "perf": "PAUSED",
   "latestObservedCI": [
     {
-      "head": "13842dba69ea4abbbe239ad8cc1acc679218cf09",
-      "run": 50127819659,
-      "job": 154566729848,
+      "head": "55868a35f618f31adecae38706462a071c5f99cc",
+      "run": 50130032043,
+      "job": 154574548557,
       "workflow": "Admin",
       "status": "PASS"
     },
     {
-      "head": "13842dba69ea4abbbe239ad8cc1acc679218cf09",
-      "run": 50127819804,
+      "head": "55868a35f618f31adecae38706462a071c5f99cc",
+      "run": 50130032055,
       "workflow": "Web",
       "status": "PASS"
     },
     {
-      "head": "13842dba69ea4abbbe239ad8cc1acc679218cf09",
-      "run": 50127820021,
+      "head": "55868a35f618f31adecae38706462a071c5f99cc",
+      "run": 50130032003,
       "workflow": "MUX",
       "status": "PASS"
-    },
-    {
-      "head": "80f092eb7ea411682de85d4b3271b46f4af6ce6c",
-      "run": 50128975238,
-      "job": 154570821070,
-      "workflow": "Admin",
-      "status": "PENDING",
-      "observation": "post-checkout cleanup step 16 in progress"
-    },
-    {
-      "head": "80f092eb7ea411682de85d4b3271b46f4af6ce6c",
-      "run": 50128975265,
-      "workflow": "Web",
-      "status": "PENDING"
-    },
-    {
-      "head": "80f092eb7ea411682de85d4b3271b46f4af6ce6c",
-      "run": 50128975159,
-      "workflow": "MUX",
-      "status": "PENDING"
     }
   ],
   "historicalEvidence": {
@@ -84,25 +64,24 @@
         "full SQL and real HTTP parity E33 at 202b74c",
         "E39 active Admin ON/deletion OFF actual concurrent RPC, lock/rollback/retry/HTTP parity and conservation PASS at 13842db",
         "E40 selected MVP receipt checks and direct Admin role flags",
-        "E43 hosted effective ACL subset observed; no new approval"
+        "E43 hosted effective ACL subset observed; no new approval",
+        "E46 exact committed isolated cross-transaction retry PASS; all three parent CI completed"
       ],
       "pending": [
-        "E44 committed synthetic restricted LOGIN retry implemented; exact CI evidence pending",
-        "E45 independent managed release candidate review, provenance and cooperating lock boundaries; no executable managed SQL authorized",
-        "owner recovery evidence and separate authorization"
+        "Independent managed release review; recovery dependency deferred, separate authorization required"
       ]
     },
     "SAFE-03": {
-      "status": "BLOCKED",
+      "status": "DEFERRED_BLOCKED",
       "passed": [
         "isolated exact inverse and transaction abort",
         "E32 existing local pending-write guard source reviewed; no actual device or backup recovery proof"
       ],
       "blocked": [
-        "provider backup success timestamp/retention",
-        "approved restricted archive and verified retrieval",
-        "authorized recovery rehearsal",
-        "governed production correction"
+        "E47 FREE plan no verifiable recovery point",
+        "E48 local encrypted backup conditional approval, actual destination/access not verified",
+        "E49 owner deferred BK03–08; no backup/rehearsal performed",
+        "independent recovery review and governed production correction"
       ]
     },
     "SAFE-04": {
@@ -112,32 +91,43 @@
         "E39 active Admin ON real RPC concurrent/rollback-only retry and full HTTP acceptance"
       ],
       "pending": [
-        "hosted equivalence not asserted; committed retry CI in SAFE-02 pending"
+        "hosted equivalence not asserted"
       ]
-    },
-    "CORE-01..09": {
-      "status": "PENDING_GATED"
     },
     "SYNC-01": {
       "status": "PENDING_RELEASE_BLOCKER"
     },
-    "SYNC-02..03": {
-      "status": "PENDING"
+    "CORE-01..08": {
+      "status": "PENDING_GATED_DEFERRED"
+    },
+    "CORE-09": {
+      "status": "NO-GO"
+    },
+    "SYNC-02": {
+      "status": "IN_PROGRESS_CANDIDATE_CI_PENDING",
+      "passed": [
+        "E50 local direct helper boundary/request-count synthetic test only"
+      ],
+      "pending": [
+        "grouped CI and real login timing, role/capability diagnosis"
+      ]
+    },
+    "SYNC-03": {
+      "status": "PENDING_GATED"
     }
   },
   "currentBatch": {
     "implemented": [
-      "E42 all three A-012 CI PASS",
-      "E43 bounded readonly effective Admin ACL and transitive membership subset",
-      "E44 final disposable committed Admin retry with exact table digest delta and zero retry delta",
-      "E45 consolidated SAFE closure and CI batching contract; no scope expansion"
+      "E46–E48 reconciled into durable state",
+      "E49 owner pause backup",
+      "E50 full history owner read scheduling candidate + tests"
     ],
-    "validation": "New code unexecuted locally; one batch submission, exact CI pending; no managed release or production authorization"
+    "validation": "Local direct helper synthetic PASS; full integration CI pending; no production speed claim"
   },
   "next": [
-    "A-015 consume one grouped CI result set; fix only concrete failures in current SAFE scope",
-    "Owner backup metadata, encrypted restricted archive authorization and retrieval; independent managed review remains BLOCKED",
-    "Once original SAFE gates actually PASS, start grouped CORE-01/02; no opportunistic extra research or release without evidence"
+    "Consume grouped CI, fix only concrete failures",
+    "Prioritize existing SYNC-02 safe duplicate request diagnosis; no production change; SYNC-01 remains release blocker",
+    "Do not resume backup until owner direction; no CORE release until original SAFE gates complete"
   ],
   "authorization": {
     "productionMutation": false,
@@ -150,12 +140,25 @@
   "ciBatching": {
     "policy": "Consolidate related changes and required evidence in one meaningful branch submission per major work batch; use existing CI triggers, no manual rerun except actual failure or relevant change; do not skip mandatory gates or modify workflow triggers",
     "remainingBatches": [
-      "B SAFE-01..03 closure",
-      "C CORE-01..02",
-      "D CORE-03..05",
-      "E CORE-06..08",
-      "F SYNC-01..02 (early SYNC-01 if release blocker)",
-      "G CORE-09 separately authorized + SYNC-03"
+      "F (partial early) SYNC-02 isolated loading optimization; SYNC-01 if blocker",
+      "B SAFE01–03 deferred/recovery dependency",
+      "C CORE01–02 gated",
+      "D CORE03–05 gated",
+      "E CORE06–08 gated",
+      "F remaining SYNC01–02",
+      "G CORE09 separately authorized + SYNC03"
     ]
+  },
+  "deferred": {
+    "backup": {
+      "status": "DEFERRED_BLOCKED",
+      "scope": "BK03–08: local preflight, destination/access, export, integrity/retrieval, synthetic rehearsal, independent review",
+      "resume": "explicit owner direction; confirm actual destination/access before export"
+    },
+    "core": {
+      "status": "GATED_DEFERRED",
+      "scope": "CORE-01..08",
+      "resume": "original SAFE gates complete; CORE-09 separately authorized"
+    }
   }
 }

@@ -25,6 +25,34 @@ async function main() {
     assert.deepEqual(await readCloudPages(async () => { calls++; return [1]; }), [1]);
     assert.equal(calls, 1, 'small accounts do not pay for speculative requests');
     await assert.rejects(readCloudPages(async start => { if (start === 1000) throw new Error('offline'); return rows.slice(start, start + 500); }), /offline/);
+    // DBR SYNC-02: full history uses only the pages actually needed. The
+    // observed 782-row trace used 500/282/0 with speculative lookahead.
+    for (const [size, expectedOffsets] of [
+      [0, [0]], [499, [0]], [500, [0, 500]], [782, [0, 500]],
+      [1000, [0, 500, 1000]], [1502, [0, 500, 1000, 1500]],
+      [2501, [0, 500, 1000, 1500, 2000, 2500]],
+    ] as const) {
+      const historyRows = Array.from({ length: size }, (_, i) => i);
+      const offsets: number[] = [];
+      let inFlight = 0, maxInFlight = 0;
+      const result = await readCloudPages(async (start, end) => {
+        offsets.push(start);
+        maxInFlight = Math.max(maxInFlight, ++inFlight);
+        await Promise.resolve();
+        inFlight--;
+        return historyRows.slice(start, end + 1);
+      }, { concurrency: 1 });
+      assert.deepEqual(result, historyRows);
+      assert.deepEqual(offsets, [...expectedOffsets]);
+      assert.equal(maxInFlight, 1);
+    }
+    const failedFullOffsets: number[] = [];
+    await assert.rejects(readCloudPages(async start => {
+      failedFullOffsets.push(start);
+      if (start === 500) throw new Error('required page failed');
+      return rows.slice(start, start + 500);
+    }, { concurrency: 1 }), /required page failed/);
+    assert.deepEqual(failedFullOffsets, [0, 500]);
     let cancelled = false;
     await assert.rejects(readCloudPages(async start => { cancelled = true; return rows.slice(start, start + 500); }, {
       assertActive: () => { if (cancelled) throw new Error('SYNC_CONTEXT_CHANGED'); },
@@ -105,6 +133,8 @@ async function main() {
     assert.ok(seenEventQueries.every(query => !query.or), 'the owner-scoped view avoids a URL proportional to all market IDs');
     assert.equal(firstPageOverlapped, true, 'known full restore overlaps the first history page with discovery');
     assert.equal(seenEventQueries.filter(query => query.ranges[0] === 0).length, 1, 'prefetch does not duplicate the first page');
+    assert.deepEqual(seenEventQueries.map(query => query.ranges[0]), [0, 500, 1000, 1500],
+      'full owner history does not request an unnecessary lookahead after the short page');
     firstPageOverlapped = false;
     seenEventQueries.length = 0;
     await pullOwnerEvents('owner', () => {}, 3);
@@ -117,6 +147,7 @@ async function main() {
     await pullOwnerEvents('owner', () => {}, 3);
     assert.equal(firstPageOverlapped, false, 'a missing market discovered after cursor selection does not prefetch an incremental page');
     assert.ok(seenEventQueries.length > 0 && seenEventQueries.every(query => !query.cursor), 'missing market still forces full history');
+    assert.deepEqual(seenEventQueries.map(query => query.ranges[0]), [0, 500, 1000, 1500], 'fallback full restore also avoids lookahead');
     assert.ok(await db.markets.get(ids[0]), 'missing market is hydrated');
     assert.equal(await db.events.count(), 1501);
     contextActive = false;

@@ -100,7 +100,14 @@ export async function pullOwnerEvents(
   const downloadedEvents = await readCloudPages<Record<string, any>>(async (start, end) => {
     if (start === 0 && firstPage !== undefined) return firstPage;
     return readEventPage(start, end, lastSyncAt);
-  }, { assertActive, onPage: count => onProgress(count, 0, `正在讀取歷史紀錄（已讀取 ${count} 筆）`, 'incremental') });
+  }, {
+    // Full-history pages are expensive (including empty OFFSET pages). Do not
+    // issue speculative lookahead: a short page already completes the read.
+    // Keep the existing bounded lookahead for the indexed incremental path.
+    concurrency: lastSyncAt === null ? 1 : 2,
+    assertActive,
+    onPage: count => onProgress(count, 0, `正在讀取歷史紀錄（已讀取 ${count} 筆）`, 'incremental'),
+  });
   downloadTiming(downloadedEvents.length);
   const newEvents = downloadedEvents.filter(event => event.market_id == null || accessibleIds.has(event.market_id));
   assertActive();

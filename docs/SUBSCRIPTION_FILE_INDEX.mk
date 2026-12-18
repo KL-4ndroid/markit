@@ -726,3 +726,5 @@ Supabase `onAuthStateChange`、`subscription.unsubscribe()` 與網路監聽的�
 2026-12-18 DBR-A-013：Rev.013/E41，Admin ON 真實隔離併發及 Web CI PASS；正式 Admin metadata 唯讀盤點，剩餘 15 個主要任務，正式 NO-GO。
 
 2026-12-18 DBR-A-014：Rev.014/E45，SAFE 技術集中收尾，新增隔離跨交易持久回執測試及有效 ACL 唯讀證據，集中 CI；正式 NO-GO。
+
+2026-12-18 DBR-A-018：Rev.018/E46–E50，整併前三次 PR 證據；主理人暫置 SAFE-03 本機備份（未完成、非豁免），CORE 仍 gated/正式 NO-GO；優先既有 SYNC-02 [Owner 完整歷史分頁](../lib/sync/owner-pull-service.ts) 與 [合成回歸測試](../tests/large-owner-pull-performance.test.ts)，本機 helper 七種界線 PASS，整體 CI 待驗，保留原治理與 SDK/權限契約。
