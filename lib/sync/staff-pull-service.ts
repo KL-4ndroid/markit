@@ -1,3 +1,4 @@
+import { startSyncPhase } from '@/lib/sync/sync-phase-timing';
 import { supabase } from '@/lib/supabase/client';
 import { collectProjectionMarketId } from '@/lib/sync/projection-reconciliation';
 import { updateLastSyncTimestamp } from '@/lib/sync/sync-cursor-service';
@@ -24,10 +25,12 @@ export async function pullEventsFromViews(
       onProgress(1, 5, '拉取市集數據...', 'incremental');
     }
 
+    const marketReadTiming = startSyncPhase('staff.market-read');
     const { data: marketsData, error: marketsError } = await supabase
       .from('staff_accessible_markets')
       .select('*');
 
+    marketReadTiming(marketsData?.length);
     if (marketsError) {
       console.error('❌ 拉取市集視圖失敗:', marketsError);
       throw marketsError;
@@ -39,10 +42,12 @@ export async function pullEventsFromViews(
       onProgress(2, 5, '拉取商品數據...', 'incremental');
     }
 
+    const productReadTiming = startSyncPhase('staff.product-read');
     const { data: productsData, error: productsError } = await supabase
       .from('staff_accessible_products')
       .select('*');
 
+    productReadTiming(productsData?.length);
     if (productsError) {
       console.error('❌ 拉取商品視圖失敗:', productsError);
       throw productsError;
@@ -54,11 +59,13 @@ export async function pullEventsFromViews(
       onProgress(3, 5, '拉取事件數據...', 'incremental');
     }
 
+    const eventReadTiming = startSyncPhase('staff.event-read');
     const { data: eventsData, error: eventsError } = await supabase
       .from('staff_accessible_events')
       .select('*')
       .order('timestamp', { ascending: true });
 
+    eventReadTiming(eventsData?.length);
     if (eventsError) {
       console.error('❌ 拉取事件視圖失敗:', eventsError);
       throw eventsError;
@@ -75,11 +82,21 @@ export async function pullEventsFromViews(
       collectProjectionMarketId(touchedMarketIds, event);
     }
 
+    const marketwriteTiming = startSyncPhase('staff.market-write');
     await syncMarketsToIndexedDB(marketsData || [], userId, infoLevel);
+    marketwriteTiming(marketsData?.length);
+    const productwriteTiming = startSyncPhase('staff.product-write');
     await syncProductsToIndexedDB(productsData || [], userId, infoLevel);
+    productwriteTiming(productsData?.length);
+    const eventwriteTiming = startSyncPhase('staff.event-write');
     await syncEventsToIndexedDB(eventsData || [], infoLevel);
+    eventwriteTiming(eventsData?.length);
+    const rebuildsalesTiming = startSyncPhase('staff.rebuild-sales');
     await rebuildStaffProductSales((productsData || []).map(product => product.id), (marketsData || []).map(market => market.id), infoLevel);
+    rebuildsalesTiming(productsData?.length);
+    const reconciliationTiming = startSyncPhase('staff.reconciliation');
     await reconcileSyncedProjectionMarkets(touchedMarketIds, infoLevel < 3 ? 'staff-view' : 'owner-full');
+    reconciliationTiming(touchedMarketIds.size);
 
     if (eventsData && eventsData.length > 0) {
       const validCreatedAt = (eventsData || [])

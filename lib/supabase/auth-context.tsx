@@ -8,6 +8,8 @@
 
 'use client';
 
+import { startSyncPhase } from '@/lib/sync/sync-phase-timing';
+import { installLoginConsoleTrace } from '@/lib/sync/login-console-trace';
 import { createContext, useContext, useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { User, Session } from '@supabase/supabase-js';
@@ -90,6 +92,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const syncUserSettingsRef = useRef<(userId: string) => Promise<void>>(async () => {});
   const clearUserDataRef = useRef<(reason: string) => Promise<void>>(async () => {});
 
+  useEffect(() => { installLoginConsoleTrace(); }, []);
+
   useEffect(() => {
     userRef.current = user;
   }, [user]);
@@ -142,8 +146,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     // 獲取初始 Session
+    const initialSessionTiming = startSyncPhase('auth.initial-session');
     supabase.auth.getSession()
       .then(({ data: { session }, error }) => {
+        initialSessionTiming(undefined, error ? 'error' : 'success');
         if (error) {
           console.error('取得初始 Session 失敗:', error);
         }
@@ -158,6 +164,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       })
       .catch(error => {
+        initialSessionTiming(undefined, 'error');
         // 認證初始化失敗時採未登入狀態，避免永久停在全域載入骨架。
         console.error('初始化 Session 失敗:', error);
         setSession(null);

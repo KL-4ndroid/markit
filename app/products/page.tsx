@@ -1,5 +1,6 @@
 'use client';
 
+import { startSyncPhase } from '@/lib/sync/sync-phase-timing';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import { buildProductManagementHref, resolveProductMarketReturn } from '@/lib/navigation/market-product-return';
@@ -206,6 +207,10 @@ function ScopedProductsPage({ stateKey }: { stateKey: string }) {
     ownerId: scopedOwnerId,
   });
   canPersistRef.current = canLoadScopedData && dbStatus?.ok === true && !productsLoading && !productsError;
+  const productDataReady = canLoadScopedData && dbStatus?.ok === true && !productsLoading && !productsError;
+  useEffect(() => {
+    if (productDataReady) startSyncPhase('ui.products-ready')();
+  }, [productDataReady, stateKey]);
   const [photoMetadata,setPhotoMetadata]=useState<{scope:string|null;photos:Record<string,number>;state:'loading'|'ready'|'disabled'|'unavailable'}>({scope:null,photos:{},state:'loading'});
   const [photoMetadataRevision,setPhotoMetadataRevision]=useState(0);
   const photoScope=stateKey ? `${stateKey}:${userRole.staffRole ?? 'owner'}` : null;

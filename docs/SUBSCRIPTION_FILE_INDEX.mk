@@ -708,3 +708,27 @@ Supabase `onAuthStateChange`、`subscription.unsubscribe()` 與網路監聽的�
 - [Permission MVP installation review](admin-console/ADMIN_PERMISSION_MVP_RELEASE_REVIEW.md) records the isolated Free/Pro runtime, exact owner-scoped deletion fence, and SQL checksum and rollout review. Hosted Admin activation remains gated.
 - The [same-origin Web gate](../app/admin/route.ts) composes the [fixed Permission MVP storage](../apps/admin/contracts/permission-mvp-storage.mjs) with restricted database ports. It reuses the canonical entitlement resolver and the admin-only Pro grant/revoke transactions. The [REL-02 review](admin-console/ADMIN_PERMISSION_MVP_RELEASE_REVIEW.md) tracks approval and verifies no mobile runtime or billing change.
 - The [Admin and 096/097 installation review](admin-console/ADMIN_PERMISSION_MVP_RELEASE_REVIEW.md#096097-與-admin-同庫驗收) links the atomic [catalog-compatible installer](admin-console/sql/permission-mvp-install-with-deletion-candidate.sql), [read-only checks](admin-console/sql/permission-mvp-catalog-readback.sql), and coordinated emergency stop. The Admin installer preserves product rows and adopts only the reviewed ACL, RLS and deletion-ordering delta; hosted approval is pending.
+
+2026-12-18 DBR-A-002：新增 [DBR V2.2 執行計畫](MARKIT_DBR_EXECUTION_PLAN.md)、[098 隔離治理候選](../scripts/lib/dbr-098-fixture-compat.ts)、[隔離驗收](../scripts/lib/dbr-098-fixture-checks.ts)、[來源測試](../tests/dbr-098-fixture-compat.test.ts)；僅供合成資料既有 CI，正式 migration／刪帳啟用仍 NO-GO，驗收狀態以 DBR 台帳為準。
+
+2026-12-18 DBR-A-007：新增 [機器可讀進度](MARKIT_DBR_CURRENT_STATE.json)、[安全回復清單](MARKIT_DBR_RECOVERY_CHECKLIST.md)、[客戶端依賴契約](MARKIT_DBR_CLIENT_DEPENDENCY_CONTRACT.md)、[098 正式邊界](MARKIT_DBR_098_PRODUCTION_BOUNDARY.md)、[唯讀安全契約 SQL](subscription/candidate/MARKIT_DBR_SAFE01_METADATA_READBACK.sql)、[安全 Metadata](subscription/evidence/MARKIT_DBR_SAFE01_METADATA_2026-12-18.json)、[完整隔離基準](../scripts/lib/dbr-098-full-baseline.ts)、[HTTP 服務](../scripts/lib/dbr-098-http-services.ts)、[HTTP 驗收](../scripts/lib/dbr-098-http-checks.ts)、[Auth SQL 來源](../scripts/lib/dbr-098-auth-fixture.ts)、[回歸測試](../tests/dbr-098-auth-fixture.test.ts)。以 Rev.007 及實際 CI 為準；正式 NO-GO。
+
+2026-12-18 DBR-A-008：更新 [HTTP 服務](../scripts/lib/dbr-098-http-services.ts) 與 [既有回歸測試](../tests/dbr-098-auth-fixture.test.ts) 的隔離啟動階段、分類診斷及清理；五份 DBR 台帳 Rev.008 / E26，實際 HTTP 仍未通過，正式 NO-GO。
+
+2026-12-18 DBR-A-009：更新 HTTP 隔離傳輸、既有回歸測試、[依賴契約](MARKIT_DBR_CLIENT_DEPENDENCY_CONTRACT.md) 與 [回復清單](MARKIT_DBR_RECOVERY_CHECKLIST.md)；Rev.009/E29，實際 HTTP 驗收未完成，正式 NO-GO。
+
+2026-12-18 DBR-A-010：真實隔離 HTTP 驗收 E30 PASS（ddce3e5），修正 [來源回歸測試](../tests/dbr-098-auth-fixture.test.ts) 正則語法；更新 [回復清單](MARKIT_DBR_RECOVERY_CHECKLIST.md) 及五份進度記錄 Rev.010/E32；新版 CI 尚待，正式 NO-GO。
+
+2026-12-18 DBR-A-011：Rev.011/E36，實際新版 Admin PASS、正式唯讀指紋重查及 Admin 啟用狀態差異；[098 正式邊界](MARKIT_DBR_098_PRODUCTION_BOUNDARY.md)、[回復清單](MARKIT_DBR_RECOVERY_CHECKLIST.md) 與五份進度文件更新。未提供正式 SQL，NO-GO。
+
+2026-12-18 DBR-A-012：Rev.012/E38，新增合成 Admin ON／刪除 OFF、雙鎖順序與實際管理 RPC 併發驗收；新 CI PENDING，正式 NO-GO。
+
+2026-12-18 DBR-A-013：Rev.013/E41，Admin ON 真實隔離併發及 Web CI PASS；正式 Admin metadata 唯讀盤點，剩餘 15 個主要任務，正式 NO-GO。
+
+2026-12-18 DBR-A-014：Rev.014/E45，SAFE 技術集中收尾，新增隔離跨交易持久回執測試及有效 ACL 唯讀證據，集中 CI；正式 NO-GO。
+
+2026-12-18 DBR-A-018：Rev.018/E46–E50，整併前三次 PR 證據；主理人暫置 SAFE-03 本機備份（未完成、非豁免），CORE 仍 gated/正式 NO-GO；優先既有 SYNC-02 [Owner 完整歷史分頁](../lib/sync/owner-pull-service.ts) 與 [合成回歸測試](../tests/large-owner-pull-performance.test.ts)，本機 helper 七種界線 PASS，整體 CI 待驗，保留原治理與 SDK/權限契約。
+
+2026-12-18 DBR-A-019：Rev.019/E51–E53，上一批三組 CI PASS；既有角色／訂閱權限去重原則不變，未證明等價不合併授權請求；[本機統計核對](../lib/sync/local-projection-repair.ts) 單次事件投影，[回歸](../tests/local-projection-repair.test.ts) 18 項隔離 mock PASS，新 CI 待驗，正式 NO-GO、備份暫置。
+
+2026-12-18 DBR-A-020：Rev.020/E54–E56，Rev.019 三組 CI PASS；[本機統計](../lib/sync/local-projection-repair.ts) 兩類 tombstone 合併單次索引讀取，匿名 [登入診斷](../lib/sync/login-console-trace.ts) 增加固定來源標籤；隔離 mock/trace PASS，新 CI 待驗，不改權限、資料庫或正式部署；備份仍暫置。

@@ -1,5 +1,7 @@
 'use client';
 
+import type { TraceCause } from '@/lib/sync/login-console-trace';
+import { startSyncPhase } from '@/lib/sync/sync-phase-timing';
 import { subscribeSubscriptionExperienceChanged } from '@/lib/subscription/experience';
 import { useCallback, useEffect, useRef, useState } from 'react';
 
@@ -22,8 +24,10 @@ export type AccountCapabilityQuery = {
 export function useAccountCapabilities(input: {
   accessToken?: string | null;
   enabled?: boolean;
+  traceSource?: Extract<TraceCause, `capability.${string}`>;
 }): AccountCapabilityQuery {
   const enabled = input.enabled ?? true;
+  const traceSource = input.traceSource ?? 'capability.unspecified';
   const [result, setResult] = useState<AccountCapabilityClientResult | null>(null);
   const [isLoading, setIsLoading] = useState(false);
   const [network, setNetwork] = useState<'online' | 'offline'>(() => (
@@ -51,10 +55,12 @@ export function useAccountCapabilities(input: {
     }
 
     setIsLoading(true);
+    const capabilityTiming = startSyncPhase('subscription.capabilities', traceSource);
     void readAccountCapabilities({
       accessToken: input.accessToken ?? '',
       network,
     }).then(nextResult => {
+      capabilityTiming(undefined, nextResult.ok ? 'success' : 'error');
       if (requestIdRef.current !== requestId) return;
       const sameToken = resultTokenRef.current === (input.accessToken ?? '');
       resultTokenRef.current = input.accessToken ?? '';
@@ -66,7 +72,7 @@ export function useAccountCapabilities(input: {
       });
       setIsLoading(false);
     });
-  }, [enabled, input.accessToken, network, revision]);
+  }, [enabled, input.accessToken, network, revision, traceSource]);
 
   const refresh = useCallback(() => {
     requestIdRef.current++;

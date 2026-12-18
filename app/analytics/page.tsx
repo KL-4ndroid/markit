@@ -155,7 +155,7 @@ export default function AnalyticsPage() {
   const shouldLoadAnalyticsCapability = !isRoleLoading
     && !roleError
     && !isStaff;
-  const capabilityQuery = useAccountCapabilities({
+  const capabilityQuery = useAccountCapabilities({ traceSource: 'capability.analytics',
     accessToken: session?.access_token,
     enabled: shouldLoadAnalyticsCapability,
   });

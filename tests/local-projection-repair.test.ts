@@ -153,6 +153,7 @@ function makeStore(
     markets,
     dailyStats,
     events,
+    tombstoneReads: 0,
     writes: {
       marketUpdates: 0,
       statsAdded: 0,
@@ -217,6 +218,16 @@ async function withMockDb<T>(
       store.deleteDailyStat(id);
     };
     (db.events as any).where = (field: string) => ({
+      anyOf: (values: string[]) => ({
+        and: (predicate: (event: Event) => boolean) => ({
+          toArray: async () => {
+            assert.equal(field, 'type');
+            assert.deepEqual(values, ['deal_deleted', 'interaction_deleted']);
+            store.tombstoneReads++;
+            return store.events.filter(event => values.includes((event as any)[field])).filter(predicate);
+          },
+        }),
+      }),
       equals: (value: string) => ({
         and: (predicate: (event: Event) => boolean) => ({
           toArray: async () => {
@@ -833,6 +844,48 @@ runTest('rebuildMarketStatsFromEvents does not write events', async () => {
   assert.equal(store.writes.eventsAdded, 0);
   assert.equal(store.writes.eventsDeleted, 0);
   assert.equal(store.events.length, 1);
+});
+
+runTest('single-pass event summary preserves float order, backfill dates, item costs and tombstones', async () => {
+  const store = makeStore(
+    [market({ totalRevenue: 20, totalDeals: 10, totalInteractions: 5 })],
+    [stat({ revenue: 20, dealCount: 10, touchCount: 5 })],
+    [
+      deal('manual-1', { isManualEntry: true, manualRevenue: 0.1, manualCost: 0, manualDealCount: 2, dealDate: '2026-05-02' }, 1000),
+      deal('item-2', { items: [{ productId: 'p1', quantity: 1, price: 0.2, cost_at_time_of_sale: 0.05 }], dealDate: '2026-05-01' }, 2000),
+      deal('manual-3', { isManualEntry: true, manualRevenue: 0.3, manualCost: 0.1, manualDealCount: 1, dealDate: '2026-05-02' }, 3000),
+      deal('deleted-4', { isManualEntry: true, manualRevenue: 100, manualDealCount: 1 }, 4000),
+      snakeTombstone('td4', 'deal_deleted', 'deleted-4', 5000),
+      interaction('i1', 'touch'),
+      interaction('i2', 'inquiry'),
+      { ...tombstone('ti2', 'interaction_deleted', 'i2'), market_id: undefined },
+      { ...tombstone('foreign-tombstone', 'deal_deleted', 'manual-1'), market_id: OTHER_MARKET_ID },
+    ]
+  );
+  const originalEvents = JSON.stringify(store.events);
+  const preview = await withMockDb(store, () => rebuildMarketStatsFromEvents(MARKET_ID, { dryRun: true }));
+  assert.ok(preview);
+  assert.equal(store.tombstoneReads, 1, 'one combined tombstone read per plan');
+  const expectedRevenue = ((0 + 0.1) + 0.2) + 0.3;
+  for (const snapshot of [preview.before, preview.after]) {
+    assert.equal(snapshot.eventRevenue, expectedRevenue);
+    assert.equal(snapshot.eventCount, 3);
+    assert.equal(snapshot.eventInteractionCount, 1);
+  }
+  assert.equal(preview.after.marketTotalRevenue, expectedRevenue);
+  assert.equal(preview.after.marketTotalDeals, 4);
+  assert.equal(store.writes.marketUpdates, 0);
+  const applied = await withMockDb(store, () => rebuildMarketStatsFromEvents(MARKET_ID, { dryRun: false }));
+  assert.deepEqual(applied, preview);
+  assert.equal(store.tombstoneReads, 2, 'apply performs its own fresh combined read');
+  const byDate = store.getDailyStatsByMarket(MARKET_ID);
+  assert.equal(byDate.find(row => row.date === '2026-05-01')?.revenue, 0.2);
+  assert.equal(byDate.find(row => row.date === '2026-05-01')?.cost, 0.05);
+  assert.deepEqual(byDate.find(row => row.date === '2026-05-01')?.productsSold, [{ productId: 'p1', quantity: 1, revenue: 0.2 }]);
+  assert.equal(byDate.find(row => row.date === '2026-05-02')?.revenue, 0.1 + 0.3);
+  assert.equal(JSON.stringify(store.events), originalEvents);
+  assert.equal(store.writes.eventsAdded, 0);
+  assert.equal(store.writes.eventsDeleted, 0);
 });
 
 async function main(): Promise<void> {

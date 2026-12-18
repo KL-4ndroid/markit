@@ -16,7 +16,7 @@ export function SubscriptionExperienceProvider({ children }: { children: ReactNo
   const { session, user } = useAuth();
   const { isStaff, isOwner, roleRefreshState } = useRoleContext();
   const enabled = isOwner && roleRefreshState.isAuthorizationFresh;
-  const query = useAccountCapabilities({ accessToken: session?.access_token, enabled });
+  const query = useAccountCapabilities({ traceSource: 'capability.provider', accessToken: session?.access_token, enabled });
   const caps = enabled && query.result?.ok ? query.result.capabilities : null;
   const tier = resolveSubscriptionExperience(caps, user?.id ?? null, Date.now(), query.network);
   const ownerId = isOwner && !isStaff ? user?.id : undefined;

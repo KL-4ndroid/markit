@@ -409,3 +409,7 @@ operator 可新增互動紀錄
 * 員工端可見資料
 * 員工端可操作功能
 * owner-only 權限
+
+
+## DBR-A-020 login trace (2026-12-18)
+Diagnostic-only attribution of existing role refresh reasons and subscription capability consumers (fixed allowlisted labels). No change to role resolution, provider ownership, revalidation/invalidations, subscription access, RLS/RPC, cache lifetime, data visibility, sync cursor or permissions. No production deployment. See DBR E56; branch CI pending.

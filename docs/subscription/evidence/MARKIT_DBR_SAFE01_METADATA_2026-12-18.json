@@ -1,0 +1,1131 @@
+{
+  "format": "markit-dbr-safe01-metadata-v1",
+  "observedDate": "2026-12-18",
+  "sourceHead": "cfe69221aad36bd3f998d11bd76330363d250f71",
+  "scope": "metadata only; not backup or release approval",
+  "views": [
+    {
+      "owner": "postgres",
+      "relacl": [
+        "postgres=arwdDxtm/postgres",
+        "authenticated=arwdxtm/postgres",
+        "service_role=arwdxtm/postgres"
+      ],
+      "columns": [
+        [
+          "id",
+          "uuid",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "type",
+          "text",
+          false,
+          null,
+          "\"default\""
+        ],
+        [
+          "payload",
+          "jsonb",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "actor_id",
+          "uuid",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "market_id",
+          "uuid",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "timestamp",
+          "timestamp with time zone",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "metadata",
+          "jsonb",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "sync_status",
+          "sync_status",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "created_at",
+          "timestamp with time zone",
+          false,
+          null,
+          "-"
+        ]
+      ],
+      "relname": "owner_accessible_events",
+      "updatable": 0,
+      "column_md5": "f534750f749ae09ef1834cbf30879c1e",
+      "reloptions": [
+        "security_barrier=true"
+      ],
+      "definition_md5": "aa33589ff78d1cff64417c76b2e360ef"
+    },
+    {
+      "owner": "postgres",
+      "relacl": [
+        "postgres=arwdDxtm/postgres",
+        "authenticated=arwdxtm/postgres",
+        "service_role=arwdxtm/postgres"
+      ],
+      "columns": [
+        [
+          "id",
+          "uuid",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "owner_id",
+          "uuid",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "name",
+          "text",
+          false,
+          null,
+          "\"default\""
+        ],
+        [
+          "location",
+          "text",
+          false,
+          null,
+          "\"default\""
+        ],
+        [
+          "start_date",
+          "date",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "end_date",
+          "date",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "status",
+          "text",
+          false,
+          null,
+          "\"default\""
+        ],
+        [
+          "early_entry_enabled",
+          "boolean",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "early_entry_time",
+          "time without time zone",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "check_in_time",
+          "time without time zone",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "operating_start_time",
+          "time without time zone",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "operating_end_time",
+          "time without time zone",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "registration_fee",
+          "numeric(10,2)",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "booth_cost",
+          "numeric(10,2)",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "deposit",
+          "numeric(10,2)",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "table_rental",
+          "numeric(10,2)",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "chair_rental",
+          "numeric(10,2)",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "umbrella_rental",
+          "numeric(10,2)",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "tablecloth_rental",
+          "numeric(10,2)",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "commission_rate",
+          "numeric(5,2)",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "table_free",
+          "boolean",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "chair_free",
+          "boolean",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "umbrella_free",
+          "boolean",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "tablecloth_free",
+          "boolean",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "total_revenue",
+          "numeric(10,2)",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "total_profit",
+          "numeric(10,2)",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "total_interactions",
+          "integer",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "total_deals",
+          "integer",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "notes",
+          "text",
+          false,
+          null,
+          "\"default\""
+        ],
+        [
+          "created_at",
+          "timestamp with time zone",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "updated_at",
+          "timestamp with time zone",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "is_collaborative",
+          "boolean",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "operation_phase",
+          "text",
+          false,
+          null,
+          "\"default\""
+        ],
+        [
+          "is_deleted",
+          "boolean",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "sync_status",
+          "sync_status",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "sales_photo_evidence_required",
+          "boolean",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "operation_session_date",
+          "date",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "venue_id",
+          "uuid",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "schedule_id",
+          "uuid",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "session_origin",
+          "text",
+          false,
+          null,
+          "\"default\""
+        ],
+        [
+          "schedule_occurrence_key",
+          "text",
+          false,
+          null,
+          "\"default\""
+        ],
+        [
+          "schedule_revision",
+          "integer",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "schedule_occurrence_state",
+          "text",
+          false,
+          null,
+          "\"default\""
+        ],
+        [
+          "is_schedule_override",
+          "boolean",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "region_code",
+          "text",
+          false,
+          null,
+          "\"default\""
+        ],
+        [
+          "payment_deadline",
+          "jsonb",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "registration_conditions",
+          "jsonb",
+          false,
+          null,
+          "-"
+        ]
+      ],
+      "relname": "owner_accessible_markets",
+      "updatable": 0,
+      "column_md5": "8669fb00b71f887a22005cc9f7b5e14c",
+      "reloptions": [
+        "security_barrier=true"
+      ],
+      "definition_md5": "722205487eba6b524a46623d694b6bac"
+    },
+    {
+      "owner": "postgres",
+      "relacl": [
+        "postgres=arwdDxtm/postgres",
+        "authenticated=arwdxtm/postgres",
+        "service_role=arwdxtm/postgres"
+      ],
+      "columns": [
+        [
+          "id",
+          "uuid",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "owner_id",
+          "uuid",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "name",
+          "text",
+          false,
+          null,
+          "\"default\""
+        ],
+        [
+          "location",
+          "text",
+          false,
+          null,
+          "\"default\""
+        ],
+        [
+          "start_date",
+          "date",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "end_date",
+          "date",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "status",
+          "text",
+          false,
+          null,
+          "\"default\""
+        ],
+        [
+          "early_entry_enabled",
+          "boolean",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "early_entry_time",
+          "time without time zone",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "check_in_time",
+          "time without time zone",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "operating_start_time",
+          "time without time zone",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "operating_end_time",
+          "time without time zone",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "registration_fee",
+          "numeric(10,2)",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "booth_cost",
+          "numeric(10,2)",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "deposit",
+          "numeric(10,2)",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "table_rental",
+          "numeric(10,2)",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "chair_rental",
+          "numeric(10,2)",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "umbrella_rental",
+          "numeric(10,2)",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "tablecloth_rental",
+          "numeric(10,2)",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "commission_rate",
+          "numeric(5,2)",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "table_free",
+          "boolean",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "chair_free",
+          "boolean",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "umbrella_free",
+          "boolean",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "tablecloth_free",
+          "boolean",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "total_revenue",
+          "numeric(10,2)",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "total_profit",
+          "numeric(10,2)",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "total_interactions",
+          "integer",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "total_deals",
+          "integer",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "notes",
+          "text",
+          false,
+          null,
+          "\"default\""
+        ],
+        [
+          "created_at",
+          "timestamp with time zone",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "updated_at",
+          "timestamp with time zone",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "is_collaborative",
+          "boolean",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "operation_phase",
+          "text",
+          false,
+          null,
+          "\"default\""
+        ],
+        [
+          "is_deleted",
+          "boolean",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "sync_status",
+          "sync_status",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "relationship_owner_id",
+          "uuid",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "permissions",
+          "jsonb",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "access_type",
+          "text",
+          false,
+          null,
+          "\"default\""
+        ],
+        [
+          "sales_photo_evidence_required",
+          "boolean",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "operation_session_date",
+          "date",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "venue_id",
+          "uuid",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "schedule_id",
+          "uuid",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "session_origin",
+          "text",
+          false,
+          null,
+          "\"default\""
+        ],
+        [
+          "schedule_occurrence_key",
+          "text",
+          false,
+          null,
+          "\"default\""
+        ],
+        [
+          "schedule_revision",
+          "integer",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "schedule_occurrence_state",
+          "text",
+          false,
+          null,
+          "\"default\""
+        ],
+        [
+          "is_schedule_override",
+          "boolean",
+          false,
+          null,
+          "-"
+        ],
+        [
+          "region_code",
+          "text",
+          false,
+          null,
+          "\"default\""
+        ],
+        [
+          "payment_deadline",
+          "jsonb",
+          false,
+          null,
+          "-"
+        ]
+      ],
+      "relname": "staff_accessible_markets",
+      "updatable": 0,
+      "column_md5": "9e21d0ac57f73ce349434f60451864ad",
+      "reloptions": [
+        "security_barrier=true"
+      ],
+      "definition_md5": "7f13cfab400fe98923a2555355671efe"
+    }
+  ],
+  "frozen": 0,
+  "runtime": false,
+  "requests": 0,
+  "routines": [
+    {
+      "owner": "supabase_auth_admin",
+      "digest": "ea3b41bf29e2ad573067939329aa088e",
+      "proacl": [
+        "=X/supabase_auth_admin",
+        "supabase_auth_admin=X/supabase_auth_admin",
+        "dashboard_user=X/supabase_auth_admin"
+      ],
+      "nspname": "auth",
+      "prosecdef": false,
+      "signature": "auth.uid()",
+      "proparallel": "u",
+      "provolatile": "s",
+      "search_path": []
+    },
+    {
+      "owner": "postgres",
+      "digest": "5742f43ea9b9321886ab1a8fcc2e551d",
+      "proacl": [
+        "postgres=X/postgres"
+      ],
+      "nspname": "deletion_engine_private",
+      "prosecdef": true,
+      "signature": "deletion_engine_private.access_catalog()",
+      "proparallel": "u",
+      "provolatile": "s",
+      "search_path": [
+        "search_path=\"\""
+      ]
+    },
+    {
+      "owner": "postgres",
+      "digest": "b3480a627dab79b5858c6776afccf7a5",
+      "proacl": [
+        "postgres=X/postgres"
+      ],
+      "nspname": "deletion_engine_private",
+      "prosecdef": true,
+      "signature": "deletion_engine_private.assert_catalog()",
+      "proparallel": "u",
+      "provolatile": "v",
+      "search_path": [
+        "search_path=\"\""
+      ]
+    },
+    {
+      "owner": "postgres",
+      "digest": "09cd82a6735c5cee5b4c89f540455480",
+      "proacl": [
+        "postgres=X/postgres",
+        "anon=X/postgres",
+        "authenticated=X/postgres",
+        "service_role=X/postgres",
+        "stallight_admin_pro_executor=X/postgres"
+      ],
+      "nspname": "deletion_engine_private",
+      "prosecdef": true,
+      "signature": "deletion_engine_private.assert_rpc(jsonb)",
+      "proparallel": "u",
+      "provolatile": "s",
+      "search_path": [
+        "search_path=\"\""
+      ]
+    },
+    {
+      "owner": "postgres",
+      "digest": "b49793543cd3ffc76ef8033a83a4e8fb",
+      "proacl": [
+        "postgres=X/postgres"
+      ],
+      "nspname": "deletion_engine_private",
+      "prosecdef": true,
+      "signature": "deletion_engine_private.assert_table_catalog()",
+      "proparallel": "u",
+      "provolatile": "v",
+      "search_path": [
+        "search_path=\"\""
+      ]
+    },
+    {
+      "owner": "postgres",
+      "digest": "c60b7b0ede028227554bb95046592fe7",
+      "proacl": [
+        "postgres=X/postgres"
+      ],
+      "nspname": "deletion_engine_private",
+      "prosecdef": true,
+      "signature": "deletion_engine_private.identity_allowed(uuid,boolean)",
+      "proparallel": "u",
+      "provolatile": "s",
+      "search_path": [
+        "search_path=\"\""
+      ]
+    },
+    {
+      "owner": "postgres",
+      "digest": "c4e3d7b1cfaf687897b5b2d5e5e9cdfe",
+      "proacl": [
+        "postgres=X/postgres",
+        "anon=X/postgres",
+        "authenticated=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "nspname": "deletion_engine_private",
+      "prosecdef": true,
+      "signature": "deletion_engine_private.rpc_allowed(jsonb)",
+      "proparallel": "u",
+      "provolatile": "s",
+      "search_path": [
+        "search_path=\"\""
+      ]
+    },
+    {
+      "owner": "postgres",
+      "digest": "986ed1ab5c30364c841785efa99e60cf",
+      "proacl": [
+        "postgres=X/postgres",
+        "anon=X/postgres",
+        "authenticated=X/postgres",
+        "service_role=X/postgres"
+      ],
+      "nspname": "deletion_engine_private",
+      "prosecdef": true,
+      "signature": "deletion_engine_private.visible_row(jsonb)",
+      "proparallel": "u",
+      "provolatile": "s",
+      "search_path": [
+        "search_path=\"\""
+      ]
+    },
+    {
+      "owner": "postgres",
+      "digest": "2fa4e42b4d04bcf6462251b28da6abe2",
+      "proacl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres",
+        "authenticated=X/postgres"
+      ],
+      "nspname": "public",
+      "prosecdef": false,
+      "signature": "subscription_foundation_event(text)",
+      "proparallel": "u",
+      "provolatile": "i",
+      "search_path": [
+        "search_path=pg_catalog"
+      ]
+    },
+    {
+      "owner": "postgres",
+      "digest": "4ea0522dd87c278212cf2066d1c97ac2",
+      "proacl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres",
+        "authenticated=X/postgres"
+      ],
+      "nspname": "public",
+      "prosecdef": false,
+      "signature": "subscription_free_payload(jsonb)",
+      "proparallel": "u",
+      "provolatile": "i",
+      "search_path": [
+        "search_path=pg_catalog, public"
+      ]
+    },
+    {
+      "owner": "postgres",
+      "digest": "cdfdd29c214bf103c14aa22f5a57d95d",
+      "proacl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres",
+        "authenticated=X/postgres"
+      ],
+      "nspname": "public",
+      "prosecdef": true,
+      "signature": "subscription_read_paid(uuid)",
+      "proparallel": "u",
+      "provolatile": "s",
+      "search_path": [
+        "search_path=pg_catalog, public"
+      ]
+    },
+    {
+      "owner": "postgres",
+      "digest": "bbdda27090bf61f064f05bdba4eede0e",
+      "proacl": [
+        "postgres=X/postgres",
+        "service_role=X/postgres",
+        "authenticated=X/postgres"
+      ],
+      "nspname": "public",
+      "prosecdef": true,
+      "signature": "subscription_read_staff(uuid)",
+      "proparallel": "u",
+      "provolatile": "s",
+      "search_path": [
+        "search_path=pg_catalog, public"
+      ]
+    }
+  ],
+  "column_acl": {
+    "count": 17,
+    "digest": "abe0026210dc28b8df16b1fe85f17d26",
+    "matches_latest_receipt": true
+  },
+  "dependents": [
+    {
+      "kind": "pg_type",
+      "relname": "owner_accessible_events",
+      "dependent": "type owner_accessible_events"
+    },
+    {
+      "kind": "pg_type",
+      "relname": "owner_accessible_markets",
+      "dependent": "type owner_accessible_markets"
+    },
+    {
+      "kind": "pg_policy",
+      "relname": "staff_accessible_markets",
+      "dependent": "policy market_journals_owner_read on table market_journals"
+    },
+    {
+      "kind": "pg_type",
+      "relname": "staff_accessible_markets",
+      "dependent": "type staff_accessible_markets"
+    }
+  ],
+  "access_live": "935bc786679f6544fb98206f16ddd38f",
+  "schema_live": "b44fe9cd62d86720c8c281d16e4526f6",
+  "dependencies": [
+    {
+      "kind": "pg_proc",
+      "relname": "owner_accessible_events",
+      "dependency": "function auth.uid()"
+    },
+    {
+      "kind": "pg_proc",
+      "relname": "owner_accessible_events",
+      "dependency": "function deletion_engine_private.visible_row(jsonb)"
+    },
+    {
+      "kind": "pg_proc",
+      "relname": "owner_accessible_events",
+      "dependency": "function subscription_foundation_event(text)"
+    },
+    {
+      "kind": "pg_proc",
+      "relname": "owner_accessible_events",
+      "dependency": "function subscription_free_payload(jsonb)"
+    },
+    {
+      "kind": "pg_proc",
+      "relname": "owner_accessible_events",
+      "dependency": "function subscription_read_paid(uuid)"
+    },
+    {
+      "kind": "pg_class",
+      "relname": "owner_accessible_events",
+      "dependency": "table events"
+    },
+    {
+      "kind": "pg_class",
+      "relname": "owner_accessible_events",
+      "dependency": "table markets"
+    },
+    {
+      "kind": "pg_class",
+      "relname": "owner_accessible_events",
+      "dependency": "table products"
+    },
+    {
+      "kind": "pg_proc",
+      "relname": "owner_accessible_markets",
+      "dependency": "function auth.uid()"
+    },
+    {
+      "kind": "pg_proc",
+      "relname": "owner_accessible_markets",
+      "dependency": "function deletion_engine_private.visible_row(jsonb)"
+    },
+    {
+      "kind": "pg_proc",
+      "relname": "owner_accessible_markets",
+      "dependency": "function subscription_read_paid(uuid)"
+    },
+    {
+      "kind": "pg_class",
+      "relname": "owner_accessible_markets",
+      "dependency": "table markets"
+    },
+    {
+      "kind": "pg_type",
+      "relname": "owner_accessible_markets",
+      "dependency": "type markets"
+    },
+    {
+      "kind": "pg_proc",
+      "relname": "staff_accessible_markets",
+      "dependency": "function auth.uid()"
+    },
+    {
+      "kind": "pg_proc",
+      "relname": "staff_accessible_markets",
+      "dependency": "function deletion_engine_private.visible_row(jsonb)"
+    },
+    {
+      "kind": "pg_proc",
+      "relname": "staff_accessible_markets",
+      "dependency": "function subscription_read_paid(uuid)"
+    },
+    {
+      "kind": "pg_proc",
+      "relname": "staff_accessible_markets",
+      "dependency": "function subscription_read_staff(uuid)"
+    },
+    {
+      "kind": "pg_class",
+      "relname": "staff_accessible_markets",
+      "dependency": "table markets"
+    },
+    {
+      "kind": "pg_class",
+      "relname": "staff_accessible_markets",
+      "dependency": "table staff_relationships"
+    }
+  ],
+  "access_approved": "33e45be7695f86fd1a2a02d39d505019",
+  "schema_approved": "904753033d9bcb737f84f756392e0991",
+  "receipt_versions": {
+    "permissionMvp10": "permission-mvp-1.0-096-097-v1",
+    "permissionMvp11": "permission-mvp-1.1-096-097-v1",
+    "permissionMvp12": "permission-mvp-1.2-member-directory-v1",
+    "registration097": "097-account-deletion-registration-v1"
+  }
+}

@@ -148,6 +148,11 @@ async function withMockDb<T>(store: Store, fn: () => Promise<T>): Promise<T> {
       store.deleteDailyStat(id);
     };
     (db.events as any).where = (field: string) => ({
+      anyOf: (values: string[]) => ({
+        and: (predicate: (event: Event) => boolean) => ({
+          toArray: async () => store.events.filter(event => values.includes((event as any)[field])).filter(predicate),
+        }),
+      }),
       equals: (value: string) => ({
         and: (predicate: (event: Event) => boolean) => ({
           toArray: async () => {

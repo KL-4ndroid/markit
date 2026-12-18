@@ -1,7 +1,8 @@
 'use client';
 
+import { startSyncPhase } from '@/lib/sync/sync-phase-timing';
 import { useSubscriptionExperience } from '@/components/subscription/SubscriptionExperienceProvider';
-import { useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { usePathname } from 'next/navigation';
 
 import { AppBottomNavigationBar } from '@/components/navigation/AppBottomNavigationBar';
@@ -38,6 +39,10 @@ function ProtectedBottomNavigation() {
     || (tier === 'unavailable' && roleRefreshState.isAuthorizationFresh && getActiveAppNavigationItemId(pathname, [item]) === item.id))
     .map(item => item.id === 'analytics' && navigationTier !== 'advanced' ? { ...item, label: '紀錄' } : item);
   const activeItemId = getActiveAppNavigationItemId(pathname, navItems);
+  const navigationReady = roleRefreshState.isAuthorizationFresh && (isStaff || tier !== 'unavailable');
+  useEffect(() => {
+    if (navigationReady) startSyncPhase('ui.navigation-ready')();
+  }, [navigationReady, tier, isStaff]);
 
   return (
     <>

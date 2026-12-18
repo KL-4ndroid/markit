@@ -15,11 +15,18 @@ import { verifyRegistrationCompatibility } from './lib/account-deletion-registra
 import { restoreTestPrgRoutineLineEndings } from './lib/account-deletion-test-prg-upgrade';
 
 import { verifyPermissionMvpCatalog } from './lib/permission-mvp-catalog-checks';
+import { verifyDbr098Fixture } from './lib/dbr-098-fixture-checks';
+import { installDbrFullBaseline } from './lib/dbr-098-full-baseline';
+import { startDbrHttpServices, type DbrHttpServices, type DbrHttpActors } from './lib/dbr-098-http-services';
+import { dbrHttpProbe } from './lib/dbr-098-http-checks';
+import { dbrFixtureAuthSql } from './lib/dbr-098-auth-fixture';
 
 async function main() {
-  const adminCatalog = process.argv[2] === '--permission-mvp-isolated';
+  const httpDbr = process.argv[2] === '--dbr-http-isolated';
+  const fullDbr = httpDbr || process.argv[2] === '--dbr-full-isolated';
+  const adminCatalog = fullDbr || process.argv[2] === '--permission-mvp-isolated';
   const registrationOnly = adminCatalog || process.argv[2] === '--registration-isolated';
-  assert.deepEqual(process.argv.slice(2), [adminCatalog ? '--permission-mvp-isolated' : registrationOnly ? '--registration-isolated' : '--isolated']);
+  assert.deepEqual(process.argv.slice(2), [httpDbr ? '--dbr-http-isolated' : fullDbr ? '--dbr-full-isolated' : adminCatalog ? '--permission-mvp-isolated' : registrationOnly ? '--registration-isolated' : '--isolated']);
   assert.ok(!process.env.DOCKER_HOST && !process.env.DOCKER_CONTEXT && !process.env.VERCEL && !process.env.VERCEL_ENV);
   const candidate = buildAccountDeletionMigration();
   assert.equal(readFileSync(DELETION_MIGRATION_PATH, 'utf8').replaceAll('\r\n', '\n'), candidate.sql, 'Regenerate candidate first');
@@ -29,7 +36,8 @@ async function main() {
   }).trim();
   assert.equal(docker(['context', 'inspect', context, '--format', '{{.Endpoints.docker.Host}}']), process.platform==='win32' ? 'npipe:////./pipe/dockerDesktopLinuxEngine' : 'unix:///var/run/docker.sock');
   const fixtureBootstrap = 'permission_mvp_catalog_fixture_bootstrap';
-  const db = 'deletion-migration-' + randomUUID(), purpose = 'account-deletion-migration-isolated';
+  const db = 'deletion-migration-' + randomUUID(), purpose = httpDbr ? 'dbr-real-http-isolated' : 'account-deletion-migration-isolated';
+  const network = httpDbr ? db+'-net' : 'none';
   const sql = (s: string, database = 'deletion_engine_test', role = 'postgres') => docker(['exec', '-i', db, 'psql', '-h', '127.0.0.1', '-XqAt', '-U', role, '-d', database, '-v', 'ON_ERROR_STOP=1'], s);
   const holdTransaction = async (source: string) => {
     const client = spawn('docker',['--context',context,'exec','-i',db,'psql','-h','127.0.0.1','-XqAt',
@@ -81,21 +89,32 @@ async function main() {
       sql(`${prefix}INSERT INTO public.${qi(name)}(${Object.keys(row).map(qi).join(',')})VALUES(${Object.entries(row).map(([k,v])=>v===null?'NULL':cols.find(c=>c.name===k)!.type==='jsonb'?q(JSON.stringify(v))+'::jsonb':q(String(v))).join(',')});`);
     };
 
-  let started = false;
+  let started = false, networkCreated = false;
+  let live:DbrHttpServices|undefined, actors:DbrHttpActors|undefined;
   try {
-    docker(['run', '--rm', '-d', '--network', 'none', '--name', db, '--label', `feria-purpose=${purpose}`, '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', '-e', 'POSTGRES_DB=deletion_engine_test',
+    if (httpDbr) {
+      docker(['network','create','--internal','--label','feria-purpose='+purpose,network]);networkCreated=true;
+      assert.equal(docker(['network','inspect','--format','{{.Internal}}',network]),'true');
+    }
+    docker(['run', '--rm', '-d', '--network', network, '--name', db, '--label', `feria-purpose=${purpose}`, '-e', 'POSTGRES_HOST_AUTH_METHOD=trust', '-e', 'POSTGRES_DB=deletion_engine_test',
       ...(adminCatalog ? ['-e', 'POSTGRES_USER='+fixtureBootstrap] : []), 'postgres:17-alpine']); started = true;
+    assert.equal(docker(['inspect','--format','{{.HostConfig.NetworkMode}}',db]),network);
+    assert.equal(docker(['inspect','--format','{{len .HostConfig.Binds}}',db]),'0');
+    assert.equal(docker(['inspect','--format','{{index .Config.Labels "feria-purpose"}}',db]),purpose);
     for (let i = 0; i < 60; i++) { try { sql('SELECT 1', undefined, adminCatalog ? fixtureBootstrap : undefined); break; } catch { if (i === 59) throw Error('Fixture DB unavailable'); await new Promise(r => setTimeout(r, 100)); } }
     if (adminCatalog) {
       sql('CREATE ROLE postgres LOGIN SUPERUSER; ALTER DATABASE deletion_engine_test OWNER TO postgres;',
         undefined, fixtureBootstrap);
     }
-    sql(`CREATE ROLE anon;CREATE ROLE authenticated;CREATE ROLE service_role BYPASSRLS;CREATE SCHEMA auth;
-      CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,raw_user_meta_data jsonb);
-      CREATE TABLE auth.sessions(id uuid PRIMARY KEY,user_id uuid REFERENCES auth.users(id));
-      CREATE FUNCTION auth.uid()RETURNS uuid LANGUAGE sql STABLE AS $$SELECT nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
-      CREATE FUNCTION auth.role()RETURNS text LANGUAGE sql STABLE AS $$SELECT current_setting('request.jwt.claim.role',true)$$;
-      GRANT USAGE ON SCHEMA auth TO anon,authenticated,service_role;`);
+    sql('CREATE ROLE anon;CREATE ROLE authenticated;CREATE ROLE service_role BYPASSRLS;CREATE SCHEMA auth;');
+    if(httpDbr){
+      live=await startDbrHttpServices({docker,db,network,purpose});
+      actors=await live.users();
+      // The HTTP authenticator is NOT a DBA or BYPASSRLS connection.
+      sql('CREATE ROLE dbr_rest_authenticator LOGIN NOINHERIT NOSUPERUSER NOBYPASSRLS NOCREATEROLE NOCREATEDB; GRANT anon,authenticated TO dbr_rest_authenticator;');
+      assert.equal(sql("SELECT rolsuper,rolbypassrls,rolinherit,pg_has_role(oid,'service_role','MEMBER') FROM pg_roles WHERE rolname='dbr_rest_authenticator';"),'f|f|f|f');
+    } else sql('CREATE TABLE auth.users(id uuid PRIMARY KEY,email text,raw_user_meta_data jsonb);CREATE TABLE auth.sessions(id uuid PRIMARY KEY,user_id uuid REFERENCES auth.users(id));');
+    sql(dbrFixtureAuthSql(httpDbr));
     sql(capturedOperationalFixtureDdl());
     if (adminCatalog) {
       // The structural fixture omits defaults. These two are required by the
@@ -115,15 +134,33 @@ async function main() {
       // Make deparsed defaults depend on the extension search path, as on hosted production.
       sql("ALTER TABLE public.profiles ALTER COLUMN display_name SET DEFAULT encode(extensions.gen_random_bytes(4),'hex');");
       sql('SET search_path=pg_catalog,public,extensions;' + ack + candidate.sql);
-      const owner = randomUUID(), other = randomUUID(), market = randomUUID(), otherMarket = randomUUID();
+      const owner = actors?.owner.id??randomUUID(), other = actors?.other.id??randomUUID(), market = randomUUID(), otherMarket = randomUUID();
       for (const id of [owner, other]) {
-        sql(`INSERT INTO auth.users(id)VALUES('${id}');`);
-        insert('profiles', { id, email: id+'@example.test', display_name:'Synthetic registration compatibility' });
+        if(!actors) sql(`INSERT INTO auth.users(id)VALUES('${id}');`);
+        insert('profiles', { id, email: actors?(id===owner?actors.owner.email:actors.other.email):id+'@example.test', display_name:'Synthetic registration compatibility' });
         insert('subscription_accounts', { owner_id:id, plan_code:'team', plan_source:'admin', billing_status:'none', entitlement_status:'active' });
       }
       for (const [id, who] of [[market, owner], [otherMarket, other]]) insert('markets', { id, owner_id:who, name:'Synthetic conditions', location:'Synthetic', start_date:'2026-11-20', end_date:'2026-11-20', status:'registered' });
       verifyRegistrationCompatibility({ sql: s => sql(s), reject: (s, code) => reject(s, code), pass, insert, owner, other, market, otherMarket, hostedPathFixture: true });
       if (adminCatalog) {
+        if (fullDbr) installDbrFullBaseline({sql:(s,role)=>sql(s,undefined,role),pass,realAuth:httpDbr});
+        let probe:ReturnType<typeof dbrHttpProbe>|undefined;
+        if(live&&actors){
+          // Seed a distinct free owner's journal and a non-empty event page.
+          // All seeds precede DBR conservation snapshots.
+          const otherJournal=randomUUID(),eventIds=[randomUUID(),randomUUID()].sort(), eventAt=new Date().toISOString();
+          sql(`INSERT INTO public.subscription_read_guard_settings(singleton,enforce_all) VALUES(true,true) ON CONFLICT(singleton) DO UPDATE SET enforce_all=true;
+            UPDATE public.subscription_accounts SET plan_code='free',plan_source='free' WHERE owner_id='${other}';
+            INSERT INTO public.market_journals(id,owner_id,market_id,author_id,body,revision,mutation_id,created_at,updated_at) VALUES ('${otherJournal}','${other}','${otherMarket}','${other}','Synthetic free journal',1,'${randomUUID()}',clock_timestamp(),clock_timestamp());
+            BEGIN;SET LOCAL request.jwt.claim.sub='${owner}';SET LOCAL request.jwt.claim.role='authenticated';SET LOCAL ROLE authenticated;
+            INSERT INTO public.events(id,actor_id,market_id,type,payload,"timestamp",created_at,sync_status) VALUES
+            ('${eventIds[0]}','${owner}','${market}','market_updated','{"market_id":"${market}","updates":{"registrationConditions":{"tableFree":"self"}}}','${eventAt}','${eventAt}','synced'),
+            ('${eventIds[1]}','${owner}','${market}','market_updated','{"market_id":"${market}","updates":{"registrationConditions":{"tableFree":"self"}}}','${eventAt}','${eventAt}','synced');COMMIT;`);
+          await live.startRest();
+          probe=dbrHttpProbe(live,actors,{market,otherMarket,otherJournal,eventIds});
+        }
+        await verifyDbr098Fixture({ sql: s => sql(s), reject: (s, code) => reject(s, code), pass, owner, other, market, holdTransaction, insert, fullBaseline:fullDbr, activeAdmin:httpDbr, sqlAs:(s,role)=>sql(s,undefined,role), realStaff:actors?.staff, httpProbe:probe });
+        if (fullDbr) return;
         await verifyPermissionMvpCatalog({ holdTransaction, sql: (s, role) => sql(s, undefined, role),
           reject: (s, error, role) => reject(s, error, undefined, role), pass, insert, owner, other, market });
         return;
@@ -333,7 +370,10 @@ async function main() {
     writeFileSync('.codex-artifacts/account-deletion-migration.json',JSON.stringify({at:new Date().toISOString(),version:candidate.version,sqlSha:candidate.sqlSha,payloadSha:candidate.payloadSha,checks,
       scope:'PostgreSQL 17 captured catalog+095, generated SQL install/replay/drift/ACL; synthetic data; no managed cloud/Auth/R2 validation',productionEnabled:false},null,2));
   } finally {
-    if(started){const info=JSON.parse(docker(['inspect',db]))[0];assert.equal(info.Config.Labels['feria-purpose'],purpose);assert.equal(info.HostConfig.NetworkMode,'none');assert.equal(info.Mounts.filter((m:{Type:string})=>m.Type==='bind').length,0);docker(['rm','-fv',db]);console.log('PASS disposable migration DB removed');}
+    try {live?.close();} finally {
+      try {if(started){const info=JSON.parse(docker(['inspect',db]))[0];assert.equal(info.Config.Labels['feria-purpose'],purpose);assert.equal(info.HostConfig.NetworkMode,network);assert.equal(info.Mounts.filter((m:{Type:string})=>m.Type==='bind').length,0);docker(['rm','-fv',db]);console.log('PASS disposable migration DB removed');}}
+      finally {if(networkCreated){assert.equal(docker(['network','inspect','--format','{{index .Labels "feria-purpose"}}',network]),purpose);docker(['network','rm',network]);console.log('PASS DBR isolated HTTP network removed');}}
+    }
   }
 }
 void main().catch(e=>{const stderr=String((e as{stderr?:string}).stderr??'');console.error(stderr?stderr.slice(0,1200):e instanceof Error?e.stack:'Migration verification failed');process.exitCode=1;});
