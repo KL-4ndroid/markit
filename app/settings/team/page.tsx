@@ -36,7 +36,7 @@ export default function TeamSettingsPage() {
   const { userRole, isStaff, isLoading, roleRefreshState } = useRoleContext();
   const [showLeaveConfirmation, setShowLeaveConfirmation] = useState(false);
   const ownerId = !isLoading && !isStaff ? user?.id : undefined;
-  const capabilityQuery = useAccountCapabilities({
+  const capabilityQuery = useAccountCapabilities({ traceSource: 'capability.team',
     accessToken: session?.access_token,
     enabled: Boolean(ownerId),
   });

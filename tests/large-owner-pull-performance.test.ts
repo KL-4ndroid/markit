@@ -7,6 +7,7 @@ import { getOwnerAccessibleMarketIds } from '../lib/sync/owner-market-access-ser
 import { batchHydrateMarkets } from '../lib/sync/owner-market-hydration-service';
 import { pullOwnerEvents, getLatestCloudEventTimestamp } from '../lib/sync/owner-pull-service';
 import { replayOwnerEvents } from '../lib/sync/owner-event-replay';
+import { rebuildMarketStatsFromEvents } from '../lib/sync/local-projection-repair';
 import type { Event } from '../types/db';
 
 async function main() {
@@ -189,6 +190,24 @@ async function main() {
     assert.equal((await db.markets.get(ids[0]))?.totalRevenue, 1000);
     assert.equal((await db.markets.get(ids[0]))?.totalProfit, 700);
     console.log('PASS quiet replay keeps revenue/profit calculations and atomic batches unchanged');
+    // Real fake-indexeddb/Dexie index path, not the mocked query in unit tests.
+    await db.events.bulkPut([
+      { ...unchanged, id: 'combined-deal-delete', type: 'deal_deleted', payload: { event_id: 'quiet-0', market_id: ids[0] } },
+      { ...unchanged, id: 'combined-interaction', type: 'interaction_recorded', payload: { type: 'touch', market_id: ids[0] } },
+      { ...unchanged, id: 'combined-interaction-delete', type: 'interaction_deleted', market_id: undefined, payload: { eventId: 'combined-interaction', market_id: ids[0] } },
+      { ...unchanged, id: 'combined-foreign-delete', type: 'deal_deleted', market_id: ids[1], payload: { eventId: 'quiet-1', market_id: ids[0] } },
+    ] as Event[]);
+    const beforeCount = await db.events.count();
+    const beforeMarket = await db.markets.get(ids[0]);
+    const preview = await rebuildMarketStatsFromEvents(ids[0], { dryRun: true });
+    assert.equal(preview?.after.eventCount, 99);
+    assert.equal(preview?.after.eventRevenue, 990);
+    assert.equal(preview?.after.eventInteractionCount, 0);
+    assert.equal(await db.events.count(), beforeCount);
+    assert.deepEqual(await db.markets.get(ids[0]), beforeMarket);
+    assert.deepEqual((await db.events.get('same'))?.payload, { draft: 'keep' });
+    console.log('PASS combined tombstone index read preserves legacy payload scope, foreign exclusion and pending draft');
+
   } finally { (supabase as any).from = originalFrom; (supabase as any).rpc = originalRpc; await db.delete(); }
 }
 main().catch(error => { console.error(error); process.exitCode = 1; db.close(); });

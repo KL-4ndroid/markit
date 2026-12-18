@@ -1,4 +1,4 @@
-import { beginLoginTracePhase, type TraceOutcome } from './login-console-trace';
+import { beginLoginTracePhase, type TraceOutcome, type TraceCause } from './login-console-trace';
 /** Local User Timing only; never sends data, URLs, IDs, tokens, or event payloads. */
 const PREFIX = 'markit.sync.';
 const MAX_PER_PHASE = 64;
@@ -21,12 +21,12 @@ type SyncPhase = 'sync.attempt' | 'sync.push' | 'sync.pull'
 /** Successful stage completion; an attempt total is recorded even on failure.
  *  Do not let unavailable User Timing or browser quotas affect sync.
  */
-export function startSyncPhase(phase: SyncPhase): (rowCount?: number, outcome?: TraceOutcome) => void {
+export function startSyncPhase(phase: SyncPhase, cause?: TraceCause): (rowCount?: number, outcome?: TraceOutcome) => void {
   try {
     const clock = globalThis.performance;
     if (!clock || typeof clock.measure !== 'function') return () => undefined;
     const start = clock.now();
-    const traceFinish = beginLoginTracePhase(phase, start);
+    const traceFinish = beginLoginTracePhase(phase, start, cause);
     let finished = false;
     return (rowCount?: number, outcome?: TraceOutcome) => {
       if (finished) return;

@@ -304,10 +304,14 @@ async function getEventsByTypeForMarket<TPayload>(
 }
 
 async function getDeletedEventIdsForMarket(marketId: string): Promise<Set<string>> {
-  const deletedEvents = [
-    ...await getEventsByTypeForMarket<Record<string, unknown>>('deal_deleted', marketId),
-    ...await getEventsByTypeForMarket<Record<string, unknown>>('interaction_deleted', marketId),
-  ];
+  // Both tombstone kinds contribute to the same unordered target-ID set.
+  // One indexed read keeps both types in one local transaction; retain the
+  // exact legacy payload-aware market filter and never touch event rows.
+  const deletedEvents = await db.events
+    .where('type')
+    .anyOf(['deal_deleted', 'interaction_deleted'])
+    .and(event => getEventMarketId(event as Event<any>) === marketId)
+    .toArray();
 
   return new Set(
     deletedEvents

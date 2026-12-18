@@ -239,7 +239,7 @@ export function useUserRole() {
       return;
     }
 
-    const roleTiming = startSyncPhase('role.resolve');
+    const roleTiming = startSyncPhase('role.resolve', `role.${reason}`);
     try {
       if (shouldCommitRoleLoad(requestId, requestUserId)) {
         setIsLoading(true);

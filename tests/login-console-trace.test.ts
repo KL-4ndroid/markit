@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
-import { classifyTraceResource, loginConsoleTrace } from '../lib/sync/login-console-trace';
+import { classifyTraceResource, loginConsoleTrace, type TraceCause } from '../lib/sync/login-console-trace';
 import { startSyncPhase } from '../lib/sync/sync-phase-timing';
 
 assert.equal(classifyTraceResource('https://example.com/rest/v1/owner_accessible_events?token=SECRET&user_id=PRIVATE'), 'rest.owner_accessible_events');
 assert.equal(classifyTraceResource('https://example.com/rest/v1/PRIVATE'), 'other');
 assert.equal(classifyTraceResource('https://example.com/auth/v1/token?password=SECRET'), 'auth.token');
 assert.equal(classifyTraceResource('https://example.com/api/PRIVATE?secret=SECRET'), 'app.api');
+assert.equal(classifyTraceResource('https://example.com/api/account-capabilities?token=SECRET'), 'app.api.account-capabilities');
+assert.equal(classifyTraceResource('https://example.com/api/operational-events/sync?actor=PRIVATE'), 'app.api.operational-events.sync');
+assert.equal(classifyTraceResource('https://example.com/api/product-cover-photo/capability'), 'app.api.product-cover-photo.capability');
+assert.equal(classifyTraceResource('https://example.com/api/account-capabilities/PRIVATE'), 'app.api');
 assert.equal(classifyTraceResource('PRIVATE'), 'other');
 assert.equal(JSON.parse(loginConsoleTrace.report()).error, 'not_started');
 const oldLog = console.log, oldInfo = console.info;
@@ -25,7 +29,16 @@ try {
   assert.equal(report.phases[1].outcome, 'unfinished');
   assert.equal(report.phases[1].endMs, null);
   assert.doesNotMatch(JSON.stringify(report), /SECRET|PRIVATE/);
-  for (let i = 0; i < 610; i++) startSyncPhase('owner.event-page')();
+  startSyncPhase('role.resolve', 'role.app_resumed')();
+  startSyncPhase('subscription.capabilities', 'capability.provider')(undefined, 'error');
+  startSyncPhase('role.resolve', 'SECRET' as TraceCause)();
+  const attributed = JSON.parse(loginConsoleTrace.report());
+  assert.equal(attributed.phases[2].cause, 'role.app_resumed');
+  assert.equal(attributed.phases[3].cause, 'capability.provider');
+  assert.equal(attributed.phases[3].outcome, 'error');
+  assert.equal(attributed.phases[4].cause, undefined);
+  assert.doesNotMatch(JSON.stringify(attributed), /SECRET|PRIVATE/);
+  for (let i = 0; i < 607; i++) startSyncPhase('owner.event-page')();
   const stopped = JSON.parse(loginConsoleTrace.stop());
   assert.equal(stopped.capture, 'stopped');
   assert.equal(stopped.phases.length, 600);

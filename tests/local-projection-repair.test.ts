@@ -153,6 +153,7 @@ function makeStore(
     markets,
     dailyStats,
     events,
+    tombstoneReads: 0,
     writes: {
       marketUpdates: 0,
       statsAdded: 0,
@@ -217,6 +218,16 @@ async function withMockDb<T>(
       store.deleteDailyStat(id);
     };
     (db.events as any).where = (field: string) => ({
+      anyOf: (values: string[]) => ({
+        and: (predicate: (event: Event) => boolean) => ({
+          toArray: async () => {
+            assert.equal(field, 'type');
+            assert.deepEqual(values, ['deal_deleted', 'interaction_deleted']);
+            store.tombstoneReads++;
+            return store.events.filter(event => values.includes((event as any)[field])).filter(predicate);
+          },
+        }),
+      }),
       equals: (value: string) => ({
         and: (predicate: (event: Event) => boolean) => ({
           toArray: async () => {
@@ -847,12 +858,14 @@ runTest('single-pass event summary preserves float order, backfill dates, item c
       snakeTombstone('td4', 'deal_deleted', 'deleted-4', 5000),
       interaction('i1', 'touch'),
       interaction('i2', 'inquiry'),
-      tombstone('ti2', 'interaction_deleted', 'i2'),
+      { ...tombstone('ti2', 'interaction_deleted', 'i2'), market_id: undefined },
+      { ...tombstone('foreign-tombstone', 'deal_deleted', 'manual-1'), market_id: OTHER_MARKET_ID },
     ]
   );
   const originalEvents = JSON.stringify(store.events);
   const preview = await withMockDb(store, () => rebuildMarketStatsFromEvents(MARKET_ID, { dryRun: true }));
   assert.ok(preview);
+  assert.equal(store.tombstoneReads, 1, 'one combined tombstone read per plan');
   const expectedRevenue = ((0 + 0.1) + 0.2) + 0.3;
   for (const snapshot of [preview.before, preview.after]) {
     assert.equal(snapshot.eventRevenue, expectedRevenue);
@@ -864,6 +877,7 @@ runTest('single-pass event summary preserves float order, backfill dates, item c
   assert.equal(store.writes.marketUpdates, 0);
   const applied = await withMockDb(store, () => rebuildMarketStatsFromEvents(MARKET_ID, { dryRun: false }));
   assert.deepEqual(applied, preview);
+  assert.equal(store.tombstoneReads, 2, 'apply performs its own fresh combined read');
   const byDate = store.getDailyStatsByMarket(MARKET_ID);
   assert.equal(byDate.find(row => row.date === '2026-05-01')?.revenue, 0.2);
   assert.equal(byDate.find(row => row.date === '2026-05-01')?.cost, 0.05);

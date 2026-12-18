@@ -277,3 +277,7 @@ Demo Mode 的目的為對外展示 Féria 互動體驗，不應要求登入，�
 - 固定安排的雲端預覽／整批確認僅 owner；共用場地與可調整的未來快照原子更新，過去、單場覆寫、取消及已有成交／互動／待辦／心得／現金紀錄保留。server 重新比較完整預覽，包括新增私人紀錄，任一變化整批拒絕。
 - 081 新增 RLS private receipt 表，client 無 table 讀寫；三個 RPC 僅 authenticated EXECUTE，匿名／PUBLIC／service_role 撤權，在 SECURITY DEFINER 內重驗 owner。回條限制同 owner、kind 與完全相同請求；同批重送不重置後來的待辦或分類。
 - client 沿既有網路／認證／有界請求，檢查本機待同步／草稿與 scope，快取清除後的晚到結果不回填。沒有新訂閱、staff writer、離線佇列或自動重試。30 組隔離 SQL 與共用／cache 回歸通過；081 已確認執行且核對 schema，真實 owner 保存、去重／重送、來源／預覽衝突、保護已有待辦場次及獨立來源還原通過。正式部署、staff 真實登入與原生另驗，詳見 [後續細節](MARKET_FOLLOWUP_DETAILS_2026_10_24.md)。
+
+
+## DBR-A-020 login trace (2026-12-18)
+Diagnostic-only attribution of existing role refresh reasons and subscription capability consumers (fixed allowlisted labels). No change to role resolution, provider ownership, revalidation/invalidations, subscription access, RLS/RPC, cache lifetime, data visibility, sync cursor or permissions. No production deployment. See DBR E56; branch CI pending.

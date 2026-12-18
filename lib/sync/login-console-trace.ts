@@ -12,9 +12,16 @@ function readTraceBuildMetadata() {
 const APP_METADATA = readTraceBuildMetadata();
 
 export type TraceOutcome = 'finished' | 'success' | 'pending' | 'error' | 'cancelled' | 'network' | 'permission' | 'unexpected';
+// Fixed vocabulary only: no identifiers, tokens, URLs or arbitrary strings.
+const TRACE_CAUSES = [
+  'role.initial', 'role.identity_changed', 'role.app_resumed', 'role.role_invalidated', 'role.manual_retry',
+  'capability.provider', 'capability.analytics', 'capability.team', 'capability.settlement', 'capability.unspecified',
+] as const;
+export type TraceCause = typeof TRACE_CAUSES[number];
+const traceCauses = new Set<string>(TRACE_CAUSES);
 const LIMIT = 600;
 const RESOURCE_LIMIT = 300;
-type Phase = { phase: string; start: number; end?: number; rows?: number; outcome?: TraceOutcome };
+type Phase = { phase: string; cause?: TraceCause; start: number; end?: number; rows?: number; outcome?: TraceOutcome };
 type LongTask = { start: number; duration: number };
 type Capture = {
   start: number; end?: number; live: boolean; phases: Phase[]; dropped: number;
@@ -36,6 +43,10 @@ export function classifyTraceResource(name: string): string {
     if (/\/auth\/v1\/token\/?$/.test(path)) return 'auth.token';
     if (/\/auth\/v1\/user\/?$/.test(path)) return 'auth.user';
     if (/\/auth\/v1\/logout\/?$/.test(path)) return 'auth.logout';
+    if (/^\/api\/account-capabilities\/?$/.test(path)) return 'app.api.account-capabilities';
+    if (/^\/api\/operational-events\/sync\/?$/.test(path)) return 'app.api.operational-events.sync';
+    if (/^\/api\/product-cover-photo\/capability\/?$/.test(path)) return 'app.api.product-cover-photo.capability';
+    if (/^\/api\/health\/?$/.test(path)) return 'app.api.health';
     if (/\/api\//.test(path)) return 'app.api';
     if (/\.js$/.test(path)) return 'asset.js';
     if (/\.css$/.test(path)) return 'asset.css';
@@ -67,11 +78,11 @@ function start(options: { live?: boolean } = {}) {
   console.info('[MARKIT LOGIN TRACE] started; perform login, then run markitLoginTrace.report()');
 }
 
-export function beginLoginTracePhase(phase: string, at: number): (end: number, rows?: number, outcome?: TraceOutcome) => void {
+export function beginLoginTracePhase(phase: string, at: number, cause?: TraceCause): (end: number, rows?: number, outcome?: TraceOutcome) => void {
   const target = capture;
   if (!target || target.end !== undefined) return () => undefined;
   if (target.phases.length >= LIMIT) { target.dropped++; return () => undefined; }
-  const record: Phase = { phase, start: at };
+  const record: Phase = { phase, start: at, ...(cause && traceCauses.has(cause) ? { cause } : {}) };
   target.phases.push(record);
   if (target.live) console.info('[MARKIT LOGIN TRACE] start', phase, ms(at - target.start));
   return (end, rows, outcome) => {
@@ -101,7 +112,7 @@ function snapshot() {
   }));
   const nav = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
   const phases = target.phases.map(p => ({
-    phase: p.phase, startMs: ms(p.start - target.start),
+    phase: p.phase, ...(p.cause ? { cause: p.cause } : {}), startMs: ms(p.start - target.start),
     endMs: p.end === undefined ? null : ms(p.end - target.start),
     durationMs: ms((p.end ?? end) - p.start),
     outcome: p.end === undefined ? 'unfinished' : p.outcome,

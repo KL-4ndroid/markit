@@ -54,7 +54,7 @@ export function SettlementReportScreen() {
     hasCapability(capabilities, 'canImportExport') &&
     hasCapability(capabilities, 'canViewOwnerFinance');
   const shouldLoadReportCapability = isRoleReady && hasOwnerReportRole;
-  const capabilityQuery = useAccountCapabilities({
+  const capabilityQuery = useAccountCapabilities({ traceSource: 'capability.settlement',
     accessToken: session?.access_token,
     enabled: shouldLoadReportCapability,
   });
