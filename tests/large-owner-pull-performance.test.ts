@@ -67,17 +67,18 @@ async function main() {
     console.log('PASS bounded ordered reads, small-account budget, lookahead failure, cancellation and bounded ID filters');
 
     let hydrateFailure = false, foreignHydration = false, eventFailure = false, contextActive = true;
+    let missingHydrationId: string | undefined;
     let accessFailure = false, memberReadInFlight = false, firstPageOverlapped = false;
     const seenEventQueries: { or: boolean; ranges: number[]; cursor: boolean }[] = [];
     const history = Array.from({ length: 1501 }, (_, i) => ({ id: `cloud-${i}`, type: 'field_note_created',
       market_id: ids[i % ids.length], actor_id: 'owner', payload: {}, timestamp: new Date(1000 + i).toISOString(), created_at: new Date(2000 + i).toISOString() }));
     (supabase as any).rpc = async () => ({ data: { ownerId: 'owner', enforced: true, scope: 'paid' }, error: null });
     (supabase as any).from = (table: string) => {
-      let selected = '*', range = [0, 999], group: string[] | undefined;
+      let selected = '*', range = [0, 999], group: string[] | undefined, cursorAt: string | undefined;
       const query = { or: false, ranges: range, cursor: false };
       if (table === 'owner_accessible_events') seenEventQueries.push(query);
       const builder: any = {
-        select: (value: string) => { selected = value; return builder; }, eq: () => builder, order: () => builder, gte: () => { query.cursor = true; return builder; },
+        select: (value: string) => { selected = value; return builder; }, eq: () => builder, order: () => builder, gte: (_field: string, value: string) => { query.cursor = true; cursorAt = value; return builder; },
         or: () => { query.or = true; return builder; }, is: () => builder,
         in: (_field: string, value: string[]) => { group = value; assert.ok(value.length <= 100); return builder; },
         range: (start: number, end: number) => { range = [start, end]; query.ranges = range; return builder; },
@@ -92,9 +93,13 @@ async function main() {
           if (table === 'owner_accessible_events' && range[0] === 0 && memberReadInFlight) firstPageOverlapped = true;
           if (eventFailure && table === 'owner_accessible_events' && range[0] === 1000) return Promise.resolve({ data: null, error: new Error('page failed') }).then(resolve, reject);
           if (hydrateFailure && group?.includes(ids[150])) return Promise.resolve({ data: null, error: new Error('hydrate failed') }).then(resolve, reject);
-          let data = table === 'market_members' ? [{ market_id: ids[0] }]
+          let data: any[] = table === 'market_members' ? [{ market_id: ids[0] }]
             : table === 'owner_accessible_events' ? [...history, { ...history[0], id: 'foreign-event', market_id: 'outside-access', created_at: new Date(999999).toISOString() }]
             : (group ?? ids).map(id => selected === 'id' ? { id } : { id, owner_id: 'owner', name: id, start_date: '2026-10-30', end_date: '2026-10-30', total_revenue: 999 });
+          if (group && missingHydrationId) data = data.filter(row => 'id' in row && row.id !== missingHydrationId);
+          if (table === 'owner_accessible_events' && cursorAt) {
+            data = data.filter(row => 'created_at' in row && Date.parse(String(row.created_at)) >= Date.parse(cursorAt!));
+          }
           if (foreignHydration && group) data = [...data, { id: 'not-requested', owner_id: 'other' }] as any;
           return Promise.resolve({ data: data.slice(range[0], range[1] + 1), error: null }).then(resolve, reject);
         },
@@ -151,6 +156,50 @@ async function main() {
     assert.deepEqual(seenEventQueries.map(query => query.ranges[0]), [0, 500, 1000, 1500], 'fallback full restore also avoids lookahead');
     assert.ok(await db.markets.get(ids[0]), 'missing market is hydrated');
     assert.equal(await db.events.count(), 1501);
+    // Legacy payload-only event can be visible in the event view before its
+    // market is returned. A newer healthy event must not move past the gap.
+    const oldRevision = (await db.settings.get(1))?.ownerReplayRevision;
+    assert.ok(oldRevision);
+    const legacyMarket = 'legacy-hydration-gap';
+    const gap = { ...history[0], id: 'legacy-gap', market_id: null as any,
+      payload: { marketId: legacyMarket }, created_at: new Date(4000).toISOString() };
+    const later = { ...history[0], id: 'later-event', created_at: new Date(4500).toISOString() };
+    const pending = { id: 'pending-preservation', type: 'field_note_created', timestamp: 2,
+      market_id: ids[1], payload: { draft: 'preserve' }, sync_status: 'pending' } as Event;
+    history.push(gap, later);
+    await db.events.put(pending);
+    missingHydrationId = legacyMarket;
+    seenEventQueries.length = 0;
+    await assert.rejects(pullOwnerEvents('owner', () => {}, 3), /Owner event market hydration incomplete/);
+    assert.ok(seenEventQueries.every(query => query.cursor));
+    assert.equal(await db.events.get(gap.id), undefined);
+    assert.equal(await db.events.get(later.id), undefined);
+    assert.equal((await db.settings.get(1))?.lastSyncAt, 3500);
+    assert.equal((await db.settings.get(1))?.ownerReplayRevision, oldRevision);
+    assert.deepEqual(await db.events.get(pending.id!), pending);
+    // Missing local accessible market forces full fallback. That market can
+    // hydrate successfully while a different legacy market stays unresolved.
+    await db.markets.delete(ids[0]);
+    seenEventQueries.length = 0;
+    await assert.rejects(pullOwnerEvents('owner', () => {}, 3), /Owner event market hydration incomplete/);
+    assert.ok(seenEventQueries.every(query => !query.cursor));
+    assert.ok(await db.markets.get(ids[0]));
+    assert.equal((await db.settings.get(1))?.ownerReplayRevision, undefined);
+    assert.equal((await db.settings.get(1))?.lastSyncAt, 3500);
+    // After partial hydration, the durable marker still forces a full replay.
+    missingHydrationId = undefined;
+    seenEventQueries.length = 0;
+    await pullOwnerEvents('owner', () => {}, 3);
+    assert.ok(seenEventQueries.every(query => !query.cursor));
+    assert.ok(await db.events.get(gap.id));
+    assert.ok(await db.events.get(later.id));
+    assert.equal((await db.settings.get(1))?.lastSyncAt, 4500);
+    assert.equal((await db.settings.get(1))?.ownerReplayRevision, oldRevision);
+    assert.deepEqual(await db.events.get(pending.id!), pending);
+    await pullOwnerEvents('owner', () => {}, 3);
+    assert.deepEqual(await db.events.get(pending.id!), pending);
+    assert.equal(await db.events.count(), 1504, 'gap retry conserves previous events, two new events and pending draft');
+    console.log('PASS SYNC-01 hydration gap, durable full fallback, cursor and pending preservation, retry idempotence');
     contextActive = false;
     await assert.rejects(pullOwnerEvents('owner', () => {}, 3, () => { throw new Error('SYNC_CONTEXT_CHANGED'); }), /SYNC_CONTEXT_CHANGED/);
     console.log('PASS 1201 markets and 1501 events, hydration all-or-fail, no foreign rows, cursor failure boundary and progress');

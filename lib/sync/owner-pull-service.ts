@@ -15,7 +15,9 @@ import type { Event } from '@/types/db';
 import { parseSubscriptionReadScope } from '@/lib/subscription/read-access';
 import { CLOUD_READ_PAGE_SIZE, readCloudPages } from './bounded-cloud-reading';
 
-const REPLAY_REVISION = 'dependency-order-v2-product-owners';
+// Recheck existing histories once: older clients could move the cursor past an
+// event discarded for missing market hydration. Keep this marker user/scope bound.
+const REPLAY_REVISION = 'dependency-order-v3-hydration-completeness';
 type CloudCreatedAtRow = { created_at?: unknown };
 
 /** A large history must not exceed the engine's function-argument limit. */
@@ -87,6 +89,17 @@ export async function pullOwnerEvents(
   localMarketsTiming(localMarkets.length);
   assertActive();
   if (localMarkets.some(market => !market)) {
+    // Persist the incomplete full-restore state BEFORE hydration changes local
+    // markets. Otherwise a crash/failed replay after partial hydration can make
+    // the next attempt look incremental and skip older history.
+    if (!needsHistoryVerification) {
+      if (settings?.id == null) throw new Error('Owner history checkpoint unavailable');
+      assertActive();
+      if (await db.settings.update(settings.id, { ownerReplayRevision: undefined }) !== 1) {
+        throw new Error('Owner history checkpoint unavailable');
+      }
+      assertActive();
+    }
     needsHistoryVerification = true;
     lastSyncAt = null;
   }
@@ -124,8 +137,17 @@ export async function pullOwnerEvents(
   hydrationTiming(hydration.hydrated.size);
   if (hydration.failed.size) throw new Error('Market hydration failed');
   assertActive();
+  // A successful cloud response may omit a market (e.g. access changed during
+  // the pull). Never silently omit an accepted event and cross its cursor.
+  // A future retry must re-read the authorized views; it must not bypass them.
+  if (newEvents.some(event => {
+    const marketId = getEventMarketId(event);
+    return !!marketId && hydration.missing.has(marketId);
+  })) {
+    throw new Error('Owner event market hydration incomplete');
+  }
   const canonicalTiming = startSyncPhase('owner.canonicalize');
-  const canonical = newEvents.filter(e => !hydration.missing.has(getEventMarketId(e) ?? '')).map(createCanonicalSyncedEvent);
+  const canonical = newEvents.map(createCanonicalSyncedEvent);
   canonicalTiming(canonical.length);
   onProgress(0, canonical.length, '正在整理歷史紀錄', 'incremental');
   const replayTiming = startSyncPhase('owner.replay');
@@ -137,21 +159,32 @@ export async function pullOwnerEvents(
   replayTiming(canonical.length);
   // Newly replayed records are already canonical/synced. Do not acknowledge a
   // pre-existing pending draft solely because the cloud has the same event ID.
+  let historyVerified = false;
   if (needsHistoryVerification) {
     const verificationTiming = startSyncPhase('owner.history-verification');
-    const verified = await verifyAndRepairOwnerHistory(userId, canonical, assertActive);
+    historyVerified = await verifyAndRepairOwnerHistory(userId, canonical, assertActive);
     verificationTiming(canonical.length);
-    if (verified && settings?.id) await db.settings.update(settings.id, { ownerReplayRevision: replayRevision });
   }
   const reconciliationTiming = startSyncPhase('owner.reconciliation');
   await reconcileSyncedProjectionMarkets(touchedMarketIds, 'owner-full');
   reconciliationTiming(touchedMarketIds.size);
   assertActive();
+  // A failed verification leaves the full-read marker incomplete and cannot
+  // acknowledge a later cursor. Existing pending events remain untouched.
+  if (needsHistoryVerification && !historyVerified) {
+    throw new Error('Owner history verification incomplete');
+  }
   const latestCreatedAt = getLatestCloudEventTimestamp(newEvents);
   if (latestCreatedAt !== null) {
     const cursorWriteTiming = startSyncPhase('owner.cursor-write');
     await updateLastSyncTimestamp(latestCreatedAt);
     cursorWriteTiming();
+  }
+  assertActive();
+  if (needsHistoryVerification && settings?.id != null) {
+    if (await db.settings.update(settings.id, { ownerReplayRevision: replayRevision }) !== 1) {
+      throw new Error('Owner history checkpoint unavailable');
+    }
   }
 }
 
