@@ -11,6 +11,7 @@ import { useRoleContext } from '@/lib/role-context';
 import { getShadowClass, getBorderClass } from '@/lib/theme-config';
 import { buildMarketDetailHref } from '@/lib/navigation/market-detail-route';
 import { resolveMarketOperatingSession } from '@/lib/markets/market-operating-session';
+import { readLegacyMarketFixedCost } from '@/lib/markets/legacy-market-fixed-cost';
 import { useState } from 'react';
 import { Dialog, DialogPanel, DialogTitle } from '@headlessui/react';
 
@@ -308,10 +309,7 @@ export function MarketCard({ market, variant = 'default', stats }: MarketCardPro
               </div>
               <div className="font-bold text-lg text-foreground tabular-nums">
                 {formatCurrency(
-                  (market.boothCost || 0) +
-                  (market.tableFree ? 0 : (market.tableRental || 0)) +
-                  (market.chairFree ? 0 : (market.chairRental || 0)) +
-                  (market.umbrellaFree ? 0 : (market.umbrellaRental || 0))
+                  readLegacyMarketFixedCost(market,'card').fixedCost
                 )}
               </div>
             </div>

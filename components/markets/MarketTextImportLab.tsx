@@ -1,7 +1,9 @@
 'use client';
 
 import { AlertTriangle, Beaker, FileCheck2, Search, ShieldCheck } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { MarketEquipmentImportReview } from './MarketEquipmentImportReview';
+import { buildEquipmentImportReview } from '@/lib/market-text-import/equipment-draft-bridge';
 
 import { Button } from '@/components/ui/Button';
 import {
@@ -158,6 +160,8 @@ export function MarketTextImportLab() {
   const [note, setNote] = useState('');
   const [message, setMessage] = useState<string | null>(null);
   const [isAnalyzing, setIsAnalyzing] = useState(false);
+  const analysisVersion = useRef(0);
+  const equipmentReview = useMemo(()=>draft?buildEquipmentImportReview(inputText,referenceDate,draft):null,[draft,inputText,referenceDate]);
 
   useEffect(() => {
     setReferenceDate(formatLocalDate());
@@ -179,6 +183,7 @@ export function MarketTextImportLab() {
   }, [draft, inputText, note, referenceDate, verdicts]);
 
   const clearAnalysis = () => {
+    analysisVersion.current++;
     setDraft(null);
     setVerdicts({});
     setNote('');
@@ -192,9 +197,11 @@ export function MarketTextImportLab() {
 
     setIsAnalyzing(true);
     setMessage(null);
+    clearAnalysis();
+    const version=analysisVersion.current;
     try {
-      clearAnalysis();
       const { parseMarketText } = await import('@/lib/market-text-import/parser');
+      if(version!==analysisVersion.current)return;
       const response = parseMarketText({ inputText, referenceDate, locale: 'zh-TW' });
       if (response.ok === false) {
         clearAnalysis();
@@ -210,7 +217,7 @@ export function MarketTextImportLab() {
         ? '這段文字被安全地判定為不適合建立市集，沒有產生可用活動。'
         : '分析完成。請逐欄人工判讀，再使用下方 review JSON 記錄結果。');
     } catch {
-      setMessage('分析未完成；原文仍只保留在目前頁面記憶體。');
+      if(version===analysisVersion.current)setMessage('分析未完成；原文仍只保留在目前頁面記憶體。');
     } finally {
       setIsAnalyzing(false);
     }
@@ -308,6 +315,8 @@ export function MarketTextImportLab() {
             ))}
             {draft.events.length === 0 ? <p className="rounded-2xl border border-primary/10 bg-muted/30 p-4 text-sm text-muted-foreground">沒有可審核的活動欄位；請確認這是拒絕情境是否符合預期。</p> : null}
           </div>
+
+          {equipmentReview?<MarketEquipmentImportReview review={equipmentReview}/>:null}
 
           <section className="rounded-[1.5rem] border border-primary/15 bg-atelier-paper p-4 sm:p-5" aria-labelledby="market-text-import-lab-review-heading">
             <div className="flex items-start gap-3"><FileCheck2 className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" /><div><h2 id="market-text-import-lab-review-heading" className="text-base font-semibold text-foreground">Review 紀錄</h2><p className="mt-1 text-sm leading-6 text-muted-foreground">這份 JSON 故意不包含原文、evidence、候選值與敏感內容。它可作為人工審核與規則改進的索引；要建立 fixture 時，請使用已去識別化的文字另行審核。</p></div></div>

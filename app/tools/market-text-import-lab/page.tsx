@@ -2,6 +2,7 @@
 
 import { Lock } from 'lucide-react';
 
+import { MarketEquipmentDraftLab } from '@/components/markets/MarketEquipmentDraftLab';
 import { MarketTextImportLab } from '@/components/markets/MarketTextImportLab';
 import { StateView } from '@/components/ui/StateView';
 import { useRoleContext } from '@/lib/role-context';
@@ -35,5 +36,5 @@ export default function MarketTextImportLabPage() {
     );
   }
 
-  return <MarketTextImportLab />;
+  return <><MarketEquipmentDraftLab /><MarketTextImportLab /></>;
 }
