@@ -1,32 +1,32 @@
 {
   "schema": "markit-dbr-current-state-v1",
-  "revision": "Rev.018",
-  "batch": "DBR-A-018",
+  "revision": "Rev.019",
+  "batch": "DBR-A-019",
   "date": "2026-12-18",
   "repository": "KL-4ndroid/markit",
   "branch": "codex/markit-login-perf",
   "pr": 46,
-  "checkpointParent": "55868a35f618f31adecae38706462a071c5f99cc",
+  "checkpointParent": "8130558da48aa9b0cc5695115ee6070e911e99fd",
   "headResolution": "Query live PR/branch; this file intentionally does not contain its own commit SHA.",
   "production": "NO-GO",
   "perf": "PAUSED",
   "latestObservedCI": [
     {
-      "head": "55868a35f618f31adecae38706462a071c5f99cc",
-      "run": 50130032043,
-      "job": 154574548557,
-      "workflow": "Admin",
-      "status": "PASS"
-    },
-    {
-      "head": "55868a35f618f31adecae38706462a071c5f99cc",
-      "run": 50130032055,
+      "head": "8130558da48aa9b0cc5695115ee6070e911e99fd",
+      "run": 50214027787,
+      "job": 154865232807,
       "workflow": "Web",
       "status": "PASS"
     },
     {
-      "head": "55868a35f618f31adecae38706462a071c5f99cc",
-      "run": 50130032003,
+      "head": "8130558da48aa9b0cc5695115ee6070e911e99fd",
+      "run": 50214027643,
+      "workflow": "Admin",
+      "status": "PASS"
+    },
+    {
+      "head": "8130558da48aa9b0cc5695115ee6070e911e99fd",
+      "run": 50214027691,
       "workflow": "MUX",
       "status": "PASS"
     }
@@ -106,10 +106,14 @@
     "SYNC-02": {
       "status": "IN_PROGRESS_CANDIDATE_CI_PENDING",
       "passed": [
-        "E50 local direct helper boundary/request-count synthetic test only"
+        "E50 local direct helper boundary/request-count synthetic test only",
+        "E51 E50 exact parent complete CI PASS and actual large-owner fixture markers",
+        "E53 18 mock-db projection cases PASS baseline and candidate (local Node only)"
       ],
       "pending": [
-        "grouped CI and real login timing, role/capability diagnosis"
+        "E53 full integration CI",
+        "E52 duplicate request attribution/equivalence; fresh-gate behavior unchanged",
+        "real device timing"
       ]
     },
     "SYNC-03": {
@@ -118,16 +122,16 @@
   },
   "currentBatch": {
     "implemented": [
-      "E46–E48 reconciled into durable state",
-      "E49 owner pause backup",
-      "E50 full history owner read scheduling candidate + tests"
+      "E51 exact grouped previous CI PASS",
+      "E52 source review of role/capability read boundaries",
+      "E53 single-pass local projection summary + parity regression"
     ],
-    "validation": "Local direct helper synthetic PASS; full integration CI pending; no production speed claim"
+    "validation": "18/18 isolated mock tests pass on old/new source; complete CI pending; no total login speed measured"
   },
   "next": [
-    "Consume grouped CI, fix only concrete failures",
-    "Prioritize existing SYNC-02 safe duplicate request diagnosis; no production change; SYNC-01 remains release blocker",
-    "Do not resume backup until owner direction; no CORE release until original SAFE gates complete"
+    "Consume grouped CI and fix only actual failures",
+    "SYNC-02 request duplication remains pending evidence, no stale cache shortcut",
+    "SYNC-01 remains release blocker; no backup or CORE resumption until authorized"
   ],
   "authorization": {
     "productionMutation": false,

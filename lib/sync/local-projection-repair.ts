@@ -198,8 +198,9 @@ function buildDailyStatsFromEvents(
   marketId: string,
   dealEvents: Array<Event<DealClosedPayload>>,
   interactionEvents: Array<Event<InteractionRecordedPayload>> = []
-): DailyStats[] {
+): { dailyStats: DailyStats[]; eventRevenue: number } {
   const byDate = new Map<string, DailyStats>();
+  let eventRevenue = 0;
 
   function getOrCreate(date: string, updatedAt: number): DailyStats {
     const current = byDate.get(date);
@@ -223,6 +224,7 @@ function buildDailyStatsFromEvents(
 
   for (const event of dealEvents) {
     const projected = projectDealEvent(event);
+    eventRevenue += projected.revenue;
     const current = getOrCreate(projected.date, event.timestamp);
     current.dealCount += projected.dealCount;
     current.revenue += projected.revenue;
@@ -250,7 +252,7 @@ function buildDailyStatsFromEvents(
     current.updatedAt = Math.max(finiteNumber(current.updatedAt), projected.updatedAt);
   }
 
-  return Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date));
+  return { dailyStats: Array.from(byDate.values()).sort((a, b) => a.date.localeCompare(b.date)), eventRevenue };
 }
 
 function summarizeDailyStats(
@@ -269,21 +271,6 @@ function summarizeDailyStats(
       return sum + Object.values(extra).reduce((extraSum, count) => extraSum + finiteNumber(count), 0);
     }, 0),
     dailyStatsRows: stats.length,
-  };
-}
-
-function summarizeEvents(dealEvents: Array<Event<DealClosedPayload>>): Pick<ProjectionSnapshot, 'eventRevenue' | 'eventCount'> {
-  return {
-    eventRevenue: dealEvents.reduce((sum, event) => sum + projectDealEvent(event).revenue, 0),
-    eventCount: dealEvents.length,
-  };
-}
-
-function summarizeInteractionEvents(
-  interactionEvents: Array<Event<InteractionRecordedPayload>>
-): Pick<ProjectionSnapshot, 'eventInteractionCount'> {
-  return {
-    eventInteractionCount: interactionEvents.length,
   };
 }
 
@@ -353,17 +340,15 @@ function makeSnapshot(
   marketTotalRevenue: unknown,
   marketTotalDeals: unknown,
   marketTotalInteractions: unknown,
-  dailyStats: DailyStats[],
-  dealEvents: Array<Event<DealClosedPayload>>,
-  interactionEvents: Array<Event<InteractionRecordedPayload>>
+  dailySummary: ReturnType<typeof summarizeDailyStats>,
+  eventSummary: Pick<ProjectionSnapshot, 'eventRevenue' | 'eventCount' | 'eventInteractionCount'>
 ): ProjectionSnapshot {
   return {
     marketTotalRevenue: finiteNumber(marketTotalRevenue),
     marketTotalDeals: finiteNumber(marketTotalDeals),
     marketTotalInteractions: finiteNumber(marketTotalInteractions),
-    ...summarizeDailyStats(dailyStats),
-    ...summarizeEvents(dealEvents),
-    ...summarizeInteractionEvents(interactionEvents),
+    ...dailySummary,
+    ...eventSummary,
   };
 }
 
@@ -452,23 +437,25 @@ async function buildMarketStatsRebuildPlan(marketId: string, allowEmptyHistory =
     return undefined;
   }
 
-  const rebuiltDailyStats = buildDailyStatsFromEvents(marketId, dealEvents, interactionEvents);
+  // One projection pass over this immutable, ordered event list. The before
+  // and after snapshots describe the same source events, so reuse their totals
+  // without recomputing each deal's items/costs or changing addition order.
+  const { dailyStats: rebuiltDailyStats, eventRevenue } = buildDailyStatsFromEvents(marketId, dealEvents, interactionEvents);
+  const eventSummary = { eventRevenue, eventCount: dealEvents.length, eventInteractionCount: interactionEvents.length };
   const before = makeSnapshot(
     market.totalRevenue,
     market.totalDeals,
     market.totalInteractions,
-    currentDailyStats,
-    dealEvents,
-    interactionEvents
+    summarizeDailyStats(currentDailyStats),
+    eventSummary
   );
   const rebuiltSummary = summarizeDailyStats(rebuiltDailyStats);
   const after = makeSnapshot(
     before.eventRevenue,
     rebuiltSummary.dailyStatsDealCount,
     interactionEvents.length,
-    rebuiltDailyStats,
-    dealEvents,
-    interactionEvents
+    rebuiltSummary,
+    eventSummary
   );
 
   return {
