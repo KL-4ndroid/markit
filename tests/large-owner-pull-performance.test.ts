@@ -68,11 +68,13 @@ async function main() {
 
     let hydrateFailure = false, foreignHydration = false, eventFailure = false, contextActive = true;
     let missingHydrationId: string | undefined;
+    let scopeReads = 0, declineRepairScope = false;
     let accessFailure = false, memberReadInFlight = false, firstPageOverlapped = false;
     const seenEventQueries: { or: boolean; ranges: number[]; cursor: boolean }[] = [];
     const history = Array.from({ length: 1501 }, (_, i) => ({ id: `cloud-${i}`, type: 'field_note_created',
       market_id: ids[i % ids.length], actor_id: 'owner', payload: {}, timestamp: new Date(1000 + i).toISOString(), created_at: new Date(2000 + i).toISOString() }));
-    (supabase as any).rpc = async () => ({ data: { ownerId: 'owner', enforced: true, scope: 'paid' }, error: null });
+    (supabase as any).rpc = async () => ({ data: { ownerId: 'owner', enforced: true,
+      scope: declineRepairScope && ++scopeReads > 1 ? 'foundation' : 'paid' }, error: null });
     (supabase as any).from = (table: string) => {
       let selected = '*', range = [0, 999], group: string[] | undefined, cursorAt: string | undefined;
       const query = { or: false, ranges: range, cursor: false };
@@ -200,6 +202,52 @@ async function main() {
     assert.deepEqual(await db.events.get(pending.id!), pending);
     assert.equal(await db.events.count(), 1504, 'gap retry conserves previous events, two new events and pending draft');
     console.log('PASS SYNC-01 hydration gap, durable full fallback, cursor and pending preservation, retry idempotence');
+    // A cached sale must not be applied twice when its market metadata is
+    // missing. The full authorized history allows an exact projection repair.
+    const repairMarket = ids[2];
+    const sale = { ...history[0], id: 'repair-sale', type: 'deal_closed', market_id: repairMarket,
+      timestamp: new Date(1793318400000).toISOString(), created_at: new Date(5000).toISOString(),
+      payload: { market_id: repairMarket, items: [], totalAmount: 100, manualRevenue: 100, manualCost: 30,
+        manualDealCount: 1, isManualEntry: true, isBackfill: true, dealDate: '2026-10-30' } };
+    history.push(sale);
+    await pullOwnerEvents('owner', () => {}, 3);
+    const saleEvent = await db.events.get(sale.id);
+    assert.ok(saleEvent);
+    assert.equal((await db.markets.get(repairMarket))?.totalRevenue, 100);
+    assert.equal((await db.markets.get(repairMarket))?.totalProfit, 70);
+    const productsBeforeRepair = await db.products.toArray();
+    const countBeforeRepair = await db.events.count();
+    const sameMarketDraft = { ...pending, id: 'same-market-pending', market_id: repairMarket,
+      payload: { draft: 'keep same-market' } } as Event;
+    await db.events.put(sameMarketDraft);
+    await db.markets.delete(repairMarket);
+    await assert.rejects(pullOwnerEvents('owner', () => {}, 3), /Owner projection repair history incomplete/);
+    assert.equal((await db.settings.get(1))?.ownerReplayRevision, undefined);
+    assert.equal((await db.settings.get(1))?.lastSyncAt, 5000);
+    assert.deepEqual(await db.events.get(sameMarketDraft.id!), sameMarketDraft);
+    assert.deepEqual(await db.events.get(sale.id), saleEvent);
+    assert.deepEqual(await db.events.get(pending.id!), pending);
+    // Test-only removal of synthetic pending row allows exact parity on retry.
+    await db.events.delete(sameMarketDraft.id!);
+    scopeReads = 0; declineRepairScope = true;
+    await assert.rejects(pullOwnerEvents('owner', () => {}, 3), /Owner projection repair scope changed/);
+    assert.equal((await db.settings.get(1))?.ownerReplayRevision, undefined);
+    assert.equal((await db.markets.get(repairMarket))?.totalRevenue, 0);
+    declineRepairScope = false;
+    await pullOwnerEvents('owner', () => {}, 3);
+    const repairedMarket = await db.markets.get(repairMarket);
+    assert.equal(repairedMarket?.totalRevenue, 100);
+    assert.equal(repairedMarket?.totalProfit, 70);
+    assert.equal(repairedMarket?.totalDeals, 1);
+    assert.equal((await db.dailyStats.where('marketId').equals(repairMarket).toArray()).reduce((sum, stat) => sum + stat.revenue, 0), 100);
+    assert.deepEqual(await db.events.get(sale.id), saleEvent);
+    assert.deepEqual(await db.events.get(pending.id!), pending);
+    assert.deepEqual(await db.products.toArray(), productsBeforeRepair);
+    assert.equal(await db.events.count(), countBeforeRepair);
+    assert.equal((await db.settings.get(1))?.ownerReplayRevision, oldRevision);
+    await pullOwnerEvents('owner', () => {}, 3);
+    assert.equal((await db.markets.get(repairMarket))?.totalRevenue, 100, 'repair retry cannot double count');
+    console.log('PASS SYNC-01 exact lower owner projection, pending/scope rejection, retry, totals and product/event conservation');
     contextActive = false;
     await assert.rejects(pullOwnerEvents('owner', () => {}, 3, () => { throw new Error('SYNC_CONTEXT_CHANGED'); }), /SYNC_CONTEXT_CHANGED/);
     console.log('PASS 1201 markets and 1501 events, hydration all-or-fail, no foreign rows, cursor failure boundary and progress');

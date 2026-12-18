@@ -7,7 +7,8 @@ import { collectProjectionMarketId } from '@/lib/sync/projection-reconciliation'
 import { getLastSyncTimestamp, updateLastSyncTimestamp } from '@/lib/sync/sync-cursor-service';
 import { reconcileSyncedProjectionMarkets } from '@/lib/sync/sync-projection-reconciliation-runner';
 import { createCanonicalSyncedEvent } from '@/lib/sync/synced-event-factory';
-import { replayOwnerEvents } from '@/lib/sync/owner-event-replay';
+import { replayOwnerEvents, sameReplayRecord } from '@/lib/sync/owner-event-replay';
+import { compareMarketProjectionWithEvents } from '@/lib/projections/market-projection-service';
 import { rebuildMarketStatsFromEvents } from '@/lib/sync/local-projection-repair';
 import { getEventMarketId, getTombstoneTargetEventId } from '@/lib/events/event-read-model';
 import type { InfoLevel } from '@/lib/data-sanitization';
@@ -17,7 +18,7 @@ import { CLOUD_READ_PAGE_SIZE, readCloudPages } from './bounded-cloud-reading';
 
 // Recheck existing histories once: older clients could move the cursor past an
 // event discarded for missing market hydration. Keep this marker user/scope bound.
-const REPLAY_REVISION = 'dependency-order-v3-hydration-completeness';
+const REPLAY_REVISION = 'dependency-order-v4-exact-owner-projection';
 type CloudCreatedAtRow = { created_at?: unknown };
 
 /** A large history must not exceed the engine's function-argument limit. */
@@ -165,14 +166,37 @@ export async function pullOwnerEvents(
     historyVerified = await verifyAndRepairOwnerHistory(userId, canonical, assertActive);
     verificationTiming(canonical.length);
   }
-  const reconciliationTiming = startSyncPhase('owner.reconciliation');
-  await reconcileSyncedProjectionMarkets(touchedMarketIds, 'owner-full');
-  reconciliationTiming(touchedMarketIds.size);
-  assertActive();
-  // A failed verification leaves the full-read marker incomplete and cannot
-  // acknowledge a later cursor. Existing pending events remain untouched.
+  // A failed full-history verification cannot authorize projection repair or
+  // a later cursor. Existing pending events remain untouched.
   if (needsHistoryVerification && !historyVerified) {
     throw new Error('Owner history verification incomplete');
+  }
+  const reconciliationTiming = startSyncPhase('owner.reconciliation');
+  const reconciliation = await reconcileSyncedProjectionMarkets(touchedMarketIds, 'owner-full');
+  reconciliationTiming(touchedMarketIds.size);
+  assertActive();
+  if (needsHistoryVerification && touchedMarketIds.size > 0 &&
+      (!reconciliation || reconciliation.errors.length > 0)) {
+    throw new Error('Owner full history reconciliation incomplete');
+  }
+  // Do not extend ordinary auto-repair to a lower projection. A full paid
+  // owner read can separately prove the exact authorized history and rebuild
+  // only market/daily projections, without replaying already-applied sales.
+  const lowerMarkets = reconciliation?.skipped.filter(item => item.reason === 'lower_than_events').map(item => item.marketId) ?? [];
+  if (needsHistoryVerification && readScope.scope === 'paid' && lowerMarkets.length > 0) {
+    // Revalidate authority only on this exceptional path. No added requests in
+    // the ordinary incremental or complete/consistent full-history path.
+    const { data: repairScopeData, error: repairScopeError } = await supabase.rpc('read_subscription_data_scope');
+    assertActive();
+    const repairScope = parseSubscriptionReadScope(repairScopeData, userId);
+    if (repairScopeError || repairScope?.scope !== 'paid') throw new Error('Owner projection repair scope changed');
+    const repairAccess = new Set(await getOwnerAccessibleMarketIds(userId, assertActive));
+    assertActive();
+    if (lowerMarkets.some(id => !accessibleIds.has(id) || !repairAccess.has(id))) {
+      throw new Error('Owner projection repair access changed');
+    }
+    await repairExactLowerOwnerProjections(userId, canonical, lowerMarkets, assertActive);
+    assertActive();
   }
   const latestCreatedAt = getLatestCloudEventTimestamp(newEvents);
   if (latestCreatedAt !== null) {
@@ -225,4 +249,60 @@ export async function verifyAndRepairOwnerHistory(
     });
   }
   return verified;
+}
+
+/**
+ * Exceptional full paid-owner repair. Caller obtains full authorized history
+ * and freshly revalidates paid scope and market access. Do not use for partial
+ * incremental, staff, masked, or independently supplied event lists.
+ */
+async function repairExactLowerOwnerProjections(
+  userId: string,
+  cloudEvents: readonly Event[],
+  marketIds: readonly string[],
+  assertActive: () => void,
+): Promise<void> {
+  const byMarket = new Map<string, Map<string, Event>>();
+  const requested = new Set(marketIds);
+  for (const event of cloudEvents) {
+    const marketId = getEventMarketId(event);
+    if (!marketId || !requested.has(marketId)) continue;
+    const observed = byMarket.get(marketId) ?? new Map<string, Event>();
+    if (!event.id || observed.has(event.id) || event.sync_status !== 'synced') {
+      throw new Error('Owner projection repair history incomplete');
+    }
+    observed.set(event.id, event);
+    byMarket.set(marketId, observed);
+  }
+  // One protected transaction: either every requested repair passes exact
+  // history/ownership/postcheck, or none of these projection writes commit.
+  // No product, event, pending queue, or server writes.
+  assertActive();
+  await db.transaction('rw', [db.events, db.markets, db.dailyStats], async () => {
+    for (const marketId of requested) {
+      assertActive();
+      const expected = byMarket.get(marketId);
+      const market = await db.markets.get(marketId);
+      if (!expected?.size || market?.owner_id !== userId) {
+        throw new Error('Owner projection repair history incomplete');
+      }
+      const local = await db.events.filter(event => getEventMarketId(event) === marketId).toArray();
+      if (local.length !== expected.size || local.some(event =>
+        event.sync_status !== 'synced' || !event.id ||
+        !expected.has(event.id) || !sameReplayRecord(event, expected.get(event.id)))) {
+        throw new Error('Owner projection repair history incomplete');
+      }
+      assertActive();
+      const before = await compareMarketProjectionWithEvents(marketId);
+      if (before.status === 'consistent') continue;
+      if (before.status !== 'lower_than_events') throw new Error('Owner projection repair state changed');
+      assertActive();
+      const repaired = await rebuildMarketStatsFromEvents(marketId, { dryRun: false });
+      assertActive();
+      if (!repaired || (await compareMarketProjectionWithEvents(marketId)).status !== 'consistent') {
+        throw new Error('Owner projection repair postcheck failed');
+      }
+      assertActive();
+    }
+  });
 }

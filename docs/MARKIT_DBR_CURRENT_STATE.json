@@ -1,31 +1,31 @@
 {
   "schema": "markit-dbr-current-state-v1",
-  "revision": "Rev.021",
-  "batch": "DBR-A-021",
+  "revision": "Rev.022",
+  "batch": "DBR-A-022",
   "date": "2026-12-18",
   "repository": "KL-4ndroid/markit",
   "branch": "codex/markit-login-perf",
   "pr": 46,
-  "checkpointParent": "a636f27ef2e4b4347f74c6d5013b389aa450d5d0",
+  "checkpointParent": "3c3b065f669959681226a587b3fd51c735b8a9e4",
   "headResolution": "Query live PR/branch; this file intentionally does not contain its own commit SHA.",
   "production": "NO-GO",
   "perf": "PAUSED",
   "latestObservedCI": [
     {
-      "head": "a636f27ef2e4b4347f74c6d5013b389aa450d5d0",
-      "run": 50248582100,
+      "head": "3c3b065f669959681226a587b3fd51c735b8a9e4",
+      "run": 50274971599,
       "workflow": "Web",
       "status": "PASS"
     },
     {
-      "head": "a636f27ef2e4b4347f74c6d5013b389aa450d5d0",
-      "run": 50248582102,
+      "head": "3c3b065f669959681226a587b3fd51c735b8a9e4",
+      "run": 50274971630,
       "workflow": "Admin",
       "status": "PASS"
     },
     {
-      "head": "a636f27ef2e4b4347f74c6d5013b389aa450d5d0",
-      "run": 50248582093,
+      "head": "3c3b065f669959681226a587b3fd51c735b8a9e4",
+      "run": 50274971573,
       "workflow": "MUX",
       "status": "PASS"
     }
@@ -96,11 +96,13 @@
     "SYNC-01": {
       "status": "CANDIDATE_CI_PENDING_RELEASE_BLOCKER",
       "passed": [
-        "E57 pinned Rev.020 baseline reproduces missing-hydration cursor bug; isolated Node 24 mock adapter candidate 4/4 PASS (incremental gap, persisted full fallback, prior revision recheck, replay failure)"
+        "E57/E58 Rev.021 exact Web job 155066459769 integrated Dexie hydration gap/durable retry/pending PASS; all three exact CI PASS",
+        "E59 actual pinned module-body synthetic adapter reproduces missing-market reset/existing-sale replay skip/lower projection auto-reconcile skip",
+        "E60 exact full paid-owner lower repair candidate mock adapter 8/8 PASS (exact/idempotence, pending, payload, owner, duplicate, missing, model rollback postcheck/context)"
       ],
       "pending": [
-        "exact-HEAD integrated Dexie regression and three CI",
-        "interrupted real-client/full-history reconciliation, concurrent scope/offset consistency and independent release review; no incident or complete parity claim"
+        "Rev.022 exact HEAD integrated Dexie regression and grouped CI",
+        "Foundation/legacy/shared-owner/real-device/hosted concurrent-scope and OFFSET snapshot equivalence not proven; independent release review required"
       ]
     },
     "CORE-01..08": {
@@ -129,15 +131,15 @@
   },
   "currentBatch": {
     "implemented": [
-      "E57 Rev.020 CI verified; owner hydration gap fails before replay/checkpoint; durable incomplete full fallback marker; prior revision one-time recheck; failed verification refuses cursor",
-      "E58 integrated fake-indexeddb/Dexie regression added"
+      "E59 projection completeness defect confirmed in isolated adapters",
+      "E60 exceptional full paid-owner exact lower projection repair after fresh scope/access; protected local market/daily rebuild only; retain full checkpoint on rejection; added regression"
     ],
-    "validation": "Node 24 isolated mock-adapter candidate 4/4 PASS; original fails first gap rejection; grouped CI and real-device pending"
+    "validation": "Rev.021 all CI PASS; Rev.022 Node 24 mock adapters 8/8; integrated fake-indexeddb/Dexie suite and grouped CI pending"
   },
   "next": [
-    "Consume grouped CI; fix concrete regressions only",
-    "Keep SYNC-01 release blocker pending independent evidence; no production changes",
-    "SAFE-03 remains paused; SAFE-01/02 blocked; CORE gated; owner requested merge/Muse but production NO-GO remains"
+    "Consume exact grouped CI; fix concrete regressions only",
+    "Do not extend repair to masked/partial/staff/shared-owner; keep SYNC-01 release blocker until equivalence and independent release evidence",
+    "SAFE-03 backup paused; SAFE-01/02 recovery-dependent; CORE gated; production NO-GO"
   ],
   "authorization": {
     "productionMutation": false,
