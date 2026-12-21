@@ -16,6 +16,14 @@
 - **Owner decision A** — SAFE-03 narrowed to an App-only release-unit gate (no DB migration, no governance-contract change, no data rewind); disaster recovery, View and CORE remain blocked with residual risk recorded. Decisions B (second archive copy, retention 30 vs 365 days), C (R2 inactive product), D (disaster-recovery investment) still pending.
 - **Next** — SYNC-01/02 concentrated acceptance under the App-only gate; release and grouped acceptance only with owner approval. CORE conditional only.
 
+## 2026-12-21 · Route-B local isolated acceptance and cursor fix
+
+- **Environment** — test_prg resume blocked by Supabase Free quota (2 active projects: market-days-prod, market-pulse-collab); owner approved route B: local PostgreSQL 17.12 + GoTrue v2.200.0 + PostgREST 16.8, migrations applied to 098, synthetic identities/data (Paid Owner 40 markets / 850 events), main 3171cb69 vs candidate 10ff809b same-origin. No production service touched, no production backup restored.
+- **P1–P5** — P1 cold login PASS (scoped, relative): median 22,289ms → 22,132ms, requests 24→22, tail empty page eliminated. P2 warm/incremental PARTIAL initially (cursor never persisted). P3 rollback conservation PASS; P4 isolation PASS (scoped); P5 interruption recovery PASS. Production absolute performance NOT_RUN.
+- **Cursor root cause and fix** — home/login path never calls initializeDatabase, settings store empty, ownerReplayRevision/lastSyncAt silently never persisted, full-history pull every sync (main has same defect). Minimal patch (2 files, +29/-1) creates the default settings row at pull start / cursor write; verified locally: cursor persists, warm reload incremental, affected regression tests 12/12 PASS, build PASS. Candidate SHA after patch: a129a403c11c0a87ae68f955223cc2f1fbce0fd3; CI: 5/5 checks succeeded on PR #46 head a129a40.
+- **Photo RPC inventory** — read-only metadata check on production market-pulse-collab (2026-12-21): claim_product_cover_photo_upload and finalize_product_cover_photo_upload each have two overloads (with and without p_require_entitlement boolean); delete_product_cover_photo one overload; all SECURITY DEFINER, EXECUTE postgres/service_role only. App call with p_require_entitlement:false is compatible; signature blocker cleared. No business data read, no RPC executed, no DB change.
+- **Gate** — App-only scheme CONDITIONAL PASS; release gate PARTIAL pending final review; CORE deferred; SAFE-03 PARTIAL/BLOCKED; BK08 BLOCKED; Production NO-GO. Merge/deploy still require separate owner approval.
+
 ## Historical entries
 
 ## 2026-12-18 / DBR-A-001
