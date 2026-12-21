@@ -1,4 +1,15 @@
-# MARKIT DBR handoff — Rev.020
+# MARKIT DBR handoff — Rev.022 · 2026-12-21
+
+**Start here.** The active goal is safe, faster login and Supabase reads. [Plan](MARKIT_DBR_EXECUTION_PLAN.md) · [Current state](MARKIT_DBR_CURRENT_STATE.json) · [Progress](MARKIT_DBR_PROGRESS_LOG.md) · [Evidence](MARKIT_DBR_EVIDENCE_REGISTER.md). Earlier checkpoints below describe past decisions.
+
+1. Read [AGENTS](../AGENTS.md), [governance](MARKIT_DBR_SAFETY_GOVERNANCE.md), [recovery checklist](MARKIT_DBR_RECOVERY_CHECKLIST.md) and [098 boundary](MARKIT_DBR_098_PRODUCTION_BOUNDARY.md). Verify main, both draft heads, changed files, CI and deployment records. Code baseline `97d138460619246face06b314dcaa2a9f41b0125`. Verify any newer docs-only delta. Preserve the user's working tree and stop on unexpected drift.
+2. **First output only** — under SAFE-03, compare App rollback, database View rollback and recovery after data loss. Use existing evidence to identify required controls, actual gaps, minimum next evidence and stop conditions for each. Do not repeat BK03–07 or infer that a rollback reverses data writes. Independent review and project approval are required. Do not treat prior access as fresh permission to connect to a live service.
+3. After clearance, follow the plan in order. No new branch or unrelated task. Maintain 098 Free-owner access, Admin ON, deletion runtime OFF, RLS, pending data and cursor integrity. No secrets, real restore, production changes, merge, deployment, paid services or Muse under this handoff.
+
+## Archived instructions through 2026-12-18
+
+The following text is historical, including old permissions, next steps and CI states. The current checkpoint above takes precedence for scheduling.
+
 Date 2026-12-18. Resume DBR-A-020, prioritized SYNC-02 branch-only; backup SAFE-03 is DEFERRED_BLOCKED, legacy PERF otherwise paused; see latest checkpoint at end. Repo KL-4ndroid/markit, branch codex/markit-login-perf, PR #46 (draft), governance 920efe310e761e5d5b3220743a19d378b02ac0b3, MARKIT-DBR-RISK-001. Read governance, AGENTS, PERF handoff, execution plan, progress log and evidence register. Get live branch/PR HEAD and CI; the latest docs commit cannot contain its own SHA; verify via Git. Base main and deployment were 3171cb69523257aa6b49066a2b6144ae0bff863f; PR base F-01 064ae09525ec13981c03eab4d44e2f91c55aaad4 at last check.
 ## Safe resume
 1. Verify no intervening changes and re-run bounded readonly checks if drift/time requires. E04/E05 prove exact 098 drift within measured scopes; do not repeat expensive historical PoC or claim role safety. Preserve 098 free-owner behavior. No blind re-sign, no runtime enablement.

@@ -1,7 +1,11 @@
 # DBR V2.2 recovery evidence checklist — Rev.001
 Authority: MARKIT-DBR-RISK-001. Design only; no production execution authorization.
 
-## Evidence and remaining release blockers
+## 2026-12-21 · Read before using this checklist
+
+BK03–07 have scoped evidence and BK08 remains blocked. Use the [current evidence](MARKIT_DBR_EVIDENCE_REGISTER.md) and [execution plan](MARKIT_DBR_EXECUTION_PLAN.md). The original requirements remain binding. The execution statuses and requests below are historical. Do not re-export, restore, request secrets or repeat completed checks on the basis of old status labels.
+
+## Original evidence and release blockers
 | Evidence | Required result | Current |
 |---|---|---|
 | Provider backup inventory | Verify project, actual successful backup timestamp, retention/window and available recovery granularity | BLOCKED: no backup-list action exposed by connector |

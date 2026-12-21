@@ -1,12 +1,47 @@
-# MARKIT DBR V2.2 execution plan — Rev.020
-Date: 2026-12-18 Asia/Taipei. Authority: MARKIT-DBR-RISK-001 / governance Rev.001, pinned 920efe310e761e5d5b3220743a19d378b02ac0b3. This plan does not supersede governance. User authorized branch-only work and E49 reprioritization; SAFE-03 backup deferred, SYNC-02 isolated client optimization prioritized, legacy PERF otherwise paused; production NO-GO.
-## Gates
+# MARKIT DBR V2.2 execution plan — Rev.022
+
+**2026-12-21 · Owner-approved scope · Production NO-GO**
+The two objectives are faster safe login and data loading, and more efficient Supabase reads as data grows. Keep the existing 16 tasks and the #45 → #46 stack. Work must improve a measured load stage, improve the associated query, or protect data or rights affected by that change. Do not create additional workstreams or branches.
+
+[Safety governance](MARKIT_DBR_SAFETY_GOVERNANCE.md) (MARKIT-DBR-RISK-001, pinned at `920efe3`) and stricter existing contracts remain binding. This schedule supersedes earlier prioritization including E49. It grants no waiver or execution authority. [Current state](MARKIT_DBR_CURRENT_STATE.json) · [Evidence](MARKIT_DBR_EVIDENCE_REGISTER.md) · [Handoff](MARKIT_DBR_HANDOFF.md)
+
+## Sequence and exit criteria
+
+| Order | Existing tasks | Work and decision |
+|---|---|---|
+| 1 | SAFE-03 → SAFE-01/02 | **BLOCKED.** Use existing evidence once. Compare App-only rollback with no data rewind, a governed View change, and recovery after loss or corruption. For each, record affected writes, trusted sources, rollback, residual gap and decision. Seek independent review and explicit owner approval for any proposed change to a mandatory gate. Only after SAFE-03 approval finish SAFE-01 dependency and permission checks and SAFE-02 independent 098 review. |
+| 2 | SYNC-01/02 | Measure the existing Rev.022 candidate in an authorized isolated environment. Check pending writes and access first. Compare main and the stacked candidate under matched conditions. Assess App-only release feasibility independently, including the full #45 + #46 diff. CI has covered specific regressions. Actual speed, concurrent visibility, other scopes and device parity remain unproven. No early unlock or sharing cached rights. |
+| 3 | CORE-01–08 | **Deferred.** Return only after SAFE clearance, measurements and explicit resumption. Prioritize owner event and market Views by residual cost. Test full and incremental plans with production-equivalent roles in isolation. Reuse the gate matrix below. No speculative indexes, schema redesign or paid upgrades. If the App meets targets and SQL has no material bottleneck, document the result and keep CORE deferred. |
+| 4 | CORE-09 if applicable, SYNC-03 | Group applicable CI and verify the actual release SHA, safety evidence and precise rollback. Stop on any open mandatory gate. Only a separately reviewed and authorized unit can merge and deploy. Verify deployed SHA and health before grouped Muse acceptance. DB deployment requires its own explicit approval. |
+
+## What to decide now
+
+- **Reuse** the encrypted logical archive checks, synthetic rehearsals, bounded read-only observations and independent reviews. No routine new backup, provider setup, key rotation, photo export, live login, or full disaster recovery implementation.
+- **Still open** — evidence for preserving legitimate post-snapshot transactions, excluding deleted, expired, frozen or revoked records, controlled reuse or recovery of managed dependencies, and loss of the sole computer. The disabled product stays inaccessible. Object bytes remain unverified if reactivation is considered. These risks stay recorded without creating new engineering tasks.
+- **If blocked** — state which release unit is affected, cite the governing clause and identify the smallest missing evidence. If a narrower gate is justified, submit the exact change for independent review and owner approval. Keep the existing gate until then. No known unresolved P0 may be waived by relabeling scope.
+
+## Measurement contract
+
+The single earlier Preview trace at `34681a8` took 24.34 s to dismiss the dialog, including 19.61 s full sync, 11.60 s history, 4.57 s hydration and 2.91 s replay. The 500/282/0 sequence included a 5.67 s empty page. Stages overlap. The SQL experiment on one account reduced an empty history page from 4,025.32 to 47.51 ms and market ID lookup from 1,452.70 to 15.48 ms. Neither result measures deployed Rev.022.
+
+Use the same authorized test account, device, build mode, network and data shape. Record repeated runs and median plus slow samples. Separate the one-time V4 full recheck, ordinary cold login, warm same-account and incremental paths. Report dialog completion and verified usability separately. Use the same end-to-end boundaries for both builds, with candidate phase timings for diagnosis. Check request counts, empty pages at exact boundaries, 503s and any missing milestones. Never infer zero from missing data.
+
+| Measure | Target |
+|---|---|
+| Full login with complete data | ≤7 s, ideal ≤4 s |
+| Warm authenticated home | ≤2 s |
+| Full history / incremental SQL | ≤200 / ≤50 ms |
+| Market IDs / full market SQL | ≤50 / ≤200 ms |
+| Lost confirmed trades, unauthorized data, accounting or stock discrepancies, pending losses | Zero in each category |
+| Additional spend | Zero |
+
+## Current gate matrix
 | Task | Status | Completion criteria / next step |
 |---|---|---|
-| SAFE-01 | PARTIAL / BLOCKED | Live metadata, 3 view contracts and both governance fingerprints observed (E03–E06); export full bounded metadata inventory, dependencies, ACLs and exact definitions into approved restricted recovery storage; independent review. |
-| SAFE-02 | PARTIAL / BLOCKED | E39–E46 isolated technical PASS; recovery dependency deferred and independent managed review required. |
-| SAFE-03 | DEFERRED / BLOCKED (E49) | Verify actual backup retention, last successful backup, recoverability, restore isolation and storage objects; capture exact rollback artifacts; rehearse on synthetic data. No restore or backup changes authorized. |
-| SAFE-04 | PASS (isolated scope, E30/E33/E39) | Real HTTP and active Admin synthetic variant PASS; hosted equivalence remains gated. |
+| SAFE-01 | PARTIAL / BLOCKED | After SAFE-03 reconcile restricted definitions, typed columns, owner/ACL, dependencies, dynamic callers and receipts with the exact target. |
+| SAFE-02 | PARTIAL / BLOCKED | Preserve the 098 Free-owner predicate. Independent hosted review, lock order, rollback boundaries and separate approval for any managed change. See [098 boundary](MARKIT_DBR_098_PRODUCTION_BOUNDARY.md). |
+| SAFE-03 | PARTIAL / BLOCKED | BK03–07 tested scope accepted. BK08 has unresolved operational evidence and governance approval. See [progress](MARKIT_DBR_PROGRESS_LOG.md). |
+| SAFE-04 | PASS in isolation only | Existing SQL, HTTP and active Admin rehearsals do not establish production equivalence. |
 | CORE-01 | GATED / DEFERRED | History view: per-statement actor/scope, preserve time predicate pushdown and all old masks/visible_row. |
 | CORE-02 | GATED / DEFERRED | Market view: once-per-row masked JSON, all 47 columns and original type/NULL/guard semantics. |
 | CORE-03 | GATED / DEFERRED | Bidirectional EXCEPT ALL in same real roles, order, types, JSON, NULL, duplicates, pagination and filters. |
@@ -16,9 +51,13 @@ Date: 2026-12-18 Asia/Taipei. Authority: MARKIT-DBR-RISK-001 / governance Rev.00
 | CORE-07 | GATED / DEFERRED | Old PWA, production and diagnostic client compatibility; replay and projection parity, interrupted/offline/pending data conservation. |
 | CORE-08 | GATED / DEFERRED | Exact install/readback/rollback rehearsal; schema drift, lock timeout and late failure abort. |
 | CORE-09 | NO-GO | All gates PASS plus separate user authorization; no automatic migration/deployment/main merge. |
-| SYNC-01 | PENDING / release blocker | Existing missing hydration/cursor gap; prove or fix before CORE-09, not after if unsafe. |
-| SYNC-02 | IN PROGRESS (E50/E53 CI PASS; E55/E56 candidate CI pending) | Request dedup scoped to account/generation/rights, capabilities API without production secrets in Preview. |
-| SYNC-03 | PENDING | Grouped Muse/device, cold full login <=7s (ideal 4s), incremental, offline, switching; report actual build and data completeness. |
+| SYNC-01 | CI PASS IN SCOPE / BLOCKED | Verify other scopes, missing data, concurrency and replay parity before release. |
+| SYNC-02 | CANDIDATE / UNMEASURED | Use the existing trace to verify actual speed and attribute duplicate calls and errors. |
+| SYNC-03 | PENDING | Grouped acceptance after authorized release and deployed version check. |
+
+## Historical designs and work log through Rev.022
+
+Earlier proposals, fixture inverses, status and authorization notes are historical. The current [098 production boundary](MARKIT_DBR_098_PRODUCTION_BOUNDARY.md) controls. No production SQL is authorized.
 
 ## SAFE-02 narrowly scoped 098 compatibility design (not executable migration)
 Source: 076, 092, 098 and 098 rollback, 096 candidate excerpts, 097 compatibility/readback/rollback. Existing 098 changed journal predicate from public.markets to staff_accessible_markets with explicit owner/access_type and non-deleted check. The latter retains free-owner metadata and visible_row. Preserve current policy. Do not simply revert 098 or re-sign live catalog.

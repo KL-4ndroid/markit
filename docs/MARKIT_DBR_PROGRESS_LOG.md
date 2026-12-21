@@ -1,4 +1,16 @@
-# MARKIT DBR progress log — Rev.020
+# MARKIT DBR progress log — Rev.022
+
+## 2026-12-21 · Current checkpoint
+
+**SAFE-03 BLOCKED · Production NO-GO.** See the [focused plan](MARKIT_DBR_EXECUTION_PLAN.md) and [evidence register](MARKIT_DBR_EVIDENCE_REGISTER.md). This checkpoint supersedes stale instructions to defer all backups, start from preflight, or await the original Rev.022 CI.
+
+- **Delivered on the candidate** — F-01 scheduling recovery, bounded full-history reads avoiding speculative lookahead on short pages, less local projection work, combined tombstone reads, phase attribution and guarded retry for specific incomplete histories. No new database migration. App timings remain unmeasured on this candidate.
+- **Verified on GitHub** — open drafts #45 → #46. Two workflows succeeded on #45 and three on the Rev.022 code SHA. Main and the latest successful GitHub Production deployment record were `3171cb69` at the 16:49 Taipei check. This does not verify live routing.
+- **Reported locally** — BK03–07 passed in scope. The 12/20 archive and 12/21 follow-up supplement 12/19 evidence. The owner confirmed custody, separate password handling, zero loss of legitimate confirmed transactions, and a provisional 30-day retention decision. The original archive recorded 365 days. No retroactive shortening, cleanup or automatic deletion is authorized here.
+- **Next** — one SAFE-03 decision using existing evidence. Separate App rollback with intact sources from structural rollback and disaster recovery after deletion or corruption. Keep the latter risks visible. Preserve legal deletion, access restrictions and local pending data. No work on SAFE-01/02 closure, new CORE changes or release until the applicable gates clear.
+
+## Historical entries
+
 ## 2026-12-18 / DBR-A-001
 Started under explicit user authorization, pinned governance 920efe310e761e5d5b3220743a19d378b02ac0b3. Read all three required files, cross-platform guardrails, 098 forward/inverse, 076/092 excerpts, 096/097 compatibility excerpts, existing isolated runner and current sync paths. Live PR #46 open draft, stacked on F-01; baseline CI runs 50099751511 and 50099751523 success. Production main 3171cb69523257aa6b49066a2b6144ae0bff863f READY; branch deployment disabled in vercel.json. Production Supabase read-only only.
 New evidence: 098 migration recorded in ledger; single access catalog difference, exact normalized equality; 097 canonical schema normalized fingerprint matches approved fingerprint. Independent diagnosis PASS, repair not implemented. Runtime off, no freeze/requests at observation. Existing nominal view ACL and non-updatability recorded; no change. No data/secret retrieval or production modification.

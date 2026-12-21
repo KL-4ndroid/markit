@@ -2,30 +2,30 @@
   "schema": "markit-dbr-current-state-v1",
   "revision": "Rev.022",
   "batch": "DBR-A-022",
-  "date": "2026-12-18",
+  "date": "2026-12-21",
   "repository": "KL-4ndroid/markit",
   "branch": "codex/markit-login-perf",
   "pr": 46,
-  "checkpointParent": "3c3b065f669959681226a587b3fd51c735b8a9e4",
+  "checkpointParent": "97d138460619246face06b314dcaa2a9f41b0125",
   "headResolution": "Query live PR/branch; this file intentionally does not contain its own commit SHA.",
   "production": "NO-GO",
-  "perf": "PAUSED",
+  "perf": "FOCUSED_PLAN_APPROVED_LEGACY_PERF_PAUSED",
   "latestObservedCI": [
     {
-      "head": "3c3b065f669959681226a587b3fd51c735b8a9e4",
-      "run": 50274971599,
+      "head": "97d138460619246face06b314dcaa2a9f41b0125",
+      "run": 50279359989,
       "workflow": "Web",
       "status": "PASS"
     },
     {
-      "head": "3c3b065f669959681226a587b3fd51c735b8a9e4",
-      "run": 50274971630,
+      "head": "97d138460619246face06b314dcaa2a9f41b0125",
+      "run": 50279359943,
       "workflow": "Admin",
       "status": "PASS"
     },
     {
-      "head": "3c3b065f669959681226a587b3fd51c735b8a9e4",
-      "run": 50274971573,
+      "head": "97d138460619246face06b314dcaa2a9f41b0125",
+      "run": 50279359946,
       "workflow": "MUX",
       "status": "PASS"
     }
@@ -52,7 +52,7 @@
         "E43 bounded effective Admin private ACL and 40 login/group membership pair checks; no tested app access and no executor membership"
       ],
       "blocked": [
-        "restricted recovery archive",
+        "Reconcile exact definitions and recovery records against the applicable target after SAFE-03",
         "dynamic/external dependencies cannot be excluded by metadata"
       ]
     },
@@ -67,20 +67,22 @@
         "E46 exact committed isolated cross-transaction retry PASS; all three parent CI completed"
       ],
       "pending": [
-        "Independent managed release review; recovery dependency deferred, separate authorization required"
+        "SAFE-03 clearance, independent managed release review, separate authorization for changes"
       ]
     },
     "SAFE-03": {
-      "status": "DEFERRED_BLOCKED",
+      "status": "PARTIAL_BLOCKED",
       "passed": [
-        "isolated exact inverse and transaction abort",
-        "E32 existing local pending-write guard source reviewed; no actual device or backup recovery proof"
+        "Synthetic rollback and abort in isolation only",
+        "12/19 BK03–07 encrypted logical archive/readback and synthetic guard/model evidence",
+        "12/20 local report of 5/5 archive checks after remount",
+        "12/21 R2 metadata comparison reported for inactive product, current exclusion only"
       ],
       "blocked": [
-        "E47 FREE plan no verifiable recovery point",
-        "E48 local encrypted backup conditional approval, actual destination/access not verified",
-        "E49 owner deferred BK03–08; no backup/rehearsal performed",
-        "independent recovery review and governed production correction"
+        "Post-snapshot transactions, cutoff and deletion/revocation reconciliation",
+        "Managed Auth, key and dependency recovery evidence",
+        "Loss of the sole computer, conditional media byte preservation",
+        "Independent clearance and project governance approval"
       ]
     },
     "SAFE-04": {
@@ -94,14 +96,14 @@
       ]
     },
     "SYNC-01": {
-      "status": "CANDIDATE_CI_PENDING_RELEASE_BLOCKER",
+      "status": "CANDIDATE_CI_PASS_RELEASE_BLOCKER",
       "passed": [
         "E57/E58 Rev.021 exact Web job 155066459769 integrated Dexie hydration gap/durable retry/pending PASS; all three exact CI PASS",
         "E59 actual pinned module-body synthetic adapter reproduces missing-market reset/existing-sale replay skip/lower projection auto-reconcile skip",
-        "E60 exact full paid-owner lower repair candidate mock adapter 8/8 PASS (exact/idempotence, pending, payload, owner, duplicate, missing, model rollback postcheck/context)"
+        "E60 exact full paid-owner lower repair candidate mock adapter 8/8 PASS (exact/idempotence, pending, payload, owner, duplicate, missing, model rollback postcheck/context)",
+        "Rev.022 Web job 155081385574 scoped integrated regressions PASS"
       ],
       "pending": [
-        "Rev.022 exact HEAD integrated Dexie regression and grouped CI",
         "Foundation/legacy/shared-owner/real-device/hosted concurrent-scope and OFFSET snapshot equivalence not proven; independent release review required"
       ]
     },
@@ -118,10 +120,10 @@
         "E51 E50 exact parent complete CI PASS and actual large-owner fixture markers",
         "E53 18 mock-db projection cases PASS baseline and candidate (local Node only)",
         "E54 E53 exact parent CI all PASS, observed 18/18 actual manifest marker",
-        "E55 18+5 mock-db projection cases PASS, E56 local trace/timing PASS"
+        "E55 18+5 mock-db projection cases PASS, E56 local trace/timing PASS",
+        "Rev.022 grouped CI PASS at codeBaseline, no measured candidate latency"
       ],
       "pending": [
-        "E55/E56 complete integration CI and combined real Dexie fixture",
         "real build/login trace and duplicate request attribution; no authorization changes"
       ]
     },
@@ -134,12 +136,13 @@
       "E59 projection completeness defect confirmed in isolated adapters",
       "E60 exceptional full paid-owner exact lower projection repair after fresh scope/access; protected local market/daily rebuild only; retain full checkpoint on rejection; added regression"
     ],
-    "validation": "Rev.021 all CI PASS; Rev.022 Node 24 mock adapters 8/8; integrated fake-indexeddb/Dexie suite and grouped CI pending"
+    "validation": "Code SHA 97d13846 passed three workflows. Check current docs HEAD separately. No production release or runtime measurement."
   },
   "next": [
-    "Consume exact grouped CI; fix concrete regressions only",
-    "Do not extend repair to masked/partial/staff/shared-owner; keep SYNC-01 release blocker until equivalence and independent release evidence",
-    "SAFE-03 backup paused; SAFE-01/02 recovery-dependent; CORE gated; production NO-GO"
+    "SAFE-03 decision by release scope using existing evidence before SAFE-01/02 closure",
+    "Once cleared, measure the existing Rev.022 candidate and assess App-only feasibility",
+    "Keep CORE-01..08 deferred until SAFE, measured need and owner resumption",
+    "Group required CI, review exact release unit, obtain separate approval before merge, deployment or Muse"
   ],
   "authorization": {
     "productionMutation": false,
@@ -148,30 +151,26 @@
     "credentialChange": false,
     "paidResources": false,
     "customerDataClearOrRestore": false,
-    "ownerRequestedMerge": "2026-12-18; merge and Muse acceptance requested, mandatory release prerequisites not waived; no effective production merge/deploy authorization until gates pass"
+    "ownerRequestedMerge": "Release remains a goal only. Owner approved focused planning on 2026-12-21. No merge or deployment approval."
   },
   "ciBatching": {
     "policy": "Consolidate related changes and required evidence in one meaningful branch submission per major work batch; use existing CI triggers, no manual rerun except actual failure or relevant change; do not skip mandatory gates or modify workflow triggers",
     "remainingBatches": [
-      "F (partial early) SYNC-02 isolated loading optimization; SYNC-01 if blocker",
-      "B SAFE01–03 deferred/recovery dependency",
-      "C CORE01–02 gated",
-      "D CORE03–05 gated",
-      "E CORE06–08 gated",
-      "F remaining SYNC01–02",
-      "G CORE09 separately authorized + SYNC03"
+      "SAFE clearance and focused SYNC evidence",
+      "CORE batches only if resumed and authorized",
+      "Applicable release checks and grouped acceptance"
     ]
   },
   "deferred": {
     "backup": {
-      "status": "DEFERRED_BLOCKED",
-      "scope": "BK03–08: local preflight, destination/access, export, integrity/retrieval, synthetic rehearsal, independent review",
-      "resume": "explicit owner direction; confirm actual destination/access before export"
+      "status": "NO_REPEAT_BK03_07_BK08_BLOCKED",
+      "scope": "No expanded backup development. Use existing evidence."
     },
     "core": {
       "status": "GATED_DEFERRED",
       "scope": "CORE-01..08",
-      "resume": "original SAFE gates complete; CORE-09 separately authorized"
+      "resume": "SAFE approval, measured need and owner authorization. CORE-09 remains separately gated."
     }
-  }
+  },
+  "codeBaseline": "97d138460619246face06b314dcaa2a9f41b0125"
 }

@@ -1,4 +1,18 @@
-# MARKIT DBR evidence register — Rev.020
+# MARKIT DBR evidence register — Rev.022
+
+## 2026-12-21 · Current evidence and limits
+
+| Source | Verified or reported result | Boundary |
+|---|---|---|
+| [#45](https://github.com/KL-4ndroid/markit/pull/45) at `064ae095` | [Web](https://github.com/KL-4ndroid/markit/actions/runs/50070890404) and [MUX](https://github.com/KL-4ndroid/markit/actions/runs/50070891143) successful | Open draft based on main |
+| [#46 Rev.022 CI](https://github.com/KL-4ndroid/markit/pull/46#issuecomment-7845436990) at `97d13846` | [Web](https://github.com/KL-4ndroid/markit/actions/runs/50279359989), [Admin](https://github.com/KL-4ndroid/markit/actions/runs/50279359943) and [MUX](https://github.com/KL-4ndroid/markit/actions/runs/50279359946) successful. Web job 155081385574 covered hydration gaps and lower paid-owner repair. | Results are bound to that SHA. No measured production gain or authorization. Check new HEAD separately. |
+| [12/19 backup](https://github.com/KL-4ndroid/markit/pull/46#issuecomment-7849344706), [review](https://github.com/KL-4ndroid/markit/pull/46#issuecomment-7856710294), [follow-up](https://github.com/KL-4ndroid/markit/pull/46#issuecomment-7868464121) | Encrypted archive/readback and synthetic tests. Fourteen rejection cases, two retries and guard checks across ten simulated tables. | No actual production-data restore or real-device proof. |
+| 12/20 local acceptance, MARKIT-DBR-LOCAL-BACKUP-EVIDENCE-001 and BK08-CLOSURE-001 | Reported VeraCrypt AES archive, role and governance artifacts, remount and 5/5 digest checks. | Report reviewed only. Supersedes the earlier single-archive inventory. Both archives on one machine cannot cover loss of that machine. |
+| 12/21 local BK08 addendum and independent review | Reported R2 mapping, original/thumbnail references and displayed sizes matched. The related product is inactive and must remain hidden. | No byte retrieval or digest proof. Current visibility assessment only. Managed-service recovery and post-snapshot completeness remain blocked. |
+| 12/21 owner direction | Focus only on load speed, Supabase efficiency and required safeguards. Reuse evidence. | No scope expansion, waiver, release approval or runtime change. |
+
+## Earlier observations (historical status as recorded)
+
 Date: 2026-12-18 Asia/Taipei. Source baseline: 920efe310e761e5d5b3220743a19d378b02ac0b3. Public repository: metadata/aggregate-only; no user identifiers, payloads, secrets or backup contents. Observations from this session, not claims of lasting state.
 | ID | Evidence | Result / limitation |
 |---|---|---|
