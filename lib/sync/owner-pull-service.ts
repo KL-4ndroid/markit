@@ -39,7 +39,23 @@ export async function pullOwnerEvents(
 ): Promise<void> {
   assertActive();
   const settingsTiming = startSyncPhase('owner.local-settings');
-  const settings = await db.settings.toCollection().first();
+  let settings = await db.settings.toCollection().first();
+  if (!settings) {
+    // The home/login sync path never runs initializeDatabase (only the
+    // markets/products pages do), so a fresh profile has no settings row
+    // and the replay revision + sync cursor below would silently never
+    // persist, forcing a full-history pull on every sync. Create the
+    // default row here so both checkpoints have somewhere to land.
+    const id = await db.settings.add({
+      theme: 'auto',
+      language: 'zh-TW',
+      defaultCurrency: 'TWD',
+      enableNotifications: true,
+      autoBackup: false,
+      updatedAt: Date.now(),
+    });
+    settings = await db.settings.get(id);
+  }
   settingsTiming();
   const scopeTiming = startSyncPhase('owner.read-scope');
   const { data: readScopeData, error: readScopeError } = await supabase.rpc('read_subscription_data_scope');
