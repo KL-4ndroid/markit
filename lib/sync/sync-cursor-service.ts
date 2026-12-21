@@ -43,6 +43,18 @@ export async function updateLastSyncTimestamp(lastSyncedCreatedAt: number): Prom
       await db.settings.update(settings[0].id!, {
         lastSyncAt: lastSyncedCreatedAt,
       });
+    } else {
+      // No settings row yet (home/login path never initializes one):
+      // create the default row carrying the cursor instead of dropping it.
+      await db.settings.add({
+        theme: 'auto',
+        language: 'zh-TW',
+        defaultCurrency: 'TWD',
+        enableNotifications: true,
+        autoBackup: false,
+        updatedAt: Date.now(),
+        lastSyncAt: lastSyncedCreatedAt,
+      });
     }
   } catch (error) {
     console.error('更新同步時間戳失敗:', error);
