@@ -24,6 +24,12 @@
 - **Photo RPC inventory** — read-only metadata check on production market-pulse-collab (2026-12-21): claim_product_cover_photo_upload and finalize_product_cover_photo_upload each have two overloads (with and without p_require_entitlement boolean); delete_product_cover_photo one overload; all SECURITY DEFINER, EXECUTE postgres/service_role only. App call with p_require_entitlement:false is compatible; signature blocker cleared. No business data read, no RPC executed, no DB change.
 - **Gate** — App-only scheme CONDITIONAL PASS; release gate PARTIAL pending final review; CORE deferred; SAFE-03 PARTIAL/BLOCKED; BK08 BLOCKED; Production NO-GO. Merge/deploy still require separate owner approval.
 
+## 2026-12-21 · Rev.022 production release and closure
+
+- **Release** — owner approved merge + production deploy after accepting nine remaining uncertainties. PR #45 merged (51bec34), PR #46 merged (9eb096a, CI 5/5 after branch update); main HEAD 9eb096a; Production deployment Active; site version 0.1.0 (9eb096a). Rollback target: 3171cb6.
+- **Production acceptance (read-only, existing session, browser-observed)** — first open after deploy ~5–10s (incl. V4 first recheck, counted separately); warm reloads ~2/2/3/3/3s, median ~3s (target ≤2s not proven); sync status 已同步 / 待同步 0 筆 / 已連線; markets/products/settings load instantly; no 503, no errors, no stalls. Cold login NOT_RUN.
+- **Closure** — DBR V2.2 Rev.022 CLOSED WITH LIMITATIONS. App-only release PASS (scoped); performance targets PARTIAL; remaining necessary stages 0. CORE-01–08 DEFERRED (not cancelled; revisit only with SQL bottleneck evidence + SAFE conditions + owner approval). SAFE-03 disaster-recovery part and BK08 remain BLOCKED; production DB modification NO-GO. Backlog retained, not auto-started: profiles email visibility P1, cold-login measurement, warm ≤2s, incremental trace, R2 end-to-end, 503 root cause, duplicate requests, migration 041 type declaration.
+
 ## Historical entries
 
 ## 2026-12-18 / DBR-A-001
