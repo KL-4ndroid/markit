@@ -2,6 +2,7 @@ import {
   reconcileTouchedMarketProjections,
   shouldAutoRepairForContext,
   type ProjectionReconciliationContext,
+  type ProjectionReconciliationResult,
 } from '@/lib/sync/projection-reconciliation';
 
 /**
@@ -10,7 +11,7 @@ import {
 export async function reconcileSyncedProjectionMarkets(
   marketIds: Set<string>,
   context: ProjectionReconciliationContext
-): Promise<void> {
+): Promise<ProjectionReconciliationResult | undefined> {
   if (marketIds.size === 0) return;
 
   try {
@@ -24,6 +25,7 @@ export async function reconcileSyncedProjectionMarkets(
         result
       );
     }
+    return result;
   } catch (error) {
     console.warn('[useSync] projection reconciliation skipped:', error);
   }

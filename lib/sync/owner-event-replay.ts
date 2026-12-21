@@ -6,7 +6,7 @@ import type { Event } from '@/types/db';
 import { createReplayProjectionBatch } from './replay-projection-batch';
 
 /** Conservative structural equality; JSON.stringify would conflate NaN and null. */
-function sameReplayRecord(left: unknown, right: unknown): boolean {
+export function sameReplayRecord(left: unknown, right: unknown): boolean {
   const pending: [unknown, unknown][] = [[left, right]];
   const visited = new WeakSet<object>();
   while (pending.length) {

@@ -518,3 +518,7 @@ tests/apple-b04.test.ts
 
 tsx tests/apple-purchase-session.test.ts
 tsx tests/ios-minimum-packaging.test.ts
+tests/sync-phase-timing.test.ts
+tests/login-console-trace.test.ts
+tests/dbr-098-fixture-compat.test.ts
+tests/dbr-098-auth-fixture.test.ts

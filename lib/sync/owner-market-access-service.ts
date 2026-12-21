@@ -1,3 +1,4 @@
+import { startSyncPhase } from './sync-phase-timing';
 import { supabase } from '@/lib/supabase/client';
 import { readCloudPages } from './bounded-cloud-reading';
 
@@ -11,12 +12,16 @@ export async function getOwnerAccessibleMarketIds(userId: string, assertActive: 
   const [memberMarkets, ownedMarkets] =
     await Promise.all([
       readCloudPages(async (start, end) => {
+        const timing = startSyncPhase('owner.member-page');
         const { data, error } = await supabase.from('market_members').select('market_id').eq('user_id', userId).order('market_id').range(start, end);
+        timing(data?.length);
         if (error) throw error;
         return data ?? [];
       }, { concurrency: 1, assertActive }),
       readCloudPages(async (start, end) => {
+        const timing = startSyncPhase('owner.owned-market-page');
         const { data, error } = await supabase.from('owner_accessible_markets').select('id').eq('owner_id', userId).order('id').range(start, end);
+        timing(data?.length);
         if (error) throw error;
         return data ?? [];
       }, { concurrency: 1, assertActive }),

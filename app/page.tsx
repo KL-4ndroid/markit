@@ -1,4 +1,5 @@
 'use client';
+import { startSyncPhase } from '@/lib/sync/sync-phase-timing';
 import { APP_BRAND } from '@/lib/app-brand';
 
 import { useSubscriptionExperience } from '@/components/subscription/SubscriptionExperienceProvider';
@@ -127,6 +128,12 @@ export default function HomePage() {
     order: 'asc',
     ownerId: scopedOwnerId,
   });
+
+  const dashboardReady = roleRefreshState.isAuthorizationFresh && Boolean(currentOwnerId)
+    && !marketsLoading && !marketsError && !(allMarkets.length === 0 && user && !lastSyncAt);
+  useEffect(() => {
+    if (dashboardReady) startSyncPhase('ui.home-ready')();
+  }, [dashboardReady, currentOwnerId]);
 
   useEffect(() => {
     const lifecycle = getLifecyclePort();

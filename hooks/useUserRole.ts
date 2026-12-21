@@ -11,6 +11,7 @@
  *           殘留 stale userRole state
  */
 
+import { startSyncPhase } from '@/lib/sync/sync-phase-timing';
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useAuth } from '@/lib/supabase/auth-context';
 import { supabase } from '@/lib/supabase/client';
@@ -238,6 +239,7 @@ export function useUserRole() {
       return;
     }
 
+    const roleTiming = startSyncPhase('role.resolve', `role.${reason}`);
     try {
       if (shouldCommitRoleLoad(requestId, requestUserId)) {
         setIsLoading(true);
@@ -246,6 +248,7 @@ export function useUserRole() {
       }
 
       // 查詢是否為員工
+      const relationshipTiming = startSyncPhase('role.relationship');
       const { data, error } = await supabase
         .from('staff_relationships')
         .select('owner_id, permissions, role')
@@ -255,17 +258,20 @@ export function useUserRole() {
         .order('created_at', { ascending: false })
         .order('id', { ascending: false })
         .limit(1);
+      relationshipTiming(data?.length);
 
       if (error) throw error;
       if (!shouldCommitRoleLoad(requestId, requestUserId)) return;
 
       if (data && data.length > 0) {
         // 是員工，獲取老闆的 email
+        const ownerTiming = startSyncPhase('role.owner-profile');
         const { data: ownerProfile, error: ownerError } = await supabase
           .from('profiles')
           .select('email')
           .eq('id', data[0].owner_id)
           .single();
+        ownerTiming();
 
         if (ownerError) throw ownerError;
         if (!shouldCommitRoleLoad(requestId, requestUserId)) return;
@@ -303,6 +309,7 @@ export function useUserRole() {
         setResolvedUserId(requestUserId);
       }
     } finally {
+      roleTiming();
       if (shouldCommitRoleLoad(requestId, requestUserId)) {
         setIsLoading(false);
         // ✅ P5-4b：釋放 revalidate in-flight 旗標
