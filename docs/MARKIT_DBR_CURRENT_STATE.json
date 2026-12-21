@@ -10,6 +10,18 @@
   "headResolution": "Query live PR/branch; this file intentionally does not contain its own commit SHA.",
   "production": "NO-GO",
   "perf": "FOCUSED_PLAN_APPROVED_LEGACY_PERF_PAUSED",
+  "safe03Review": {
+    "status": "CONCENTRATED_REVIEW_COMPLETE_APP_ONLY_GATE",
+    "date": "2026-12-21",
+    "reviewer": "Muse (owner re-designated, replacing Codex bk08_independent)",
+    "executor": "Muse",
+    "sixGaps": "ALL_BLOCKED_PARTIAL_EVIDENCE_SCOPED",
+    "applicableBoundary": "App-only release unit: no DB migration, no governance-contract change, no data rewind",
+    "disasterRecovery": "BLOCKED",
+    "bk08": "BLOCKED",
+    "core": "DEFERRED",
+    "appOnlyGate": "PENDING_SYNC_01_02_PROOF"
+  },
   "latestObservedCI": [
     {
       "head": "97d138460619246face06b314dcaa2a9f41b0125",
@@ -82,7 +94,7 @@
         "Post-snapshot transactions, cutoff and deletion/revocation reconciliation",
         "Managed Auth, key and dependency recovery evidence",
         "Loss of the sole computer, conditional media byte preservation",
-        "Independent clearance and project governance approval"
+        "Disaster-recovery scope remains blocked; App-only gate pending SYNC-01/02 proof (owner decision A, 2026-12-21)"
       ]
     },
     "SAFE-04": {
@@ -139,8 +151,8 @@
     "validation": "Code SHA 97d13846 passed three workflows. Check current docs HEAD separately. No production release or runtime measurement."
   },
   "next": [
-    "SAFE-03 decision by release scope using existing evidence before SAFE-01/02 closure",
-    "Once cleared, measure the existing Rev.022 candidate and assess App-only feasibility",
+    "SYNC-01/02 concentrated acceptance under App-only gate (in progress)",
+    "Release and grouped acceptance only with owner approval; CORE conditional only",
     "Keep CORE-01..08 deferred until SAFE, measured need and owner resumption",
     "Group required CI, review exact release unit, obtain separate approval before merge, deployment or Muse"
   ],
