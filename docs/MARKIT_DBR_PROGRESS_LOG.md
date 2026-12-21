@@ -9,6 +9,13 @@
 - **Reported locally** — BK03–07 passed in scope. The 12/20 archive and 12/21 follow-up supplement 12/19 evidence. The owner confirmed custody, separate password handling, zero loss of legitimate confirmed transactions, and a provisional 30-day retention decision. The original archive recorded 365 days. No retroactive shortening, cleanup or automatic deletion is authorized here.
 - **Next** — one SAFE-03 decision using existing evidence. Separate App rollback with intact sources from structural rollback and disaster recovery after deletion or corruption. Keep the latter risks visible. Preserve legal deletion, access restrictions and local pending data. No work on SAFE-01/02 closure, new CORE changes or release until the applicable gates clear.
 
+## 2026-12-21 · SAFE-03 review complete, App-only gate approved
+
+- **Reviewer/executor change** — owner re-designated Muse for the SAFE-03 concentrated review and subsequent execution, replacing Codex `bk08_independent` (no Codex quota).
+- **Review result** — six gaps all BLOCKED with partial-evidence scope; SAFE-03 PARTIAL/BLOCKED, BK08 BLOCKED, Production NO-GO maintained. Gaps 01–05 block disaster-recovery/structural claims; candidate has no new DB migration.
+- **Owner decision A** — SAFE-03 narrowed to an App-only release-unit gate (no DB migration, no governance-contract change, no data rewind); disaster recovery, View and CORE remain blocked with residual risk recorded. Decisions B (second archive copy, retention 30 vs 365 days), C (R2 inactive product), D (disaster-recovery investment) still pending.
+- **Next** — SYNC-01/02 concentrated acceptance under the App-only gate; release and grouped acceptance only with owner approval. CORE conditional only.
+
 ## Historical entries
 
 ## 2026-12-18 / DBR-A-001
