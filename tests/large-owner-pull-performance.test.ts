@@ -8,6 +8,8 @@ import { batchHydrateMarkets } from '../lib/sync/owner-market-hydration-service'
 import { pullOwnerEvents, getLatestCloudEventTimestamp } from '../lib/sync/owner-pull-service';
 import { replayOwnerEvents } from '../lib/sync/owner-event-replay';
 import { rebuildMarketStatsFromEvents } from '../lib/sync/local-projection-repair';
+import { loginConsoleTrace, createTraceAttempt } from '../lib/sync/login-console-trace';
+import { associateSyncTiming, bindSyncTiming, startSyncPhase } from '../lib/sync/sync-phase-timing';
 import type { Event } from '../types/db';
 
 async function main() {
@@ -230,7 +232,20 @@ async function main() {
     // Test-only removal of synthetic pending row allows exact parity on retry.
     await db.events.delete(sameMarketDraft.id!);
     scopeReads = 0; declineRepairScope = true;
-    await assert.rejects(pullOwnerEvents('owner', () => {}, 3), /Owner projection repair scope changed/);
+    loginConsoleTrace.start();
+    try {
+      startSyncPhase('auth.submit')(undefined, 'success');
+      const timing = bindSyncTiming(createTraceAttempt(99));
+      const guard = () => {};
+      associateSyncTiming(guard, timing);
+      const pull = timing('sync.pull');
+      await assert.rejects(pullOwnerEvents('owner', () => {}, 3, guard), /Owner projection repair scope changed/);
+      pull(undefined, 'error');
+      const phases = loginConsoleTrace.snapshot().phases!;
+      assert.ok(phases.some(p => p.phase === 'owner.lower-repair' && p.outcome === 'error' && 'attempt' in p && p.attempt === 1));
+      assert.ok(!phases.some(p => p.phase === 'owner.cursor-write' || p.phase === 'owner.revision-write'));
+    } finally { loginConsoleTrace.stop(); }
+
     assert.equal((await db.settings.get(1))?.ownerReplayRevision, undefined);
     assert.equal((await db.markets.get(repairMarket))?.totalRevenue, 0);
     declineRepairScope = false;
@@ -248,6 +263,172 @@ async function main() {
     await pullOwnerEvents('owner', () => {}, 3);
     assert.equal((await db.markets.get(repairMarket))?.totalRevenue, 100, 'repair retry cannot double count');
     console.log('PASS SYNC-01 exact lower owner projection, pending/scope rejection, retry, totals and product/event conservation');
+    // Synthetic continuous failure: cursor rejection returns, revision stays valid,
+    // then a full read with verify=false can return despite reconciliation errors.
+    await db.settings.update(1, { lastSyncAt: undefined });
+    const originalUpdate = db.settings.update;
+    
+    const beforeEvents = await db.events.toArray();
+    loginConsoleTrace.start();
+    startSyncPhase('auth.submit')(undefined, 'success');
+    try {
+      db.settings.update = ((id: any, changes: any) => {
+        if ('lastSyncAt' in changes) return Promise.reject(new Error('synthetic cursor rejection'));
+        return originalUpdate.call(db.settings, id, changes);
+      }) as typeof db.settings.update;
+      const first = bindSyncTiming(createTraceAttempt(101));
+      const firstPull = first('sync.pull');
+      const firstGuard = () => {};
+      associateSyncTiming(firstGuard, first);
+      await pullOwnerEvents('owner', () => {}, 3, firstGuard);
+      firstPull();
+      assert.equal((await db.settings.get(1))?.lastSyncAt, undefined);
+      assert.equal((await db.settings.get(1))?.ownerReplayRevision, oldRevision);
+      db.settings.update = originalUpdate;
+      const second = bindSyncTiming(createTraceAttempt(102));
+      const secondPull = second('sync.pull');
+      const secondGuard = () => {};
+      associateSyncTiming(secondGuard, second);
+      await pullOwnerEvents('owner', () => {}, 3, secondGuard, { reconcileSyncedProjectionMarkets: async () => ({ errors: [{}], skipped: [] }) as never });
+      secondPull();
+      const phases = JSON.parse(loginConsoleTrace.report()).phases;
+      const a = phases.filter((p: any) => 'attempt' in p && p.attempt === 1);
+      const b = phases.filter((p: any) => p.attempt === 2);
+      assert.ok(a.some((p: any) => p.phase === 'cursor.write-rejected'));
+      assert.ok(b.some((p: any) => p.phase === 'owner.full-restore'));
+      assert.ok(b.some((p: any) => p.phase === 'owner.verify-required' && p.rowCount === 0));
+      assert.ok(b.some((p: any) => p.phase === 'owner.reconciliation' && p.outcome === 'error'));
+      assert.ok(b.some((p: any) => p.phase === 'sync.pull' && p.outcome === 'finished'));
+      assert.deepEqual(await db.events.toArray(), beforeEvents);
+      assert.deepEqual(await db.events.get(pending.id!), pending);
+      assert.equal((await db.markets.get(repairMarket))?.totalRevenue, 100);
+    } finally {
+      db.settings.update = originalUpdate;
+      loginConsoleTrace.stop();
+    }
+    console.log('PASS continuous cursor rejection / full verify=false / reconciliation errors');
+    // Same synthetic history and starting database for every trace mode.
+    const tables = db.tables.map(table => (db as any)[table.name] as typeof table);
+    const seed = await Promise.all(tables.map(table => table.toArray()));
+    const originalPerformance = Object.getOwnPropertyDescriptor(globalThis, 'performance')!;
+    const from = supabase.from, rpc = supabase.rpc;
+    let expected: unknown;
+    for (const fault of ['none', 'page', 'cursor', 'revision', 'identity', 'missing-market', 'reconcile', 'cursor-zero'] as const) {
+      expected = undefined;
+      for (const mode of ['off', 'on', 'missing', 'full', 'throwing', 'stopped'] as const) {
+        for (let i = 0; i < tables.length; i++) {
+          await tables[i].clear();
+          if (seed[i].length) await tables[i].bulkPut(seed[i]);
+        }
+        await db.settings.update(1, { lastSyncAt: undefined, ownerReplayRevision: undefined });
+        const requests: string[] = [], writes: string[] = [];
+        const restore: (() => void)[] = [];
+        const log = console.log, info = console.info;
+        let outcome = 'returned', stoppedEarly = false, injected = 0;
+        try {
+          console.log = () => {}; console.info = () => {};
+          if (mode !== 'off') {
+            loginConsoleTrace.start();
+            startSyncPhase('auth.submit')(undefined, 'success');
+          }
+          if (mode === 'full') for (let i = 0; i < 600; i++) startSyncPhase('owner.event-page')();
+          if (mode === 'missing' || mode === 'throwing') Object.defineProperty(globalThis, 'performance', {
+            configurable: true, value: mode === 'missing' ? undefined : { now() { throw new Error('clock unavailable'); }, measure() {} },
+          });
+          (supabase as any).from = (name: string) => { requests.push(name); return from.call(supabase, name as any); };
+          (supabase as any).rpc = (...args: any[]) => { requests.push('rpc'); return (rpc as any).apply(supabase, args); };
+          for (const table of tables) for (const method of ['add','put','bulkAdd','bulkPut','update','delete','bulkDelete','clear'] as const) {
+            const target = table as any, original = target[method];
+            target[method] = function (...args: any[]) {
+              writes.push(`${table.name}:${method}`);
+              if (table.name === 'settings' && method === 'update' && fault === 'cursor-zero' && 'lastSyncAt' in args[1]) { injected++; return Promise.resolve(0); }
+              if (table.name === 'settings' && method === 'update' && ((fault === 'cursor' && 'lastSyncAt' in args[1]) || (fault === 'revision' && 'ownerReplayRevision' in args[1]))) { injected++; return Promise.reject(new Error('synthetic checkpoint rejection')); }
+              return original.apply(this, args);
+            };
+            restore.push(() => { target[method] = original; });
+          }
+          eventFailure = fault === 'page';
+          if (fault === 'missing-market') { await db.markets.delete(legacyMarket); missingHydrationId = legacyMarket; }
+          const reconcileDeps = fault === 'reconcile'
+            ? { reconcileSyncedProjectionMarkets: async () => ({ errors: [{}], skipped: [] }) as never }
+            : {};
+          let guards = 0;
+          const guard = () => { if (fault === 'identity' && ++guards >= 4) throw new Error('SYNC_CONTEXT_CHANGED'); };
+          const timing = bindSyncTiming(createTraceAttempt(200));
+          associateSyncTiming(guard, timing);
+          const finish = timing('sync.pull');
+          try {
+            await pullOwnerEvents('owner', () => { if (mode === 'stopped' && !stoppedEarly) { stoppedEarly = true; loginConsoleTrace.stop(); } }, 3, guard, reconcileDeps);
+            finish();
+          } catch (error) { outcome = (error as Error).message; finish(undefined, 'error'); }
+        } finally {
+          Object.defineProperty(globalThis, 'performance', originalPerformance);
+          loginConsoleTrace.stop();
+          console.log = log; console.info = info;
+          (supabase as any).from = from; (supabase as any).rpc = rpc;
+          restore.reverse().forEach(fn => fn()); eventFailure = false; missingHydrationId = undefined;
+        }
+        if (fault === 'cursor' || fault === 'cursor-zero' || fault === 'revision') assert.equal(injected, 1);
+        if (mode === 'full') assert.ok(loginConsoleTrace.snapshot().droppedPhases! > 0);
+        if (mode === 'stopped') assert.ok(stoppedEarly || fault === 'identity');
+        const result = { outcome, requests, writes, data: await Promise.all(tables.map(table => table.toArray())) };
+        if (mode === 'off') {
+          expected = result;
+          if (fault === 'none' || fault === 'cursor' || fault === 'cursor-zero') assert.equal(outcome, 'returned');
+          else assert.notEqual(outcome, 'returned', `fault must actually occur: ${fault}`);
+        }
+        else assert.deepEqual(result, expected, `trace parity ${fault}/${mode}`);
+      }
+      console.log(`PASS trace parity ${fault}: off/on/missing/full/throwing/stopped`);
+    }
+    // Force the real verification false path with a later source and earlier
+    // tombstone plus a pending local event in the same owned market.
+    const verifyMarket = ids[1];
+    const verifySource = { ...sale, id: 'verify-source', market_id: verifyMarket,
+      payload: { ...sale.payload, market_id: verifyMarket } };
+    const verifyDelete = { ...verifySource, id: 'verify-delete', type: 'deal_deleted',
+      timestamp: new Date(1793318399000).toISOString(), payload: { eventId: verifySource.id, market_id: verifyMarket, totalAmount: 100, totalCost: 30, dealCount: 1, productsSold: [], dealDate: '2026-10-30' } };
+    history.push(verifySource, verifyDelete);
+    await db.settings.update(1, { lastSyncAt: undefined, ownerReplayRevision: undefined });
+    loginConsoleTrace.start();
+    try {
+      startSyncPhase('auth.submit')(undefined, 'success');
+      const timing = bindSyncTiming(createTraceAttempt(299));
+      const guard = () => {};
+      associateSyncTiming(guard, timing);
+      const pull = timing('sync.pull');
+      await assert.rejects(pullOwnerEvents('owner', () => {}, 3, guard), /Owner history verification incomplete/);
+      pull(undefined, 'error');
+      const phases = loginConsoleTrace.snapshot().phases!;
+      assert.ok(phases.some(p => p.phase === 'owner.history-verification' && p.outcome === 'error'));
+      assert.ok(!phases.some(p => p.phase === 'owner.cursor-write' || p.phase === 'owner.revision-write'));
+      assert.deepEqual(await db.events.get(pending.id!), pending);
+      console.log('PASS real history verification false diagnostic');
+    } finally { loginConsoleTrace.stop(); history.splice(-2); }
+    // Empty cloud history: no cursor required, revision must still succeed.
+    const savedHistory = history.splice(0);
+    const savedFrom = supabase.from;
+    try {
+      (supabase as any).from = (table: string) => table === 'owner_accessible_events'
+        ? { select() { return this; }, order() { return this; }, range() { return this; }, then(resolve: any) { return Promise.resolve({ data: [], error: null }).then(resolve); } }
+        : savedFrom.call(supabase, table as any);
+      await db.settings.update(1, { lastSyncAt: undefined, ownerReplayRevision: undefined });
+      loginConsoleTrace.start();
+      startSyncPhase('auth.submit')(undefined, 'success');
+      const timing = bindSyncTiming(createTraceAttempt(300));
+      const guard = () => {};
+      associateSyncTiming(guard, timing);
+      const pull = timing('sync.pull');
+      await pullOwnerEvents('owner', () => {}, 3, guard);
+      pull();
+      const phases = loginConsoleTrace.snapshot().phases!;
+      assert.ok(phases.some(p => p.phase === 'owner.accepted' && p.rowCount === 0));
+      assert.ok(phases.some(p => p.phase === 'owner.cursor-not-required'));
+      assert.ok(phases.some(p => p.phase === 'owner.revision-write' && p.outcome === 'success'));
+      assert.equal((await db.settings.get(1))?.lastSyncAt, undefined);
+      assert.deepEqual(await db.events.get(pending.id!), pending);
+      console.log('PASS empty cloud history diagnostic / cursor not required');
+    } finally { loginConsoleTrace.stop(); (supabase as any).from = savedFrom; history.push(...savedHistory); }
     contextActive = false;
     await assert.rejects(pullOwnerEvents('owner', () => {}, 3, () => { throw new Error('SYNC_CONTEXT_CHANGED'); }), /SYNC_CONTEXT_CHANGED/);
     console.log('PASS 1201 markets and 1501 events, hydration all-or-fail, no foreign rows, cursor failure boundary and progress');

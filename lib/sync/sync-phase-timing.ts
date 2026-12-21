@@ -1,4 +1,4 @@
-import { beginLoginTracePhase, type TraceOutcome, type TraceCause } from './login-console-trace';
+import { isLoginTraceActive, beginLoginTracePhase, type TraceOutcome, type TraceCause, type TraceAttempt } from './login-console-trace';
 /** Local User Timing only; never sends data, URLs, IDs, tokens, or event payloads. */
 const PREFIX = 'markit.sync.';
 const MAX_PER_PHASE = 64;
@@ -7,7 +7,7 @@ type SyncPhase = 'sync.attempt' | 'sync.push' | 'sync.pull'
   | 'owner.local-markets' | 'owner.member-page' | 'owner.owned-market-page'
   | 'owner.event-download' | 'owner.event-page' | 'owner.hydration'
   | 'owner.hydration-local' | 'owner.hydration-page' | 'owner.hydration-write'
-  | 'owner.replay' | 'owner.history-verification' | 'owner.reconciliation'
+  | 'owner.hydration-incomplete' | 'owner.verify-required' | 'owner.accepted' | 'owner.touched' | 'owner.lower-repair' | 'owner.revision-write' | 'cursor.write-inserted' | 'cursor.write-updated' | 'cursor.write-zero' | 'cursor.write-rejected' | 'owner.cursor-not-required' | 'owner.reconciliation-errors' | 'owner.replay' | 'owner.history-verification' | 'owner.reconciliation'
   | 'owner.cursor-read' | 'owner.cursor-write' | 'owner.canonicalize' | 'owner.full-restore' | 'owner.incremental'
   | 'sync.pending-before' | 'sync.pending-after'
   | 'auth.sign-in' | 'auth.submit' | 'auth.initial-session' | 'role.resolve' | 'role.relationship'
@@ -21,12 +21,16 @@ type SyncPhase = 'sync.attempt' | 'sync.push' | 'sync.pull'
 /** Successful stage completion; an attempt total is recorded even on failure.
  *  Do not let unavailable User Timing or browser quotas affect sync.
  */
-export function startSyncPhase(phase: SyncPhase, cause?: TraceCause): (rowCount?: number, outcome?: TraceOutcome) => void {
+export function startSyncPhase(phase: SyncPhase, cause?: TraceCause, attempt?: TraceAttempt | null): (rowCount?: number, outcome?: TraceOutcome) => void {
   try {
+    const diagnosticOnly = phase.startsWith('cursor.write-') ||
+      ['owner.hydration-incomplete', 'owner.verify-required', 'owner.accepted', 'owner.touched', 'owner.lower-repair',
+        'owner.revision-write', 'owner.cursor-not-required', 'owner.reconciliation-errors'].includes(phase);
+    if (diagnosticOnly && !isLoginTraceActive()) return () => undefined;
     const clock = globalThis.performance;
     if (!clock || typeof clock.measure !== 'function') return () => undefined;
     const start = clock.now();
-    const traceFinish = beginLoginTracePhase(phase, start, cause);
+    const traceFinish = attempt === null ? () => undefined : beginLoginTracePhase(phase, start, cause, attempt);
     let finished = false;
     return (rowCount?: number, outcome?: TraceOutcome) => {
       if (finished) return;
@@ -34,6 +38,7 @@ export function startSyncPhase(phase: SyncPhase, cause?: TraceCause): (rowCount?
       try {
         const end = clock.now();
         traceFinish(end, rowCount, outcome);
+        if (diagnosticOnly) return;
         const name = PREFIX + phase;
         if (clock.getEntriesByName(name, 'measure').length >= MAX_PER_PHASE) {
           clock.clearMeasures(name);
@@ -48,4 +53,19 @@ export function startSyncPhase(phase: SyncPhase, cause?: TraceCause): (rowCount?
   } catch {
     return () => undefined;
   }
+}
+
+export type SyncTiming = typeof startSyncPhase;
+export function bindSyncTiming(attempt: TraceAttempt | undefined): SyncTiming {
+  return (phase, cause) => startSyncPhase(phase, cause, attempt ?? null);
+}
+
+// The existing per-attempt guard is a unique capability, not a user identifier.
+// Weak keys avoid retaining completed attempts or sharing ambient async state.
+const guardTimings = new WeakMap<() => void, SyncTiming>();
+export function associateSyncTiming(guard: () => void, timing: SyncTiming): void {
+  guardTimings.set(guard, timing);
+}
+export function timingForSyncGuard(guard: () => void): SyncTiming {
+  return guardTimings.get(guard) ?? startSyncPhase;
 }

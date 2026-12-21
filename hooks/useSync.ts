@@ -17,8 +17,8 @@ import {
   classifySyncFailure,
   handlePermissionSyncError,
 } from '@/lib/sync/sync-error-policy';
-import { startSyncPhase } from '@/lib/sync/sync-phase-timing';
-import type { TraceOutcome } from '@/lib/sync/login-console-trace';
+import { associateSyncTiming, bindSyncTiming, type SyncTiming } from '@/lib/sync/sync-phase-timing';
+import { createTraceAttempt, type TraceOutcome } from '@/lib/sync/login-console-trace';
 import { pushEvents } from '@/lib/sync/sync-push-service';
 import { completeSyncState } from '@/lib/sync/sync-completion';
 import { subscribeLocalPendingCount } from '@/lib/sync/local-pending-count-observer';
@@ -200,18 +200,21 @@ export function useSync(options: UseSyncOptions = {}) {
       downloadProgress: { current: 0, total: 0, currentItem: '正在確認同步資料' },
     }));
 
-    const attemptTiming = startSyncPhase('sync.attempt');
+    const timing = bindSyncTiming(createTraceAttempt(lockGeneration));
+    associateSyncTiming(assertActive, timing);
+    const attemptTiming = timing('sync.attempt');
+    let activeTiming: ReturnType<SyncTiming> | undefined;
     let attemptOutcome: TraceOutcome = 'cancelled';
     let finalPendingCount: number | undefined;
     try {
       assertActive();
-      const pendingBeforeTiming = startSyncPhase('sync.pending-before');
+      const pendingBeforeTiming = activeTiming = timing('sync.pending-before');
       initialPendingCount = await db.events.where('sync_status').anyOf(['pending', 'local_only']).count();
       pendingBeforeTiming(initialPendingCount);
       assertActive();
       updateGlobalState(prev => ({ ...prev, pendingCount: initialPendingCount }));
       // 1. Push local pending events.
-      const pushTiming = startSyncPhase('sync.push');
+      const pushTiming = activeTiming = timing('sync.push');
       await pushEvents(user.id, (current, total, currentItem) => {
         if (!ownsSyncAttempt()) return;
         updateGlobalState(prev => ({
@@ -222,7 +225,7 @@ export function useSync(options: UseSyncOptions = {}) {
       assertActive();
 
       pushTiming();
-      const pullTiming = startSyncPhase('sync.pull');
+      const pullTiming = activeTiming = timing('sync.pull');
       // 2. Pull cloud events directly. Snapshot sync is disabled until it can be redesigned around
       // complete event history rather than projection-only tables.
       await pullAllEvents(user.id, (current, total, currentItem, phase) => {
@@ -235,7 +238,7 @@ export function useSync(options: UseSyncOptions = {}) {
 
       pullTiming();
       // 3. 更新狀態
-      const pendingAfterTiming = startSyncPhase('sync.pending-after');
+      const pendingAfterTiming = activeTiming = timing('sync.pending-after');
       const pendingCount = await db.events
         .where('sync_status')
         .anyOf(['pending', 'local_only'])
@@ -248,6 +251,7 @@ export function useSync(options: UseSyncOptions = {}) {
       updateGlobalState(prev => completeSyncState(prev, pendingCount, Date.now()));
 
     } catch (error: unknown) {
+      activeTiming?.(undefined, !ownsSyncAttempt() || (error instanceof Error && error.message === 'SYNC_CONTEXT_CHANGED') ? 'cancelled' : 'error');
       if (!ownsSyncAttempt()) return;
       if (error instanceof Error && error.message === 'SYNC_CONTEXT_CHANGED') {
         updateGlobalState(prev => ({ ...prev, status: SyncStatus.IDLE, downloadProgress: undefined }));

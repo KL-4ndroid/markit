@@ -19,3 +19,20 @@ try {
   performance.clearMeasures(name);
 }
 console.log('PASS local sync timing, row count only, idempotence and bounded entries');
+
+// Distinct guards retain their own timing across interleaved asynchronous work.
+import { associateSyncTiming, timingForSyncGuard, type SyncTiming } from '../lib/sync/sync-phase-timing';
+const guardA = () => {};
+const guardB = () => {};
+const calls: string[] = [];
+const timingA: SyncTiming = phase => () => { calls.push(`A:${phase}`); };
+const timingB: SyncTiming = phase => () => { calls.push(`B:${phase}`); };
+associateSyncTiming(guardA, timingA);
+const finishA = timingForSyncGuard(guardA)('sync.pull');
+associateSyncTiming(guardB, timingB);
+timingForSyncGuard(guardB)('sync.pull')();
+finishA();
+assert.deepEqual(calls, ['B:sync.pull', 'A:sync.pull']);
+assert.equal(timingForSyncGuard(() => {}), startSyncPhase);
+assert.equal(timingForSyncGuard(guardA), timingA);
+console.log('PASS guard timing isolation and unbound fallback');

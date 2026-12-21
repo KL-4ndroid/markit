@@ -1,3 +1,4 @@
+import { startSyncPhase, type SyncTiming } from './sync-phase-timing';
 import { db } from '@/lib/db';
 
 /**
@@ -31,8 +32,17 @@ export async function clearLastSyncTimestamp(): Promise<void> {
 /**
  * Update the local sync cursor with the max processed cloud events.created_at timestamp.
  */
+export function bindCursorWriter(timing: SyncTiming): (lastSyncedCreatedAt: number) => Promise<void> {
+  return lastSyncedCreatedAt => writeCursor(lastSyncedCreatedAt, timing);
+}
+
 export async function updateLastSyncTimestamp(lastSyncedCreatedAt: number): Promise<void> {
+  return writeCursor(lastSyncedCreatedAt, startSyncPhase);
+}
+
+async function writeCursor(lastSyncedCreatedAt: number, timing: SyncTiming): Promise<void> {
   if (lastSyncedCreatedAt == null || !Number.isFinite(lastSyncedCreatedAt)) {
+    timing('cursor.write-rejected')(undefined, 'error');
     console.error('[useSync] updateLastSyncTimestamp: invalid lastSyncedCreatedAt, refusing to advance cursor');
     return;
   }
@@ -40,9 +50,10 @@ export async function updateLastSyncTimestamp(lastSyncedCreatedAt: number): Prom
   try {
     const settings = await db.settings.toArray();
     if (settings[0]) {
-      await db.settings.update(settings[0].id!, {
+      const updated = await db.settings.update(settings[0].id!, {
         lastSyncAt: lastSyncedCreatedAt,
       });
+      timing(updated === 1 ? 'cursor.write-updated' : 'cursor.write-zero')(undefined, updated === 1 ? 'success' : 'error');
     } else {
       // No settings row yet (home/login path never initializes one):
       // create the default row carrying the cursor instead of dropping it.
@@ -55,8 +66,10 @@ export async function updateLastSyncTimestamp(lastSyncedCreatedAt: number): Prom
         updatedAt: Date.now(),
         lastSyncAt: lastSyncedCreatedAt,
       });
+      timing('cursor.write-inserted')();
     }
   } catch (error) {
+    timing('cursor.write-rejected')(undefined, 'error');
     console.error('更新同步時間戳失敗:', error);
   }
 }
