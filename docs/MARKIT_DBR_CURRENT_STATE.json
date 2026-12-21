@@ -20,7 +20,7 @@
     "disasterRecovery": "BLOCKED",
     "bk08": "BLOCKED",
     "core": "DEFERRED",
-    "appOnlyGate": "PENDING_SYNC_01_02_PROOF"
+    "appOnlyGate": "CONDITIONAL_PASS_PENDING_FINAL_REVIEW"
   },
   "latestObservedCI": [
     {
