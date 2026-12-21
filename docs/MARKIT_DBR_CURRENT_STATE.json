@@ -8,7 +8,7 @@
   "pr": 46,
   "checkpointParent": "97d138460619246face06b314dcaa2a9f41b0125",
   "headResolution": "Query live PR/branch; this file intentionally does not contain its own commit SHA.",
-  "production": "NO-GO",
+  "production": "GO_APP_ONLY_9eb096a_CLOSED_WITH_LIMITATIONS",
   "perf": "FOCUSED_PLAN_APPROVED_LEGACY_PERF_PAUSED",
   "safe03Review": {
     "status": "CONCENTRATED_REVIEW_COMPLETE_APP_ONLY_GATE",
@@ -20,7 +20,7 @@
     "disasterRecovery": "BLOCKED",
     "bk08": "BLOCKED",
     "core": "DEFERRED",
-    "appOnlyGate": "CONDITIONAL_PASS_PENDING_FINAL_REVIEW"
+    "appOnlyGate": "PASS_SCOPED_RELEASED_2026-12-21"
   },
   "latestObservedCI": [
     {
