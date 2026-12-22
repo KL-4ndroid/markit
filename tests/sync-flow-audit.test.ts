@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import ts from 'typescript';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import {
@@ -44,25 +45,13 @@ function readSyncSources(): string {
 }
 
 function findFunctionBody(source: string, functionName: string): string {
-  const match = new RegExp(`(?:export\\s+)?async\\s+function\\s+${functionName}\\s*\\(`).exec(source)
-    ?? new RegExp(`(?:export\\s+)?function\\s+${functionName}\\s*\\(`).exec(source);
-
-  assert.ok(match, `Expected to find function ${functionName}`);
-
-  const openBrace = source.indexOf('{', match.index);
-  assert.ok(openBrace >= 0, `Expected ${functionName} to have a function body`);
-
-  let depth = 0;
-  for (let index = openBrace; index < source.length; index++) {
-    const char = source[index];
-    if (char === '{') depth++;
-    if (char === '}') depth--;
-    if (depth === 0) {
-      return source.slice(openBrace, index + 1);
-    }
-  }
-
-  throw new Error(`Could not parse function body for ${functionName}`);
+  const parsed = ts.createSourceFile('sync-audit.ts', source, ts.ScriptTarget.Latest, true);
+  const matches = parsed.statements.filter(
+    (node): node is ts.FunctionDeclaration =>
+      ts.isFunctionDeclaration(node) && node.name?.text === functionName && !!node.body,
+  );
+  assert.equal(matches.length, 1, `Expected exactly one function body for ${functionName}`);
+  return matches[0].body!.getText(parsed);
 }
 
 function assertBefore(source: string, earlier: string, later: string): void {
@@ -75,6 +64,10 @@ function assertBefore(source: string, earlier: string, later: string): void {
 
 const hookSource = readSource(useSyncPath);
 const syncSources = readSyncSources();
+
+runTest('function body extraction ignores default parameter object literals', () => {
+  assert.equal(findFunctionBody('async function fixture(deps = {}) { await work(); }', 'fixture'), '{ await work(); }');
+});
 
 runTest('useSync keeps push before pull in the main sync cycle', () => {
   assert.match(hookSource, /import \{ pushEvents \} from ['"]@\/lib\/sync\/sync-push-service['"]/);
@@ -282,7 +275,11 @@ runTest('owner pull uses created_at cursor and owner projection reconciliation',
   const cursorBody = findFunctionBody(syncSources, 'getLatestCloudEventTimestamp');
   assert.match(cursorBody, /Number\.isFinite\(timestamp\)/);
   assert.doesNotMatch(cursorBody, /Math\.max\(\.\.\./);
-  assert.match(body, /await reconcileSyncedProjectionMarkets\(touchedMarketIds,\s*['"]owner-full['"]\)/);
+  assert.match(body, /const updateLastSyncTimestamp = bindCursorWriter\(timing\)/);
+  const writerBody = findFunctionBody(syncSources, 'bindCursorWriter');
+  assert.match(writerBody, /return lastSyncedCreatedAt => writeCursor\(lastSyncedCreatedAt, timing\)/);
+  assert.match(body, /await \(deps\.reconcileSyncedProjectionMarkets \?\? reconcileSyncedProjectionMarkets\)\(touchedMarketIds,\s*['"]owner-full['"]\)/);
+  assertBefore(body, 'await (deps.reconcileSyncedProjectionMarkets ?? reconcileSyncedProjectionMarkets)', 'await updateLastSyncTimestamp(');
 });
 
 runTest('projection reconciliation runner preserves context dry-run policy', () => {
