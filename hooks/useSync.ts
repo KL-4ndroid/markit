@@ -15,6 +15,7 @@ import { pullOwnerEvents, type OwnerPullDeps } from '@/lib/sync/owner-pull-servi
 export interface UseSyncDeps {
   countPendingAfter?: () => Promise<number>;
   ownerPull?: OwnerPullDeps;
+  pendingAfterRetry?: boolean;
 }
 import { pullEventsFromViews } from '@/lib/sync/staff-pull-service';
 import {
@@ -243,12 +244,27 @@ export function useSync(options: UseSyncOptions = {}) {
         }));
       }, effectiveInfoLevel, assertActive, depsRef.current?.ownerPull);
 
+      assertActive();
       pullTiming(undefined, 'success');
       // 3. 更新狀態
       const pendingAfterTiming = activeTiming = timing('sync.pending-after');
-      const pendingCount = depsRef.current?.countPendingAfter
-        ? await depsRef.current.countPendingAfter()
-        : await db.events.where('sync_status').anyOf(['pending', 'local_only']).count();
+      const countPendingAfter = () => depsRef.current?.countPendingAfter
+        ? depsRef.current.countPendingAfter()
+        : db.events.where('sync_status').anyOf(['pending', 'local_only']).count();
+      let pendingCount: number;
+      try {
+        pendingCount = await countPendingAfter();
+      } catch (error) {
+        assertActive();
+        if (depsRef.current?.pendingAfterRetry === false || classifySyncFailure(error) !== 'unexpected') throw error;
+        pendingAfterTiming(undefined, 'error');
+        const retryTiming = activeTiming = timing('sync.pending-after-retry');
+        updateGlobalState(prev => ({ ...prev, downloadProgress: { current: 0, total: 0, currentItem: '正在重新確認待同步資料' } }));
+        await new Promise<void>(resolve => setTimeout(resolve, 250));
+        assertActive();
+        pendingCount = await countPendingAfter();
+        retryTiming(pendingCount, 'success');
+      }
       
       pendingAfterTiming(pendingCount);
       assertActive();
@@ -264,6 +280,18 @@ export function useSync(options: UseSyncOptions = {}) {
         return;
       }
       const failureKind = classifySyncFailure(error);
+      // Fixed vocabulary only: never expose raw error text or account data.
+      const message = error instanceof Error ? error.message : '';
+      const code = message === 'OWNER_CURSOR_NOT_PERSISTED' ? 'cursor'
+        : message === 'Owner history checkpoint unavailable' ? 'revision'
+        : message === 'Owner full history reconciliation incomplete' ? 'reconciliation'
+        : message === 'Owner history verification incomplete' ? 'history'
+        : 'other';
+      if (code === 'cursor') timing('sync.failure.cursor')(undefined, 'error');
+      else if (code === 'revision') timing('sync.failure.revision')(undefined, 'error');
+      else if (code === 'reconciliation') timing('sync.failure.reconciliation')(undefined, 'error');
+      else if (code === 'history') timing('sync.failure.history')(undefined, 'error');
+      else timing('sync.failure.other')(undefined, 'error');
       attemptOutcome = failureKind;
 
       if (failureKind === 'network') {

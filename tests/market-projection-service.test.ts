@@ -128,6 +128,8 @@ async function withMockDb<T>(store: Store, fn: () => Promise<T>): Promise<T> {
   const origMarketsUpdate = (db.markets as any).update.bind(db.markets);
   const origDailyStatsWhere = (db.dailyStats as any).where.bind(db.dailyStats);
   const origDailyStatsAdd = (db.dailyStats as any).add.bind(db.dailyStats);
+  const origBulkAdd = db.dailyStats.bulkAdd;
+  const origBulkDelete = db.dailyStats.bulkDelete;
   const origDailyStatsDelete = (db.dailyStats as any).delete.bind(db.dailyStats);
   const origEventsWhere = (db.events as any).where.bind(db.events);
   const origTransaction = db.transaction.bind(db);
@@ -147,6 +149,8 @@ async function withMockDb<T>(store: Store, fn: () => Promise<T>): Promise<T> {
     (db.dailyStats as any).delete = async (id: number) => {
       store.deleteDailyStat(id);
     };
+    (db.dailyStats as any).bulkAdd = async (items: DailyStats[]) => { for (const item of items) store.addDailyStat(item); };
+    (db.dailyStats as any).bulkDelete = async (ids: number[]) => { for (const id of ids) store.deleteDailyStat(id); };
     (db.events as any).where = (field: string) => ({
       anyOf: (values: string[]) => ({
         and: (predicate: (event: Event) => boolean) => ({
@@ -176,6 +180,8 @@ async function withMockDb<T>(store: Store, fn: () => Promise<T>): Promise<T> {
     (db.dailyStats as any).where = origDailyStatsWhere;
     (db.dailyStats as any).add = origDailyStatsAdd;
     (db.dailyStats as any).delete = origDailyStatsDelete;
+    db.dailyStats.bulkAdd = origBulkAdd;
+    db.dailyStats.bulkDelete = origBulkDelete;
     (db.events as any).where = origEventsWhere;
     (db as any).transaction = origTransaction;
   }

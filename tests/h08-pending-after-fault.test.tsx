@@ -17,10 +17,11 @@ async function main() {
   const { getLastSyncTimestamp } = await import('../lib/sync/sync-cursor-service');
   const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime');
   const router: any = { push() {}, replace() {}, refresh() {}, back() {}, forward() {}, prefetch: async () => {} };
+  const autoRetry = process.argv.includes('--auto-retry');
   let faultArmed = true; let faultCalls = 0;
   let idsAtFault: string[] = [];
   const eventIds = async () => (await db.events.toArray()).map(e => String(e.id)).sort();
-  const deps = { countPendingAfter: async () => { faultCalls += 1; if (faultArmed) { idsAtFault = await eventIds(); throw new Error('H08_INJECTED_PENDING_AFTER_FAILURE'); } return (await getLocalPendingWriteReport()).pendingEventCount; } };
+  const deps = { pendingAfterRetry: autoRetry, countPendingAfter: async () => { faultCalls += 1; if (faultArmed) { idsAtFault = await eventIds(); if (autoRetry) faultArmed = false; throw new Error('H08_INJECTED_PENDING_AFTER_FAILURE'); } return (await getLocalPendingWriteReport()).pendingEventCount; } };
   const wrapper = ({ children }: any) => React.createElement(AppRouterContext.Provider, { value: router }, React.createElement(AuthProvider, null, children));
   loginConsoleTrace.start();
   const { result, unmount } = renderHook(() => ({ auth: useAuth(), sync: useSync({ enabled: true, interval: 600000, deps }) }), { wrapper });
@@ -29,6 +30,23 @@ async function main() {
   assert.ok(!r.error, 'signIn paid: ' + r.error?.message);
   await waitFor(() => assert.equal(result.current.auth.user?.email, 'paid-owner@local.test'), { timeout: 10000 });
   console.log('PASS H08-01 real login paid-owner');
+  if (autoRetry) {
+    await waitFor(() => assert.equal(result.current.sync.status, SyncStatus.SUCCESS), { timeout: 120000, interval: 500 });
+    assert.equal(faultCalls, 2);
+    assert.equal(idsAtFault.length, 850);
+    assert.deepEqual(await eventIds(), idsAtFault);
+    const phases = loginConsoleTrace.snapshot().phases ?? [];
+    assert.equal(phases.filter(p => p.phase === 'sync.pull').length, 1);
+    assert.ok(phases.some(p => p.phase === 'sync.pending-after' && p.outcome === 'error'));
+    assert.ok(phases.some(p => p.phase === 'sync.pending-after-retry' && p.outcome === 'success'));
+    assert.ok((await getLocalPendingWriteReport()).isClean);
+    assert.ok(((await getLastSyncTimestamp()) ?? 0) > 0);
+    assert.ok((await db.settings.toCollection().first())?.ownerReplayRevision);
+    await act(async () => { await result.current.auth.signOut({ forceDiscardLocalChanges: true }); });
+    unmount(); loginConsoleTrace.stop();
+    console.log('PASS S2 automatic recount recovery without replay');
+    return;
+  }
   await waitFor(() => assert.equal(result.current.sync.status, SyncStatus.ERROR), { timeout: 120000, interval: 500 });
   assert.ok(faultCalls >= 1); console.log('PASS H08-02 fault injected calls=' + faultCalls);
   const phases: any[] = loginConsoleTrace.snapshot().phases ?? [];
