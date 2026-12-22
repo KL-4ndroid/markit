@@ -82,8 +82,8 @@ async function main() {
     const paid = USERS.find(u => u.key === 'paid'); const staff = USERS.find(u => u.key === 'staff');
     await client.query("INSERT INTO public.subscription_accounts (owner_id, plan_code, plan_source, billing_status, entitlement_status) VALUES ($1,'team','admin','none','active') ON CONFLICT (owner_id) DO UPDATE SET plan_code='team', plan_source='admin', billing_status='none', entitlement_status='active', entitlement_ends_at=NULL", [paid.id]);
     for (const key of ['free', 'second']) { const u = USERS.find(x => x.key === key); await client.query('INSERT INTO public.subscription_accounts (owner_id) VALUES ($1) ON CONFLICT (owner_id) DO NOTHING', [u.id]); }
-    const sr = await client.query("SELECT to_regclass('public.staff_relationships') AS reg");
-    if (sr.rows[0].reg) await insertRows(client, 'staff_relationships', [{ id: uuid('staff:relationship'), staff_id: staff.id, staff_user_id: staff.id, manager_id: paid.id, owner_id: paid.id, user_id: staff.id, role: 'manager', relationship: 'manager', relationship_type: 'manager', status: 'active' }]);
+    await client.query("SELECT set_config('request.jwt.claims', '{\"role\":\"service_role\"}', false)");
+    await client.query("INSERT INTO public.staff_relationships (owner_id, staff_id, staff_email, status, role, permissions, accepted_at) VALUES ($1, $2, 'staff@local.test', 'active', 'manager', '{\"can_view\":true,\"can_edit\":true,\"infoLevel\":2}'::jsonb, now()) ON CONFLICT DO NOTHING", [paid.id, staff.id]);
     await seedOwner(client, paid, 40, 20, 850);
     await seedOwner(client, USERS.find(u => u.key === 'free'), 5, 5, 60);
     await seedOwner(client, USERS.find(u => u.key === 'second'), 5, 5, 60);
