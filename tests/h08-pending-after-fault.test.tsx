@@ -31,7 +31,7 @@ async function main() {
   assert.ok(faultCalls >= 1); console.log('PASS H08-02 fault injected calls=' + faultCalls);
   const phases: any[] = loginConsoleTrace.snapshot().phases ?? [];
   const pull = phases.filter(p => p.phase === 'sync.pull');
-  assert.ok(pull.length >= 1 && pull[pull.length-1].outcome === 'success'); console.log('PASS H08-03 pull T1 retained');
+  assert.ok(pull.length >= 1 && pull[pull.length-1].outcome === 'success', 'pull outcomes=' + JSON.stringify(pull.map((p: any) => p.outcome))); console.log('PASS H08-03 pull T1 retained');
   const pa = phases.filter(p => p.phase === 'sync.pending-after');
   assert.ok(pa.length >= 1 && pa[pa.length-1].outcome === 'error'); console.log('PASS H08-04 pending-after error');
   const at = phases.filter(p => p.phase === 'sync.attempt');
