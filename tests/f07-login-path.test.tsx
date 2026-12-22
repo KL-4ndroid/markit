@@ -1,10 +1,9 @@
 import assert from 'node:assert/strict';
-import fs from 'node:fs';
 import { JSDOM } from 'jsdom';
-const env = Object.fromEntries(fs.readFileSync(process.env.HOME+'/workspace/goals/markit/hidden_files/local-stack/secrets.env','utf8').trim().split('\n').map(l=>l.split(/=([\s\S]*)/).slice(0,2)));
-process.env.NEXT_PUBLIC_SUPABASE_URL='http://127.0.0.1:54321';
-process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY=env.ANON_KEY||env.SB_PUBLISHABLE_KEY||'';
-process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
+const url = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '');
+assert.ok(url.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(url.hostname), 'Isolated loopback Supabase required');
+assert.ok(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, 'Isolated public key required');
+assert.ok(process.env.PAID_OWNER_PW, 'Synthetic owner password required');
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost:3100' });
 Object.assign(globalThis,{window:dom.window,document:dom.window.document,HTMLElement:dom.window.HTMLElement,Node:dom.window.Node,localStorage:dom.window.localStorage,sessionStorage:dom.window.sessionStorage,IS_REACT_ACT_ENVIRONMENT:true,ResizeObserver:class{observe(){}unobserve(){}disconnect(){}},matchMedia:()=>({matches:false,addEventListener(){},removeEventListener(){}})});
 async function main(){
@@ -40,4 +39,4 @@ async function main(){
  console.log('PASS F07-A trace restart isolation after real login');
  loginConsoleTrace.stop();
 }
-main().then(()=>process.exit(0)).catch(e=>{console.error('FAIL',e);process.exit(1);});
+main().then(()=>process.exit(0)).catch(e=>{console.error('FAIL F07', e instanceof Error ? e.message : 'unknown error');process.exit(1);});
