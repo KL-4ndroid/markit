@@ -98,6 +98,32 @@ async function main() {
     const productCreation = event('new-product-creation', 'product_created', 100, { productId: 'new-product', name: 'new', price: 100, cost: 40, stock: 10 });
     const oldBackfill = event('old-backfill', 'deal_closed', 50, { ...sale.payload, isBackfill: true, items: [{ productId: 'new-product', quantity: 2, price: 100, cost: 40 }] });
     assert.deepEqual(orderOwnerReplayEvents([oldBackfill, productCreation]).map(e => e.id), ['new-product-creation', 'old-backfill']);
+    // Two affected markets share one repair transaction. Abort after the first
+    // market has been repaired, then prove the entire snapshot is conserved.
+    await seed();
+    const second = 'test-market-2';
+    await db.markets.put({ ...(await db.markets.get(marketId))!, id: second });
+    const pair = [source, deletion];
+    const secondPair = pair.map(e => ({ ...e, id: e.id + '-2', market_id: second,
+      payload: { ...e.payload, market_id: second, ...(e.type === 'deal_deleted' ? { eventId: 'source-2' } : {}) } }));
+    const history = [...pair, ...secondPair];
+    await replayOwnerEvents(history);
+    await db.markets.update(marketId, { totalDeals: 9 });
+    await db.markets.update(second, { totalDeals: 9 });
+    const snapshot = async () => ({ markets: await db.markets.toArray(), events: await db.events.toArray(),
+      days: await db.dailyStats.toArray(), products: await db.products.toArray(), settings: await db.settings.toArray() });
+    const beforeFault = await snapshot();
+    let checks = 0;
+    await assert.rejects(verifyAndRepairOwnerHistory(owner, history, () => {
+      if (++checks === 4) throw new Error('shared transaction fault');
+    }), /shared transaction fault/);
+    assert.deepEqual(await snapshot(), beforeFault, 'shared repair rolls back earlier market writes');
+    assert.equal(await verifyAndRepairOwnerHistory(owner, history), true);
+    assert.equal((await db.markets.get(marketId))?.totalDeals, 0);
+    assert.equal((await db.markets.get(second))?.totalDeals, 0);
+    assert.deepEqual((await snapshot()).events, beforeFault.events);
+    assert.deepEqual((await snapshot()).settings, beforeFault.settings);
+    console.log('PASS shared history repair rollback and retry');
     console.log('PASS owner replay: dependency order, atomic rollback, idempotency, incremental deletes, old-cache verification and pending/owner boundaries');
   } finally { await db.delete(); }
 }
