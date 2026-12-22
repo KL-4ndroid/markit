@@ -474,14 +474,14 @@ async function buildMarketStatsRebuildPlan(marketId: string, allowEmptyHistory =
 
 export async function rebuildMarketStatsFromEvents(
   marketId: string,
-  options: { dryRun: boolean; allowEmptyHistory?: boolean }
+  options: { dryRun: boolean; allowEmptyHistory?: boolean; shouldWrite?: (plan: LocalProjectionRepairItem) => boolean }
 ): Promise<LocalProjectionRepairItem | undefined> {
   if (!nonBlankString(marketId)) return undefined;
 
   const plan = await buildMarketStatsRebuildPlan(marketId, options.allowEmptyHistory);
   if (!plan) return undefined;
 
-  if (!options.dryRun) {
+  if (!options.dryRun && (!options.shouldWrite || options.shouldWrite(plan))) {
     const write = async () => {
       const oldIds = plan.currentDailyStats.flatMap(stat => stat.id === undefined ? [] : [stat.id]);
       if (oldIds.length) await db.dailyStats.bulkDelete(oldIds);

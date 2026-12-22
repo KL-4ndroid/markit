@@ -73,8 +73,10 @@ function snapshotIsLowerThanEvents(before: ProjectionSnapshot, after: Projection
 export async function compareMarketProjectionWithEvents(
   marketId: string
 ): Promise<MarketProjectionComparison> {
-  const rebuildPlan = await rebuildLocalMarketStatsFromEvents(marketId, { dryRun: true });
+  return classifyMarketProjection(marketId, await rebuildLocalMarketStatsFromEvents(marketId, { dryRun: true }));
+}
 
+export function classifyMarketProjection(marketId: string, rebuildPlan: LocalProjectionRepairItem | undefined): MarketProjectionComparison {
   if (!rebuildPlan) {
     return {
       marketId,
