@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { loginConsoleTrace } from '../lib/sync/login-console-trace';
 import { db } from '../lib/db';
 import {
   clearLastSyncTimestamp,
@@ -8,7 +9,7 @@ import {
 import type { Settings } from '../types/db';
 
 async function main(): Promise<void> {
-  const settingsStore: Settings[] = [{
+  const settingsStore: Array<Omit<Settings, 'lastSyncAt'> & { lastSyncAt?: number }> = [{
     id: 1,
     theme: 'auto',
     language: 'zh-TW',
@@ -27,7 +28,7 @@ async function main(): Promise<void> {
     db.settings.toArray = (() => Promise.resolve(settingsStore)) as unknown as typeof db.settings.toArray;
     db.settings.update = ((id: unknown, changes: Record<string, unknown>) => {
       updates.push({ id, changes });
-      Object.assign(settingsStore[0], changes);
+      Object.assign(settingsStore[0] as Record<string, unknown>, changes);
       return Promise.resolve(1);
     }) as unknown as typeof db.settings.update;
 
@@ -47,6 +48,20 @@ async function main(): Promise<void> {
     assert.equal(updates.length, 1, 'invalid cursors must not update settings');
     console.log('PASS updateLastSyncTimestamp refuses invalid cursors');
 
+    loginConsoleTrace.start();
+    db.settings.update = (() => Promise.resolve(0)) as unknown as typeof db.settings.update;
+    await updateLastSyncTimestamp(1_700_000_002_000);
+    db.settings.update = (() => Promise.reject(new Error('synthetic rejection'))) as unknown as typeof db.settings.update;
+    await updateLastSyncTimestamp(1_700_000_002_000);
+    const trace = loginConsoleTrace.snapshot();
+    assert.deepEqual(trace.phases?.map(p => p.phase), ['cursor.write-zero', 'cursor.write-rejected']);
+    assert.equal(settingsStore[0].lastSyncAt, 1_700_000_001_234);
+    loginConsoleTrace.stop();
+    db.settings.update = ((id: unknown, changes: Record<string, unknown>) => {
+      (updates as Array<{ id: unknown; changes: Record<string, unknown> }>).push({ id, changes });
+      Object.assign(settingsStore[0] as Record<string, unknown>, changes);
+      return Promise.resolve(1);
+    }) as unknown as typeof db.settings.update;
     await clearLastSyncTimestamp();
     assert.deepEqual(updates[1], {
       id: 1,

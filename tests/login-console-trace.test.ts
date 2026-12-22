@@ -1,3 +1,5 @@
+import { createTraceAttempt } from '../lib/sync/login-console-trace';
+import { bindSyncTiming } from '../lib/sync/sync-phase-timing';
 import assert from 'node:assert/strict';
 import { classifyTraceResource, loginConsoleTrace, type TraceCause } from '../lib/sync/login-console-trace';
 import { startSyncPhase } from '../lib/sync/sync-phase-timing';
@@ -23,6 +25,7 @@ try {
   finish(12, 'success'); finish(999, 'error');
   startSyncPhase('sync.attempt');
   const report = JSON.parse(loginConsoleTrace.report());
+  assert.deepEqual(report.phases.map((p: { sequence: number }) => p.sequence), [1, 2]);
   assert.equal(report.phases.length, 2, 'old captures cannot append to a new capture');
   assert.equal(report.phases[0].rowCount, 12);
   assert.equal(report.phases[0].outcome, 'success');
@@ -47,3 +50,24 @@ try {
   assert.equal(JSON.parse(loginConsoleTrace.report()).phases.length, 600);
 } finally { console.log = oldLog; console.info = oldInfo; }
 console.log('PASS console login trace: allowlisted resource labels, capture isolation, unfinished stages and bounded memory');
+
+try {
+  console.log = () => {}; console.info = () => {};
+  const inactive = bindSyncTiming(createTraceAttempt(1));
+  loginConsoleTrace.start();
+  inactive('sync.pull')();
+  startSyncPhase('auth.submit')(undefined, 'success');
+  const first = bindSyncTiming(createTraceAttempt(2));
+  const second = bindSyncTiming(createTraceAttempt(3));
+  const old = first('sync.pull');
+  second('sync.pull')(undefined, 'error');
+  old();
+  const phases = JSON.parse(loginConsoleTrace.report()).phases;
+  assert.deepEqual(phases.map((p: any) => p.attempt), [undefined, 1, 2]);
+  assert.deepEqual(phases.map((p: any) => p.login), [1, 1, 1]);
+  assert.deepEqual(phases.map((p: any) => p.generation), [undefined, 2, 3]);
+  loginConsoleTrace.start();
+  first('owner.replay')();
+  assert.equal(JSON.parse(loginConsoleTrace.report()).phases.length, 0);
+  loginConsoleTrace.stop();
+} finally { console.log = oldLog; console.info = oldInfo; }

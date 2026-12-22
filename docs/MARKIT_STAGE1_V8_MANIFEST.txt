@@ -1,0 +1,16 @@
+0f9b3bcd66183b21281cca05c2bcd5d04dc1d7546149ab7c530d235fdb09e2ef  MODIFIED  hooks/useSync.ts
+38708a9ce68e322b6d5e51009d2a3f5c1be7b4ed78c27ac375d641945709dc53  MODIFIED  lib/sync/login-console-trace.ts
+edddf6b3d31d8167c32ee47ee4fdcaa79eb2629b105863edd46bcb2935572e92  MODIFIED  lib/sync/owner-pull-service.ts
+084f24af7edc61bb71150f8451ad52eeb2d85d31bd34599b039fabb74020ad96  MODIFIED  lib/sync/sync-cursor-service.ts
+1bba8b33842ebc021ccde939ac5a6b510bcd509d04a4c4f47cb55de4ff432b89  MODIFIED  lib/sync/sync-phase-timing.ts
+1c7ae2b2d249805dfd0f3d4b63ec74f16c2bf1318be248d4956bb8576447a2ae  MODIFIED  package.json
+57d87f8b1bdab8988db372a3230e20442ff8a3f98f6f72ddf798c70cfaf23d43  MODIFIED  package-lock.json
+6ee3f3d4389ea210d8595010e0622db879ad42b7726bad7ee15e804a44209b5e  MODIFIED  tests/large-owner-pull-performance.test.ts
+43c66e88a2a626bea18087b8a5ced8ce62b6ade60fa1a4e3573e755bed63677d  MODIFIED  tests/login-console-trace.test.ts
+e42a7cd82ceabc51fc7a01e91aff0c52d08550d344df98fea1e90c18811592ba  MODIFIED  tests/sync-cursor-service.test.ts
+8ad760f3de1783ec05b97f31c01a42ed8ed332e7cdf5f3bf34fcdea7f68c970e  MODIFIED  tests/sync-phase-timing.test.ts
+71ab26393ddf7b4db9a005d30219840c86af6aabaca7d7795e57e4245b47c944  ADDED  tests/auth-lifecycle.test.tsx
+8827751fc548bdfc10df17729b1131a5239158dae1c19d214afaf59dd91d894d  ADDED  tests/f06-real-auth-hook.test.tsx
+70217931c2e7c8202fe943f9568cc46f331ba7b857aeccacc176af06422d1e02  ADDED  tests/f07-login-path.test.tsx
+284cfd03c3b91fd8dbdf8a858e05e789670aaa9665d604dd0875d62aa3f695a4  ADDED  tests/jsdom.d.ts
+5764a6a2bc9b61f7c0c6282e89363cbde97340ada76a715a1636c1c1cef51ea1  ADDED  tests/use-sync-hook.test.tsx

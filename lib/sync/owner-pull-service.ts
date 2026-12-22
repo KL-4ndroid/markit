@@ -1,11 +1,16 @@
-import { startSyncPhase } from './sync-phase-timing';
+import { timingForSyncGuard } from './sync-phase-timing';
 import { db } from '@/lib/db';
 import { supabase } from '@/lib/supabase/client';
 import { batchHydrateMarkets } from '@/lib/sync/owner-market-hydration-service';
 import { getOwnerAccessibleMarketIds } from '@/lib/sync/owner-market-access-service';
 import { collectProjectionMarketId } from '@/lib/sync/projection-reconciliation';
-import { getLastSyncTimestamp, updateLastSyncTimestamp } from '@/lib/sync/sync-cursor-service';
+import { getLastSyncTimestamp, bindCursorWriter, type CursorWriteResult } from '@/lib/sync/sync-cursor-service';
 import { reconcileSyncedProjectionMarkets } from '@/lib/sync/sync-projection-reconciliation-runner';
+
+export interface OwnerPullDeps {
+  reconcileSyncedProjectionMarkets?: typeof reconcileSyncedProjectionMarkets;
+  updateCursor?: (timestamp: number) => Promise<CursorWriteResult>;
+}
 import { createCanonicalSyncedEvent } from '@/lib/sync/synced-event-factory';
 import { replayOwnerEvents, sameReplayRecord } from '@/lib/sync/owner-event-replay';
 import { compareMarketProjectionWithEvents } from '@/lib/projections/market-projection-service';
@@ -36,9 +41,12 @@ export async function pullOwnerEvents(
   onProgress: (current: number, total: number, currentItem?: string, phase?: 'incremental') => void,
   infoLevel: InfoLevel,
   assertActive: () => void = () => undefined,
+  deps: OwnerPullDeps = {},
 ): Promise<void> {
+  const timing = timingForSyncGuard(assertActive);
+  const updateLastSyncTimestamp = bindCursorWriter(timing);
   assertActive();
-  const settingsTiming = startSyncPhase('owner.local-settings');
+  const settingsTiming = timing('owner.local-settings');
   let settings = await db.settings.toCollection().first();
   if (!settings) {
     // The home/login sync path never runs initializeDatabase (only the
@@ -57,16 +65,16 @@ export async function pullOwnerEvents(
     settings = await db.settings.get(id);
   }
   settingsTiming();
-  const scopeTiming = startSyncPhase('owner.read-scope');
+  const scopeTiming = timing('owner.read-scope');
   const { data: readScopeData, error: readScopeError } = await supabase.rpc('read_subscription_data_scope');
-  scopeTiming();
   const readScope = parseSubscriptionReadScope(readScopeData,userId);
   assertActive();
+  scopeTiming(undefined, readScopeError || !readScope ? 'error' : 'success');
   if (readScopeError || !readScope) throw new Error('Subscription data scope unavailable');
   const replayRevision = `${userId}:${REPLAY_REVISION}:${readScope.scope}`;
   // Verify complete cloud history once before correcting caches built by the old order.
   let needsHistoryVerification = settings?.ownerReplayRevision !== replayRevision;
-  const cursorReadTiming = startSyncPhase('owner.cursor-read');
+  const cursorReadTiming = timing('owner.cursor-read');
   let lastSyncAt = needsHistoryVerification ? null : await getLastSyncTimestamp();
   cursorReadTiming();
   onProgress(0, 0, '正在讀取市集與歷史紀錄', 'incremental');
@@ -79,14 +87,14 @@ export async function pullOwnerEvents(
     // Include the boundary: the cursor has millisecond precision, PostgreSQL can
     // have microseconds. Event IDs make the overlap safe.
     if (cursor) query = query.gte('created_at', new Date(cursor).toISOString());
-    const pageTiming = startSyncPhase('owner.event-page');
+    const pageTiming = timing('owner.event-page');
     const { data, error } = await query;
     pageTiming(data?.length, error ? 'error' : 'success');
     if (error) throw error;
     return data ?? [];
   };
-  const prefetchedDownloadTiming = lastSyncAt === null ? startSyncPhase('owner.event-download') : null;
-  const accessTiming = startSyncPhase('owner.market-access');
+  const prefetchedDownloadTiming = lastSyncAt === null ? timing('owner.event-download') : null;
+  const accessTiming = timing('owner.market-access');
   const [accessResult, firstPageResult] = await Promise.allSettled([
     getOwnerAccessibleMarketIds(userId, assertActive).then(ids => {
       accessTiming(ids.length);
@@ -101,7 +109,7 @@ export async function pullOwnerEvents(
   if (firstPageResult.status === 'rejected') throw firstPageResult.reason;
   const marketIds = accessResult.value;
   const firstPage = firstPageResult.value;
-  const localMarketsTiming = startSyncPhase('owner.local-markets');
+  const localMarketsTiming = timing('owner.local-markets');
   const localMarkets = await db.markets.bulkGet(marketIds);
   localMarketsTiming(localMarkets.length);
   assertActive();
@@ -121,12 +129,14 @@ export async function pullOwnerEvents(
     lastSyncAt = null;
   }
 
-  startSyncPhase(lastSyncAt === null ? 'owner.full-restore' : 'owner.incremental')();
+  timing(lastSyncAt === null ? 'owner.full-restore' : 'owner.incremental')();
+
+  timing('owner.verify-required')(Number(needsHistoryVerification));
 
   // Retain the exact accessible-market intersection locally. Reuse the first
   // full-history page, if prefetched, without a duplicate request.
   const accessibleIds = new Set(marketIds);
-  const downloadTiming = prefetchedDownloadTiming ?? startSyncPhase('owner.event-download');
+  const downloadTiming = prefetchedDownloadTiming ?? timing('owner.event-download');
   const downloadedEvents = await readCloudPages<Record<string, any>>(async (start, end) => {
     if (start === 0 && firstPage !== undefined) return firstPage;
     return readEventPage(start, end, lastSyncAt);
@@ -141,6 +151,7 @@ export async function pullOwnerEvents(
   downloadTiming(downloadedEvents.length);
   const newEvents = downloadedEvents.filter(event => event.market_id == null || accessibleIds.has(event.market_id));
   assertActive();
+  timing('owner.accepted')(newEvents.length);
   const touchedMarketIds = new Set<string>();
   const hydrationIds = new Set(marketIds);
   for (const event of newEvents) {
@@ -148,10 +159,11 @@ export async function pullOwnerEvents(
     if (id) hydrationIds.add(id);
     collectProjectionMarketId(touchedMarketIds, event);
   }
+  timing('owner.touched')(touchedMarketIds.size);
   onProgress(0, 0, '正在補齊市集資料', 'incremental');
-  const hydrationTiming = startSyncPhase('owner.hydration');
+  const hydrationTiming = timing('owner.hydration');
   const hydration = await batchHydrateMarkets(hydrationIds, infoLevel, assertActive);
-  hydrationTiming(hydration.hydrated.size);
+  hydrationTiming(hydration.hydrated.size, hydration.failed.size ? 'error' : 'finished');
   if (hydration.failed.size) throw new Error('Market hydration failed');
   assertActive();
   // A successful cloud response may omit a market (e.g. access changed during
@@ -161,13 +173,14 @@ export async function pullOwnerEvents(
     const marketId = getEventMarketId(event);
     return !!marketId && hydration.missing.has(marketId);
   })) {
+    timing('owner.hydration-incomplete')(undefined, 'error');
     throw new Error('Owner event market hydration incomplete');
   }
-  const canonicalTiming = startSyncPhase('owner.canonicalize');
+  const canonicalTiming = timing('owner.canonicalize');
   const canonical = newEvents.map(createCanonicalSyncedEvent);
   canonicalTiming(canonical.length);
   onProgress(0, canonical.length, '正在整理歷史紀錄', 'incremental');
-  const replayTiming = startSyncPhase('owner.replay');
+  const replayTiming = timing('owner.replay');
   await replayOwnerEvents(canonical, {
     assertActive,
     refreshSyncedPayloads: needsHistoryVerification && readScope.scope === 'paid',
@@ -178,18 +191,19 @@ export async function pullOwnerEvents(
   // pre-existing pending draft solely because the cloud has the same event ID.
   let historyVerified = false;
   if (needsHistoryVerification) {
-    const verificationTiming = startSyncPhase('owner.history-verification');
+    const verificationTiming = timing('owner.history-verification');
     historyVerified = await verifyAndRepairOwnerHistory(userId, canonical, assertActive);
-    verificationTiming(canonical.length);
+    verificationTiming(canonical.length, historyVerified ? 'success' : 'error');
   }
   // A failed full-history verification cannot authorize projection repair or
   // a later cursor. Existing pending events remain untouched.
   if (needsHistoryVerification && !historyVerified) {
     throw new Error('Owner history verification incomplete');
   }
-  const reconciliationTiming = startSyncPhase('owner.reconciliation');
-  const reconciliation = await reconcileSyncedProjectionMarkets(touchedMarketIds, 'owner-full');
-  reconciliationTiming(touchedMarketIds.size);
+  const reconciliationTiming = timing('owner.reconciliation');
+  const reconciliation = await (deps.reconcileSyncedProjectionMarkets ?? reconcileSyncedProjectionMarkets)(touchedMarketIds, 'owner-full');
+  reconciliationTiming(touchedMarketIds.size, reconciliation ? (reconciliation.errors.length ? 'error' : 'success') : touchedMarketIds.size ? 'error' : 'finished');
+  if (reconciliation) timing('owner.reconciliation-errors')(reconciliation.errors.length);
   assertActive();
   if (needsHistoryVerification && touchedMarketIds.size > 0 &&
       (!reconciliation || reconciliation.errors.length > 0)) {
@@ -200,29 +214,44 @@ export async function pullOwnerEvents(
   // only market/daily projections, without replaying already-applied sales.
   const lowerMarkets = reconciliation?.skipped.filter(item => item.reason === 'lower_than_events').map(item => item.marketId) ?? [];
   if (needsHistoryVerification && readScope.scope === 'paid' && lowerMarkets.length > 0) {
-    // Revalidate authority only on this exceptional path. No added requests in
-    // the ordinary incremental or complete/consistent full-history path.
-    const { data: repairScopeData, error: repairScopeError } = await supabase.rpc('read_subscription_data_scope');
-    assertActive();
-    const repairScope = parseSubscriptionReadScope(repairScopeData, userId);
-    if (repairScopeError || repairScope?.scope !== 'paid') throw new Error('Owner projection repair scope changed');
-    const repairAccess = new Set(await getOwnerAccessibleMarketIds(userId, assertActive));
-    assertActive();
-    if (lowerMarkets.some(id => !accessibleIds.has(id) || !repairAccess.has(id))) {
-      throw new Error('Owner projection repair access changed');
+    const lowerTiming = timing('owner.lower-repair');
+    try {
+      // Revalidate authority only on this exceptional path. No added requests in
+      // the ordinary incremental or complete/consistent full-history path.
+      const { data: repairScopeData, error: repairScopeError } = await supabase.rpc('read_subscription_data_scope');
+      assertActive();
+      const repairScope = parseSubscriptionReadScope(repairScopeData, userId);
+      if (repairScopeError || repairScope?.scope !== 'paid') throw new Error('Owner projection repair scope changed');
+      const repairAccess = new Set(await getOwnerAccessibleMarketIds(userId, assertActive));
+      assertActive();
+      if (lowerMarkets.some(id => !accessibleIds.has(id) || !repairAccess.has(id))) {
+        throw new Error('Owner projection repair access changed');
+      }
+      await repairExactLowerOwnerProjections(userId, canonical, lowerMarkets, assertActive);
+      assertActive();
+      lowerTiming(lowerMarkets.length, 'success');
+    } catch (error) {
+      lowerTiming(undefined, 'error');
+      throw error;
     }
-    await repairExactLowerOwnerProjections(userId, canonical, lowerMarkets, assertActive);
-    assertActive();
   }
   const latestCreatedAt = getLatestCloudEventTimestamp(newEvents);
   if (latestCreatedAt !== null) {
-    const cursorWriteTiming = startSyncPhase('owner.cursor-write');
-    await updateLastSyncTimestamp(latestCreatedAt);
+    const cursorWriteTiming = timing('owner.cursor-write');
+    const cursorResult = await (deps.updateCursor ?? updateLastSyncTimestamp)(latestCreatedAt); if (!cursorResult.persisted) { cursorWriteTiming(undefined, 'error'); throw new Error('OWNER_CURSOR_NOT_PERSISTED'); }
     cursorWriteTiming();
+  } else {
+    timing('owner.cursor-not-required')();
   }
   assertActive();
   if (needsHistoryVerification && settings?.id != null) {
-    if (await db.settings.update(settings.id, { ownerReplayRevision: replayRevision }) !== 1) {
+    const revisionTiming = timing('owner.revision-write');
+    const updated = await db.settings.update(settings.id, { ownerReplayRevision: replayRevision }).catch(error => {
+      revisionTiming(undefined, 'error');
+      throw error;
+    });
+    revisionTiming(updated, updated === 1 ? 'success' : 'error');
+    if (updated !== 1) {
       throw new Error('Owner history checkpoint unavailable');
     }
   }

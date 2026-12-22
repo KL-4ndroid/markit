@@ -1,0 +1,37 @@
+import 'fake-indexeddb/auto';
+import assert from 'node:assert/strict';
+import { JSDOM } from 'jsdom';
+const url = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '');
+assert.ok(url.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(url.hostname), 'Isolated loopback Supabase required');
+assert.ok(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, 'Isolated public key required');
+assert.ok(process.env.PAID_OWNER_PW && process.env.SECOND_OWNER_PW, 'Synthetic owner passwords required');
+const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost:3100' });
+Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Node: dom.window.Node, localStorage: dom.window.localStorage, sessionStorage: dom.window.sessionStorage, IS_REACT_ACT_ENVIRONMENT: true, Event: dom.window.Event, CustomEvent: dom.window.CustomEvent, EventTarget: dom.window.EventTarget });
+async function main() {
+  const React = (await import('react')).default;
+  const { renderHook, act, waitFor } = await import('@testing-library/react');
+  const { AuthProvider, useAuth } = await import('../lib/supabase/auth-context');
+  const { useSync } = await import('../hooks/useSync');
+  const { supabase } = await import('../lib/supabase/client');
+  const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime');
+  const router: any = { push(){}, replace(){}, refresh(){}, back(){}, forward(){}, prefetch: async () => {} };
+  const wrapper = ({ children }: any) => React.createElement(AppRouterContext.Provider, { value: router }, React.createElement(AuthProvider, null, children));
+  const { result, unmount } = renderHook(() => ({ auth: useAuth(), sync: useSync({ enabled: false }) }), { wrapper });
+  await act(async () => { await new Promise(r => setTimeout(r, 500)); });
+  console.log('initial user', result.current.auth.user?.email ?? null);
+  const pw1 = process.env.PAID_OWNER_PW!, pw2 = process.env.SECOND_OWNER_PW!;
+  let r = await supabase.auth.signInWithPassword({ email: 'paid-owner@local.test', password: pw1 });
+  assert.ok(!r.error, 'signIn paid: ' + r.error?.message);
+  await waitFor(() => assert.equal(result.current.auth.user?.email, 'paid-owner@local.test'), { timeout: 5000 });
+  console.log('PASS H01/H03 real login paid-owner via AuthProvider+useSync');
+  await act(async () => { await result.current.auth.signOut({ forceDiscardLocalChanges: true }); });
+  await waitFor(() => assert.equal(result.current.auth.user, null), { timeout: 5000 });
+  console.log('PASS H03 signOut clears identity');
+  r = await supabase.auth.signInWithPassword({ email: 'second-owner@local.test', password: pw2 });
+  assert.ok(!r.error, 'signIn second: ' + r.error?.message);
+  await waitFor(() => assert.equal(result.current.auth.user?.email, 'second-owner@local.test'), { timeout: 5000 });
+  console.log('PASS H04 identity switch to second-owner, no stale paid identity');
+  await act(async () => { await result.current.auth.signOut({ forceDiscardLocalChanges: true }); });
+  unmount();
+}
+main().then(() => process.exit(0)).catch(e => { console.error('FAIL', e.message); process.exit(1); });

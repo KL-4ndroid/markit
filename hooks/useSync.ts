@@ -11,14 +11,18 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useAuth } from '@/lib/supabase/auth-context';
 import { db } from '@/lib/db';
-import { pullOwnerEvents } from '@/lib/sync/owner-pull-service';
+import { pullOwnerEvents, type OwnerPullDeps } from '@/lib/sync/owner-pull-service';
+export interface UseSyncDeps {
+  countPendingAfter?: () => Promise<number>;
+  ownerPull?: OwnerPullDeps;
+}
 import { pullEventsFromViews } from '@/lib/sync/staff-pull-service';
 import {
   classifySyncFailure,
   handlePermissionSyncError,
 } from '@/lib/sync/sync-error-policy';
-import { startSyncPhase } from '@/lib/sync/sync-phase-timing';
-import type { TraceOutcome } from '@/lib/sync/login-console-trace';
+import { associateSyncTiming, bindSyncTiming, type SyncTiming } from '@/lib/sync/sync-phase-timing';
+import { createTraceAttempt, type TraceOutcome } from '@/lib/sync/login-console-trace';
 import { pushEvents } from '@/lib/sync/sync-push-service';
 import { completeSyncState } from '@/lib/sync/sync-completion';
 import { subscribeLocalPendingCount } from '@/lib/sync/local-pending-count-observer';
@@ -54,6 +58,7 @@ interface UseSyncOptions {
   interval?: number;       // 同步間隔（毫秒）
   throttle?: number;       // 節流延遲（毫秒）
   roleInfoLevel?: InfoLevel;  // 角色資訊揭露層級（3=老闆, 0-2=員工）
+  deps?: UseSyncDeps;
 }
 
 /**
@@ -68,6 +73,8 @@ export function useSync(options: UseSyncOptions = {}) {
   } = options;
 
   const { user, session, isConfigured } = useAuth();
+  const depsRef = useRef(options.deps);
+  depsRef.current = options.deps;
   const accessToken = session?.access_token ?? null;
 
   // ✅ 解析角色資訊揭露層級
@@ -200,18 +207,21 @@ export function useSync(options: UseSyncOptions = {}) {
       downloadProgress: { current: 0, total: 0, currentItem: '正在確認同步資料' },
     }));
 
-    const attemptTiming = startSyncPhase('sync.attempt');
+    const timing = bindSyncTiming(createTraceAttempt(lockGeneration));
+    associateSyncTiming(assertActive, timing);
+    const attemptTiming = timing('sync.attempt');
+    let activeTiming: ReturnType<SyncTiming> | undefined;
     let attemptOutcome: TraceOutcome = 'cancelled';
     let finalPendingCount: number | undefined;
     try {
       assertActive();
-      const pendingBeforeTiming = startSyncPhase('sync.pending-before');
+      const pendingBeforeTiming = activeTiming = timing('sync.pending-before');
       initialPendingCount = await db.events.where('sync_status').anyOf(['pending', 'local_only']).count();
       pendingBeforeTiming(initialPendingCount);
       assertActive();
       updateGlobalState(prev => ({ ...prev, pendingCount: initialPendingCount }));
       // 1. Push local pending events.
-      const pushTiming = startSyncPhase('sync.push');
+      const pushTiming = activeTiming = timing('sync.push');
       await pushEvents(user.id, (current, total, currentItem) => {
         if (!ownsSyncAttempt()) return;
         updateGlobalState(prev => ({
@@ -222,7 +232,7 @@ export function useSync(options: UseSyncOptions = {}) {
       assertActive();
 
       pushTiming();
-      const pullTiming = startSyncPhase('sync.pull');
+      const pullTiming = activeTiming = timing('sync.pull');
       // 2. Pull cloud events directly. Snapshot sync is disabled until it can be redesigned around
       // complete event history rather than projection-only tables.
       await pullAllEvents(user.id, (current, total, currentItem, phase) => {
@@ -231,15 +241,14 @@ export function useSync(options: UseSyncOptions = {}) {
           ...prev,
           downloadProgress: { current, total, currentItem, phase },
         }));
-      }, effectiveInfoLevel, assertActive);
+      }, effectiveInfoLevel, assertActive, depsRef.current?.ownerPull);
 
-      pullTiming();
+      pullTiming(undefined, 'success');
       // 3. 更新狀態
-      const pendingAfterTiming = startSyncPhase('sync.pending-after');
-      const pendingCount = await db.events
-        .where('sync_status')
-        .anyOf(['pending', 'local_only'])
-        .count();
+      const pendingAfterTiming = activeTiming = timing('sync.pending-after');
+      const pendingCount = depsRef.current?.countPendingAfter
+        ? await depsRef.current.countPendingAfter()
+        : await db.events.where('sync_status').anyOf(['pending', 'local_only']).count();
       
       pendingAfterTiming(pendingCount);
       assertActive();
@@ -248,6 +257,7 @@ export function useSync(options: UseSyncOptions = {}) {
       updateGlobalState(prev => completeSyncState(prev, pendingCount, Date.now()));
 
     } catch (error: unknown) {
+      activeTiming?.(undefined, !ownsSyncAttempt() || (error instanceof Error && error.message === 'SYNC_CONTEXT_CHANGED') ? 'cancelled' : 'error');
       if (!ownsSyncAttempt()) return;
       if (error instanceof Error && error.message === 'SYNC_CONTEXT_CHANGED') {
         updateGlobalState(prev => ({ ...prev, status: SyncStatus.IDLE, downloadProgress: undefined }));
@@ -391,10 +401,7 @@ export function useSync(options: UseSyncOptions = {}) {
 
     const intervalId = setInterval(async () => {
       try {
-        const pendingCount = await db.events
-          .where('sync_status')
-          .anyOf(['pending', 'local_only'])
-          .count();
+        const pendingCount = await db.events.where('sync_status').anyOf(['pending', 'local_only']).count();
 
         if (active && pendingCount > 0 && currentIdentityRef.current === syncIdentity
           && getActiveSyncIdentity() === syncIdentity) {
@@ -429,6 +436,7 @@ async function pullAllEvents(
   onProgress: (current: number, total: number, currentItem?: string, phase?: 'incremental') => void,
   infoLevel: InfoLevel,
   assertActive: () => void,
+  ownerPullDeps?: OwnerPullDeps,
 ): Promise<void> {
   // ✅ 檢查是否啟用員工模式（infoLevel < 3 表示員工）
   if (infoLevel < 3) {
@@ -446,7 +454,7 @@ async function pullAllEvents(
   }
   
   // ✅ 原邏輯（降級方案）
-  await pullOwnerEvents(userId, onProgress, infoLevel, assertActive);
+  await pullOwnerEvents(userId, onProgress, infoLevel, assertActive, ownerPullDeps);
 }
 
 // ==================== 員工模式：視圖拉取函數 ====================

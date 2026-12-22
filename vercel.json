@@ -17,7 +17,8 @@
       "codex/osq-final-integration": false,
       "codex/qa06-deal-delete-callback": false,
       "codex/markit-f01-sync-recovery": false,
-      "codex/markit-login-perf": false
+      "codex/markit-login-perf": false,
+      "codex/markit-stage1-release": false
     }
   }
 }
