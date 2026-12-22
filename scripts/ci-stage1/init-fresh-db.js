@@ -88,7 +88,7 @@ async function main() {
       }
       if (n === 41) {
         await runSql(client, 'operator shim text_eq_boolean', [
-          'CREATE OR REPLACE FUNCTION public.text_eq_boolean(text, boolean) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$ SELECT CASE lower($1) WHEN ''true'' THEN $2 WHEN ''false'' THEN NOT $2 ELSE false END $$;',
+          'CREATE OR REPLACE FUNCTION public.text_eq_boolean(text, boolean) RETURNS boolean LANGUAGE sql IMMUTABLE AS $$ SELECT CASE lower($1) WHEN \'true\' THEN $2 WHEN \'false\' THEN NOT $2 ELSE false END $$;',
           'DROP OPERATOR IF EXISTS = (text, boolean);',
           'CREATE OPERATOR = (LEFTARG = text, RIGHTARG = boolean, FUNCTION = public.text_eq_boolean);',
         ].join('\n'));
