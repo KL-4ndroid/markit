@@ -211,15 +211,21 @@ export function useSync(options: UseSyncOptions = {}) {
 
     const baseTiming = bindSyncTiming(createTraceAttempt(lockGeneration));
     let lastCompletedPhase: SyncPhase | null = null;
-    const openPhases = new Set<SyncPhase>();
+    const openPhases = new Map<symbol, SyncPhase>();
+    let explicitFailedPhase: SyncPhase | null = null;
+    const phaseMs: Partial<Record<SyncPhase, number>> = {};
     const timing: SyncTiming = (phase, cause) => {
       const finish = baseTiming(phase, cause);
-      openPhases.add(phase);
+      const token = Symbol();
+      const started = performance.now();
+      openPhases.set(token, phase);
       let done = false;
       return (rows, outcome) => {
         if (done) return;
         done = true;
-        openPhases.delete(phase);
+        openPhases.delete(token);
+        phaseMs[phase] = (phaseMs[phase] ?? 0) + Math.max(0, performance.now() - started);
+        if (outcome === 'error') explicitFailedPhase = phase;
         if (!outcome || outcome === 'finished' || outcome === 'success') lastCompletedPhase = phase;
         finish(rows, outcome);
       };
@@ -279,6 +285,7 @@ export function useSync(options: UseSyncOptions = {}) {
         assertActive();
         pendingCount = await countPendingAfter();
         retryTiming(pendingCount, 'success');
+        explicitFailedPhase = null;
       }
       
       pendingAfterTiming(pendingCount);
@@ -288,7 +295,7 @@ export function useSync(options: UseSyncOptions = {}) {
       updateGlobalState(prev => completeSyncState(prev, pendingCount, Date.now()));
 
     } catch (error: unknown) {
-      const failedPhase = [...openPhases].pop() ?? null;
+      const failedPhase = explicitFailedPhase ?? [...openPhases.values()].pop() ?? null;
       activeTiming?.(undefined, !ownsSyncAttempt() || (error instanceof Error && error.message === 'SYNC_CONTEXT_CHANGED') ? 'cancelled' : 'error');
       if (!ownsSyncAttempt()) return;
       if (error instanceof Error && error.message === 'SYNC_CONTEXT_CHANGED') {
@@ -309,7 +316,7 @@ export function useSync(options: UseSyncOptions = {}) {
         : failedPhase === 'sync.push' ? 'push'
         : failedPhase === 'sync.pull' ? 'pull' : 'other';
       const safeCode = `sync.failure.${code}` as const;
-      updateGlobalState(prev => ({ ...prev, failureDetails: { code: safeCode, lastCompletedPhase, failedPhase } }));
+      updateGlobalState(prev => ({ ...prev, failureDetails: { code: safeCode, lastCompletedPhase, failedPhase, phaseMs: { ...phaseMs } } }));
       if (code === 'cursor') timing('sync.failure.cursor')(undefined, 'error');
       else if (code === 'revision') timing('sync.failure.revision')(undefined, 'error');
       else if (code === 'reconciliation') timing('sync.failure.reconciliation')(undefined, 'error');

@@ -9,7 +9,7 @@ export enum SyncStatus {
 }
 
 import type { SyncPhase } from './sync-phase-timing';
-export interface SyncFailureDetails { code: SyncPhase; lastCompletedPhase: SyncPhase | null; failedPhase: SyncPhase | null; }
+export interface SyncFailureDetails { code: SyncPhase; lastCompletedPhase: SyncPhase | null; failedPhase: SyncPhase | null; phaseMs?: Partial<Record<SyncPhase, number>>; }
 
 export interface SyncState {
   failureDetails?: SyncFailureDetails;

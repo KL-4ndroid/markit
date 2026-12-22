@@ -23,6 +23,9 @@ export function InitialSyncContent({ input, error, failureDetails }: { input: In
       <p>安全錯誤碼：{failureDetails.code}</p>
       <p>最後成功階段：{failureDetails.lastCompletedPhase ?? '尚無'}</p>
       <p>失敗階段：{failureDetails.failedPhase ?? '未知'}</p>
+      <details><summary>各階段耗時（毫秒，含巢狀階段）</summary>
+        {Object.entries(failureDetails.phaseMs ?? {}).map(([phase, ms]) => <p key={phase}>{phase}: {Math.round(ms)} ms</p>)}
+      </details>
     </div>}
     {view.hint && <p className="text-xs text-muted-foreground">{view.hint}</p>}
   </div>;
