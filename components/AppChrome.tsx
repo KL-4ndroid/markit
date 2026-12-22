@@ -10,6 +10,7 @@ import { AuthManager } from '@/components/auth/AuthManager';
 import { RoleGuard } from '@/components/auth/RoleGuard';
 import { SessionExpiredHandler } from '@/components/auth/SessionExpiredHandler';
 import { AuthCacheBlockedDialog } from '@/components/auth/AuthCacheBlockedDialog';
+import { InitialOwnerSyncGate } from '@/components/sync/InitialOwnerSyncGate';
 import { BottomNavigation } from '@/components/BottomNavigation';
 import { GlobalOverlayHost } from '@/components/global-overlays/GlobalOverlayHost';
 import { PWASplashScreen } from '@/components/PWASplashScreen';
@@ -84,12 +85,12 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
       <AuthGuard>
         <RoleGuard>
           <SubscriptionExperienceProvider>
-          <RecurringOperationsMaterializationGate />
+          <InitialOwnerSyncGate><RecurringOperationsMaterializationGate /></InitialOwnerSyncGate>
           <div className="japanese-app min-h-screen bg-background">
             <div className="app-chrome-layout lg:grid lg:min-h-dvh lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)]">
               <BottomNavigation />
               <main className="app-chrome-content min-w-0 lg:pb-0">
-                <SubscriptionSurfaceGate>{children}</SubscriptionSurfaceGate>
+                <InitialOwnerSyncGate showStatus><SubscriptionSurfaceGate>{children}</SubscriptionSurfaceGate></InitialOwnerSyncGate>
               </main>
             </div>
             <GlobalOverlayHost />

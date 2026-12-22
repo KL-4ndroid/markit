@@ -26,3 +26,9 @@ assert.match(syncContext, /const contextValue = useMemo<SyncContextType>/);
 assert.match(syncContext, /\[infoLevel, isDataSanitized, syncState\]/);
 
 console.log('PASS consolidated non-blocking sync UI');
+
+const ownerGate = read('components/sync/InitialOwnerSyncGate.tsx');
+assert.match(appChrome, /<InitialOwnerSyncGate><RecurringOperationsMaterializationGate/);
+assert.match(appChrome, /<InitialOwnerSyncGate showStatus><SubscriptionSurfaceGate>/);
+assert.match(ownerGate, /hasCompletedCurrentIdentitySync/);
+assert.match(ownerGate, /歷史資料尚未完整/);

@@ -15,6 +15,7 @@ import { useRoleContext } from '@/lib/role-context';
 import type { SyncFailureDetails } from '@/lib/sync/sync-runtime-state';
 interface SyncContextType {
   failureDetails?: SyncFailureDetails;
+  hasCompletedCurrentIdentitySync?: boolean;
   status: SyncStatus;
   lastSyncAt: number | null;
   pendingCount: number;

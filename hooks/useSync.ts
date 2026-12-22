@@ -8,6 +8,7 @@
 
 'use client';
 
+import { classifyLowerRepairFailure } from '@/lib/sync/lower-repair-failure';
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useAuth } from '@/lib/supabase/auth-context';
 import { db } from '@/lib/db';
@@ -305,7 +306,8 @@ export function useSync(options: UseSyncOptions = {}) {
       const failureKind = classifySyncFailure(error);
       // Fixed vocabulary only: never expose raw error text or account data.
       const message = error instanceof Error ? error.message : '';
-      const code = message === 'OWNER_CURSOR_NOT_PERSISTED' ? 'cursor'
+      const lowerCode = failedPhase === 'owner.lower-repair' ? classifyLowerRepairFailure(error) : null;
+      const code = lowerCode ?? (message === 'OWNER_CURSOR_NOT_PERSISTED' ? 'cursor'
         : message === 'Owner history checkpoint unavailable' ? 'revision'
         : message === 'Owner full history reconciliation incomplete' ? 'reconciliation'
         : message === 'Owner history verification incomplete' ? 'history'
@@ -314,7 +316,7 @@ export function useSync(options: UseSyncOptions = {}) {
         : failedPhase === 'sync.pending-after' || failedPhase === 'sync.pending-after-retry' ? 'pending-after'
         : failedPhase === 'sync.pending-before' ? 'pending-before'
         : failedPhase === 'sync.push' ? 'push'
-        : failedPhase === 'sync.pull' ? 'pull' : 'other';
+        : failedPhase === 'sync.pull' ? 'pull' : 'other');
       const safeCode = `sync.failure.${code}` as const;
       updateGlobalState(prev => ({ ...prev, failureDetails: { code: safeCode, lastCompletedPhase, failedPhase, phaseMs: { ...phaseMs } } }));
       if (code === 'cursor') timing('sync.failure.cursor')(undefined, 'error');
@@ -481,9 +483,10 @@ export function useSync(options: UseSyncOptions = {}) {
   // ✅ 使用 useMemo 避免每次渲染都創建新對象
   return useMemo(() => ({
     ...state,
+    hasCompletedCurrentIdentitySync: Boolean(syncIdentity && getActiveSyncIdentity() === syncIdentity && state === getGlobalSyncState() && state.lastSyncAt !== null),
     sync: triggerSync,
     isOnline,
-  }), [isOnline, state, triggerSync]);
+  }), [isOnline, state, triggerSync, syncIdentity]);
 }
 
 /**

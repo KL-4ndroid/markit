@@ -13,7 +13,7 @@ export interface OwnerPullDeps {
 }
 import { createCanonicalSyncedEvent } from '@/lib/sync/synced-event-factory';
 import { replayOwnerEvents, sameReplayRecord } from '@/lib/sync/owner-event-replay';
-import { compareMarketProjectionWithEvents } from '@/lib/projections/market-projection-service';
+import { classifyMarketProjection, compareMarketProjectionWithEvents } from '@/lib/projections/market-projection-service';
 import { rebuildMarketStatsFromEvents } from '@/lib/sync/local-projection-repair';
 import { getEventMarketId, getTombstoneTargetEventId } from '@/lib/events/event-read-model';
 import type { InfoLevel } from '@/lib/data-sanitization';
@@ -314,7 +314,7 @@ export async function verifyAndRepairOwnerHistory(
  * and freshly revalidates paid scope and market access. Do not use for partial
  * incremental, staff, masked, or independently supplied event lists.
  */
-async function repairExactLowerOwnerProjections(
+export async function repairExactLowerOwnerProjections(
   userId: string,
   cloudEvents: readonly Event[],
   marketIds: readonly string[],
@@ -362,13 +362,17 @@ async function repairExactLowerOwnerProjections(
         throw new Error('Owner projection repair history incomplete');
       }
       assertActive();
-      const before = await compareMarketProjectionWithEvents(marketId);
-      if (before.status === 'consistent') continue;
-      if (before.status !== 'lower_than_events') throw new Error('Owner projection repair state changed');
+      let didWrite = false;
+      const repaired = await rebuildMarketStatsFromEvents(marketId, { dryRun: false, shouldWrite: plan => {
+        assertActive();
+        const before = classifyMarketProjection(marketId, plan);
+        if (before.status === 'consistent') return false;
+        if (before.status !== 'lower_than_events') throw new Error('Owner projection repair state changed');
+        didWrite = true;
+        return true;
+      } });
       assertActive();
-      const repaired = await rebuildMarketStatsFromEvents(marketId, { dryRun: false });
-      assertActive();
-      if (!repaired || (await compareMarketProjectionWithEvents(marketId)).status !== 'consistent') {
+      if (!repaired || (didWrite && (await compareMarketProjectionWithEvents(marketId)).status !== 'consistent')) {
         throw new Error('Owner projection repair postcheck failed');
       }
       assertActive();
