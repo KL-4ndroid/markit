@@ -52,11 +52,11 @@ async function writeCursor(lastSyncedCreatedAt: number, timing: SyncTiming): Pro
   try {
     const settings = await db.settings.toArray();
     if (settings[0]) {
-      const updated = await db.settings.update(settings[0].id!, {
+      const updated = settings[0].id == null ? (await db.settings.put({ ...settings[0], id: 1, lastSyncAt: lastSyncedCreatedAt } as never), 1) : await db.settings.update(settings[0].id, {
         lastSyncAt: lastSyncedCreatedAt,
       });
       timing(updated === 1 ? 'cursor.write-updated' : 'cursor.write-zero')(undefined, updated === 1 ? 'success' : 'error');
-      return { persisted: updated === 1, timestamp: lastSyncedCreatedAt };
+      return { persisted: updated === 1 || settings[0].lastSyncAt === lastSyncedCreatedAt, timestamp: lastSyncedCreatedAt };
     } else {
       // No settings row yet (home/login path never initializes one):
       // create the default row carrying the cursor instead of dropping it.
