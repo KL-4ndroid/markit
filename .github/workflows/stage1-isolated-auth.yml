@@ -68,12 +68,14 @@ jobs:
           docker run -d --name markit-iso-postgres --network markit-iso -p 127.0.0.1:5432:5432 -e POSTGRES_PASSWORD="$POSTGRES_PASSWORD" postgres:17
           for i in $(seq 1 30); do docker exec markit-iso-postgres pg_isready -U postgres && break; sleep 2; done
           docker exec markit-iso-postgres pg_isready -U postgres
+      - name: Apply Supabase shim (roles/auth schema)
+        run: docker exec -i markit-iso-postgres psql -v ON_ERROR_STOP=1 -U postgres -d postgres < scripts/ci-stage1/00-shim.sql
       - name: Start GoTrue v2.196.0 (auto-migrate)
         run: |
           docker run -d --name markit-iso-auth --network markit-iso -p 127.0.0.1:9999:9999 \
             -e GOTRUE_API_HOST=0.0.0.0 -e GOTRUE_API_PORT=9999 \
             -e GOTRUE_DB_DRIVER=postgres \
-            -e GOTRUE_DB_DATABASE_URL="postgres://postgres:$POSTGRES_PASSWORD@markit-iso-postgres:5432/postgres?sslmode=disable" \
+            -e GOTRUE_DB_DATABASE_URL="postgres://postgres:$POSTGRES_PASSWORD@markit-iso-postgres:5432/postgres?sslmode=disable&search_path=auth" \
             -e GOTRUE_DB_NAMESPACE=auth \
             -e GOTRUE_JWT_SECRET="$JWT_SECRET" -e GOTRUE_JWT_AUD=authenticated -e GOTRUE_JWT_EXP=3600 \
             -e GOTRUE_SITE_URL=http://127.0.0.1:3100 -e API_EXTERNAL_URL=http://127.0.0.1:54321 \
@@ -81,7 +83,7 @@ jobs:
             -e GOTRUE_DISABLE_SIGNUP=false -e GOTRUE_MAILER_AUTOCONFIRM=true \
             supabase/gotrue:v2.196.0
           for i in $(seq 1 30); do curl -fs http://127.0.0.1:9999/health && break; sleep 2; done
-          curl -fs http://127.0.0.1:9999/health
+          if ! curl -fs http://127.0.0.1:9999/health; then echo 'GoTrue health failed; container logs:'; docker logs markit-iso-auth || true; docker ps -a; exit 1; fi
           mkdir -p /tmp/auth-migrations
           docker cp markit-iso-auth:/usr/local/etc/auth/migrations/. /tmp/auth-migrations/ 2>/dev/null || docker cp markit-iso-auth:/migrations/. /tmp/auth-migrations/ 2>/dev/null || true
           ls /tmp/auth-migrations | head
