@@ -20,7 +20,7 @@ async function main() {
   let faultArmed = true; let faultCalls = 0;
   let idsAtFault: string[] = [];
   const eventIds = async () => (await db.events.toArray()).map(e => String(e.id)).sort();
-  const deps = { countPendingAfter: async () => { faultCalls += 1; if (faultArmed) { idsAtFault = await eventIds(); throw new Error('H08_INJECTED_PENDING_AFTER_FAILURE'); } return (await getLocalPendingWriteReport()).pendingEventCount; } };
+  const deps = { pendingAfterRetry: false, countPendingAfter: async () => { faultCalls += 1; if (faultArmed) { idsAtFault = await eventIds(); throw new Error('H08_INJECTED_PENDING_AFTER_FAILURE'); } return (await getLocalPendingWriteReport()).pendingEventCount; } };
   const wrapper = ({ children }: any) => React.createElement(AppRouterContext.Provider, { value: router }, React.createElement(AuthProvider, null, children));
   loginConsoleTrace.start();
   const { result, unmount } = renderHook(() => ({ auth: useAuth(), sync: useSync({ enabled: true, interval: 600000, deps }) }), { wrapper });

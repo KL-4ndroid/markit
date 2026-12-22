@@ -15,6 +15,7 @@ import { pullOwnerEvents, type OwnerPullDeps } from '@/lib/sync/owner-pull-servi
 export interface UseSyncDeps {
   countPendingAfter?: () => Promise<number>;
   ownerPull?: OwnerPullDeps;
+  pendingAfterRetry?: boolean;
 }
 import { pullEventsFromViews } from '@/lib/sync/staff-pull-service';
 import {
@@ -243,12 +244,27 @@ export function useSync(options: UseSyncOptions = {}) {
         }));
       }, effectiveInfoLevel, assertActive, depsRef.current?.ownerPull);
 
+      assertActive();
       pullTiming(undefined, 'success');
       // 3. 更新狀態
       const pendingAfterTiming = activeTiming = timing('sync.pending-after');
-      const pendingCount = depsRef.current?.countPendingAfter
-        ? await depsRef.current.countPendingAfter()
-        : await db.events.where('sync_status').anyOf(['pending', 'local_only']).count();
+      const countPendingAfter = () => depsRef.current?.countPendingAfter
+        ? depsRef.current.countPendingAfter()
+        : db.events.where('sync_status').anyOf(['pending', 'local_only']).count();
+      let pendingCount: number;
+      try {
+        pendingCount = await countPendingAfter();
+      } catch (error) {
+        assertActive();
+        if (depsRef.current?.pendingAfterRetry === false || classifySyncFailure(error) !== 'unexpected') throw error;
+        pendingAfterTiming(undefined, 'error');
+        const retryTiming = activeTiming = timing('sync.pending-after-retry');
+        updateGlobalState(prev => ({ ...prev, downloadProgress: { current: 0, total: 0, currentItem: '正在重新確認待同步資料' } }));
+        await new Promise<void>(resolve => setTimeout(resolve, 250));
+        assertActive();
+        pendingCount = await countPendingAfter();
+        retryTiming(pendingCount, 'success');
+      }
       
       pendingAfterTiming(pendingCount);
       assertActive();
