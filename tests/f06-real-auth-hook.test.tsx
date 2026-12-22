@@ -9,6 +9,7 @@ Object.defineProperty(dom.window.navigator, 'onLine', { value: true, configurabl
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Node: dom.window.Node, localStorage: dom.window.localStorage, sessionStorage: dom.window.sessionStorage, IS_REACT_ACT_ENVIRONMENT: true });
 Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true });
 async function main() {
+  await import('fake-indexeddb/auto');
   const Module = (await import('node:module')).default as any;
   const origLoad = Module._load;
   Module._load = function (req: string, ...a: any[]) {
