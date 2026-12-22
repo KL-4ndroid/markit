@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost:3100' });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Node: dom.window.Node, localStorage: dom.window.localStorage, sessionStorage: dom.window.sessionStorage, IS_REACT_ACT_ENVIRONMENT: true, Event: dom.window.Event, CustomEvent: dom.window.CustomEvent, EventTarget: dom.window.EventTarget });
+Object.defineProperty(dom.window.navigator, 'onLine', { value: true, configurable: true });
 Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true });
 async function main() {
   const React = (await import('react')).default;
@@ -11,10 +12,13 @@ async function main() {
   const { useSync, SyncStatus } = await import('../hooks/useSync');
   const { supabase } = await import('../lib/supabase/client');
   const { loginConsoleTrace } = await import('../lib/sync/login-console-trace');
+  const { db } = await import('../lib/db');
+  const { getLocalPendingWriteReport } = await import('../lib/sync/local-pending-write-report');
+  const { getLastSyncTimestamp } = await import('../lib/sync/sync-cursor-service');
   const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime');
   const router: any = { push() {}, replace() {}, refresh() {}, back() {}, forward() {}, prefetch: async () => {} };
   let faultArmed = true; let faultCalls = 0;
-  const deps = { countPendingAfter: async () => { faultCalls += 1; if (faultArmed) throw new Error('H08_INJECTED_PENDING_AFTER_FAILURE'); return 0; } };
+  const deps = { countPendingAfter: async () => { faultCalls += 1; if (faultArmed) throw new Error('H08_INJECTED_PENDING_AFTER_FAILURE'); return (await getLocalPendingWriteReport()).pendingEventCount; } };
   const wrapper = ({ children }: any) => React.createElement(AppRouterContext.Provider, { value: router }, React.createElement(AuthProvider, null, children));
   loginConsoleTrace.start();
   const { result, unmount } = renderHook(() => ({ auth: useAuth(), sync: useSync({ enabled: true, interval: 600000, deps }) }), { wrapper });
@@ -27,7 +31,7 @@ async function main() {
   assert.ok(faultCalls >= 1); console.log('PASS H08-02 fault injected calls=' + faultCalls);
   const phases: any[] = loginConsoleTrace.snapshot().phases ?? [];
   const pull = phases.filter(p => p.phase === 'sync.pull');
-  assert.ok(pull.length >= 1 && pull[pull.length-1].outcome !== 'error'); console.log('PASS H08-03 pull T1 retained');
+  assert.ok(pull.length >= 1 && pull[pull.length-1].outcome === 'success'); console.log('PASS H08-03 pull T1 retained');
   const pa = phases.filter(p => p.phase === 'sync.pending-after');
   assert.ok(pa.length >= 1 && pa[pa.length-1].outcome === 'error'); console.log('PASS H08-04 pending-after error');
   const at = phases.filter(p => p.phase === 'sync.attempt');
@@ -38,6 +42,7 @@ async function main() {
   await act(async () => { result.current.sync.sync(); await new Promise(r2 => setTimeout(r2, 500)); });
   await waitFor(() => assert.equal(result.current.sync.status, SyncStatus.SUCCESS), { timeout: 120000, interval: 500 });
   assert.equal(result.current.sync.pendingCount, 0); console.log('PASS H08-08 retry SUCCESS pending=0');
+  const report = await getLocalPendingWriteReport(); assert.equal(report.pendingEventCount, 0, 'real recount pending'); assert.equal(report.pendingEventCount, result.current.sync.pendingCount); assert.ok(report.isClean, 'pending report clean ' + JSON.stringify(report)); assert.ok((await db.events.count()) > 0, 'events conserved'); assert.ok((await getLastSyncTimestamp()) > 0, 'cursor persisted'); const settings = await db.settings.toCollection().first(); assert.ok(settings?.ownerReplayRevision, 'revision persisted'); console.log('PASS FS-02 real recount conservation cursor revision');
   const at2 = (loginConsoleTrace.snapshot().phases ?? []).filter((p:any) => p.phase === 'sync.attempt');
   assert.ok(at2.length >= 2 && at2[at2.length-1].outcome === 'success'); console.log('PASS H08-09 second attempt success');
   await act(async () => { await result.current.auth.signOut({ forceDiscardLocalChanges: true }); });
