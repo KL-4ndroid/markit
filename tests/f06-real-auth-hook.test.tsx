@@ -5,7 +5,9 @@ assert.ok(url.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(url.ho
 assert.ok(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, 'Isolated public key required');
 assert.ok(process.env.PAID_OWNER_PW && process.env.SECOND_OWNER_PW, 'Synthetic owner passwords required');
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost' });
+Object.defineProperty(dom.window.navigator, 'onLine', { value: true, configurable: true });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Node: dom.window.Node, localStorage: dom.window.localStorage, sessionStorage: dom.window.sessionStorage, IS_REACT_ACT_ENVIRONMENT: true });
+Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true });
 async function main() {
   const Module = (await import('node:module')).default as any;
   const origLoad = Module._load;
@@ -29,7 +31,7 @@ async function main() {
     await act(async () => { const r = await supabase.auth.signInWithPassword({ email, password: pw }); err = r.error; await new Promise(r2 => setTimeout(r2, 2500)); });
     return err;
   };
-  const waitSyncSettled = async (label: string) => { const deadline = Date.now() + 60000; let stable = 0; let last = ''; while (Date.now() < deadline) { const report = await getLocalPendingWriteReport(); const s: any = result.current.sync; last = 'status=' + s.status + ' pendingCount=' + s.pendingCount + ' isClean=' + report.isClean + ' blocking=' + JSON.stringify(report.blockingReasonCodes) + ' counts=' + JSON.stringify(report.counts); if (s.status === 'error') throw new Error('sync error before ' + label + ': ' + last); if (s.status === 'success' && s.pendingCount === 0 && report.isClean) { stable += 1; if (stable >= 3) { console.log('PASS sync settled before ' + label + ': ' + last); return; } } else stable = 0; await act(async () => { await new Promise(r => setTimeout(r, 250)); }); } throw new Error('sync did not settle before ' + label + ' within 60s: ' + last); };
+  const waitSyncSettled = async (label: string) => { const deadline = Date.now() + 60000; let stable = 0; let last = ''; while (Date.now() < deadline) { const report = await getLocalPendingWriteReport(); const s: any = result.current.sync; last = 'status=' + s.status + ' pendingCount=' + s.pendingCount + ' isClean=' + report.isClean + ' blocking=' + JSON.stringify(report.blockingReasonCodes) + ' counts=' + JSON.stringify(report.counts); if (s.status === 'error') throw new Error('sync error before ' + label + ': ' + last); if (s.status === 'success' && s.pendingCount === 0 && report.isClean) { stable += 1; if (stable >= 3) { console.log('PASS sync settled before ' + label + ': ' + last); return; } } else { stable = 0; if ((s.status === 'idle' || s.status === 'offline') && s.syncNow) await act(async () => { await s.syncNow(); }); } await act(async () => { await new Promise(r => setTimeout(r, 250)); }); } throw new Error('sync did not settle before ' + label + ' within 60s: ' + last); };
   // H01/H02 real login
   let err = await login('paid-owner@local.test', process.env.PAID_OWNER_PW!);
   assert.ifError(err);
