@@ -2,14 +2,14 @@ import { isLoginTraceActive, beginLoginTracePhase, type TraceOutcome, type Trace
 /** Local User Timing only; never sends data, URLs, IDs, tokens, or event payloads. */
 const PREFIX = 'markit.sync.';
 const MAX_PER_PHASE = 64;
-type SyncPhase = 'sync.attempt' | 'sync.push' | 'sync.pull'
+export type SyncPhase = 'sync.attempt' | 'sync.push' | 'sync.pull'
   | 'owner.local-settings' | 'owner.read-scope' | 'owner.market-access'
   | 'owner.local-markets' | 'owner.member-page' | 'owner.owned-market-page'
   | 'owner.event-download' | 'owner.event-page' | 'owner.hydration'
   | 'owner.hydration-local' | 'owner.hydration-page' | 'owner.hydration-write'
   | 'owner.hydration-incomplete' | 'owner.verify-required' | 'owner.accepted' | 'owner.touched' | 'owner.lower-repair' | 'owner.revision-write' | 'cursor.write-inserted' | 'cursor.write-updated' | 'cursor.write-zero' | 'cursor.write-rejected' | 'owner.cursor-not-required' | 'owner.reconciliation-errors' | 'owner.replay' | 'owner.history-verification' | 'owner.reconciliation'
   | 'owner.cursor-read' | 'owner.cursor-write' | 'owner.canonicalize' | 'owner.full-restore' | 'owner.incremental'
-  | 'sync.failure.cursor' | 'sync.failure.revision' | 'sync.failure.reconciliation' | 'sync.failure.history' | 'sync.failure.other'
+  | 'sync.failure.cursor' | 'sync.failure.revision' | 'sync.failure.reconciliation' | 'sync.failure.history' | 'sync.failure.other' | 'sync.failure.pending-after' | 'sync.failure.pending-before' | 'sync.failure.push' | 'sync.failure.pull' | 'sync.failure.network' | 'sync.failure.permission'
   | 'sync.pending-before' | 'sync.pending-after' | 'sync.pending-after-retry'
   | 'auth.sign-in' | 'auth.submit' | 'auth.initial-session' | 'role.resolve' | 'role.relationship'
   | 'role.owner-profile' | 'subscription.capabilities'

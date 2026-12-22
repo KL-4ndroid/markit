@@ -8,7 +8,11 @@ export enum SyncStatus {
   OFFLINE = 'offline',
 }
 
+import type { SyncPhase } from './sync-phase-timing';
+export interface SyncFailureDetails { code: SyncPhase; lastCompletedPhase: SyncPhase | null; failedPhase: SyncPhase | null; }
+
 export interface SyncState {
+  failureDetails?: SyncFailureDetails;
   status: SyncStatus;
   lastSyncAt: number | null;
   pendingCount: number;

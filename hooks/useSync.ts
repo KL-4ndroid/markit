@@ -22,7 +22,7 @@ import {
   classifySyncFailure,
   handlePermissionSyncError,
 } from '@/lib/sync/sync-error-policy';
-import { associateSyncTiming, bindSyncTiming, type SyncTiming } from '@/lib/sync/sync-phase-timing';
+import { associateSyncTiming, bindSyncTiming, type SyncTiming, type SyncPhase } from '@/lib/sync/sync-phase-timing';
 import { createTraceAttempt, type TraceOutcome } from '@/lib/sync/login-console-trace';
 import { pushEvents } from '@/lib/sync/sync-push-service';
 import { completeSyncState } from '@/lib/sync/sync-completion';
@@ -204,11 +204,26 @@ export function useSync(options: UseSyncOptions = {}) {
       ...prev, 
       status: SyncStatus.SYNCING, 
       error: null,
+      failureDetails: undefined,
       pendingCount: initialPendingCount, // ✅ 立即更新 pendingCount
       downloadProgress: { current: 0, total: 0, currentItem: '正在確認同步資料' },
     }));
 
-    const timing = bindSyncTiming(createTraceAttempt(lockGeneration));
+    const baseTiming = bindSyncTiming(createTraceAttempt(lockGeneration));
+    let lastCompletedPhase: SyncPhase | null = null;
+    const openPhases = new Set<SyncPhase>();
+    const timing: SyncTiming = (phase, cause) => {
+      const finish = baseTiming(phase, cause);
+      openPhases.add(phase);
+      let done = false;
+      return (rows, outcome) => {
+        if (done) return;
+        done = true;
+        openPhases.delete(phase);
+        if (!outcome || outcome === 'finished' || outcome === 'success') lastCompletedPhase = phase;
+        finish(rows, outcome);
+      };
+    };
     associateSyncTiming(assertActive, timing);
     const attemptTiming = timing('sync.attempt');
     let activeTiming: ReturnType<SyncTiming> | undefined;
@@ -273,6 +288,7 @@ export function useSync(options: UseSyncOptions = {}) {
       updateGlobalState(prev => completeSyncState(prev, pendingCount, Date.now()));
 
     } catch (error: unknown) {
+      const failedPhase = [...openPhases].pop() ?? null;
       activeTiming?.(undefined, !ownsSyncAttempt() || (error instanceof Error && error.message === 'SYNC_CONTEXT_CHANGED') ? 'cancelled' : 'error');
       if (!ownsSyncAttempt()) return;
       if (error instanceof Error && error.message === 'SYNC_CONTEXT_CHANGED') {
@@ -286,12 +302,19 @@ export function useSync(options: UseSyncOptions = {}) {
         : message === 'Owner history checkpoint unavailable' ? 'revision'
         : message === 'Owner full history reconciliation incomplete' ? 'reconciliation'
         : message === 'Owner history verification incomplete' ? 'history'
-        : 'other';
+        : failureKind === 'network' ? 'network'
+        : failureKind === 'permission' ? 'permission'
+        : failedPhase === 'sync.pending-after' || failedPhase === 'sync.pending-after-retry' ? 'pending-after'
+        : failedPhase === 'sync.pending-before' ? 'pending-before'
+        : failedPhase === 'sync.push' ? 'push'
+        : failedPhase === 'sync.pull' ? 'pull' : 'other';
+      const safeCode = `sync.failure.${code}` as const;
+      updateGlobalState(prev => ({ ...prev, failureDetails: { code: safeCode, lastCompletedPhase, failedPhase } }));
       if (code === 'cursor') timing('sync.failure.cursor')(undefined, 'error');
       else if (code === 'revision') timing('sync.failure.revision')(undefined, 'error');
       else if (code === 'reconciliation') timing('sync.failure.reconciliation')(undefined, 'error');
       else if (code === 'history') timing('sync.failure.history')(undefined, 'error');
-      else timing('sync.failure.other')(undefined, 'error');
+      else timing(safeCode)(undefined, 'error');
       attemptOutcome = failureKind;
 
       if (failureKind === 'network') {
