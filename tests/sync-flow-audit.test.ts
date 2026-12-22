@@ -271,7 +271,7 @@ runTest('owner pull uses created_at cursor and owner projection reconciliation',
   assert.match(body, /hydrationIds\.add\(id\)/);
   assert.match(body, /await batchHydrateMarkets\(hydrationIds,\s*infoLevel,\s*assertActive\)/);
   assertBefore(body, 'await replayOwnerEvents(', 'deps.updateCursor ?? updateLastSyncTimestamp');
-  assert.match(body, /await updateLastSyncTimestamp\(latestCreatedAt\)/);
+  assert.match(body, /cursorResult\.persisted/);
   const cursorBody = findFunctionBody(syncSources, 'getLatestCloudEventTimestamp');
   assert.match(cursorBody, /Number\.isFinite\(timestamp\)/);
   assert.doesNotMatch(cursorBody, /Math\.max\(\.\.\./);
