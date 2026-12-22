@@ -254,7 +254,7 @@ runTest('pullAllEvents sends staff sessions to view pull and refuses owner fallb
   assert.match(body, /await pullEventsFromViews\(userId,\s*onProgress,\s*infoLevel\)/);
   assert.match(body, /throw error/);
   assert.match(body, /await pullOwnerEvents\(userId,\s*onProgress,\s*infoLevel,\s*assertActive,\s*ownerPullDeps\)/);
-  assertBefore(body, 'if (infoLevel < 3)', 'await pullOwnerEvents(userId, onProgress, infoLevel, assertActive)');
+  assertBefore(body, 'if (infoLevel < 3)', 'await pullOwnerEvents(userId, onProgress, infoLevel, assertActive, ownerPullDeps)');
 });
 
 runTest('owner pull uses created_at cursor and owner projection reconciliation', () => {
