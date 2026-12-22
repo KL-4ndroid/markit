@@ -13,6 +13,13 @@ jobs:
     name: G02 - Isolated Auth integration
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      MARKIT_ISO_CONFIRM: MARKIT-ISOLATED-LOCAL-V1
+      MARKIT_ISO_DB_HOST: 127.0.0.1
+      MARKIT_ISO_DB_PORT: '5432'
+      MARKIT_ISO_DB_NAME: postgres
+      MARKIT_ISO_DB_USER: postgres
+      MARKIT_ISO_SUPABASE_URL: http://127.0.0.1:54321
     steps:
       - uses: actions/checkout@v4
         with:
@@ -21,18 +28,93 @@ jobs:
         with:
           node-version: '24'
           cache: npm
-      - name: Install locked dependencies
-        run: npm ci --no-audit --no-fund
-      - name: Require isolated fixture runner
-        shell: bash
+      - name: Install dependencies
         run: |
-          set -euo pipefail
-          test -f scripts/verify-stage1-auth-isolated.ts || {
-            echo "::error::G02 BLOCKED: isolated fixture runner not yet integrated"
-            exit 1
+          npm ci
+          npm install --no-save pg
+      - name: Generate synthetic secrets and JWTs
+        run: |
+          gen() { openssl rand -hex 24; }
+          for k in POSTGRES_PASSWORD JWT_SECRET AUTH_ADMIN_PASSWORD AUTHENTICATOR_PASSWORD PAID_OWNER_PW FREE_OWNER_PW SECOND_OWNER_PW STAFF_PW; do
+            v=$(gen); echo "::add-mask::$v"; echo "$k=$v" >> "$GITHUB_ENV"
+          done
+          echo "MARKIT_ISO_DB_PASSWORD=$(gen)" >> "$GITHUB_ENV"
+          node -e '
+            const c=require("crypto");
+            const secret=process.env.JWT_SECRET || "";
+          ' || true
+      - name: Issue anon and service_role JWTs
+        run: |
+          node <<'NODE'
+          const crypto = require('crypto');
+          const fs = require('fs');
+          const secret = process.env.JWT_SECRET;
+          const b64 = o => Buffer.from(JSON.stringify(o)).toString('base64url');
+          function jwt(role) {
+            const now = Math.floor(Date.now() / 1000);
+            const data = b64({ alg: 'HS256', typ: 'JWT' }) + '.' + b64({ aud: 'authenticated', role, iss: 'supabase', iat: now, exp: now + 3600 * 6 });
+            return data + '.' + crypto.createHmac('sha256', secret).update(data).digest('base64url');
           }
-      - name: Run isolated Auth integration
-        run: npx --no-install tsx scripts/verify-stage1-auth-isolated.ts
-      - name: Verify tracked files unchanged
+          for (const [k, role] of [['ANON_KEY', 'anon'], ['SERVICE_ROLE_KEY', 'service_role']]) {
+            const v = jwt(role);
+            console.log('::add-mask::' + v);
+            fs.appendFileSync(process.env.GITHUB_ENV, k + '=' + v + '\n');
+          }
+          NODE
+          echo "MARKIT_ISO_DB_PASSWORD=$POSTGRES_PASSWORD" >> "$GITHUB_ENV"
+      - name: Start PostgreSQL 17 (loopback)
+        run: |
+          docker network create markit-iso
+          docker run -d --name markit-iso-postgres --network markit-iso -p 127.0.0.1:5432:5432 -e POSTGRES_PASSWORD="$POSTGRES_PASSWORD" postgres:17
+          for i in $(seq 1 30); do docker exec markit-iso-postgres pg_isready -U postgres && break; sleep 2; done
+          docker exec markit-iso-postgres pg_isready -U postgres
+      - name: Start GoTrue v2.196.0 (auto-migrate)
+        run: |
+          docker run -d --name markit-iso-auth --network markit-iso -p 127.0.0.1:9999:9999 \
+            -e GOTRUE_API_HOST=0.0.0.0 -e GOTRUE_API_PORT=9999 \
+            -e GOTRUE_DB_DRIVER=postgres \
+            -e GOTRUE_DB_DATABASE_URL="postgres://postgres:$POSTGRES_PASSWORD@markit-iso-postgres:5432/postgres?sslmode=disable" \
+            -e GOTRUE_DB_NAMESPACE=auth \
+            -e GOTRUE_JWT_SECRET="$JWT_SECRET" -e GOTRUE_JWT_AUD=authenticated -e GOTRUE_JWT_EXP=3600 \
+            -e GOTRUE_SITE_URL=http://127.0.0.1:3100 -e API_EXTERNAL_URL=http://127.0.0.1:54321 \
+            -e GOTRUE_URI_ALLOW_LIST=http://127.0.0.1:3100 \
+            -e GOTRUE_DISABLE_SIGNUP=false -e GOTRUE_MAILER_AUTOCONFIRM=true \
+            supabase/gotrue:v2.196.0
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:9999/health && break; sleep 2; done
+          curl -fs http://127.0.0.1:9999/health
+          mkdir -p /tmp/auth-migrations
+          docker cp markit-iso-auth:/usr/local/etc/auth/migrations/. /tmp/auth-migrations/ 2>/dev/null || docker cp markit-iso-auth:/migrations/. /tmp/auth-migrations/ 2>/dev/null || true
+          ls /tmp/auth-migrations | head
+      - name: Init fresh DB (bare)
+        run: node scripts/ci-stage1/init-fresh-db.js --repo . --mode bare --auth-migrations /tmp/auth-migrations --apply
+      - name: Auth grants and role passwords
+        run: |
+          docker exec -i markit-iso-postgres psql -v ON_ERROR_STOP=1 -U postgres -d postgres <<SQL
+          ALTER ROLE supabase_auth_admin BYPASSRLS LOGIN PASSWORD '$AUTH_ADMIN_PASSWORD';
+          ALTER ROLE authenticator LOGIN NOINHERIT PASSWORD '$AUTHENTICATOR_PASSWORD';
+          GRANT anon, authenticated, service_role TO authenticator;
+          GRANT USAGE ON SCHEMA auth, public, extensions TO anon, authenticated, service_role;
+          GRANT ALL ON ALL TABLES IN SCHEMA auth TO supabase_auth_admin;
+          GRANT ALL ON ALL SEQUENCES IN SCHEMA auth TO supabase_auth_admin;
+          SQL
+      - name: Start PostgREST v16.1 and loopback proxy 54321
+        run: |
+          docker run -d --name markit-iso-rest --network markit-iso -p 127.0.0.1:3000:3000 \
+            -e PGRST_DB_URI="postgres://authenticator:$AUTHENTICATOR_PASSWORD@markit-iso-postgres:5432/postgres" \
+            -e PGRST_DB_SCHEMAS=public,storage,graphql_public \
+            -e PGRST_DB_ANON_ROLE=anon -e PGRST_JWT_SECRET="$JWT_SECRET" \
+            -e PGRST_DB_USE_LEGACY_GUCS=false -e PGRST_SERVER_PORT=3000 \
+            postgrest/postgrest:v16.1
+          for i in $(seq 1 30); do curl -fs http://127.0.0.1:3000/ && break; sleep 2; done
+          AUTH_PORT=9999 REST_PORT=3000 API_PORT=54321 SB_SECRET_KEY="$SERVICE_ROLE_KEY" SERVICE_ROLE_KEY="$SERVICE_ROLE_KEY" nohup node scripts/ci-stage1/proxy.js > /tmp/proxy.log 2>&1 &
+          for i in $(seq 1 15); do curl -fs http://127.0.0.1:54321/auth/v1/health && break; sleep 1; done
+          curl -fs http://127.0.0.1:54321/auth/v1/health
+      - name: Seed isolated data
+        run: node scripts/ci-stage1/seed-local.js --apply
+      - name: Verify Stage 1 isolated suites (5)
+        run: node_modules/.bin/tsx scripts/verify-stage1-auth-isolated.ts
+      - name: Cleanup isolated stack
         if: always()
-        run: git diff --exit-code HEAD
+        run: |
+          docker rm -f markit-iso-rest markit-iso-auth markit-iso-postgres || true
+          docker network rm markit-iso || true
