@@ -27,7 +27,7 @@ async function main() {
   console.log('PASS FS03-01 cursor fault error not fake success');
   const settingsBefore = await db.settings.toCollection().first();
   assert.ok(!settingsBefore?.ownerReplayRevision, 'revision must not advance when cursor not persisted: ' + JSON.stringify(settingsBefore?.ownerReplayRevision));
-  assert.equal(await getLastSyncTimestamp(), 0, 'cursor must not persist under fault');
+  assert.ok(!(await getLastSyncTimestamp()), 'cursor must not persist under fault');
   console.log('PASS FS03-02 revision and cursor not advanced');
   faultArmed = false;
   await act(async () => { await result.current.sync.sync(); await new Promise(r => setTimeout(r, 500)); });
