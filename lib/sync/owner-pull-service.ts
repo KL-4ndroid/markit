@@ -314,7 +314,7 @@ export async function verifyAndRepairOwnerHistory(
  * and freshly revalidates paid scope and market access. Do not use for partial
  * incremental, staff, masked, or independently supplied event lists.
  */
-async function repairExactLowerOwnerProjections(
+export async function repairExactLowerOwnerProjections(
   userId: string,
   cloudEvents: readonly Event[],
   marketIds: readonly string[],

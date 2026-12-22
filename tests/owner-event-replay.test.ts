@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { db } from '../lib/db';
 import { eventHandlers } from '../lib/db/events';
 import { orderOwnerReplayEvents, replayOwnerEvents } from '../lib/sync/owner-event-replay';
-import { verifyAndRepairOwnerHistory } from '../lib/sync/owner-pull-service';
+import { classifyLowerRepairFailure } from '../lib/sync/lower-repair-failure';
+import { verifyAndRepairOwnerHistory, repairExactLowerOwnerProjections } from '../lib/sync/owner-pull-service';
 import type { Event } from '../types/db';
 
 const marketId = 'test-market';
@@ -124,6 +125,34 @@ async function main() {
     assert.deepEqual((await snapshot()).events, beforeFault.events);
     assert.deepEqual((await snapshot()).settings, beforeFault.settings);
     console.log('PASS shared history repair rollback and retry');
+    for (const size of [783, 850]) {
+      await seed();
+      await db.markets.put({ ...(await db.markets.get(marketId))!, id: second });
+      const history = Array.from({ length: size }, (_, i) => {
+        const id = i % 2 ? second : marketId;
+        return { ...manual, id: 'lower-' + i, market_id: id, payload: { ...manual.payload, market_id: id } };
+      });
+      await db.events.bulkAdd(history);
+      const before = await snapshot();
+      let calls = 0;
+      const fault = new Error('synthetic transaction inactive');
+      fault.name = 'TransactionInactiveError';
+      assert.equal(classifyLowerRepairFailure(fault), 'lower-repair-transaction');
+      await assert.rejects(repairExactLowerOwnerProjections(owner, history, [marketId, second], () => {
+        if (++calls === 5) throw fault;
+      }), /synthetic transaction inactive/);
+      assert.deepEqual(await snapshot(), before);
+      await repairExactLowerOwnerProjections(owner, history, [marketId, second], () => undefined);
+      const after = await snapshot();
+      assert.deepEqual(after.events, before.events);
+      assert.deepEqual(after.products, before.products);
+      assert.deepEqual(after.settings, before.settings);
+      assert.equal(after.markets.reduce((n,m)=>n+(m.totalDeals ?? 0),0), size * 2);
+      assert.equal(after.days.reduce((n,d)=>n+d.dealCount,0), size * 2);
+      await repairExactLowerOwnerProjections(owner, history, [marketId, second], () => undefined);
+      assert.deepEqual(await snapshot(), after);
+      console.log('PASS lower repair conservation/retry ' + size);
+    }
     console.log('PASS owner replay: dependency order, atomic rollback, idempotency, incremental deletes, old-cache verification and pending/owner boundaries');
   } finally { await db.delete(); }
 }

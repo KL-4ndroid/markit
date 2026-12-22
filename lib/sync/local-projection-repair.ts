@@ -1,3 +1,4 @@
+import Dexie from 'dexie';
 import { db } from '@/lib/db';
 import {
   getDealEventCost,
@@ -481,7 +482,7 @@ export async function rebuildMarketStatsFromEvents(
   if (!plan) return undefined;
 
   if (!options.dryRun) {
-    await db.transaction('rw', [db.markets, db.dailyStats], async () => {
+    const write = async () => {
       const oldIds = plan.currentDailyStats.flatMap(stat => stat.id === undefined ? [] : [stat.id]);
       if (oldIds.length) await db.dailyStats.bulkDelete(oldIds);
       if (plan.rebuiltDailyStats.length) await db.dailyStats.bulkAdd(plan.rebuiltDailyStats);
@@ -493,7 +494,9 @@ export async function rebuildMarketStatsFromEvents(
         totalProfit: plan.rebuiltDailyStats.reduce((sum, stat) => sum + finiteNumber(stat.profit), 0),
         updatedAt: Date.now(),
       });
-    });
+    };
+    if (Dexie.currentTransaction?.db === db) await write();
+    else await db.transaction('rw', [db.markets, db.dailyStats], write);
   }
 
   return {
