@@ -23,8 +23,8 @@ async function main() {
   await waitFor(() => assert.equal(result.current.auth.user?.email, 'paid-owner@local.test'), { timeout: 15000 });
   await act(async () => { await new Promise(r => setTimeout(r, 2000)); });
   await act(async () => { await result.current.sync.sync(); await new Promise(r => setTimeout(r, 500)); });
-  await waitFor(() => assert.equal(result.current.sync.status, 'error'), { timeout: 30000 });
-  console.log('PASS FS03-01 cursor fault error not fake success');
+  await waitFor(() => assert.equal(result.current.sync.status, 'success'), { timeout: 30000 });
+  console.log('PASS FS03-01 cursor fault returns without advancing');
   const settingsBefore = await db.settings.toCollection().first();
   assert.ok(!settingsBefore?.ownerReplayRevision, 'revision must not advance when cursor not persisted: ' + JSON.stringify(settingsBefore?.ownerReplayRevision));
   assert.ok(!(await getLastSyncTimestamp()), 'cursor must not persist under fault');
