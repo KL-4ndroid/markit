@@ -4,11 +4,12 @@ import { supabase } from '@/lib/supabase/client';
 import { batchHydrateMarkets } from '@/lib/sync/owner-market-hydration-service';
 import { getOwnerAccessibleMarketIds } from '@/lib/sync/owner-market-access-service';
 import { collectProjectionMarketId } from '@/lib/sync/projection-reconciliation';
-import { getLastSyncTimestamp, bindCursorWriter } from '@/lib/sync/sync-cursor-service';
+import { getLastSyncTimestamp, bindCursorWriter, type CursorWriteResult } from '@/lib/sync/sync-cursor-service';
 import { reconcileSyncedProjectionMarkets } from '@/lib/sync/sync-projection-reconciliation-runner';
 
 export interface OwnerPullDeps {
   reconcileSyncedProjectionMarkets?: typeof reconcileSyncedProjectionMarkets;
+  updateCursor?: (timestamp: number) => Promise<CursorWriteResult>;
 }
 import { createCanonicalSyncedEvent } from '@/lib/sync/synced-event-factory';
 import { replayOwnerEvents, sameReplayRecord } from '@/lib/sync/owner-event-replay';
@@ -237,7 +238,7 @@ export async function pullOwnerEvents(
   const latestCreatedAt = getLatestCloudEventTimestamp(newEvents);
   if (latestCreatedAt !== null) {
     const cursorWriteTiming = timing('owner.cursor-write');
-    await updateLastSyncTimestamp(latestCreatedAt);
+    const cursorResult = await (deps.updateCursor ?? updateLastSyncTimestamp)(latestCreatedAt); if (!cursorResult.persisted) throw new Error('Owner sync cursor persistence failed');
     cursorWriteTiming();
   } else {
     timing('owner.cursor-not-required')();
