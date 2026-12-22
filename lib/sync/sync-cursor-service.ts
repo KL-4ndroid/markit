@@ -74,7 +74,7 @@ async function writeCursor(lastSyncedCreatedAt: number, timing: SyncTiming): Pro
     }
   } catch (error) {
     timing('cursor.write-rejected')(undefined, 'error');
-    console.error('更新同步時間戳失敗:', error); try { await db.settings.put({ id: 1, theme: 'auto', language: 'zh-TW', defaultCurrency: 'TWD', enableNotifications: true, autoBackup: false, updatedAt: Date.now(), lastSyncAt: lastSyncedCreatedAt } as never); return { persisted: true, timestamp: lastSyncedCreatedAt }; } catch {}
+    console.error('更新同步時間戳失敗:', error);
     return { persisted: false, timestamp: lastSyncedCreatedAt };
   }
 }
