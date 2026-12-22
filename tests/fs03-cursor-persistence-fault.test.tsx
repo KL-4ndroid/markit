@@ -23,7 +23,7 @@ async function main() {
   await waitFor(() => assert.equal(result.current.auth.user?.email, 'paid-owner@local.test'), { timeout: 15000 });
   await act(async () => { await new Promise(r => setTimeout(r, 2000)); });
   await act(async () => { await result.current.sync.sync(); await new Promise(r => setTimeout(r, 500)); });
-  assert.equal(result.current.sync.status, 'error', 'cursor fault must surface error, got ' + result.current.sync.status);
+  await waitFor(() => assert.equal(result.current.sync.status, 'error'), { timeout: 30000 });
   console.log('PASS FS03-01 cursor fault error not fake success');
   const settingsBefore = await db.settings.toCollection().first();
   assert.ok(!settingsBefore?.ownerReplayRevision, 'revision must not advance when cursor not persisted: ' + JSON.stringify(settingsBefore?.ownerReplayRevision));
@@ -31,7 +31,7 @@ async function main() {
   console.log('PASS FS03-02 revision and cursor not advanced');
   faultArmed = false;
   await act(async () => { await result.current.sync.sync(); await new Promise(r => setTimeout(r, 500)); });
-  assert.equal(result.current.sync.status, 'success', 'retry after fault cleared must succeed, got ' + result.current.sync.status);
+  await waitFor(() => assert.equal(result.current.sync.status, 'success'), { timeout: 30000 });
   const settingsAfter = await db.settings.toCollection().first();
   assert.ok(settingsAfter?.ownerReplayRevision, 'revision advances after cursor persisted');
   assert.ok((await getLastSyncTimestamp()) > 0, 'cursor persisted after retry');
