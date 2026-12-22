@@ -80,10 +80,8 @@ async function main() {
     await client.query("UPDATE auth.users SET role='authenticated' WHERE email LIKE '%@local.test'");
     await insertRows(client, 'profiles', USERS.map(u => ({ id: u.id, email: u.email, display_name: u.key, name: u.key, role: u.key === 'staff' ? 'staff' : 'owner' })));
     const paid = USERS.find(u => u.key === 'paid'); const staff = USERS.find(u => u.key === 'staff');
-    for (const t of ['subscriptions', 'user_subscriptions', 'subscription', 'billing_subscriptions']) {
-      const r = await client.query('SELECT to_regclass($1) AS reg', ['public.' + t]);
-      if (r.rows[0].reg) { await insertRows(client, t, [{ id: uuid('paid:subscription'), user_id: paid.id, owner_id: paid.id, plan: 'team', tier: 'team', plan_id: 'team', status: 'active' }]); break; }
-    }
+    await client.query("INSERT INTO public.subscription_accounts (owner_id, plan_code, plan_source, billing_status, entitlement_status) VALUES ($1,'team','admin','none','active') ON CONFLICT (owner_id) DO UPDATE SET plan_code='team', plan_source='admin', billing_status='none', entitlement_status='active', entitlement_ends_at=NULL", [paid.id]);
+    for (const key of ['free', 'second']) { const u = USERS.find(x => x.key === key); await client.query('INSERT INTO public.subscription_accounts (owner_id) VALUES ($1) ON CONFLICT (owner_id) DO NOTHING', [u.id]); }
     const sr = await client.query("SELECT to_regclass('public.staff_relationships') AS reg");
     if (sr.rows[0].reg) await insertRows(client, 'staff_relationships', [{ id: uuid('staff:relationship'), staff_id: staff.id, staff_user_id: staff.id, manager_id: paid.id, owner_id: paid.id, user_id: staff.id, role: 'manager', relationship: 'manager', relationship_type: 'manager', status: 'active' }]);
     await seedOwner(client, paid, 40, 20, 850);
