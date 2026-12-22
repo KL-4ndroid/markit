@@ -20,6 +20,7 @@ import React,{useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {flushSync} from 'react-dom';
 import {GlobalOverlayHost} from './components/global-overlays/GlobalOverlayHost';
+import {InitialOwnerSyncGate} from './components/sync/InitialOwnerSyncGate';
 import {LoginModal} from './components/auth/LoginModal';
 import {installSessionStatePort} from './lib/platform/session-state-capability';
 window.__f={mounted:true,actor:'fixture-owner',invitation:false,online:false,status:'offline',pendingCount:2,stage:'ready',retry:0,writes:[],messages:[],listeners:0,removals:0};
@@ -40,7 +41,7 @@ function Fixture(){
  const [,render]=useState(0);
  const [loginOpen,setLoginOpen]=useState(false);
  window.__patch=p=>{Object.assign(f,p);flushSync(()=>render(n=>n+1));};
- return <><button id="background">隔離背景操作</button>{f.mounted?<GlobalOverlayHost/>:<>
+ return <><button id="background">隔離背景操作</button>{f.mounted?<><GlobalOverlayHost/><InitialOwnerSyncGate showStatus><button id="protected">資料操作</button></InitialOwnerSyncGate></>:<>
    <button type="button" onClick={()=>setLoginOpen(true)}>開啟測試登入</button>
    <LoginModal isOpen={loginOpen} onClose={()=>setLoginOpen(false)} onLoginSuccess={()=>{f.loggedIn=true;setLoginOpen(false);}}/>
  </>}</>;
@@ -52,9 +53,9 @@ const stubs={
  'next/dynamic':"import React from 'react';export default function dynamic(load){const Lazy=React.lazy(()=>load().then(defaultExport=>({default:defaultExport})));return props=>React.createElement(React.Suspense,{fallback:null},React.createElement(Lazy,props));}",
  '@/components/staff/StaffInvitationDialog':"import React,{useEffect} from 'react';import {AppDialog} from '@/components/ui/AppDialog';export function StaffInvitationDialog({isSuppressed,onVisibilityChange}){const open=window.__f.invitation;useEffect(()=>{onVisibilityChange?.(open);return()=>onVisibilityChange?.(false);},[open,onVisibilityChange]);return React.createElement(AppDialog,{open:open&&!isSuppressed,title:'隔離邀請',onClose:()=>window.__patch({invitation:false}),fitVisibleViewport:true},React.createElement('button',{onClick:()=>window.__patch({invitation:false})},'稍後處理邀請'));}",
  '@/lib/supabase/auth-context':"const users={'fixture-owner':{id:'fixture-owner'},'fixture-other':{id:'fixture-other'}};export function useAuth(){return {user:users[window.__f.actor],isConfigured:true};}",
- '@/lib/role-context':"export function useRoleContext(){return {userRole:{isStaff:false},roleRefreshState:{stage:window.__f.stage}};}",
+ '@/lib/role-context':"export function useRoleContext(){return {isOwner:true,userRole:{isStaff:false},roleRefreshState:{stage:window.__f.stage}};}",
  '@/hooks/useSync':"export {SyncStatus} from './lib/sync/sync-runtime-state';",
- '@/lib/sync-context':"export function useSyncContext(){const f=window.__f;return {status:f.status,pendingCount:f.pendingCount,isOnline:f.online,error:f.status==='error'?'隔離同步失敗':null,sync(){f.retry++;}};}",
+ '@/lib/sync-context':"export function useSyncContext(){const f=window.__f;return {hasCompletedCurrentIdentitySync:f.completedActor===f.actor,status:f.status,pendingCount:f.pendingCount,isOnline:f.online,error:f.status==='error'?'隔離同步失敗':null,sync(){f.retry++;}};}",
  '@/lib/platform':"export function getAppPlatform(){return {kind:'web'};}"
 };
 const isolated={name:'mux-overlay-isolation',setup(b){
@@ -116,7 +117,7 @@ try{
      assert.equal(await page.evaluate(()=>window.__f.retry),1);
      await patch({status:'syncing'});
      await expectDialog('已登入，正在準備資料');
-     const continueLocal=dialog.getByRole('button',{name:'先查看本機資料'});
+     const continueLocal=dialog.getByRole('button',{name:'在背景繼續同步'});
      await page.clock.fastForward(14000);
      await patch({status:'idle'});
      await page.clock.runFor(100);
@@ -137,7 +138,8 @@ try{
       observer.observe(document.body,{childList:true,subtree:true,characterData:true});
       window.__stopCompletionProbe=()=>{inspect();observer.disconnect();return flashes;};
      });
-     await patch({status:'success',pendingCount:0});
+     await patch({status:'success',pendingCount:0,completedActor:'fixture-owner'});
+     await page.locator('#protected').waitFor({state:'attached'});
      assert.equal(await page.getByRole('dialog',{name:'本次紀錄同步完成'}).count(),0);
      await expectDialog('發現新版本！');
      assert.deepEqual(await page.evaluate(()=>window.__stopCompletionProbe()),[],label+' no completion dialog during handoff');
@@ -153,19 +155,22 @@ try{
      await page.clock.fastForward(1200);
      assert.equal(await page.locator('[role=dialog]').count(),0);
      await patch({stage:'ready'});
+     assert.equal(await page.locator('#protected').count(),0,label+' other identity blocked');
      await expectDialog('已登入，目前無法連線');
      assert.deepEqual(await page.evaluate(()=>window.__f.writes),[['hasCompletedInitialSync:fixture-owner:owner','true']]);
-     await dialog.getByRole('button',{name:'先查看本機資料'}).click();
+     await dialog.getByRole('button',{name:'在背景繼續同步'}).click();
      await page.waitForFunction(()=>document.querySelectorAll('[role=dialog]').length===0);
      // Exercise signed-out → same-account return without reloading the tab.
      await patch({actor:null,stage:'background_refreshing',status:'idle'});
      await page.clock.runFor(100);
      await patch({actor:'fixture-other',stage:'ready',status:'syncing',online:true});
      await expectDialog('已登入，正在準備資料');
-     assert.equal(await continueLocal.count(),0,label+' fresh login starts a new wait');
+     await continueLocal.waitFor();
      await page.clock.fastForward(31000);
      await continueLocal.click();
      await page.waitForFunction(()=>document.querySelectorAll('[role=dialog]').length===0);
+     assert.equal(await page.locator('#protected').count(),0,label+' incomplete data blocked');
+     await page.getByRole('heading',{name:'歷史資料尚未完整'}).waitFor();
      await page.locator('#background').click();
      await page.locator('#background').focus();
      assert.equal(await page.locator('#background').evaluate(el=>document.activeElement===el),true,label+' background focus returns');
