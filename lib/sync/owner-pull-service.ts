@@ -282,8 +282,12 @@ export async function verifyAndRepairOwnerHistory(
   assertActive();
   await db.transaction('rw', [db.events, db.markets, db.dailyStats], async () => {
     const localByMarket = new Map<string, Event[]>();
-    for (const event of await db.events.filter(event => cloudByMarket.has(getEventMarketId(event))).toArray()) {
+    for (const event of await db.events.filter(event => {
       const key = getEventMarketId(event);
+      return key !== undefined && cloudByMarket.has(key);
+    }).toArray()) {
+      const key = getEventMarketId(event);
+      if (key === undefined) continue;
       const rows = localByMarket.get(key) ?? [];
       rows.push(event);
       localByMarket.set(key, rows);
@@ -334,8 +338,12 @@ async function repairExactLowerOwnerProjections(
   assertActive();
   await db.transaction('rw', [db.events, db.markets, db.dailyStats], async () => {
     const localByMarket = new Map<string, Event[]>();
-    for (const event of await db.events.filter(event => requested.has(getEventMarketId(event))).toArray()) {
+    for (const event of await db.events.filter(event => {
       const key = getEventMarketId(event);
+      return key !== undefined && requested.has(key);
+    }).toArray()) {
+      const key = getEventMarketId(event);
+      if (key === undefined) continue;
       const rows = localByMarket.get(key) ?? [];
       rows.push(event);
       localByMarket.set(key, rows);

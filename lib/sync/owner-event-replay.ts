@@ -81,7 +81,7 @@ export async function replayOwnerEvents(
   const deletions = incoming.filter(event => event.type === 'deal_deleted' || event.type === 'interaction_deleted');
   const dependencyIds = [...new Set(deletions.map(getTombstoneTargetEventId).filter((id): id is string => !!id && !incomingIds.has(id)))];
   // Incremental reads must not deserialize every historical sale on this device.
-  const hasLocalHistory = await db.events.count() > 0;
+  const hasLocalHistory = (await db.events.limit(1).primaryKeys()).length > 0;
   const [existingRows, dependencies, priorDeletions] = hasLocalHistory ? await Promise.all([
     db.events.bulkGet(ids), db.events.bulkGet(dependencyIds),
     deletions.length ? db.events.where('type').anyOf(['deal_deleted', 'interaction_deleted']).toArray() : Promise.resolve([]),
