@@ -1,6 +1,10 @@
 import 'fake-indexeddb/auto';
 import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
+const url = new URL(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '');
+assert.ok(url.protocol === 'http:' && ['127.0.0.1', 'localhost'].includes(url.hostname), 'Isolated loopback Supabase required');
+assert.ok(process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY, 'Isolated public key required');
+assert.ok(process.env.PAID_OWNER_PW && process.env.SECOND_OWNER_PW, 'Synthetic owner passwords required');
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost:3100' });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Node: dom.window.Node, localStorage: dom.window.localStorage, sessionStorage: dom.window.sessionStorage, IS_REACT_ACT_ENVIRONMENT: true, Event: dom.window.Event, CustomEvent: dom.window.CustomEvent, EventTarget: dom.window.EventTarget });
 async function main() {
