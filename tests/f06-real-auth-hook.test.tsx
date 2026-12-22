@@ -19,6 +19,7 @@ async function main() {
   const { useSync } = await import('../hooks/useSync');
   const { loginConsoleTrace } = await import('../lib/sync/login-console-trace');
   const { supabase } = await import('../lib/supabase/client');
+  const { getLocalPendingWriteReport } = await import('../lib/sync/local-pending-write-report');
   const wrapper = ({ children }: any) => React.createElement(AuthProvider, null, children);
   loginConsoleTrace.start();
   const { result, unmount } = renderHook(() => ({ auth: useAuth(), sync: useSync({ enabled: true }) }), { wrapper });
@@ -28,17 +29,20 @@ async function main() {
     await act(async () => { const r = await supabase.auth.signInWithPassword({ email, password: pw }); err = r.error; await new Promise(r2 => setTimeout(r2, 2500)); });
     return err;
   };
+  const waitSyncSettled = async (label: string) => { const deadline = Date.now() + 60000; let stable = 0; let last = ''; while (Date.now() < deadline) { const report = await getLocalPendingWriteReport(); const s: any = result.current.sync; last = 'status=' + s.status + ' pendingCount=' + s.pendingCount + ' isClean=' + report.isClean + ' blocking=' + JSON.stringify(report.blockingReasonCodes) + ' counts=' + JSON.stringify(report.counts); if (s.status === 'error') throw new Error('sync error before ' + label + ': ' + last); if (s.status === 'success' && s.pendingCount === 0 && report.isClean) { stable += 1; if (stable >= 3) { console.log('PASS sync settled before ' + label + ': ' + last); return; } } else stable = 0; await act(async () => { await new Promise(r => setTimeout(r, 250)); }); } throw new Error('sync did not settle before ' + label + ' within 60s: ' + last); };
   // H01/H02 real login
   let err = await login('paid-owner@local.test', process.env.PAID_OWNER_PW!);
   assert.ifError(err);
   await waitFor(() => assert.equal(result.current.auth.user?.email, 'paid-owner@local.test'), { timeout: 10000 });
   // H03 logout + relogin
+  await waitSyncSettled('H03 logout');
   await act(async () => { await supabase.auth.signOut(); await new Promise(r => setTimeout(r, 800)); });
   await waitFor(() => assert.equal(result.current.auth.user, null), { timeout: 10000 });
   err = await login('paid-owner@local.test', process.env.PAID_OWNER_PW!);
   assert.ifError(err);
   await waitFor(() => assert.equal(result.current.auth.user?.email, 'paid-owner@local.test'), { timeout: 10000 });
   // H05/H06 identity switch
+  await waitSyncSettled('H05 identity switch');
   await act(async () => { await supabase.auth.signOut(); await new Promise(r => setTimeout(r, 800)); });
   err = await login('second-owner@local.test', process.env.SECOND_OWNER_PW!);
   assert.ifError(err);
