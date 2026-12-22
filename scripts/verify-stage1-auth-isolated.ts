@@ -22,6 +22,7 @@ async function main() {
     ['G02 f07-login-path', ['tests/f07-login-path.test.tsx']],
     ['G03 h08-pending-after-fault', ['tests/h08-pending-after-fault.test.tsx']],
     ['G04 paid-owner-isolation', ['tests/g04-paid-owner-isolation.test.ts']],
+    ['FS03 cursor-persistence-fault', ['tests/fs03-cursor-persistence-fault.test.tsx']],
   ];
   let failed = 0;
   for (const [name, args] of suites) {
