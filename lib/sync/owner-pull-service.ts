@@ -238,7 +238,7 @@ export async function pullOwnerEvents(
   const latestCreatedAt = getLatestCloudEventTimestamp(newEvents);
   if (latestCreatedAt !== null) {
     const cursorWriteTiming = timing('owner.cursor-write');
-    const cursorResult = await (deps.updateCursor ?? updateLastSyncTimestamp)(latestCreatedAt); if (!cursorResult.persisted) { cursorWriteTiming(undefined, 'error'); return; }
+    const cursorResult = await (deps.updateCursor ?? updateLastSyncTimestamp)(latestCreatedAt); if (!cursorResult.persisted) { cursorWriteTiming(undefined, 'error'); throw new Error('OWNER_CURSOR_NOT_PERSISTED'); }
     cursorWriteTiming();
   } else {
     timing('owner.cursor-not-required')();

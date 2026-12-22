@@ -18,7 +18,9 @@ async function main() {
   const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime');
   const router: any = { push() {}, replace() {}, refresh() {}, back() {}, forward() {}, prefetch: async () => {} };
   let faultArmed = true; let faultCalls = 0;
-  const deps = { countPendingAfter: async () => { faultCalls += 1; if (faultArmed) throw new Error('H08_INJECTED_PENDING_AFTER_FAILURE'); return (await getLocalPendingWriteReport()).pendingEventCount; } };
+  let idsAtFault: string[] = [];
+  const eventIds = async () => (await db.events.toArray()).map(e => String(e.id)).sort();
+  const deps = { countPendingAfter: async () => { faultCalls += 1; if (faultArmed) { idsAtFault = await eventIds(); throw new Error('H08_INJECTED_PENDING_AFTER_FAILURE'); } return (await getLocalPendingWriteReport()).pendingEventCount; } };
   const wrapper = ({ children }: any) => React.createElement(AppRouterContext.Provider, { value: router }, React.createElement(AuthProvider, null, children));
   loginConsoleTrace.start();
   const { result, unmount } = renderHook(() => ({ auth: useAuth(), sync: useSync({ enabled: true, interval: 600000, deps }) }), { wrapper });
@@ -38,11 +40,14 @@ async function main() {
   assert.ok(at.length >= 1 && at[at.length-1].outcome !== 'success'); console.log('PASS H08-05 attempt not success');
   assert.notEqual(result.current.sync.status, SyncStatus.SUCCESS); console.log('PASS H08-06 no false success');
   assert.ok(!result.current.sync.lastSyncAt); console.log('PASS H08-07 lastSyncAt not advanced');
+  assert.equal(idsAtFault.length, 850, 'complete paid fixture at fault');
+  assert.equal(new Set(idsAtFault).size, 850);
+  assert.deepEqual(await eventIds(), idsAtFault, 'event IDs unchanged after fault');
   faultArmed = false;
   await act(async () => { result.current.sync.sync(); await new Promise(r2 => setTimeout(r2, 500)); });
   await waitFor(() => assert.equal(result.current.sync.status, SyncStatus.SUCCESS), { timeout: 120000, interval: 500 });
   assert.equal(result.current.sync.pendingCount, 0); console.log('PASS H08-08 retry SUCCESS pending=0');
-  const report = await getLocalPendingWriteReport(); assert.equal(report.pendingEventCount, 0, 'real recount pending'); assert.equal(report.pendingEventCount, result.current.sync.pendingCount); assert.ok(report.isClean, 'pending report clean ' + JSON.stringify(report)); assert.ok((await db.events.count()) > 0, 'events conserved'); assert.ok(((await getLastSyncTimestamp()) ?? 0) > 0, 'cursor persisted'); const settings = await db.settings.toCollection().first(); assert.ok(settings?.ownerReplayRevision, 'revision persisted'); console.log('PASS FS-02 real recount conservation cursor revision');
+  const report = await getLocalPendingWriteReport(); assert.equal(report.pendingEventCount, 0, 'real recount pending'); assert.equal(report.pendingEventCount, result.current.sync.pendingCount); assert.ok(report.isClean, 'pending report clean ' + JSON.stringify(report)); assert.deepEqual(await eventIds(), idsAtFault, 'complete event ID set conserved after retry'); assert.ok(((await getLastSyncTimestamp()) ?? 0) > 0, 'cursor persisted'); const settings = await db.settings.toCollection().first(); assert.ok(settings?.ownerReplayRevision, 'revision persisted'); console.log('PASS FS-02 real recount conservation cursor revision');
   const at2 = (loginConsoleTrace.snapshot().phases ?? []).filter((p:any) => p.phase === 'sync.attempt');
   assert.ok(at2.length >= 2 && at2[at2.length-1].outcome === 'success'); console.log('PASS H08-09 second attempt success');
   await act(async () => { await result.current.auth.signOut({ forceDiscardLocalChanges: true }); });

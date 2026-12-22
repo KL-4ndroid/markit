@@ -263,7 +263,7 @@ async function main() {
     await pullOwnerEvents('owner', () => {}, 3);
     assert.equal((await db.markets.get(repairMarket))?.totalRevenue, 100, 'repair retry cannot double count');
     console.log('PASS SYNC-01 exact lower owner projection, pending/scope rejection, retry, totals and product/event conservation');
-    // Synthetic continuous failure: cursor rejection returns, revision stays valid,
+    // Synthetic continuous failure: cursor rejection throws, revision stays valid,
     // then a full read with verify=false can return despite reconciliation errors.
     await db.settings.update(1, { lastSyncAt: undefined });
     const originalUpdate = db.settings.update;
@@ -280,8 +280,8 @@ async function main() {
       const firstPull = first('sync.pull');
       const firstGuard = () => {};
       associateSyncTiming(firstGuard, first);
-      await pullOwnerEvents('owner', () => {}, 3, firstGuard);
-      firstPull();
+      await assert.rejects(pullOwnerEvents('owner', () => {}, 3, firstGuard), /OWNER_CURSOR_NOT_PERSISTED/);
+      firstPull(undefined, 'error');
       assert.equal((await db.settings.get(1))?.lastSyncAt, undefined);
       assert.equal((await db.settings.get(1))?.ownerReplayRevision, oldRevision);
       db.settings.update = originalUpdate;
@@ -374,7 +374,8 @@ async function main() {
         const result = { outcome, requests, writes, data: await Promise.all(tables.map(table => table.toArray())) };
         if (mode === 'off') {
           expected = result;
-          if (fault === 'none' || fault === 'cursor' || fault === 'cursor-zero') assert.equal(outcome, 'returned');
+          if (fault === 'none') assert.equal(outcome, 'returned');
+          else if (fault === 'cursor' || fault === 'cursor-zero') assert.equal(outcome, 'OWNER_CURSOR_NOT_PERSISTED');
           else assert.notEqual(outcome, 'returned', `fault must actually occur: ${fault}`);
         }
         else assert.deepEqual(result, expected, `trace parity ${fault}/${mode}`);

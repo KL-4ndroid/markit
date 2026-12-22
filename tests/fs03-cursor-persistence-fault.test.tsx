@@ -15,6 +15,8 @@ async function main() {
   const { supabase } = await import('../lib/supabase/client');
   const { db } = await import('../lib/db');
   const { getLastSyncTimestamp, updateLastSyncTimestamp } = await import('../lib/sync/sync-cursor-service');
+  const { loginConsoleTrace } = await import('../lib/sync/login-console-trace');
+  loginConsoleTrace.start();
   let faultArmed = true;
   const deps = { ownerPull: { updateCursor: async (timestamp: number) => faultArmed ? { persisted: false, timestamp } : updateLastSyncTimestamp(timestamp) } };
   const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime'); const router = { push: () => {}, replace: () => {}, refresh: () => {}, back: () => {}, forward: () => {}, prefetch: async () => {} }; const wrapper = ({ children }: any) => React.createElement(AppRouterContext.Provider, { value: router as any }, React.createElement(AuthProvider, null, children));
@@ -23,8 +25,12 @@ async function main() {
   await waitFor(() => assert.equal(result.current.auth.user?.email, 'paid-owner@local.test'), { timeout: 15000 });
   await act(async () => { await new Promise(r => setTimeout(r, 2000)); });
   await act(async () => { await result.current.sync.sync(); await new Promise(r => setTimeout(r, 500)); });
-  await waitFor(() => assert.equal(result.current.sync.status, 'success'), { timeout: 30000 });
-  console.log('PASS FS03-01 cursor fault returns without advancing');
+  await waitFor(() => assert.equal(result.current.sync.status, 'error'), { timeout: 30000 });
+  const failedPulls = (loginConsoleTrace.snapshot().phases ?? []).filter(p => p.phase === 'sync.pull');
+  assert.ok(failedPulls.some(p => p.outcome === 'error'));
+  assert.ok(!failedPulls.some(p => p.outcome === 'success'));
+  assert.ok(!result.current.sync.lastSyncAt);
+  console.log('PASS FS03-01 cursor fault rejects without successful T1');
   const settingsBefore = await db.settings.toCollection().first();
   assert.ok(!settingsBefore?.ownerReplayRevision, 'revision must not advance when cursor not persisted: ' + JSON.stringify(settingsBefore?.ownerReplayRevision));
   assert.ok(!(await getLastSyncTimestamp()), 'cursor must not persist under fault');
@@ -32,6 +38,7 @@ async function main() {
   faultArmed = false;
   await act(async () => { await result.current.sync.sync(); await new Promise(r => setTimeout(r, 500)); });
   await waitFor(() => assert.equal(result.current.sync.status, 'success'), { timeout: 30000 });
+  assert.ok((loginConsoleTrace.snapshot().phases ?? []).some(p => p.phase === 'sync.pull' && p.outcome === 'success'));
   const settingsAfter = await db.settings.toCollection().first();
   assert.ok(settingsAfter?.ownerReplayRevision, 'revision advances after cursor persisted');
   assert.ok(((await getLastSyncTimestamp()) ?? 0) > 0, 'cursor persisted after retry');
