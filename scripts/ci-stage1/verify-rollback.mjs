@@ -23,6 +23,9 @@ process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY = process.env.ANON_KEY;
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://127.0.0.1:3100' });
 Object.assign(globalThis, { window: dom.window, document: dom.window.document, localStorage: dom.window.localStorage, sessionStorage: dom.window.sessionStorage, CustomEvent: dom.window.CustomEvent, Event: dom.window.Event });
 Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true });
+// Sequential runtime switches are not concurrent browser tabs. Node's native
+// BroadcastChannel cannot dispatch against the JSDOM Event constructor.
+Object.defineProperty(globalThis, 'BroadcastChannel', { value: undefined, configurable: true });
 Object.defineProperty(dom.window, 'indexedDB', { value: globalThis.indexedDB });
 Object.defineProperty(dom.window, 'IDBKeyRange', { value: globalThis.IDBKeyRange });
 Object.defineProperty(globalThis.indexedDB, 'deleteDatabase', { value: () => { throw new Error('RB: database deletion forbidden'); } });
