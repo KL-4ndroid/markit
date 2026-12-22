@@ -24,7 +24,7 @@ async function main(){
  await waitFor(()=>assert.ok(document.body.textContent?.includes('不正確')||document.body.textContent?.includes('失敗')),{timeout:10000});
  console.log('PASS F07-A retry wrong-password error shown, T0 recorded:',JSON.stringify(loginConsoleTrace.snapshot().phases?.filter((p:any)=>p.phase.startsWith('auth'))));
  // correct login
- fireEvent.change(pw,{target:{value:env.PAID_OWNER_PW}});
+ fireEvent.change(pw,{target:{value:process.env.PAID_OWNER_PW}});
  fireEvent.submit(email.closest('form'));
  await waitFor(()=>assert.ok(success),{timeout:15000});
  console.log('PASS F07-A real LoginModal login paid owner id-prefix',success.id.slice(0,8),success.email);
