@@ -132,8 +132,8 @@ function snapshot() {
     outcome: p.end === undefined ? 'unfinished' : p.outcome,
     ...(p.rows === undefined ? {} : { rowCount: p.rows }),
   }));
-  const attemptSummaries = [...new Set(phases.flatMap(p => p.attempt === undefined ? [] : [p.attempt]))].map(attempt => {
-    const entries = phases.filter(p => p.attempt === attempt);
+  const attemptSummaries = [...new Set(phases.flatMap(p => 'attempt' in p ? [p.attempt] : []))].map(attempt => {
+    const entries = phases.filter(p => 'attempt' in p && p.attempt === attempt);
     const completed = entries.filter(p => p.endMs !== null).sort((a,b) => (a.endMs ?? 0) - (b.endMs ?? 0));
     const successes = completed.filter(p => p.outcome === 'success' || p.outcome === 'finished');
     const failures = completed.filter(p => p.outcome === 'error' || p.outcome === 'unexpected' || p.outcome === 'network' || p.outcome === 'permission');
