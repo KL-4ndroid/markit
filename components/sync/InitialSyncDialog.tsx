@@ -72,8 +72,8 @@ export function InitialSyncDialog({ isSuppressed = false, onVisibilityChange }: 
   if (view.succeeded) return null;
 
   return <AppDialog open={showDialog && !isSuppressed} onClose={() => {}} title={view.title} dismissible={false} fitVisibleViewport
-    footer={view.canContinue ? <>
-      <button type="button" onClick={() => setIsOpen(false)} className="min-h-11 rounded-control border border-primary/20 px-4 text-sm text-foreground">先查看本機資料</button>
+    footer={view.canContinue || (roleMode === 'owner' && view.syncing) ? <>
+      <button type="button" onClick={() => setIsOpen(false)} className="min-h-11 rounded-control border border-primary/20 px-4 text-sm text-foreground">{roleMode === 'owner' ? '在背景繼續同步' : '先查看本機資料'}</button>
       {!view.syncing && <button type="button" disabled={!view.canRetry} onClick={() => sync()}
         className="min-h-11 rounded-control bg-primary px-4 text-sm text-white disabled:opacity-50">{!isOnline ? '連線後再載入' : '重新載入'}</button>}
     </> : undefined}>

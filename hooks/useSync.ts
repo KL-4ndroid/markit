@@ -483,9 +483,10 @@ export function useSync(options: UseSyncOptions = {}) {
   // ✅ 使用 useMemo 避免每次渲染都創建新對象
   return useMemo(() => ({
     ...state,
+    hasCompletedCurrentIdentitySync: Boolean(syncIdentity && getActiveSyncIdentity() === syncIdentity && state === getGlobalSyncState() && state.lastSyncAt !== null),
     sync: triggerSync,
     isOnline,
-  }), [isOnline, state, triggerSync]);
+  }), [isOnline, state, triggerSync, syncIdentity]);
 }
 
 /**
