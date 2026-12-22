@@ -108,6 +108,14 @@ export async function replayOwnerEvents(
     await db.transaction('rw', [db.events, db.markets, db.products, db.dailyStats, db.settings, db.venues, db.operationSchedules], async () => {
       const projectionBatch = options.projectionBatching === false ? null
         : await createReplayProjectionBatch(db, batch.filter(event => !existingIds.has(event.id)), () => options.assertActive?.());
+      // Only the existing restricted projection adapter has handlers that
+      // never read the events table. Keep the reference path sequential.
+      if (projectionBatch) {
+        options.assertActive?.();
+        const fresh = batch.filter(event => !existingIds.has(event.id));
+        if (fresh.length) await db.events.bulkAdd(fresh);
+        options.assertActive?.();
+      }
       for (const event of batch) {
         options.assertActive?.();
         if (existingIds.has(event.id)) {
@@ -123,13 +131,14 @@ export async function replayOwnerEvents(
         const isDeletion = event.type === 'deal_deleted' || event.type === 'interaction_deleted';
         const handler = eventHandlers[event.type];
         if (!handler) throw new Error(`Unsupported cloud event type: ${event.type}`);
-        await db.events.add(event);
+        if (!projectionBatch) await db.events.add(event);
         if (!hydratedCreation && !(isDeletion && deletedTargets.has(targetKey))) {
           await handler({ ...event, payload: normalizeEventPayloadForLocal(event.payload) }, projectionBatch?.database ?? db, { quiet: true });
         }
         if (isDeletion) deletedTargets.add(targetKey);
       }
       await projectionBatch?.flush();
+      options.assertActive?.();
     });
     options.onProgress?.(Math.min(start + batchSize, ordered.length), ordered.length);
   }
