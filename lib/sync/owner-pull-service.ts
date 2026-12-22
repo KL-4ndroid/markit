@@ -279,20 +279,29 @@ export async function verifyAndRepairOwnerHistory(
     ids.add(event.id);
     cloudByMarket.set(marketId, ids);
   }
-  for (const [marketId, ids] of cloudByMarket) {
-    assertActive();
-    await db.transaction('rw', [db.events, db.markets, db.dailyStats], async () => {
+  assertActive();
+  await db.transaction('rw', [db.events, db.markets, db.dailyStats], async () => {
+    const localByMarket = new Map<string, Event[]>();
+    for (const event of await db.events.filter(event => cloudByMarket.has(getEventMarketId(event))).toArray()) {
+      const key = getEventMarketId(event);
+      const rows = localByMarket.get(key) ?? [];
+      rows.push(event);
+      localByMarket.set(key, rows);
+    }
+    for (const [marketId, ids] of cloudByMarket) {
+      assertActive();
       const market = await db.markets.get(marketId);
-      if (market?.owner_id !== userId) return;
-      const local = await db.events.filter(e => getEventMarketId(e) === marketId).toArray();
+      if (market?.owner_id !== userId) continue;
+      const local = localByMarket.get(marketId) ?? [];
       if (local.length !== ids.size || local.some(e => !ids.has(e.id!) || e.sync_status !== 'synced')) {
         verified = false;
-        return;
+        continue;
       }
       assertActive();
       await rebuildMarketStatsFromEvents(marketId, { dryRun: false, allowEmptyHistory: true });
-    });
-  }
+    }
+    assertActive();
+  });
   return verified;
 }
 
@@ -324,6 +333,13 @@ async function repairExactLowerOwnerProjections(
   // No product, event, pending queue, or server writes.
   assertActive();
   await db.transaction('rw', [db.events, db.markets, db.dailyStats], async () => {
+    const localByMarket = new Map<string, Event[]>();
+    for (const event of await db.events.filter(event => requested.has(getEventMarketId(event))).toArray()) {
+      const key = getEventMarketId(event);
+      const rows = localByMarket.get(key) ?? [];
+      rows.push(event);
+      localByMarket.set(key, rows);
+    }
     for (const marketId of requested) {
       assertActive();
       const expected = byMarket.get(marketId);
@@ -331,7 +347,7 @@ async function repairExactLowerOwnerProjections(
       if (!expected?.size || market?.owner_id !== userId) {
         throw new Error('Owner projection repair history incomplete');
       }
-      const local = await db.events.filter(event => getEventMarketId(event) === marketId).toArray();
+      const local = localByMarket.get(marketId) ?? [];
       if (local.length !== expected.size || local.some(event =>
         event.sync_status !== 'synced' || !event.id ||
         !expected.has(event.id) || !sameReplayRecord(event, expected.get(event.id)))) {
