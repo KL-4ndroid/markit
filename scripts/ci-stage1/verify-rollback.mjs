@@ -31,15 +31,22 @@ const require = createRequire(import.meta.url);
 const clients = [];
 async function load(sha, label) {
   assert.equal(git('rev-parse', sha), sha);
-  assert.equal(git('rev-parse', sha + ':package-lock.json'), git('rev-parse', 'HEAD:package-lock.json'), 'shared dependencies must be identical');
+  const lock = git('rev-parse', sha + ':package-lock.json');
   const dir = join(tmp, label);
   mkdirSync(dir);
   const archive = join(tmp, label + '.tar');
   execFileSync('git', ['archive', '--format=tar', '-o', archive, sha], { cwd: root });
   execFileSync('tar', ['-xf', archive, '-C', dir]);
+  if (lock === git('rev-parse', 'HEAD:package-lock.json')) {
+    symlinkSync(resolve(root, 'node_modules'), join(dir, 'node_modules'), 'dir');
+  } else {
+    // Install the archived version's exact dependencies before loading its runtime.
+    execFileSync('npm', ['ci', '--no-audit', '--no-fund'], { cwd: dir, stdio: 'inherit', env: { ...process.env, SERVICE_ROLE_KEY: '', JWT_SECRET: '', POSTGRES_PASSWORD: '', MARKIT_ISO_DB_PASSWORD: '', PAID_OWNER_PW: '', FREE_OWNER_PW: '', SECOND_OWNER_PW: '', STAFF_PW: '', ANON_KEY: '', AUTH_ADMIN_PASSWORD: '', AUTHENTICATOR_PASSWORD: '' } });
+  }
+  console.log('RB dependency lock ' + label + ' ' + lock);
   const entry = join(dir, 'rb-entry.ts');
   writeFileSync(entry, "export { db } from './lib/db';\nexport { recordEvent } from './lib/db/events';\nexport { supabase } from './lib/supabase/client';\nexport { pullOwnerEvents } from './lib/sync/owner-pull-service';\nexport { pushEvents } from './lib/sync/sync-push-service';\nexport { getLastSyncTimestamp } from './lib/sync/sync-cursor-service';\n");
-  const outfile = join(tmp, label + '.cjs');
+  const outfile = join(dir, 'rb-runtime.cjs');
   await build({ absWorkingDir: dir, entryPoints: [entry], outfile, bundle: true, platform: 'node', format: 'cjs', packages: 'external', tsconfig: join(dir, 'tsconfig.json'), logLevel: 'warning' });
   const app = require(outfile);
   clients.push(app);
@@ -70,7 +77,6 @@ async function cloud(app) {
   return data;
 }
 async function main() {
-  symlinkSync(resolve(root, 'node_modules'), join(tmp, 'node_modules'), 'dir');
   const b = await load(B, 'candidate-first');
   const owner = await login(b);
   await b.pullOwnerEvents(owner, () => {}, 3);
