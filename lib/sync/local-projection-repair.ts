@@ -482,15 +482,9 @@ export async function rebuildMarketStatsFromEvents(
 
   if (!options.dryRun) {
     await db.transaction('rw', [db.markets, db.dailyStats], async () => {
-      for (const stat of plan.currentDailyStats) {
-        if (stat.id !== undefined) {
-          await db.dailyStats.delete(stat.id);
-        }
-      }
-
-      for (const stat of plan.rebuiltDailyStats) {
-        await db.dailyStats.add(stat);
-      }
+      const oldIds = plan.currentDailyStats.flatMap(stat => stat.id === undefined ? [] : [stat.id]);
+      if (oldIds.length) await db.dailyStats.bulkDelete(oldIds);
+      if (plan.rebuiltDailyStats.length) await db.dailyStats.bulkAdd(plan.rebuiltDailyStats);
 
       await db.markets.update(marketId, {
         totalRevenue: plan.after.marketTotalRevenue,

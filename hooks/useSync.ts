@@ -280,6 +280,18 @@ export function useSync(options: UseSyncOptions = {}) {
         return;
       }
       const failureKind = classifySyncFailure(error);
+      // Fixed vocabulary only: never expose raw error text or account data.
+      const message = error instanceof Error ? error.message : '';
+      const code = message === 'OWNER_CURSOR_NOT_PERSISTED' ? 'cursor'
+        : message === 'Owner history checkpoint unavailable' ? 'revision'
+        : message === 'Owner full history reconciliation incomplete' ? 'reconciliation'
+        : message === 'Owner history verification incomplete' ? 'history'
+        : 'other';
+      if (code === 'cursor') timing('sync.failure.cursor')(undefined, 'error');
+      else if (code === 'revision') timing('sync.failure.revision')(undefined, 'error');
+      else if (code === 'reconciliation') timing('sync.failure.reconciliation')(undefined, 'error');
+      else if (code === 'history') timing('sync.failure.history')(undefined, 'error');
+      else timing('sync.failure.other')(undefined, 'error');
       attemptOutcome = failureKind;
 
       if (failureKind === 'network') {
