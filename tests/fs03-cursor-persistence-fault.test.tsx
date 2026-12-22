@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { JSDOM } from 'jsdom';
 const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: 'http://localhost' });
 Object.defineProperty(dom.window.navigator, 'onLine', { value: true, configurable: true });
-Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Node: dom.window.Node, localStorage: dom.window.localStorage, sessionStorage: dom.window.sessionStorage, sessionStorage: dom.window.sessionStorage, sessionStorage: dom.window.sessionStorage, CustomEvent: dom.window.CustomEvent, Event: dom.window.Event, MutationObserver: dom.window.MutationObserver, getComputedStyle: dom.window.getComputedStyle, requestAnimationFrame: (cb: any) => setTimeout(() => cb(Date.now()), 16), cancelAnimationFrame: (id: any) => clearTimeout(id), matchMedia: () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }) });
+Object.assign(globalThis, { window: dom.window, document: dom.window.document, HTMLElement: dom.window.HTMLElement, Node: dom.window.Node, localStorage: dom.window.localStorage, sessionStorage: dom.window.sessionStorage, CustomEvent: dom.window.CustomEvent, Event: dom.window.Event, MutationObserver: dom.window.MutationObserver, getComputedStyle: dom.window.getComputedStyle, requestAnimationFrame: (cb: any) => setTimeout(() => cb(Date.now()), 16), cancelAnimationFrame: (id: any) => clearTimeout(id), matchMedia: () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} }) });
 Object.defineProperty(globalThis, 'navigator', { value: dom.window.navigator, configurable: true });
 Object.defineProperty(globalThis, 'sessionStorage', { value: dom.window.sessionStorage, configurable: true });
 (globalThis as any).IS_REACT_ACT_ENVIRONMENT = true;
@@ -18,7 +18,7 @@ async function main() {
   let faultArmed = true;
   const deps = { ownerPull: { updateCursor: async (timestamp: number) => faultArmed ? { persisted: false, timestamp } : updateLastSyncTimestamp(timestamp) } };
   const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime'); const router = { push: () => {}, replace: () => {}, refresh: () => {}, back: () => {}, forward: () => {}, prefetch: async () => {} }; const wrapper = ({ children }: any) => React.createElement(AppRouterContext.Provider, { value: router as any }, React.createElement(AuthProvider, null, children));
-  const { result } = renderHook(() => { const auth = useAuth(); const sync = useSync({ userId: auth.user?.id ?? null, deps }); return { auth, sync }; }, { wrapper });
+  const { result } = renderHook(() => { const auth = useAuth(); const sync = useSync({ deps }); return { auth, sync }; }, { wrapper });
   await act(async () => { const { error } = await supabase.auth.signInWithPassword({ email: 'paid-owner@local.test', password: process.env.PAID_OWNER_PW! }); assert.ifError(error); });
   await waitFor(() => assert.equal(result.current.auth.user?.email, 'paid-owner@local.test'), { timeout: 15000 });
   await act(async () => { await new Promise(r => setTimeout(r, 2000)); });
@@ -34,7 +34,7 @@ async function main() {
   await waitFor(() => assert.equal(result.current.sync.status, 'success'), { timeout: 30000 });
   const settingsAfter = await db.settings.toCollection().first();
   assert.ok(settingsAfter?.ownerReplayRevision, 'revision advances after cursor persisted');
-  assert.ok((await getLastSyncTimestamp()) > 0, 'cursor persisted after retry');
+  assert.ok(((await getLastSyncTimestamp()) ?? 0) > 0, 'cursor persisted after retry');
   console.log('PASS FS03-03 retry success cursor and revision persisted');
   await act(async () => { await supabase.auth.signOut(); });
 }
