@@ -11,7 +11,11 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { useAuth } from '@/lib/supabase/auth-context';
 import { db } from '@/lib/db';
-import { pullOwnerEvents } from '@/lib/sync/owner-pull-service';
+import { pullOwnerEvents, type OwnerPullDeps } from '@/lib/sync/owner-pull-service';
+export interface UseSyncDeps {
+  countPendingAfter?: () => Promise<number>;
+  ownerPull?: OwnerPullDeps;
+}
 import { pullEventsFromViews } from '@/lib/sync/staff-pull-service';
 import {
   classifySyncFailure,
@@ -54,6 +58,7 @@ interface UseSyncOptions {
   interval?: number;       // 同步間隔（毫秒）
   throttle?: number;       // 節流延遲（毫秒）
   roleInfoLevel?: InfoLevel;  // 角色資訊揭露層級（3=老闆, 0-2=員工）
+  deps?: UseSyncDeps;
 }
 
 /**
@@ -68,6 +73,8 @@ export function useSync(options: UseSyncOptions = {}) {
   } = options;
 
   const { user, session, isConfigured } = useAuth();
+  const depsRef = useRef(options.deps);
+  depsRef.current = options.deps;
   const accessToken = session?.access_token ?? null;
 
   // ✅ 解析角色資訊揭露層級
@@ -234,15 +241,14 @@ export function useSync(options: UseSyncOptions = {}) {
           ...prev,
           downloadProgress: { current, total, currentItem, phase },
         }));
-      }, effectiveInfoLevel, assertActive);
+      }, effectiveInfoLevel, assertActive, depsRef.current?.ownerPull);
 
       pullTiming();
       // 3. 更新狀態
       const pendingAfterTiming = activeTiming = timing('sync.pending-after');
-      const pendingCount = await db.events
-        .where('sync_status')
-        .anyOf(['pending', 'local_only'])
-        .count();
+      const pendingCount = depsRef.current?.countPendingAfter
+        ? await depsRef.current.countPendingAfter()
+        : await db.events.where('sync_status').anyOf(['pending', 'local_only']).count();
       
       pendingAfterTiming(pendingCount);
       assertActive();
@@ -395,10 +401,9 @@ export function useSync(options: UseSyncOptions = {}) {
 
     const intervalId = setInterval(async () => {
       try {
-        const pendingCount = await db.events
-          .where('sync_status')
-          .anyOf(['pending', 'local_only'])
-          .count();
+        const pendingCount = depsRef.current?.countPendingAfter
+        ? await depsRef.current.countPendingAfter()
+        : await db.events.where('sync_status').anyOf(['pending', 'local_only']).count();
 
         if (active && pendingCount > 0 && currentIdentityRef.current === syncIdentity
           && getActiveSyncIdentity() === syncIdentity) {
@@ -433,6 +438,7 @@ async function pullAllEvents(
   onProgress: (current: number, total: number, currentItem?: string, phase?: 'incremental') => void,
   infoLevel: InfoLevel,
   assertActive: () => void,
+  ownerPullDeps?: OwnerPullDeps,
 ): Promise<void> {
   // ✅ 檢查是否啟用員工模式（infoLevel < 3 表示員工）
   if (infoLevel < 3) {
@@ -450,7 +456,7 @@ async function pullAllEvents(
   }
   
   // ✅ 原邏輯（降級方案）
-  await pullOwnerEvents(userId, onProgress, infoLevel, assertActive);
+  await pullOwnerEvents(userId, onProgress, infoLevel, assertActive, ownerPullDeps);
 }
 
 // ==================== 員工模式：視圖拉取函數 ====================
