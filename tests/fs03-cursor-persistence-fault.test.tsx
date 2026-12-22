@@ -16,7 +16,7 @@ async function main() {
   const { getLastSyncTimestamp, updateLastSyncTimestamp } = await import('../lib/sync/sync-cursor-service');
   let faultArmed = true;
   const deps = { ownerPull: { updateCursor: async (timestamp: number) => faultArmed ? { persisted: false, timestamp } : updateLastSyncTimestamp(timestamp) } };
-  const wrapper = ({ children }: any) => React.createElement(AuthProvider, null, children);
+  const { AppRouterContext } = await import('next/dist/shared/lib/app-router-context.shared-runtime'); const router = { push: () => {}, replace: () => {}, refresh: () => {}, back: () => {}, forward: () => {}, prefetch: async () => {} }; const wrapper = ({ children }: any) => React.createElement(AppRouterContext.Provider, { value: router as any }, React.createElement(AuthProvider, null, children));
   const { result } = renderHook(() => { const auth = useAuth(); const sync = useSync({ userId: auth.user?.id ?? null, deps }); return { auth, sync }; }, { wrapper });
   await act(async () => { const { error } = await supabase.auth.signInWithPassword({ email: 'paid-owner@local.test', password: process.env.PAID_OWNER_PW! }); assert.ifError(error); });
   await waitFor(() => assert.equal(result.current.auth.user?.email, 'paid-owner@local.test'), { timeout: 15000 });
