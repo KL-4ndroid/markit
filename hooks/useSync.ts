@@ -401,9 +401,7 @@ export function useSync(options: UseSyncOptions = {}) {
 
     const intervalId = setInterval(async () => {
       try {
-        const pendingCount = depsRef.current?.countPendingAfter
-        ? await depsRef.current.countPendingAfter()
-        : await db.events.where('sync_status').anyOf(['pending', 'local_only']).count();
+        const pendingCount = await db.events.where('sync_status').anyOf(['pending', 'local_only']).count();
 
         if (active && pendingCount > 0 && currentIdentityRef.current === syncIdentity
           && getActiveSyncIdentity() === syncIdentity) {
