@@ -78,7 +78,7 @@ runTest('useSync keeps push before pull in the main sync cycle', () => {
 
 runTest('useSync callback tracks infoLevel used by pull routing', () => {
   assert.match(hookSource, /const effectiveInfoLevel = roleInfoLevel \?\? 3/);
-  assert.match(hookSource, /await pullAllEvents\(user\.id,[\s\S]*effectiveInfoLevel, assertActive\)/);
+  assert.match(hookSource, /await pullAllEvents\(user\.id,[\s\S]*effectiveInfoLevel, assertActive, depsRef\.current\?\.ownerPull\)/);
   assert.match(
     hookSource,
     /\}, \[enabled,\s*isConfigured,\s*user,\s*accessToken,\s*effectiveInfoLevel,\s*syncIdentity\]\);/
@@ -253,14 +253,14 @@ runTest('pullAllEvents sends staff sessions to view pull and refuses owner fallb
   assert.match(body, /if\s*\(infoLevel\s*<\s*3\)\s*\{/);
   assert.match(body, /await pullEventsFromViews\(userId,\s*onProgress,\s*infoLevel\)/);
   assert.match(body, /throw error/);
-  assert.match(body, /await pullOwnerEvents\(userId,\s*onProgress,\s*infoLevel,\s*assertActive\)/);
+  assert.match(body, /await pullOwnerEvents\(userId,\s*onProgress,\s*infoLevel,\s*assertActive,\s*ownerPullDeps\)/);
   assertBefore(body, 'if (infoLevel < 3)', 'await pullOwnerEvents(userId, onProgress, infoLevel, assertActive)');
 });
 
 runTest('owner pull uses created_at cursor and owner projection reconciliation', () => {
   const body = findFunctionBody(syncSources, 'pullOwnerEvents');
 
-  assert.match(hookSource, /import \{ pullOwnerEvents \} from ['"]@\/lib\/sync\/owner-pull-service['"]/);
+  assert.match(hookSource, /import \{ pullOwnerEvents, type OwnerPullDeps \} from ['"]@\/lib\/sync\/owner-pull-service['"]/);
   assert.match(body, /await getLastSyncTimestamp\(\)/);
   assert.match(body, /\.gte\(['"]created_at['"],\s*new Date\(cursor\)\.toISOString\(\)\)/);
   assert.match(body, /lastSyncAt === null \? readEventPage\(0, CLOUD_READ_PAGE_SIZE - 1, null\)/);
