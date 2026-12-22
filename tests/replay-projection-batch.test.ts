@@ -38,6 +38,28 @@ async function main() {
     const common = Array.from({ length: 173 }, (_, i) => i % 4 === 0 ? interaction(`i-${i}`, ['touch', 'inquiry', 'custom'][i % 3], i % 2 ? 'a' : 'b')
       : sale(`s-${i}`, i % 3 ? 'a' : 'b', i % 5 ? day : '2026-10-31'));
     await parity(common);
+    // Alternate order to reduce warm-up bias. Fake IndexedDB timings are diagnostic,
+    // not a browser performance gate. Exact snapshots remain the hard gate.
+    for (const size of [783, 850]) {
+      const events = Array.from({ length: size }, (_, i) => i % 4 === 0
+        ? interaction(`ab-i-${i}`, 'touch', i % 2 ? 'a' : 'b')
+        : sale(`ab-s-${i}`, i % 3 ? 'a' : 'b'));
+      const samples: { reference: number[]; candidate: number[] } = { reference: [], candidate: [] };
+      for (let run = 0; run < 3; run++) {
+        let reference: Awaited<ReturnType<typeof snapshot>> | undefined;
+        for (const mode of (run % 2 ? ['candidate', 'reference'] : ['reference', 'candidate']) as ('reference' | 'candidate')[]) {
+          await seed();
+          const started = performance.now();
+          await replayOwnerEvents(structuredClone(events), { projectionBatching: mode === 'candidate' });
+          samples[mode].push(performance.now() - started);
+          const actual = await snapshot();
+          assert.equal(actual.events.length, size);
+          if (reference) assert.deepEqual(actual, reference);
+          else reference = actual;
+        }
+      }
+      console.log('S2_AB ' + JSON.stringify({ size, ...samples }));
+    }
     await parity([{ id: 'legacy', type: 'deal_closed', timestamp, sync_status: 'synced', payload: { marketId: 'a', is_manual_entry: true,
       manual_revenue: 13, manual_cost: 2, manual_deal_count: 1, deal_date: '2026-10-31', items: [] } }, sale('modern')], async () => {
       await db.dailyStats.put({ id: 3, marketId: 'a', date: '2026-10-31', revenue: 20, cost: 4, profit: 16, dealCount: 2,

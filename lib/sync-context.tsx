@@ -12,7 +12,9 @@ import { useSync, SyncStatus } from '@/hooks/useSync';
 import { useAuth } from '@/lib/supabase/auth-context';
 import { useRoleContext } from '@/lib/role-context';
 
+import type { SyncFailureDetails } from '@/lib/sync/sync-runtime-state';
 interface SyncContextType {
+  failureDetails?: SyncFailureDetails;
   status: SyncStatus;
   lastSyncAt: number | null;
   pendingCount: number;

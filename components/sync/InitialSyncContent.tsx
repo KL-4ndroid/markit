@@ -1,7 +1,9 @@
 import { CheckCircle2, CloudOff, Loader2, AlertCircle } from 'lucide-react';
 import { getInitialSyncPresentation, type InitialSyncPresentationInput } from '@/lib/sync/initial-sync-presentation';
 
-export function InitialSyncContent({ input, error }: { input: InitialSyncPresentationInput; error?: string | null }) {
+import type { SyncFailureDetails } from '@/lib/sync/sync-runtime-state';
+
+export function InitialSyncContent({ input, error, failureDetails }: { input: InitialSyncPresentationInput; error?: string | null; failureDetails?: SyncFailureDetails }) {
   const view = getInitialSyncPresentation(input);
   const Icon = view.succeeded ? CheckCircle2 : view.offline ? CloudOff : view.failed ? AlertCircle : Loader2;
   return <div className="min-w-0 space-y-4 text-sm leading-6 [overflow-wrap:anywhere]">
@@ -17,6 +19,14 @@ export function InitialSyncContent({ input, error }: { input: InitialSyncPresent
       <p className="mt-2 text-xs text-muted-foreground">目前步驟：{view.progress.current} / {view.progress.total}</p>
     </div>}
     {error && view.failed && <p role="alert" className="rounded-xl bg-status-danger-bg p-3 text-danger">{error}</p>}
+    {failureDetails && (view.failed || view.offline) && <div className="rounded-xl border p-3 text-xs" role="status">
+      <p>安全錯誤碼：{failureDetails.code}</p>
+      <p>最後成功階段：{failureDetails.lastCompletedPhase ?? '尚無'}</p>
+      <p>失敗階段：{failureDetails.failedPhase ?? '未知'}</p>
+      <details><summary>各階段耗時（毫秒，含巢狀階段）</summary>
+        {Object.entries(failureDetails.phaseMs ?? {}).map(([phase, ms]) => <p key={phase}>{phase}: {Math.round(ms)} ms</p>)}
+      </details>
+    </div>}
     {view.hint && <p className="text-xs text-muted-foreground">{view.hint}</p>}
   </div>;
 }

@@ -19,7 +19,8 @@
       "codex/markit-f01-sync-recovery": false,
       "codex/markit-login-perf": false,
       "codex/markit-stage1-release": false,
-      "codex/markit-stage2-cold-login-fix": false
+      "codex/markit-stage2-cold-login-fix": false,
+      "codex/markit-stage2-failure-diagnostics": false
     }
   }
 }

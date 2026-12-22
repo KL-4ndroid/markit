@@ -24,7 +24,7 @@ function setHasCompletedInitialSync(key: string, value: boolean): void {
 export function InitialSyncDialog({ isSuppressed = false, onVisibilityChange }: CoordinatedOverlayProps) {
   const { user, isConfigured } = useAuth();
   const { userRole, roleRefreshState } = useRoleContext();
-  const { status, downloadProgress, uploadProgress, pendingCount, isOnline, error, sync } = useSyncContext();
+  const { status, downloadProgress, uploadProgress, pendingCount, isOnline, error, failureDetails, sync } = useSyncContext();
   const isRoleReady = roleRefreshState.stage === 'ready';
   const roleMode = resolveRoleMode(userRole);
   const initialSyncKey = user ? `${INITIAL_SYNC_KEY}:${user.id}:${roleMode}` : INITIAL_SYNC_KEY;
@@ -77,6 +77,6 @@ export function InitialSyncDialog({ isSuppressed = false, onVisibilityChange }: 
       {!view.syncing && <button type="button" disabled={!view.canRetry} onClick={() => sync()}
         className="min-h-11 rounded-control bg-primary px-4 text-sm text-white disabled:opacity-50">{!isOnline ? '連線後再載入' : '重新載入'}</button>}
     </> : undefined}>
-    <InitialSyncContent input={input} error={error} />
+    <InitialSyncContent input={input} error={error} failureDetails={failureDetails} />
   </AppDialog>;
 }
