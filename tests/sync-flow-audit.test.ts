@@ -270,7 +270,7 @@ runTest('owner pull uses created_at cursor and owner projection reconciliation',
   assert.match(body, /const hydrationIds\s*=\s*new Set\(marketIds\)/);
   assert.match(body, /hydrationIds\.add\(id\)/);
   assert.match(body, /await batchHydrateMarkets\(hydrationIds,\s*infoLevel,\s*assertActive\)/);
-  assertBefore(body, 'await replayOwnerEvents(', 'await updateLastSyncTimestamp(');
+  assertBefore(body, 'await replayOwnerEvents(', 'deps.updateCursor ?? updateLastSyncTimestamp');
   assert.match(body, /await updateLastSyncTimestamp\(latestCreatedAt\)/);
   const cursorBody = findFunctionBody(syncSources, 'getLatestCloudEventTimestamp');
   assert.match(cursorBody, /Number\.isFinite\(timestamp\)/);
@@ -279,7 +279,7 @@ runTest('owner pull uses created_at cursor and owner projection reconciliation',
   const writerBody = findFunctionBody(syncSources, 'bindCursorWriter');
   assert.match(writerBody, /return lastSyncedCreatedAt => writeCursor\(lastSyncedCreatedAt, timing\)/);
   assert.match(body, /await \(deps\.reconcileSyncedProjectionMarkets \?\? reconcileSyncedProjectionMarkets\)\(touchedMarketIds,\s*['"]owner-full['"]\)/);
-  assertBefore(body, 'await (deps.reconcileSyncedProjectionMarkets ?? reconcileSyncedProjectionMarkets)', 'await updateLastSyncTimestamp(');
+  assertBefore(body, 'await (deps.reconcileSyncedProjectionMarkets ?? reconcileSyncedProjectionMarkets)', 'deps.updateCursor ?? updateLastSyncTimestamp');
 });
 
 runTest('projection reconciliation runner preserves context dry-run policy', () => {
