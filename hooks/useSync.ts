@@ -243,7 +243,7 @@ export function useSync(options: UseSyncOptions = {}) {
         }));
       }, effectiveInfoLevel, assertActive, depsRef.current?.ownerPull);
 
-      pullTiming();
+      pullTiming(undefined, 'success');
       // 3. 更新狀態
       const pendingAfterTiming = activeTiming = timing('sync.pending-after');
       const pendingCount = depsRef.current?.countPendingAfter
