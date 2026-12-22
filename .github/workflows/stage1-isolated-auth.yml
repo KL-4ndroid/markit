@@ -1,0 +1,38 @@
+name: Stage 1 isolated Auth gates
+
+on:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  isolated-auth:
+    name: G02 - Isolated Auth integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Require isolated fixture runner
+        shell: bash
+        run: |
+          set -euo pipefail
+          test -f scripts/verify-stage1-auth-isolated.ts || {
+            echo "::error::G02 BLOCKED: isolated fixture runner not yet integrated"
+            exit 1
+          }
+      - name: Run isolated Auth integration
+        run: npx --no-install tsx scripts/verify-stage1-auth-isolated.ts
+      - name: Verify tracked files unchanged
+        if: always()
+        run: git diff --exit-code HEAD
