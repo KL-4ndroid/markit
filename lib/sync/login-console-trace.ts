@@ -132,7 +132,16 @@ function snapshot() {
     outcome: p.end === undefined ? 'unfinished' : p.outcome,
     ...(p.rows === undefined ? {} : { rowCount: p.rows }),
   }));
+  const attemptSummaries = [...new Set(phases.flatMap(p => p.attempt === undefined ? [] : [p.attempt]))].map(attempt => {
+    const entries = phases.filter(p => p.attempt === attempt);
+    const completed = entries.filter(p => p.endMs !== null).sort((a,b) => (a.endMs ?? 0) - (b.endMs ?? 0));
+    const successes = completed.filter(p => p.outcome === 'success' || p.outcome === 'finished');
+    const failures = completed.filter(p => p.outcome === 'error' || p.outcome === 'unexpected' || p.outcome === 'network' || p.outcome === 'permission');
+    return { attempt, lastCompletedPhase: successes[successes.length - 1]?.phase ?? null,
+      failedPhases: failures.map(p => p.phase), errorCode: failures.find(p => p.phase.startsWith('sync.failure.'))?.phase ?? null };
+  });
   return {
+    attemptSummaries,
     schema: 'markit-login-trace-v1', version: APP_METADATA.versionLabel, commit: APP_METADATA.commitSha || null,
     capture: target.end === undefined ? 'running' : 'stopped', durationMs: ms(end - target.start),
     pageNavigation: nav ? { type: nav.type, responseStartMs: ms(nav.responseStart), domContentLoadedMs: ms(nav.domContentLoadedEventEnd), loadMs: ms(nav.loadEventEnd) } : null,
