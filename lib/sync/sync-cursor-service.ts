@@ -1,6 +1,8 @@
 import { startSyncPhase, type SyncTiming } from './sync-phase-timing';
 import { db } from '@/lib/db';
 
+export interface CursorWriteResult { persisted: boolean; timestamp: number; }
+
 /**
  * Get the last synced cloud events.created_at cursor from local settings.
  */
@@ -32,19 +34,19 @@ export async function clearLastSyncTimestamp(): Promise<void> {
 /**
  * Update the local sync cursor with the max processed cloud events.created_at timestamp.
  */
-export function bindCursorWriter(timing: SyncTiming): (lastSyncedCreatedAt: number) => Promise<void> {
+export function bindCursorWriter(timing: SyncTiming): (lastSyncedCreatedAt: number) => Promise<CursorWriteResult> {
   return lastSyncedCreatedAt => writeCursor(lastSyncedCreatedAt, timing);
 }
 
-export async function updateLastSyncTimestamp(lastSyncedCreatedAt: number): Promise<void> {
+export async function updateLastSyncTimestamp(lastSyncedCreatedAt: number): Promise<CursorWriteResult> {
   return writeCursor(lastSyncedCreatedAt, startSyncPhase);
 }
 
-async function writeCursor(lastSyncedCreatedAt: number, timing: SyncTiming): Promise<void> {
+async function writeCursor(lastSyncedCreatedAt: number, timing: SyncTiming): Promise<CursorWriteResult> {
   if (lastSyncedCreatedAt == null || !Number.isFinite(lastSyncedCreatedAt)) {
     timing('cursor.write-rejected')(undefined, 'error');
     console.error('[useSync] updateLastSyncTimestamp: invalid lastSyncedCreatedAt, refusing to advance cursor');
-    return;
+    return { persisted: false, timestamp: lastSyncedCreatedAt };
   }
 
   try {
@@ -54,6 +56,7 @@ async function writeCursor(lastSyncedCreatedAt: number, timing: SyncTiming): Pro
         lastSyncAt: lastSyncedCreatedAt,
       });
       timing(updated === 1 ? 'cursor.write-updated' : 'cursor.write-zero')(undefined, updated === 1 ? 'success' : 'error');
+      return { persisted: updated === 1, timestamp: lastSyncedCreatedAt };
     } else {
       // No settings row yet (home/login path never initializes one):
       // create the default row carrying the cursor instead of dropping it.
