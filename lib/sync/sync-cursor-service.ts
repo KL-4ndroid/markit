@@ -70,9 +70,11 @@ async function writeCursor(lastSyncedCreatedAt: number, timing: SyncTiming): Pro
         lastSyncAt: lastSyncedCreatedAt,
       });
       timing('cursor.write-inserted')();
+      return { persisted: true, timestamp: lastSyncedCreatedAt };
     }
   } catch (error) {
     timing('cursor.write-rejected')(undefined, 'error');
     console.error('更新同步時間戳失敗:', error);
+    return { persisted: false, timestamp: lastSyncedCreatedAt };
   }
 }
