@@ -13,7 +13,7 @@ async function rest(token: string | null, path: string, init: RequestInit = {}) 
   const text = await res.text(); let body: any = null; try { body = JSON.parse(text); } catch {}
   return { status: res.status, body };
 }
-const rows = (r: { body: any }) => (Array.isArray(r.body) ? r.body : []);
+const rows = (r: { status: number; body: any }) => { assert.ok(r.status >= 200 && r.status < 300, 'expected 2xx got ' + r.status + ' ' + JSON.stringify(r.body)); assert.ok(Array.isArray(r.body), 'expected array body got ' + JSON.stringify(r.body)); return r.body; };
 async function main() {
   const paid = await login('paid-owner@local.test', process.env.PAID_OWNER_PW!); console.log('PASS P01 paid login');
   const second = await login('second-owner@local.test', process.env.SECOND_OWNER_PW!);
@@ -30,13 +30,13 @@ async function main() {
   r = await rest(null, 'markets?select=id'); assert.equal(rows(r).length, 0);
   r = await rest(null, 'events?select=id&limit=5'); assert.equal(rows(r).length, 0); console.log('PASS P08 anon 0 rows');
   r = await rest(second.token, 'markets', { method: 'POST', body: JSON.stringify({ id: crypto.randomUUID(), owner_id: paid.id, name: 'G04 cross write', location: 'x', start_date: '2026-12-22', end_date: '2026-12-22', status: 'planned' }) });
-  assert.ok(r.status >= 400); console.log('PASS P09 cross insert denied ' + r.status);
+  assert.equal(r.status, 403, 'expected RLS 403 got ' + r.status + ' ' + JSON.stringify(r.body)); console.log('PASS P09 cross insert denied ' + r.status);
   r = await rest(second.token, `markets?id=eq.${paidMarketId}`, { method: 'PATCH', body: JSON.stringify({ name: 'G04 hijack' }) });
   assert.equal(rows(r).length, 0); console.log('PASS P10 cross update 0 rows');
   r = await rest(second.token, `markets?id=eq.${paidMarketId}`, { method: 'DELETE' }); assert.equal(rows(r).length, 0);
   r = await rest(paid.token, `markets?select=id,name&id=eq.${paidMarketId}`); assert.equal(rows(r).length, 1); assert.notEqual(rows(r)[0].name, 'G04 hijack'); console.log('PASS P11 cross delete 0 rows intact');
   r = await rest(second.token, 'events', { method: 'POST', body: JSON.stringify({ id: crypto.randomUUID(), type: 'g04_probe', payload: {}, actor_id: paid.id, market_id: paidMarketId, sync_status: 'synced' }) });
-  assert.ok(r.status >= 400); console.log('PASS P12 cross event insert denied ' + r.status);
+  assert.equal(r.status, 403, 'expected RLS 403 got ' + r.status + ' ' + JSON.stringify(r.body)); console.log('PASS P12 cross event insert denied ' + r.status);
   r = await rest(second.token, `user_settings?select=user_id&user_id=eq.${paid.id}`); assert.equal(rows(r).length, 0); console.log('PASS P13 settings isolation');
   r = await rest(second.token, `profiles?id=eq.${paid.id}`, { method: 'PATCH', body: JSON.stringify({ display_name: 'G04 hijack' }) });
   assert.equal(rows(r).length, 0); console.log('PASS P14 profile cross update 0 rows');
