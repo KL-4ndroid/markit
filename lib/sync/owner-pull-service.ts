@@ -19,10 +19,11 @@ import { getEventMarketId, getTombstoneTargetEventId } from '@/lib/events/event-
 import type { InfoLevel } from '@/lib/data-sanitization';
 import type { Event } from '@/types/db';
 import { parseSubscriptionReadScope } from '@/lib/subscription/read-access';
-import { CLOUD_READ_PAGE_SIZE, readCloudPages } from './bounded-cloud-reading';
+import { readCloudPages } from './bounded-cloud-reading';
 
 // Recheck existing histories once: older clients could move the cursor past an
 // event discarded for missing market hydration. Keep this marker user/scope bound.
+const OWNER_EVENT_PAGE_SIZE = 1000;
 const REPLAY_REVISION = 'dependency-order-v4-exact-owner-projection';
 type CloudCreatedAtRow = { created_at?: unknown };
 
@@ -83,7 +84,7 @@ export async function pullOwnerEvents(
   // discovery; an incremental cursor must wait for the local-market check.
   const readEventPage = async (start: number, end: number, cursor: number | null): Promise<Record<string, any>[]> => {
     assertActive();
-    let query = supabase.from('owner_accessible_events').select('*').order('created_at').order('id').range(start, end);
+    let query = supabase.from('owner_accessible_events').select('id,type,payload,actor_id,market_id,timestamp,metadata,created_at').order('created_at').order('id').range(start, end);
     // Include the boundary: the cursor has millisecond precision, PostgreSQL can
     // have microseconds. Event IDs make the overlap safe.
     if (cursor) query = query.gte('created_at', new Date(cursor).toISOString());
@@ -100,7 +101,7 @@ export async function pullOwnerEvents(
       accessTiming(ids.length);
       return ids;
     }),
-    lastSyncAt === null ? readEventPage(0, CLOUD_READ_PAGE_SIZE - 1, null) : Promise.resolve(undefined),
+    lastSyncAt === null ? readEventPage(0, OWNER_EVENT_PAGE_SIZE - 1, null) : Promise.resolve(undefined),
   ] as const);
   // Drain both reads even on failure. No hydration, replay, cursor update or
   // subsequent page may start if discovery or the first page failed.
@@ -144,6 +145,7 @@ export async function pullOwnerEvents(
     // Full-history pages are expensive (including empty OFFSET pages). Do not
     // issue speculative lookahead: a short page already completes the read.
     // Keep the existing bounded lookahead for the indexed incremental path.
+    pageSize: OWNER_EVENT_PAGE_SIZE,
     concurrency: lastSyncAt === null ? 1 : 2,
     assertActive,
     onPage: count => onProgress(count, 0, `正在讀取歷史紀錄（已讀取 ${count} 筆）`, 'incremental'),
