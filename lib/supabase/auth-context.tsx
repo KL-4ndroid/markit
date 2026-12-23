@@ -9,7 +9,7 @@
 'use client';
 
 import { startSyncPhase } from '@/lib/sync/sync-phase-timing';
-import { installLoginConsoleTrace } from '@/lib/sync/login-console-trace';
+import { installLoginConsoleTrace, loginConsoleTrace } from '@/lib/sync/login-console-trace';
 import { createContext, useContext, useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { User, Session } from '@supabase/supabase-js';
@@ -92,7 +92,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const syncUserSettingsRef = useRef<(userId: string) => Promise<void>>(async () => {});
   const clearUserDataRef = useRef<(reason: string) => Promise<void>>(async () => {});
 
-  useEffect(() => { installLoginConsoleTrace(); }, []);
+  useEffect(() => {
+    installLoginConsoleTrace();
+    if (new URLSearchParams(window.location.search).get('trace') === '1') {
+      loginConsoleTrace.start({ live: true });
+    }
+  }, []);
 
   useEffect(() => {
     userRef.current = user;
