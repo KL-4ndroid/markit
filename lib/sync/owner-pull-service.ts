@@ -89,10 +89,17 @@ export async function pullOwnerEvents(
     // have microseconds. Event IDs make the overlap safe.
     if (cursor) query = query.gte('created_at', new Date(cursor).toISOString());
     const pageTiming = timing('owner.event-page');
-    const { data, error } = await query;
-    pageTiming(data?.length, error ? 'error' : 'success');
-    if (error) throw error;
-    return { rows: data ?? [], count: null };
+    timing('owner.event-page-offset')(start);
+    try {
+      const { data, error, status } = await query;
+      pageTiming(data?.length, error ? 'error' : 'success');
+      if (Number.isInteger(status) && status >= 0 && status <= 599) timing('owner.event-page-status')(status);
+      if (error) throw error;
+      return { rows: data ?? [], count: null };
+    } catch (error) {
+      pageTiming(undefined, 'error');
+      throw error;
+    }
   };
   const prefetchedDownloadTiming = lastSyncAt === null ? timing('owner.event-download') : null;
   const accessTiming = timing('owner.market-access');
@@ -148,6 +155,29 @@ export async function pullOwnerEvents(
     onPage: count => onProgress(count, 0, `正在讀取歷史紀錄（已讀取 ${count} 筆）`, 'incremental'),
   });
   downloadTiming(downloadedEvents.length);
+  // Observations only: no ordering, deduplication or authorization changes.
+  const observedIds = new Set<string>();
+  let duplicates = 0, missingIds = 0, orderViolations = 0, invalidTimes = 0;
+  let previous: Record<string, any> | undefined;
+  for (const row of downloadedEvents) {
+    if (typeof row.id !== 'string' || !row.id) missingIds++;
+    else if (observedIds.has(row.id)) duplicates++;
+    else observedIds.add(row.id);
+    const time = Date.parse(String(row.created_at ?? ''));
+    if (!Number.isFinite(time)) invalidTimes++;
+    if (previous) {
+      const priorTime = Date.parse(String(previous.created_at ?? ''));
+      // Millisecond inversions are definitive. Only compare IDs for identical
+      // timestamp strings, never collapse distinct microsecond timestamps.
+      if (time < priorTime || (row.created_at === previous.created_at &&
+          typeof row.id === 'string' && typeof previous.id === 'string' && row.id < previous.id)) orderViolations++;
+    }
+    previous = row;
+  }
+  timing('owner.event-duplicate')(duplicates);
+  timing('owner.event-missing-id')(missingIds);
+  timing('owner.event-order-inversion')(orderViolations);
+  timing('owner.event-invalid-time')(invalidTimes);
   const newEvents = downloadedEvents.filter(event => event.market_id == null || accessibleIds.has(event.market_id));
   assertActive();
   timing('owner.accepted')(newEvents.length);

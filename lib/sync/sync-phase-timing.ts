@@ -5,6 +5,7 @@ const MAX_PER_PHASE = 64;
 export type SyncPhase = 'sync.attempt' | 'sync.push' | 'sync.pull'
   | 'owner.local-settings' | 'owner.read-scope' | 'owner.market-access'
   | 'owner.local-markets' | 'owner.member-page' | 'owner.owned-market-page'
+  | 'owner.event-page-offset' | 'owner.event-page-status' | 'owner.event-duplicate' | 'owner.event-missing-id' | 'owner.event-order-inversion' | 'owner.event-invalid-time'
   | 'owner.event-download' | 'owner.event-page' | 'owner.hydration'
   | 'owner.hydration-local' | 'owner.hydration-page' | 'owner.hydration-write'
   | 'owner.hydration-incomplete' | 'owner.verify-required' | 'owner.accepted' | 'owner.touched' | 'owner.lower-repair' | 'owner.revision-write' | 'cursor.write-inserted' | 'cursor.write-updated' | 'cursor.write-zero' | 'cursor.write-rejected' | 'owner.cursor-not-required' | 'owner.reconciliation-errors' | 'owner.replay' | 'owner.history-verification' | 'owner.reconciliation'
@@ -26,7 +27,7 @@ export type SyncPhase = 'sync.attempt' | 'sync.push' | 'sync.pull'
  */
 export function startSyncPhase(phase: SyncPhase, cause?: TraceCause, attempt?: TraceAttempt | null): (rowCount?: number, outcome?: TraceOutcome) => void {
   try {
-    const diagnosticOnly = phase.startsWith('cursor.write-') || phase.startsWith('owner.history-') && phase !== 'owner.history-verification' ||
+    const diagnosticOnly = phase.startsWith('cursor.write-') || ['owner.event-page-offset','owner.event-page-status','owner.event-duplicate','owner.event-missing-id','owner.event-order-inversion','owner.event-invalid-time'].includes(phase) || phase.startsWith('owner.history-') && phase !== 'owner.history-verification' ||
       ['owner.hydration-incomplete', 'owner.verify-required', 'owner.accepted', 'owner.touched', 'owner.lower-repair',
         'owner.revision-write', 'owner.cursor-not-required', 'owner.reconciliation-errors'].includes(phase);
     if (diagnosticOnly && !isLoginTraceActive()) return () => undefined;
