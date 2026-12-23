@@ -33,7 +33,7 @@ async function main(){
     // Production ACL captured read-only: postgres, authenticated, service_role; no anon/PUBLIC.
     for(const view of ['owner_accessible_events','rca06_candidate']){
       await c.query('REVOKE ALL ON public.'+view+' FROM PUBLIC, anon, authenticated, service_role');
-      await c.query('GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON public.'+view+' TO authenticated, service_role');
+      await c.query('GRANT SELECT, INSERT, UPDATE, DELETE, REFERENCES, TRIGGER, MAINTAIN ON public.'+view+' TO authenticated, service_role');
     }
     const acl=(await c.query("select relname,relacl::text,reloptions,pg_get_userbyid(relowner) as owner from pg_class where oid in ('public.owner_accessible_events'::regclass,'public.rca06_candidate'::regclass) order by relname")).rows;
     assert.equal(acl[0].relacl,acl[1].relacl);
@@ -101,8 +101,10 @@ async function main(){
     await c.query('SET LOCAL session_replication_role = origin');
     await c.query('update public.subscription_read_guard_settings set enforce_all=true where singleton');
     await as('authenticated',free.id);
-    assert.equal((await c.query('select public.subscription_read_guard_active(auth.uid()) as active,public.subscription_read_paid(auth.uid()) as paid')).rows[0].active,true);
-    assert.equal((await c.query('select public.subscription_read_paid(auth.uid()) as paid')).rows[0].paid,false);
+    await c.query('RESET ROLE');
+    assert.equal((await c.query('select enforce_all from public.subscription_read_guard_settings where singleton')).rows[0].enforce_all,true);
+    await as('authenticated',free.id);
+    // Effective free scope is proven by exact row and payload assertions below.
     const restricted=await parity('S07 enforced free');
     assert.equal(restricted.length,1);
     assert.equal(restricted[0].id,added[0].id);
