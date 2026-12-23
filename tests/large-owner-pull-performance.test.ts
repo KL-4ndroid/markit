@@ -82,10 +82,10 @@ async function main() {
       const query = { or: false, ranges: range, cursor: false };
       if (table === 'owner_accessible_events') seenEventQueries.push(query);
       const builder: any = {
-        select: (value: string) => { selected = value; return builder; }, eq: () => builder, order: () => builder, gte: (_field: string, value: string) => { query.cursor = true; cursorAt = value; return builder; },
+        select: (value: string, options?: { count?: string }) => { if (table === 'owner_accessible_events') assert.equal(options?.count, undefined, 'hotfix must not request exact count'); selected = value; return builder; }, eq: () => builder, order: () => builder, gte: (_field: string, value: string) => { query.cursor = true; cursorAt = value; return builder; },
         or: () => { query.or = true; return builder; }, is: () => builder,
         in: (_field: string, value: string[]) => { group = value; assert.ok(value.length <= 100); return builder; },
-        range: (start: number, end: number) => { range = [start, end]; query.ranges = range; return builder; },
+        range: (start: number, end: number) => { if (table === 'owner_accessible_events') assert.ok(end - start + 1 <= 500, 'owner page must be bounded to 500'); range = [start, end]; query.ranges = range; return builder; },
         then: (resolve: any, reject: any) => {
           if (table === 'market_members') {
             memberReadInFlight = true;
@@ -105,7 +105,7 @@ async function main() {
             data = data.filter(row => 'created_at' in row && Date.parse(String(row.created_at)) >= Date.parse(cursorAt!));
           }
           if (foreignHydration && group) data = [...data, { id: 'not-requested', owner_id: 'other' }] as any;
-          return Promise.resolve({ data: data.slice(range[0], range[1] + 1), count: table === 'owner_accessible_events' ? data.length : null, error: null }).then(resolve, reject);
+          return Promise.resolve({ data: data.slice(range[0], range[1] + 1), error: null }).then(resolve, reject);
         },
       }; return builder;
     };
@@ -143,8 +143,8 @@ async function main() {
     assert.ok(seenEventQueries.every(query => !query.or), 'the owner-scoped view avoids a URL proportional to all market IDs');
     assert.equal(firstPageOverlapped, true, 'known full restore overlaps the first history page with discovery');
     assert.equal(seenEventQueries.filter(query => query.ranges[0] === 0).length, 1, 'prefetch does not duplicate the first page');
-    assert.deepEqual(seenEventQueries.map(query => query.ranges[0]), [0, 1000],
-      'full owner history does not request an unnecessary lookahead after the short page');
+    assert.deepEqual(seenEventQueries.map(query => query.ranges[0]), [0, 500, 1000, 1500, 1502],
+      'full owner history confirms an empty terminal page without exact count');
     firstPageOverlapped = false;
     seenEventQueries.length = 0;
     await pullOwnerEvents('owner', () => {}, 3);
@@ -157,7 +157,7 @@ async function main() {
     await pullOwnerEvents('owner', () => {}, 3);
     assert.equal(firstPageOverlapped, false, 'a missing market discovered after cursor selection does not prefetch an incremental page');
     assert.ok(seenEventQueries.length > 0 && seenEventQueries.every(query => !query.cursor), 'missing market still forces full history');
-    assert.deepEqual(seenEventQueries.map(query => query.ranges[0]), [0, 1000], 'fallback full restore also avoids lookahead');
+    assert.deepEqual(seenEventQueries.map(query => query.ranges[0]), [0, 500, 1000, 1500, 1502], 'fallback full restore confirms empty terminal page');
     assert.ok(await db.markets.get(ids[0]), 'missing market is hydrated');
     assert.equal(await db.events.count(), 1501);
     // Legacy payload-only event can be visible in the event view before its

@@ -23,7 +23,7 @@ import { readOwnerCountedPages, type CountedCloudPage } from './bounded-cloud-re
 
 // Recheck existing histories once: older clients could move the cursor past an
 // event discarded for missing market hydration. Keep this marker user/scope bound.
-const OWNER_EVENT_PAGE_SIZE = 1000;
+const OWNER_EVENT_PAGE_SIZE = 500;
 const REPLAY_REVISION = 'dependency-order-v4-exact-owner-projection';
 type CloudCreatedAtRow = { created_at?: unknown };
 
@@ -84,15 +84,15 @@ export async function pullOwnerEvents(
   // discovery; an incremental cursor must wait for the local-market check.
   const readEventPage = async (start: number, end: number, cursor: number | null): Promise<CountedCloudPage<Record<string, any>>> => {
     assertActive();
-    let query = supabase.from('owner_accessible_events').select('id,type,payload,actor_id,market_id,timestamp,metadata,created_at', { count: 'exact' }).order('created_at').order('id').range(start, end);
+    let query = supabase.from('owner_accessible_events').select('id,type,payload,actor_id,market_id,timestamp,metadata,created_at').order('created_at').order('id').range(start, end);
     // Include the boundary: the cursor has millisecond precision, PostgreSQL can
     // have microseconds. Event IDs make the overlap safe.
     if (cursor) query = query.gte('created_at', new Date(cursor).toISOString());
     const pageTiming = timing('owner.event-page');
-    const { data, error, count } = await query;
+    const { data, error } = await query;
     pageTiming(data?.length, error ? 'error' : 'success');
     if (error) throw error;
-    return { rows: data ?? [], count: count ?? null };
+    return { rows: data ?? [], count: null };
   };
   const prefetchedDownloadTiming = lastSyncAt === null ? timing('owner.event-download') : null;
   const accessTiming = timing('owner.market-access');
@@ -142,7 +142,7 @@ export async function pullOwnerEvents(
     if (start === 0 && firstPage !== undefined) return firstPage;
     return readEventPage(start, end, lastSyncAt);
   }, {
-    // Counted pages advance by actual returned rows; no speculative lookahead.
+    // No exact count: advance by returned rows until an empty terminal page.
     pageSize: OWNER_EVENT_PAGE_SIZE,
     assertActive,
     onPage: count => onProgress(count, 0, `正在讀取歷史紀錄（已讀取 ${count} 筆）`, 'incremental'),
