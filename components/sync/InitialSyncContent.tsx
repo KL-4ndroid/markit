@@ -23,8 +23,15 @@ export function InitialSyncContent({ input, error, failureDetails }: { input: In
       <p>安全錯誤碼：{failureDetails.code}</p>
       <p>最後成功階段：{failureDetails.lastCompletedPhase ?? '尚無'}</p>
       <p>失敗階段：{failureDetails.failedPhase ?? '未知'}</p>
+      <details open><summary>診斷計數（依執行順序，非耗時）</summary>
+        {Object.keys(failureDetails.phaseCounts ?? {}).length === 0 && <p>未取得計數</p>}
+        {Object.entries(failureDetails.phaseCounts ?? {}).map(([phase, counts]) => <p key={phase}>{phase}: {counts.join(', ')}</p>)}
+      </details>
+      <details open><summary>失敗子階段</summary>
+        {failureDetails.failedSubphases?.length ? failureDetails.failedSubphases.map(phase => <p key={phase}>{phase}</p>) : <p>未取得子階段</p>}
+      </details>
       <details><summary>各階段耗時（毫秒，含巢狀階段）</summary>
-        {Object.entries(failureDetails.phaseMs ?? {}).map(([phase, ms]) => <p key={phase}>{phase}: {Math.round(ms)} ms</p>)}
+        {Object.entries(failureDetails.phaseMs ?? {}).filter(([phase]) => !phase.startsWith('owner.history-field-') && !['owner.history-expected','owner.history-local','owner.history-missing','owner.history-extra','owner.history-unsynced','owner.history-mismatch','owner.history-invariant','owner.history-cloud-id','owner.history-cloud-duplicate','owner.history-cloud-status','owner.history-cloud-empty','owner.history-owner','owner.event-page-offset','owner.event-page-status','owner.event-duplicate','owner.event-missing-id','owner.event-order-inversion','owner.event-invalid-time','owner.accepted','owner.touched'].includes(phase)).map(([phase, ms]) => <p key={phase}>{phase}: {Math.round(ms)} ms</p>)}
       </details>
     </div>}
     {view.hint && <p className="text-xs text-muted-foreground">{view.hint}</p>}

@@ -32,3 +32,24 @@ assert.match(appChrome, /<InitialOwnerSyncGate><RecurringOperationsMaterializati
 assert.match(appChrome, /<InitialOwnerSyncGate showStatus><SubscriptionSurfaceGate>/);
 assert.match(ownerGate, /hasCompletedCurrentIdentitySync/);
 assert.match(ownerGate, /歷史資料尚未完整/);
+
+// Render the actual failure component, not merely its state shape.
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { InitialSyncContent } from '../components/sync/InitialSyncContent';
+import { SyncStatus } from '../lib/sync/sync-runtime-state';
+const html = renderToStaticMarkup(createElement(InitialSyncContent, {
+  input: { status: SyncStatus.ERROR, pendingCount: 0, isOnline: true, isTakingLonger: false },
+  failureDetails: { code: 'sync.failure.lower-repair-history', lastCompletedPhase: 'owner.history-field-metadata', failedPhase: 'owner.lower-repair',
+    phaseMs: { 'owner.history-expected': 0.01, 'owner.history-mismatch': 0.01, 'owner.event-page': 19127 },
+    phaseCounts: { 'owner.history-expected': [783], 'owner.history-mismatch': [2], 'owner.history-unsynced': [0], 'owner.event-page': [500,283,0] },
+    failedSubphases: ['owner.history-mismatch','owner.history-invariant','owner.lower-repair'] }
+}));
+assert.match(html, /owner.history-expected: 783/);
+assert.match(html, /owner.history-mismatch: 2/);
+assert.match(html, /owner.history-unsynced: 0/);
+assert.match(html, /owner.event-page: 500, 283, 0/);
+assert.match(html, /owner.event-page: 19127 ms/);
+assert.doesNotMatch(html, /owner.history-expected: 0 ms/);
+assert.match(html, /owner.history-invariant/);
+console.log('PASS rendered sync diagnostics separate counts, duration and failed subphases');
