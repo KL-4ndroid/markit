@@ -42,11 +42,12 @@ async function main() {
     assert.equal(await db.events.count(), 450, 'earlier committed batches survive; failed batch rolls back');
     assert.equal(await db.events.get('event-499'), undefined);
     fail = false;
+    requests.length = 0;
     const stages: string[] = [];
     await pullOwnerEvents('owner', (_c, _t, label) => { if (label) stages.push(label); }, 3);
     assert.equal(await db.events.count(), 501, 'retry completes remaining events without duplicate IDs');
     assert.equal((await db.settings.get(1))?.lastSyncAt, 2500);
-    assert.ok(requests.some(r => r.range?.[0] === 0 && r.range?.[1] === 999), 'owner uses the configured 1000-row page');
+    assert.deepEqual(requests.filter(r => r.table === 'owner_accessible_events').map(r => r.range), [[0,499],[500,999],[501,1000]], 'owner uses bounded 500-row pages and confirms the empty terminal page');
     assert.ok(stages.includes('正在補齊市集資料') && stages.includes('正在整理歷史紀錄'));
     requests.length = 0;
     await pullOwnerEvents('owner', () => {}, 3);
