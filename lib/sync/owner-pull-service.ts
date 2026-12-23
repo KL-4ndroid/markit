@@ -84,18 +84,18 @@ export async function pullOwnerEvents(
   // discovery; an incremental cursor must wait for the local-market check.
   const readEventPage = async (start: number, end: number, cursor: number | null): Promise<CountedCloudPage<Record<string, any>>> => {
     assertActive();
-    let query = supabase.from('owner_accessible_events').select('id,type,payload,actor_id,market_id,timestamp,metadata,created_at').order('created_at').order('id').range(start, end);
+    let query = supabase.from('owner_accessible_events').select('id,type,payload,actor_id,market_id,timestamp,metadata,created_at', start === 0 ? { count: 'exact' } : undefined).order('created_at').order('id').range(start, end);
     // Include the boundary: the cursor has millisecond precision, PostgreSQL can
     // have microseconds. Event IDs make the overlap safe.
     if (cursor) query = query.gte('created_at', new Date(cursor).toISOString());
     const pageTiming = timing('owner.event-page');
     timing('owner.event-page-offset')(start);
     try {
-      const { data, error, status } = await query;
+      const { data, error, status, count } = await query;
       pageTiming(data?.length, error ? 'error' : 'success');
       if (Number.isInteger(status) && status >= 0 && status <= 599) timing('owner.event-page-status')(status);
       if (error) throw error;
-      return { rows: data ?? [], count: null };
+      return { rows: data ?? [], count: count ?? null };
     } catch (error) {
       pageTiming(undefined, 'error');
       throw error;
@@ -149,7 +149,7 @@ export async function pullOwnerEvents(
     if (start === 0 && firstPage !== undefined) return firstPage;
     return readEventPage(start, end, lastSyncAt);
   }, {
-    // No exact count: advance by returned rows until an empty terminal page.
+    // Request exact count only on the first page; if unavailable, retain the empty terminal page.
     pageSize: OWNER_EVENT_PAGE_SIZE,
     assertActive,
     onPage: count => onProgress(count, 0, `正在讀取歷史紀錄（已讀取 ${count} 筆）`, 'incremental'),
