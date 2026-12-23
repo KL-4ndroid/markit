@@ -362,8 +362,8 @@ export async function repairExactLowerOwnerProjections(
     const marketId = getEventMarketId(event);
     if (!marketId || !requested.has(marketId)) continue;
     const observed = byMarket.get(marketId) ?? new Map<string, Event>();
-    if (!event.id) failHistory('owner.history-cloud-id');
-    if (observed.has(event.id!)) failHistory('owner.history-cloud-duplicate');
+    if (!event.id) return failHistory('owner.history-cloud-id');
+    if (observed.has(event.id)) failHistory('owner.history-cloud-duplicate');
     if (event.sync_status !== 'synced') failHistory('owner.history-cloud-status');
     observed.set(event.id, event);
     byMarket.set(marketId, observed);
