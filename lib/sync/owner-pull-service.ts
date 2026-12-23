@@ -19,10 +19,11 @@ import { getEventMarketId, getTombstoneTargetEventId } from '@/lib/events/event-
 import type { InfoLevel } from '@/lib/data-sanitization';
 import type { Event } from '@/types/db';
 import { parseSubscriptionReadScope } from '@/lib/subscription/read-access';
-import { CLOUD_READ_PAGE_SIZE, readCloudPages } from './bounded-cloud-reading';
+import { readOwnerCountedPages, type CountedCloudPage } from './bounded-cloud-reading';
 
 // Recheck existing histories once: older clients could move the cursor past an
 // event discarded for missing market hydration. Keep this marker user/scope bound.
+const OWNER_EVENT_PAGE_SIZE = 1000;
 const REPLAY_REVISION = 'dependency-order-v4-exact-owner-projection';
 type CloudCreatedAtRow = { created_at?: unknown };
 
@@ -81,17 +82,17 @@ export async function pullOwnerEvents(
   // The owner view already enforces authenticated identity and subscription
   // scope. Only a known full restore may overlap its first page with market
   // discovery; an incremental cursor must wait for the local-market check.
-  const readEventPage = async (start: number, end: number, cursor: number | null): Promise<Record<string, any>[]> => {
+  const readEventPage = async (start: number, end: number, cursor: number | null): Promise<CountedCloudPage<Record<string, any>>> => {
     assertActive();
-    let query = supabase.from('owner_accessible_events').select('*').order('created_at').order('id').range(start, end);
+    let query = supabase.from('owner_accessible_events').select('id,type,payload,actor_id,market_id,timestamp,metadata,created_at', { count: 'exact' }).order('created_at').order('id').range(start, end);
     // Include the boundary: the cursor has millisecond precision, PostgreSQL can
     // have microseconds. Event IDs make the overlap safe.
     if (cursor) query = query.gte('created_at', new Date(cursor).toISOString());
     const pageTiming = timing('owner.event-page');
-    const { data, error } = await query;
+    const { data, error, count } = await query;
     pageTiming(data?.length, error ? 'error' : 'success');
     if (error) throw error;
-    return data ?? [];
+    return { rows: data ?? [], count: count ?? null };
   };
   const prefetchedDownloadTiming = lastSyncAt === null ? timing('owner.event-download') : null;
   const accessTiming = timing('owner.market-access');
@@ -100,7 +101,7 @@ export async function pullOwnerEvents(
       accessTiming(ids.length);
       return ids;
     }),
-    lastSyncAt === null ? readEventPage(0, CLOUD_READ_PAGE_SIZE - 1, null) : Promise.resolve(undefined),
+    lastSyncAt === null ? readEventPage(0, OWNER_EVENT_PAGE_SIZE - 1, null) : Promise.resolve(undefined),
   ] as const);
   // Drain both reads even on failure. No hydration, replay, cursor update or
   // subsequent page may start if discovery or the first page failed.
@@ -137,14 +138,12 @@ export async function pullOwnerEvents(
   // full-history page, if prefetched, without a duplicate request.
   const accessibleIds = new Set(marketIds);
   const downloadTiming = prefetchedDownloadTiming ?? timing('owner.event-download');
-  const downloadedEvents = await readCloudPages<Record<string, any>>(async (start, end) => {
+  const downloadedEvents = await readOwnerCountedPages<Record<string, any>>(async (start, end) => {
     if (start === 0 && firstPage !== undefined) return firstPage;
     return readEventPage(start, end, lastSyncAt);
   }, {
-    // Full-history pages are expensive (including empty OFFSET pages). Do not
-    // issue speculative lookahead: a short page already completes the read.
-    // Keep the existing bounded lookahead for the indexed incremental path.
-    concurrency: lastSyncAt === null ? 1 : 2,
+    // Counted pages advance by actual returned rows; no speculative lookahead.
+    pageSize: OWNER_EVENT_PAGE_SIZE,
     assertActive,
     onPage: count => onProgress(count, 0, `正在讀取歷史紀錄（已讀取 ${count} 筆）`, 'incremental'),
   });

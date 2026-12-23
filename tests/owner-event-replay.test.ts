@@ -2,7 +2,7 @@ import 'fake-indexeddb/auto';
 import assert from 'node:assert/strict';
 import { db } from '../lib/db';
 import { eventHandlers } from '../lib/db/events';
-import { orderOwnerReplayEvents, replayOwnerEvents } from '../lib/sync/owner-event-replay';
+import { orderOwnerReplayEvents, replayOwnerEvents, sameReplayRecord } from '../lib/sync/owner-event-replay';
 import { classifyLowerRepairFailure } from '../lib/sync/lower-repair-failure';
 import { verifyAndRepairOwnerHistory, repairExactLowerOwnerProjections } from '../lib/sync/owner-pull-service';
 import type { Event } from '../types/db';
@@ -32,6 +32,10 @@ async function totals() {
 
 async function main() {
   try {
+    const shared = { value: 7 };
+    assert.equal(sameReplayRecord({ a: shared, b: shared }, { a: { value: 7 }, b: { value: 7 } }), true);
+    assert.equal(sameReplayRecord({ a: shared, b: shared }, { a: { value: 7 }, b: { value: 8 } }), false);
+    assert.equal(sameReplayRecord({ value: NaN }, { value: null }), false);
     await seed();
     assert.deepEqual(orderOwnerReplayEvents(rows).map(e => e.id), ['sale', 'source', 'delete', 'manual']);
     assert.deepEqual(orderOwnerReplayEvents([manual, { ...source, timestamp: 30 }]).map(e => e.id), ['manual', 'source'], 'equal timestamps preserve input order');
@@ -125,7 +129,7 @@ async function main() {
     assert.deepEqual((await snapshot()).events, beforeFault.events);
     assert.deepEqual((await snapshot()).settings, beforeFault.settings);
     console.log('PASS shared history repair rollback and retry');
-    for (const size of [783, 850]) {
+    for (const size of [783, 850, 1000, 1001, 1501]) {
       await seed();
       await db.markets.put({ ...(await db.markets.get(marketId))!, id: second });
       const history = Array.from({ length: size }, (_, i) => {
@@ -134,6 +138,13 @@ async function main() {
       });
       await db.events.bulkAdd(history);
       const before = await snapshot();
+      await db.events.update(history[0].id!, { sync_status: 'pending' });
+      const pending = await snapshot();
+      await assert.rejects(repairExactLowerOwnerProjections(owner, history, [marketId, second], () => undefined), /history incomplete/);
+      assert.deepEqual(await snapshot(), pending);
+      await db.events.update(history[0].id!, { sync_status: 'synced' });
+      await assert.rejects(repairExactLowerOwnerProjections('other-owner', history, [marketId, second], () => undefined), /history incomplete/);
+      assert.deepEqual(await snapshot(), before);
       let calls = 0;
       const fault = new Error('synthetic transaction inactive');
       fault.name = 'TransactionInactiveError';

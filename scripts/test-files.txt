@@ -526,3 +526,5 @@ tests/auth-lifecycle.test.tsx
 tests/f06-real-auth-hook.test.tsx
 tests/f07-login-path.test.tsx
 tests/use-sync-hook.test.tsx
+
+tests/owner-cloud-page-boundaries.test.ts

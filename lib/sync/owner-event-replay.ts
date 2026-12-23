@@ -8,13 +8,15 @@ import { createReplayProjectionBatch } from './replay-projection-batch';
 /** Conservative structural equality; JSON.stringify would conflate NaN and null. */
 export function sameReplayRecord(left: unknown, right: unknown): boolean {
   const pending: [unknown, unknown][] = [[left, right]];
-  const visited = new WeakSet<object>();
+  const visited = new WeakMap<object, WeakSet<object>>();
   while (pending.length) {
     const [a, b] = pending.pop()!;
     if (Object.is(a, b)) continue;
     if (!a || !b || typeof a !== 'object' || typeof b !== 'object' || Array.isArray(a) !== Array.isArray(b)) return false;
-    if (visited.has(a)) return false;
-    visited.add(a);
+    let partners = visited.get(a);
+    if (partners?.has(b)) continue;
+    if (!partners) { partners = new WeakSet<object>(); visited.set(a, partners); }
+    partners.add(b);
     if (!Array.isArray(a) && (Object.getPrototypeOf(a) !== Object.prototype || Object.getPrototypeOf(b) !== Object.prototype)) return false;
     if (Array.isArray(a) && a.length !== (b as unknown[]).length) return false;
     const keys = Object.keys(a);
