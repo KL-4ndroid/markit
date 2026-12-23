@@ -30,7 +30,16 @@ async function main(){
     const candidate=original.replace(/subscription_read_paid\(auth\.uid\(\)\)/g,'(SELECT public.subscription_read_paid(auth.uid()))');
     await c.query('SET LOCAL track_functions = \'all\'');
     await c.query('CREATE VIEW public.rca06_candidate WITH (security_barrier=true) AS '+candidate);
-    await c.query('GRANT SELECT ON public.rca06_candidate TO authenticated, anon');
+    // Production ACL captured read-only: postgres, authenticated, service_role; no anon/PUBLIC.
+    for(const view of ['owner_accessible_events','rca06_candidate']){
+      await c.query('REVOKE ALL ON public.'+view+' FROM PUBLIC, anon, authenticated, service_role');
+      await c.query('GRANT SELECT, INSERT, UPDATE, DELETE, TRUNCATE, REFERENCES, TRIGGER ON public.'+view+' TO authenticated, service_role');
+    }
+    const acl=(await c.query("select relname,relacl::text,reloptions,pg_get_userbyid(relowner) as owner from pg_class where oid in ('public.owner_accessible_events'::regclass,'public.rca06_candidate'::regclass) order by relname")).rows;
+    assert.equal(acl[0].relacl,acl[1].relacl);
+    assert.deepEqual(acl[0].reloptions,acl[1].reloptions);
+    assert.equal(acl[0].owner,acl[1].owner);
+    console.log('S10 ACL',JSON.stringify(acl));
     const read=(view,offset)=>'SELECT * FROM public.'+view+' ORDER BY created_at,id LIMIT 500 OFFSET '+offset;
     async function as(role,id){
       await c.query('RESET ROLE');
@@ -49,7 +58,13 @@ async function main(){
     await as('anon',null);
     // Compare anonymous only if original is granted; never expand original access.
     const allowed=(await c.query("select has_table_privilege(current_user,'public.owner_accessible_events','SELECT') as ok")).rows[0].ok;
-    if(allowed)assert.equal((await parity('anon')).length,0);
+    assert.equal(allowed,false);
+    for(const view of ['owner_accessible_events','rca06_candidate']){
+      await c.query('SAVEPOINT anon_denial');
+      await assert.rejects(c.query('SELECT * FROM public.'+view),{code:'42501'});
+      await c.query('ROLLBACK TO SAVEPOINT anon_denial');
+    }
+    console.log('S10 ANON DENIED both');
     const paid=users.find(u=>u.email==='paid-owner@local.test');
     await as('authenticated',paid.id);
     await c.query('RESET ROLE');
@@ -76,6 +91,37 @@ async function main(){
     assert.equal((await parity('S02 frozen owner')).length,0);
     await c.query('RESET ROLE');
     await c.query('ROLLBACK TO SAVEPOINT special_cases');
+    await c.query('SAVEPOINT extended_cases');
+    const free=users.find(u=>u.email==='free-owner@local.test');
+    const second=users.find(u=>u.email==='second-owner@local.test');
+    const freeMarket=(await c.query('select id from public.markets where owner_id=$1 limit 1',[free.id])).rows[0].id;
+    const otherProduct=(await c.query('select id from public.products where owner_id=$1 limit 1',[second.id])).rows[0].id;
+    await c.query('SET LOCAL session_replication_role = replica');
+    const added=(await c.query("insert into public.events(type,payload,actor_id,market_id,metadata) values ('market_updated',$1,$2,$3,'{\"private\":true}'),('interaction_recorded',$4,$5,null,null),('product_deleted',$6,$5,null,null) returning id",[JSON.stringify({name:'foundation',totalAmount:123,items:[{price:99}]}),free.id,freeMarket,JSON.stringify({product_id:otherProduct}),paid.id,JSON.stringify({productId:product.id})])).rows;
+    await c.query('SET LOCAL session_replication_role = origin');
+    await c.query('update public.subscription_read_guard_settings set enforce_all=true where singleton');
+    await as('authenticated',free.id);
+    assert.equal((await c.query('select public.subscription_read_guard_active(auth.uid()) as active,public.subscription_read_paid(auth.uid()) as paid')).rows[0].active,true);
+    assert.equal((await c.query('select public.subscription_read_paid(auth.uid()) as paid')).rows[0].paid,false);
+    const restricted=await parity('S07 enforced free');
+    assert.equal(restricted.length,1);
+    assert.equal(restricted[0].id,added[0].id);
+    assert.deepEqual(restricted[0].payload,{name:'foundation'});
+    assert.equal(restricted[0].metadata,null);
+    await as('authenticated',paid.id);
+    const before=await parity('S08 before freeze');
+    assert.ok(before.some(x=>x.id===added[1].id));
+    assert.ok(before.some(x=>x.id===added[2].id));
+    await c.query('RESET ROLE');
+    await c.query("insert into deletion_engine_private.frozen(actor_hash,request_id) values (encode(extensions.digest($1::text,'sha256'),'hex'),gen_random_uuid())",[second.id]);
+    await as('authenticated',paid.id);
+    assert.ok(!(await parity('S08 cross-owner frozen reference')).some(x=>x.id===added[1].id));
+    await c.query('RESET ROLE');
+    await c.query('delete from public.products where id=$1',[product.id]);
+    await as('authenticated',paid.id);
+    assert.ok(!(await parity('S09 physical product deletion')).some(x=>x.id===added[2].id));
+    await c.query('RESET ROLE');
+    await c.query('ROLLBACK TO SAVEPOINT extended_cases');
     await as('authenticated',paid.id);
     async function bench(label,view){
       const times=[];
