@@ -183,6 +183,10 @@ async function main(){
     const snapshot=async()=> (await c.query("select pg_get_viewdef(oid,true) as definition,relacl::text,reloptions,pg_get_userbyid(relowner) as owner,oid from pg_class where oid='public.owner_accessible_events'::regclass")).rows[0];
     const baseline=await snapshot();
     const load=name=>require('node:fs').readFileSync(require('node:path').join(__dirname,'../../docs/rca06',name+'-review.sql'),'utf8');
+    const appState=require('node:path').join(require('node:os').tmpdir(),'rca06-app-'+process.pid+'.json');
+    const appPhase=phase=>require('node:child_process').execFileSync(process.execPath,[require('node:path').join(__dirname,'rca06-app-replay.mjs'),phase,appState],{stdio:'inherit'});
+    await c.query("NOTIFY pgrst, 'reload schema'");
+    appPhase('baseline');
     await c.query(load('install'));
     const installed=await snapshot();
     assert.equal(installed.definition,(await c.query("select pg_get_viewdef('public.rca06_candidate'::regclass,true) as def")).rows[0].def);
@@ -190,7 +194,10 @@ async function main(){
     await c.query('BEGIN');
     for(const u of users){await as('authenticated',u.id);await parity('INSTALL '+u.email);}
     await c.query('RESET ROLE');await c.query('COMMIT');
+    appPhase('installed');
     await c.query(load('rollback'));
+    appPhase('restored');
+    require('node:fs').unlinkSync(appState);
     assert.deepEqual(await snapshot(),baseline);
     console.log('PASS RCA06 exact install/rollback roundtrip');
     console.log('PASS RCA06 isolated experiment; no production migration installed');
