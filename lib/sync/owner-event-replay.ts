@@ -135,7 +135,10 @@ export async function replayOwnerEvents(
         if (!handler) throw new Error(`Unsupported cloud event type: ${event.type}`);
         if (!projectionBatch) await db.events.add(event);
         if (!hydratedCreation && !(isDeletion && deletedTargets.has(targetKey))) {
-          await handler({ ...event, payload: normalizeEventPayloadForLocal(event.payload) }, projectionBatch?.database ?? db, { quiet: true });
+          // Handlers may enrich nested sale items with product snapshots.
+          // Keep the authorized cloud record immutable, including nested objects.
+          // IndexedDB already stores a structured clone before handler execution.
+          await handler({ ...event, payload: normalizeEventPayloadForLocal(structuredClone(event.payload)) }, projectionBatch?.database ?? db, { quiet: true });
         }
         if (isDeletion) deletedTargets.add(targetKey);
       }
