@@ -158,6 +158,18 @@ async function main(){
     await c.query('RESET ROLE');
     await c.query('ROLLBACK');
     // Separate committed transactions on disposable CI DB only; execute exact review files.
+    // The bare CI schema uses text, unlike production's public.sync_status enum.
+    // Rebuild only the disposable roundtrip fixture after all normal Stage1 tests.
+    // Drop dependent views explicitly via catalog discovery; never touch production.
+    await c.query('BEGIN');
+    const deps=(await c.query("select distinct n.nspname,c.relname from pg_depend d join pg_rewrite r on r.oid=d.objid and d.classid='pg_rewrite'::regclass join pg_class c on c.oid=r.ev_class join pg_namespace n on n.oid=c.relnamespace where d.refobjid='public.events'::regclass and d.refobjsubid=(select attnum from pg_attribute where attrelid='public.events'::regclass and attname='sync_status') and c.relkind='v'")).rows;
+    const ident=x=>'"'+x.replace(/"/g,'""')+'"';
+    for(const d of deps) await c.query('DROP VIEW IF EXISTS '+ident(d.nspname)+'.'+ident(d.relname)+' CASCADE');
+    await c.query("DO $ BEGIN IF to_regtype('public.sync_status') IS NULL THEN CREATE TYPE public.sync_status AS ENUM ('pending','synced','local_only','error'); END IF; END $");
+    await c.query("ALTER TABLE public.events ALTER COLUMN sync_status DROP DEFAULT");
+    await c.query("ALTER TABLE public.events ALTER COLUMN sync_status TYPE public.sync_status USING sync_status::text::public.sync_status");
+    await c.query("ALTER TABLE public.events ALTER COLUMN sync_status SET DEFAULT 'synced'::public.sync_status");
+    await c.query('COMMIT');
     await c.query('BEGIN');
     await c.query(require('node:fs').readFileSync(require('node:path').join(__dirname,'rca06-production-read-layer.sql'),'utf8'));
     await c.query('CREATE OR REPLACE VIEW public.owner_accessible_events WITH (security_barrier=true) AS '+production);
