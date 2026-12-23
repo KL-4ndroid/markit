@@ -105,7 +105,7 @@ async function main() {
             data = data.filter(row => 'created_at' in row && Date.parse(String(row.created_at)) >= Date.parse(cursorAt!));
           }
           if (foreignHydration && group) data = [...data, { id: 'not-requested', owner_id: 'other' }] as any;
-          return Promise.resolve({ data: data.slice(range[0], range[1] + 1), error: null }).then(resolve, reject);
+          return Promise.resolve({ data: data.slice(range[0], range[1] + 1), count: table === 'owner_accessible_events' ? data.length : null, error: null }).then(resolve, reject);
         },
       }; return builder;
     };
@@ -143,7 +143,7 @@ async function main() {
     assert.ok(seenEventQueries.every(query => !query.or), 'the owner-scoped view avoids a URL proportional to all market IDs');
     assert.equal(firstPageOverlapped, true, 'known full restore overlaps the first history page with discovery');
     assert.equal(seenEventQueries.filter(query => query.ranges[0] === 0).length, 1, 'prefetch does not duplicate the first page');
-    assert.deepEqual(seenEventQueries.map(query => query.ranges[0]), [0, 500, 1000, 1500],
+    assert.deepEqual(seenEventQueries.map(query => query.ranges[0]), [0, 1000],
       'full owner history does not request an unnecessary lookahead after the short page');
     firstPageOverlapped = false;
     seenEventQueries.length = 0;
@@ -157,7 +157,7 @@ async function main() {
     await pullOwnerEvents('owner', () => {}, 3);
     assert.equal(firstPageOverlapped, false, 'a missing market discovered after cursor selection does not prefetch an incremental page');
     assert.ok(seenEventQueries.length > 0 && seenEventQueries.every(query => !query.cursor), 'missing market still forces full history');
-    assert.deepEqual(seenEventQueries.map(query => query.ranges[0]), [0, 500, 1000, 1500], 'fallback full restore also avoids lookahead');
+    assert.deepEqual(seenEventQueries.map(query => query.ranges[0]), [0, 1000], 'fallback full restore also avoids lookahead');
     assert.ok(await db.markets.get(ids[0]), 'missing market is hydrated');
     assert.equal(await db.events.count(), 1501);
     // Legacy payload-only event can be visible in the event view before its

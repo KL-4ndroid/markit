@@ -142,9 +142,7 @@ export async function pullOwnerEvents(
     if (start === 0 && firstPage !== undefined) return firstPage;
     return readEventPage(start, end, lastSyncAt);
   }, {
-    // Full-history pages are expensive (including empty OFFSET pages). Do not
-    // issue speculative lookahead: a short page already completes the read.
-    // Keep the existing bounded lookahead for the indexed incremental path.
+    // Counted pages advance by actual returned rows; no speculative lookahead.
     pageSize: OWNER_EVENT_PAGE_SIZE,
     assertActive,
     onPage: count => onProgress(count, 0, `正在讀取歷史紀錄（已讀取 ${count} 筆）`, 'incremental'),
