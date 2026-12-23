@@ -5,6 +5,7 @@ import { eventHandlers } from '../lib/db/events';
 import { orderOwnerReplayEvents, replayOwnerEvents, sameReplayRecord } from '../lib/sync/owner-event-replay';
 import { classifyLowerRepairFailure } from '../lib/sync/lower-repair-failure';
 import { verifyAndRepairOwnerHistory, repairExactLowerOwnerProjections } from '../lib/sync/owner-pull-service';
+import { associateSyncTiming, type SyncPhase } from '../lib/sync/sync-phase-timing';
 import type { Event } from '../types/db';
 
 const marketId = 'test-market';
@@ -129,6 +130,20 @@ async function main() {
     assert.deepEqual((await snapshot()).events, beforeFault.events);
     assert.deepEqual((await snapshot()).settings, beforeFault.settings);
     console.log('PASS shared history repair rollback and retry');
+    await seed();
+    await db.events.bulkAdd([manual, source]);
+    const diagnostic: {phase: SyncPhase; count?: number; outcome?: string}[] = [];
+    const guard = () => undefined;
+    associateSyncTiming(guard, phase => (count, outcome) => { diagnostic.push({phase,count,outcome}); });
+    const diagnosticBefore = await snapshot();
+    await assert.rejects(repairExactLowerOwnerProjections(owner, [manual, {...source, id:'missing'}], [marketId], guard), /history incomplete/);
+    assert.deepEqual(await snapshot(), diagnosticBefore);
+    assert.equal(diagnostic.find(x=>x.phase==='owner.history-missing')?.count,1);
+    assert.equal(diagnostic.find(x=>x.phase==='owner.history-extra')?.count,1);
+    diagnostic.length=0;
+    await assert.rejects(repairExactLowerOwnerProjections(owner, [manual, {...source,payload:{...source.payload,manualRevenue:999}}], [marketId], guard), /history incomplete/);
+    assert.equal(diagnostic.find(x=>x.phase==='owner.history-mismatch')?.count,1);
+    assert.deepEqual(await snapshot(), diagnosticBefore);
     for (const size of [783, 850, 1000, 1001, 1501]) {
       await seed();
       await db.markets.put({ ...(await db.markets.get(marketId))!, id: second });

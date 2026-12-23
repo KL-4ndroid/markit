@@ -89,10 +89,17 @@ export async function pullOwnerEvents(
     // have microseconds. Event IDs make the overlap safe.
     if (cursor) query = query.gte('created_at', new Date(cursor).toISOString());
     const pageTiming = timing('owner.event-page');
-    const { data, error } = await query;
-    pageTiming(data?.length, error ? 'error' : 'success');
-    if (error) throw error;
-    return { rows: data ?? [], count: null };
+    timing('owner.event-page-offset')(start);
+    try {
+      const { data, error, status } = await query;
+      pageTiming(data?.length, error ? 'error' : 'success');
+      if (Number.isInteger(status) && status >= 0 && status <= 599) timing('owner.event-page-status')(status);
+      if (error) throw error;
+      return { rows: data ?? [], count: null };
+    } catch (error) {
+      pageTiming(undefined, 'error');
+      throw error;
+    }
   };
   const prefetchedDownloadTiming = lastSyncAt === null ? timing('owner.event-download') : null;
   const accessTiming = timing('owner.market-access');
@@ -148,6 +155,29 @@ export async function pullOwnerEvents(
     onPage: count => onProgress(count, 0, `正在讀取歷史紀錄（已讀取 ${count} 筆）`, 'incremental'),
   });
   downloadTiming(downloadedEvents.length);
+  // Observations only: no ordering, deduplication or authorization changes.
+  const observedIds = new Set<string>();
+  let duplicates = 0, missingIds = 0, orderViolations = 0, invalidTimes = 0;
+  let previous: Record<string, any> | undefined;
+  for (const row of downloadedEvents) {
+    if (typeof row.id !== 'string' || !row.id) missingIds++;
+    else if (observedIds.has(row.id)) duplicates++;
+    else observedIds.add(row.id);
+    const time = Date.parse(String(row.created_at ?? ''));
+    if (!Number.isFinite(time)) invalidTimes++;
+    if (previous) {
+      const priorTime = Date.parse(String(previous.created_at ?? ''));
+      // Millisecond inversions are definitive. Only compare IDs for identical
+      // timestamp strings, never collapse distinct microsecond timestamps.
+      if (time < priorTime || (row.created_at === previous.created_at &&
+          typeof row.id === 'string' && typeof previous.id === 'string' && row.id < previous.id)) orderViolations++;
+    }
+    previous = row;
+  }
+  timing('owner.event-duplicate')(duplicates);
+  timing('owner.event-missing-id')(missingIds);
+  timing('owner.event-order-inversion')(orderViolations);
+  timing('owner.event-invalid-time')(invalidTimes);
   const newEvents = downloadedEvents.filter(event => event.market_id == null || accessibleIds.has(event.market_id));
   assertActive();
   timing('owner.accepted')(newEvents.length);
@@ -319,15 +349,22 @@ export async function repairExactLowerOwnerProjections(
   marketIds: readonly string[],
   assertActive: () => void,
 ): Promise<void> {
+  const timing = timingForSyncGuard(assertActive);
+  const mark = (phase: Parameters<typeof timing>[0], count: number, failed = false) =>
+    timing(phase)(count, failed ? 'error' : 'finished');
+  const failHistory = (phase: Parameters<typeof timing>[0], count = 1): never => {
+    mark(phase, count, true);
+    throw new Error('Owner projection repair history incomplete');
+  };
   const byMarket = new Map<string, Map<string, Event>>();
   const requested = new Set(marketIds);
   for (const event of cloudEvents) {
     const marketId = getEventMarketId(event);
     if (!marketId || !requested.has(marketId)) continue;
     const observed = byMarket.get(marketId) ?? new Map<string, Event>();
-    if (!event.id || observed.has(event.id) || event.sync_status !== 'synced') {
-      throw new Error('Owner projection repair history incomplete');
-    }
+    if (!event.id) return failHistory('owner.history-cloud-id');
+    if (observed.has(event.id)) failHistory('owner.history-cloud-duplicate');
+    if (event.sync_status !== 'synced') failHistory('owner.history-cloud-status');
     observed.set(event.id, event);
     byMarket.set(marketId, observed);
   }
@@ -351,14 +388,24 @@ export async function repairExactLowerOwnerProjections(
       assertActive();
       const expected = byMarket.get(marketId);
       const market = await db.markets.get(marketId);
-      if (!expected?.size || market?.owner_id !== userId) {
-        throw new Error('Owner projection repair history incomplete');
-      }
+      if (!expected?.size) failHistory('owner.history-cloud-empty');
+      if (market?.owner_id !== userId) failHistory('owner.history-owner');
       const local = localByMarket.get(marketId) ?? [];
-      if (local.length !== expected.size || local.some(event =>
-        event.sync_status !== 'synced' || !event.id ||
-        !expected.has(event.id) || !sameReplayRecord(event, expected.get(event.id)))) {
-        throw new Error('Owner projection repair history incomplete');
+      const cloud = expected!;
+      const localIds = new Set(local.map(event => event.id));
+      const missing = [...cloud.keys()].filter(id => !localIds.has(id)).length;
+      const extra = local.filter(event => !event.id || !cloud.has(event.id)).length;
+      const pending = local.filter(event => event.sync_status !== 'synced').length;
+      const mismatch = local.filter(event => event.id && cloud.has(event.id) &&
+        !sameReplayRecord(event, cloud.get(event.id))).length;
+      mark('owner.history-expected', cloud.size);
+      mark('owner.history-local', local.length);
+      mark('owner.history-missing', missing, missing > 0);
+      mark('owner.history-extra', extra, extra > 0);
+      mark('owner.history-unsynced', pending, pending > 0);
+      mark('owner.history-mismatch', mismatch, mismatch > 0);
+      if (local.length !== cloud.size || missing || extra || pending || mismatch) {
+        failHistory('owner.history-invariant');
       }
       assertActive();
       let didWrite = false;

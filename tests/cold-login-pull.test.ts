@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { db } from '../lib/db';
 import { supabase } from '../lib/supabase/client';
 import { pullOwnerEvents } from '../lib/sync/owner-pull-service';
+import { associateSyncTiming, type SyncPhase } from '../lib/sync/sync-phase-timing';
 import { pushEvents } from '../lib/sync/sync-push-service';
 import { getUserSettings, saveUserSettings } from '../lib/supabase/settings';
 import { acquireSyncLock, releaseSyncLock, getSyncLockGeneration, isSyncLockActive, resetSyncRuntimeState } from '../lib/sync/sync-runtime-state';
@@ -32,7 +33,7 @@ async function main() {
           if (table === 'owner_accessible_markets') return Promise.resolve({ data: [{ id: 'market' }], error: null }).then(resolve, reject);
           const data = rows.slice(request.range![0], request.range![1] + 1).map(e => fail && e.id === 'event-499'
             ? { ...e, type: 'operation_schedule_updated', payload: { scheduleId: 'missing', updates: {} } } : e);
-          return Promise.resolve({ data, error: null }).then(resolve, reject);
+          return Promise.resolve({ data, error: null, status: 206 }).then(resolve, reject);
         },
       };
       return builder;
@@ -44,7 +45,17 @@ async function main() {
     fail = false;
     requests.length = 0;
     const stages: string[] = [];
-    await pullOwnerEvents('owner', (_c, _t, label) => { if (label) stages.push(label); }, 3);
+    const diagnostic: {phase: SyncPhase; count?: number; outcome?: string}[] = [];
+    const guard = () => undefined;
+    associateSyncTiming(guard, phase => (count, outcome) => { diagnostic.push({phase,count,outcome}); });
+    await pullOwnerEvents('owner', (_c, _t, label) => { if (label) stages.push(label); }, 3, guard);
+    const counts = (phase: SyncPhase) => diagnostic.filter(x=>x.phase===phase).map(x=>x.count);
+    assert.deepEqual(counts('owner.event-page'),[500,1,0]);
+    assert.deepEqual(counts('owner.event-page-offset'),[0,500,501]);
+    assert.deepEqual(counts('owner.event-page-status'),[206,206,206]);
+    assert.deepEqual(counts('owner.event-duplicate'),[0]);
+    assert.deepEqual(counts('owner.event-missing-id'),[0]);
+    assert.deepEqual(counts('owner.event-order-inversion'),[0]);
     assert.equal(await db.events.count(), 501, 'retry completes remaining events without duplicate IDs');
     assert.equal((await db.settings.get(1))?.lastSyncAt, 2500);
     assert.deepEqual(requests.filter(r => r.table === 'owner_accessible_events').map(r => r.range), [[0,499],[500,999],[501,1000]], 'owner uses bounded 500-row pages and confirms the empty terminal page');
