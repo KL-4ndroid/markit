@@ -8,6 +8,8 @@ export type SyncPhase = 'sync.attempt' | 'sync.push' | 'sync.pull'
   | 'owner.event-download' | 'owner.event-page' | 'owner.hydration'
   | 'owner.hydration-local' | 'owner.hydration-page' | 'owner.hydration-write'
   | 'owner.hydration-incomplete' | 'owner.verify-required' | 'owner.accepted' | 'owner.touched' | 'owner.lower-repair' | 'owner.revision-write' | 'cursor.write-inserted' | 'cursor.write-updated' | 'cursor.write-zero' | 'cursor.write-rejected' | 'owner.cursor-not-required' | 'owner.reconciliation-errors' | 'owner.replay' | 'owner.history-verification' | 'owner.reconciliation'
+  | 'owner.history-cloud-id' | 'owner.history-cloud-duplicate' | 'owner.history-cloud-status' | 'owner.history-cloud-empty' | 'owner.history-owner'
+  | 'owner.history-expected' | 'owner.history-local' | 'owner.history-missing' | 'owner.history-extra' | 'owner.history-unsynced' | 'owner.history-mismatch' | 'owner.history-invariant'
   | 'owner.cursor-read' | 'owner.cursor-write' | 'owner.canonicalize' | 'owner.full-restore' | 'owner.incremental'
   | 'sync.failure.cursor' | 'sync.failure.revision' | 'sync.failure.reconciliation' | 'sync.failure.history' | 'sync.failure.other' | 'sync.failure.lower-repair-scope' | 'sync.failure.lower-repair-access' | 'sync.failure.lower-repair-history' | 'sync.failure.lower-repair-state' | 'sync.failure.lower-repair-postcheck' | 'sync.failure.lower-repair-transaction' | 'sync.failure.lower-repair-quota' | 'sync.failure.lower-repair-data' | 'sync.failure.lower-repair-bulk' | 'sync.failure.lower-repair-unknown' | 'sync.failure.pending-after' | 'sync.failure.pending-before' | 'sync.failure.push' | 'sync.failure.pull' | 'sync.failure.network' | 'sync.failure.permission'
   | 'sync.pending-before' | 'sync.pending-after' | 'sync.pending-after-retry'
@@ -24,7 +26,7 @@ export type SyncPhase = 'sync.attempt' | 'sync.push' | 'sync.pull'
  */
 export function startSyncPhase(phase: SyncPhase, cause?: TraceCause, attempt?: TraceAttempt | null): (rowCount?: number, outcome?: TraceOutcome) => void {
   try {
-    const diagnosticOnly = phase.startsWith('cursor.write-') ||
+    const diagnosticOnly = phase.startsWith('cursor.write-') || phase.startsWith('owner.history-') && phase !== 'owner.history-verification' ||
       ['owner.hydration-incomplete', 'owner.verify-required', 'owner.accepted', 'owner.touched', 'owner.lower-repair',
         'owner.revision-write', 'owner.cursor-not-required', 'owner.reconciliation-errors'].includes(phase);
     if (diagnosticOnly && !isLoginTraceActive()) return () => undefined;

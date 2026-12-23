@@ -319,15 +319,22 @@ export async function repairExactLowerOwnerProjections(
   marketIds: readonly string[],
   assertActive: () => void,
 ): Promise<void> {
+  const timing = timingForSyncGuard(assertActive);
+  const mark = (phase: Parameters<typeof timing>[0], count: number, failed = false) =>
+    timing(phase)(count, failed ? 'error' : 'finished');
+  const failHistory = (phase: Parameters<typeof timing>[0], count = 1): never => {
+    mark(phase, count, true);
+    throw new Error('Owner projection repair history incomplete');
+  };
   const byMarket = new Map<string, Map<string, Event>>();
   const requested = new Set(marketIds);
   for (const event of cloudEvents) {
     const marketId = getEventMarketId(event);
     if (!marketId || !requested.has(marketId)) continue;
     const observed = byMarket.get(marketId) ?? new Map<string, Event>();
-    if (!event.id || observed.has(event.id) || event.sync_status !== 'synced') {
-      throw new Error('Owner projection repair history incomplete');
-    }
+    if (!event.id) failHistory('owner.history-cloud-id');
+    if (observed.has(event.id!)) failHistory('owner.history-cloud-duplicate');
+    if (event.sync_status !== 'synced') failHistory('owner.history-cloud-status');
     observed.set(event.id, event);
     byMarket.set(marketId, observed);
   }
@@ -351,14 +358,24 @@ export async function repairExactLowerOwnerProjections(
       assertActive();
       const expected = byMarket.get(marketId);
       const market = await db.markets.get(marketId);
-      if (!expected?.size || market?.owner_id !== userId) {
-        throw new Error('Owner projection repair history incomplete');
-      }
+      if (!expected?.size) failHistory('owner.history-cloud-empty');
+      if (market?.owner_id !== userId) failHistory('owner.history-owner');
       const local = localByMarket.get(marketId) ?? [];
-      if (local.length !== expected.size || local.some(event =>
-        event.sync_status !== 'synced' || !event.id ||
-        !expected.has(event.id) || !sameReplayRecord(event, expected.get(event.id)))) {
-        throw new Error('Owner projection repair history incomplete');
+      const cloud = expected!;
+      const localIds = new Set(local.map(event => event.id));
+      const missing = [...cloud.keys()].filter(id => !localIds.has(id)).length;
+      const extra = local.filter(event => !event.id || !cloud.has(event.id)).length;
+      const pending = local.filter(event => event.sync_status !== 'synced').length;
+      const mismatch = local.filter(event => event.id && cloud.has(event.id) &&
+        !sameReplayRecord(event, cloud.get(event.id))).length;
+      mark('owner.history-expected', cloud.size);
+      mark('owner.history-local', local.length);
+      mark('owner.history-missing', missing, missing > 0);
+      mark('owner.history-extra', extra, extra > 0);
+      mark('owner.history-unsynced', pending, pending > 0);
+      mark('owner.history-mismatch', mismatch, mismatch > 0);
+      if (local.length !== cloud.size || missing || extra || pending || mismatch) {
+        failHistory('owner.history-invariant');
       }
       assertActive();
       let didWrite = false;

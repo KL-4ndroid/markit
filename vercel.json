@@ -23,7 +23,8 @@
       "codex/markit-stage2-failure-diagnostics": false,
       "codex/markit-lower-repair-fix": false,
       "codex/stage2-history-cloud-read": false,
-      "codex/hotfix-owner-event-page-500": false
+      "codex/hotfix-owner-event-page-500": false,
+      "codex/markit-rca-01": false
     }
   }
 }
