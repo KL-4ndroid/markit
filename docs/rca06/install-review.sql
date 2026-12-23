@@ -45,7 +45,7 @@ BEGIN
  SELECT relacl::text AS acl,reloptions,pg_get_userbyid(relowner) AS owner INTO r FROM pg_class WHERE oid='public.owner_accessible_events'::regclass;
  IF r.acl IS DISTINCT FROM '{postgres=arwdDxtm/postgres,authenticated=arwdxtm/postgres,service_role=arwdxtm/postgres}' OR r.owner IS DISTINCT FROM 'postgres' OR r.reloptions IS DISTINCT FROM ARRAY['security_barrier=true'] THEN RAISE EXCEPTION 'RCA06 security contract mismatch'; END IF;
  SELECT string_agg(attname||':'||format_type(atttypid,atttypmod),',' ORDER BY attnum) INTO cols FROM pg_attribute WHERE attrelid='public.owner_accessible_events'::regclass AND attnum>0 AND NOT attisdropped;
- IF cols IS DISTINCT FROM 'id:uuid,type:text,payload:jsonb,actor_id:uuid,market_id:uuid,timestamp:timestamp with time zone,metadata:jsonb,sync_status:sync_status,created_at:timestamp with time zone' THEN RAISE EXCEPTION 'RCA06 column mismatch'; END IF;
+ IF cols IS DISTINCT FROM 'id:uuid,type:text,payload:jsonb,actor_id:uuid,market_id:uuid,timestamp:timestamp with time zone,metadata:jsonb,sync_status:sync_status,created_at:timestamp with time zone' THEN RAISE EXCEPTION 'RCA06 column mismatch: %', cols; END IF;
 END $guard$;
 CREATE OR REPLACE VIEW public.owner_accessible_events WITH (security_barrier=true) AS  SELECT id,
     type,

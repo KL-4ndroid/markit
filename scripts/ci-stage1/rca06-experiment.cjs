@@ -119,6 +119,13 @@ async function main(){
     await as('authenticated',paid.id);
     assert.ok(!(await parity('S08 cross-owner frozen reference')).some(x=>x.id===added[1].id));
     await c.query('RESET ROLE');
+    // Application deleteProduct records a tombstone; the projection soft-deletes.
+    await c.query('update public.products set is_active=false where id=$1',[product.id]);
+    await as('authenticated',paid.id);
+    assert.ok((await parity('S09 soft deletion retained history')).some(x=>x.id===added[2].id));
+    await as('authenticated',second.id);
+    assert.ok(!(await parity('S09 other owner')).some(x=>x.id===added[2].id));
+    await c.query('RESET ROLE');
     await c.query('delete from public.products where id=$1',[product.id]);
     await as('authenticated',paid.id);
     assert.ok(!(await parity('S09 physical product deletion')).some(x=>x.id===added[2].id));
