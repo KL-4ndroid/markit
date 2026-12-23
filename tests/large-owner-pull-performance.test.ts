@@ -82,7 +82,7 @@ async function main() {
       const query = { or: false, ranges: range, cursor: false };
       if (table === 'owner_accessible_events') seenEventQueries.push(query);
       const builder: any = {
-        select: (value: string, options?: { count?: string }) => { if (table === 'owner_accessible_events') assert.equal(options?.count, undefined, 'hotfix must not request exact count'); selected = value; return builder; }, eq: () => builder, order: () => builder, gte: (_field: string, value: string) => { query.cursor = true; cursorAt = value; return builder; },
+        select: (value: string, options?: { count?: string }) => { if (table === 'owner_accessible_events') assert.ok(options?.count === undefined || options.count === 'exact', 'only exact count may authorize early termination'); selected = value; return builder; }, eq: () => builder, order: () => builder, gte: (_field: string, value: string) => { query.cursor = true; cursorAt = value; return builder; },
         or: () => { query.or = true; return builder; }, is: () => builder,
         in: (_field: string, value: string[]) => { group = value; assert.ok(value.length <= 100); return builder; },
         range: (start: number, end: number) => { if (table === 'owner_accessible_events') assert.ok(end - start + 1 <= 500, 'owner page must be bounded to 500'); range = [start, end]; query.ranges = range; return builder; },

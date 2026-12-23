@@ -34,6 +34,28 @@ async function main() {
       assert.equal(offsets.at(-1),size);
     }
   }
+  // A count is authoritative for termination; observed page sizes are not.
+  for (const size of [0, 217, 283, 566, 783, 1000, 1501]) {
+    for (const caps of [[500], [283], [500, 200, 83]]) {
+      const expected = Array.from({length:size}, (_,i)=>i);
+      let calls = 0;
+      const rows = await readOwnerCountedPages(async (start,end)=>{
+        const cap = caps[calls % caps.length];
+        return {rows:expected.slice(start,Math.min(end+1,start+cap)),count:calls++ === 0 ? size : null};
+      }, {pageSize:500});
+      assert.deepEqual(rows,expected);
+      if (size === 783 && caps.length === 1 && caps[0] === 500) assert.equal(calls,2);
+    }
+  }
+  // Without count, a changing cap must not silently truncate the history.
+  const expected = Array.from({length:783}, (_,i)=>i);
+  const offsets: number[] = [];
+  const read = async (start:number,end:number) => {
+    offsets.push(start);
+    return {rows:expected.slice(start,Math.min(end+1,start+(start===0?500:200))),count:null};
+  };
+  assert.deepEqual(await readOwnerCountedPages(read,{pageSize:500}),expected);
+  assert.deepEqual(offsets,[0,500,700,783]);
   await assert.rejects(readOwnerCountedPages(async(start)=>{
     if(start===500) throw new Error('second page timeout');
     return {rows:Array.from({length:500},(_,i)=>i),count:null};
