@@ -404,6 +404,17 @@ export async function repairExactLowerOwnerProjections(
       mark('owner.history-extra', extra, extra > 0);
       mark('owner.history-unsynced', pending, pending > 0);
       mark('owner.history-mismatch', mismatch, mismatch > 0);
+      if (mismatch > 0) {
+        const pairs = local.filter(event => event.id && cloud.has(event.id) && !sameReplayRecord(event, cloud.get(event.id)));
+        const fields = ["id","type","payload","actor_id","market_id","timestamp","sync_status","metadata"] as const;
+        for (const field of fields) {
+          const count = pairs.filter(event => {
+            const other = cloud.get(event.id!)!;
+            return Object.prototype.hasOwnProperty.call(event, field) !== Object.prototype.hasOwnProperty.call(other, field) || !sameReplayRecord(event[field], other[field]);
+          }).length;
+          mark(`owner.history-field-${field}`, count);
+        }
+      }
       if (local.length !== cloud.size || missing || extra || pending || mismatch) {
         failHistory('owner.history-invariant');
       }
