@@ -165,7 +165,9 @@ async function main(){
     const deps=(await c.query("select distinct n.nspname,c.relname from pg_depend d join pg_rewrite r on r.oid=d.objid and d.classid='pg_rewrite'::regclass join pg_class c on c.oid=r.ev_class join pg_namespace n on n.oid=c.relnamespace where d.refobjid='public.events'::regclass and d.refobjsubid=(select attnum from pg_attribute where attrelid='public.events'::regclass and attname='sync_status') and c.relkind='v'")).rows;
     const ident=x=>'"'+x.replace(/"/g,'""')+'"';
     for(const d of deps) await c.query('DROP VIEW IF EXISTS '+ident(d.nspname)+'.'+ident(d.relname)+' CASCADE');
-    await c.query("DO $ BEGIN IF to_regtype('public.sync_status') IS NULL THEN CREATE TYPE public.sync_status AS ENUM ('pending','synced','local_only','error'); END IF; END $");
+    if (!(await c.query("select to_regtype('public.sync_status') as typ")).rows[0].typ) {
+      await c.query("CREATE TYPE public.sync_status AS ENUM ('pending','synced','local_only','error')");
+    }
     await c.query("ALTER TABLE public.events ALTER COLUMN sync_status DROP DEFAULT");
     await c.query("ALTER TABLE public.events ALTER COLUMN sync_status TYPE public.sync_status USING sync_status::text::public.sync_status");
     await c.query("ALTER TABLE public.events ALTER COLUMN sync_status SET DEFAULT 'synced'::public.sync_status");
