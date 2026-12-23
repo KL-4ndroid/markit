@@ -65,3 +65,29 @@ async function main() {
   console.log('PASS owner page boundaries');
 }
 void main();
+void (async () => {
+  // Exact count: remaining pages overlap two at a time, never an empty page.
+  for (const [size, count, expectedMax, expectedStarts] of [
+    [2500, 2500, 2, [0, 1000, 2000]],
+    [2000, 2000, 2, [0, 1000]],
+    // Count unavailable: serial fallback, empty terminal page required.
+    [2000, null, 1, [0, 1000, 2000]],
+  ] as const) {
+    const expected = Array.from({ length: size }, (_, i) => i);
+    const starts: number[] = [];
+    let inFlight = 0;
+    let maxInFlight = 0;
+    const rows = await readOwnerCountedPages(async (start, end) => {
+      starts.push(start);
+      inFlight += 1;
+      maxInFlight = Math.max(maxInFlight, inFlight);
+      await new Promise(resolve => setTimeout(resolve, 5));
+      inFlight -= 1;
+      return { rows: expected.slice(start, end + 1), count };
+    }, { pageSize: 1000 });
+    assert.deepEqual(rows, expected);
+    assert.deepEqual(starts, expectedStarts);
+    assert.equal(maxInFlight, expectedMax);
+  }
+  console.log('PASS counted pages parallel/serial');
+})();
