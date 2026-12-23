@@ -150,7 +150,29 @@ async function main(){
     await bench('A4','rca06_candidate');
     await c.query('RESET ROLE');
     await c.query('ROLLBACK');
-    console.log('PASS RCA06 isolated experiment; no migration installed');
+    // Separate committed transactions on disposable CI DB only; execute exact review files.
+    await c.query('BEGIN');
+    await c.query(require('node:fs').readFileSync(require('node:path').join(__dirname,'rca06-production-read-layer.sql'),'utf8'));
+    await c.query('CREATE OR REPLACE VIEW public.owner_accessible_events WITH (security_barrier=true) AS '+production);
+    await c.query('REVOKE ALL ON public.owner_accessible_events FROM PUBLIC, anon, authenticated, service_role');
+    await c.query('GRANT SELECT, INSERT, UPDATE, DELETE, REFERENCES, TRIGGER, MAINTAIN ON public.owner_accessible_events TO authenticated, service_role');
+    await c.query('CREATE VIEW public.rca06_candidate WITH (security_barrier=true) AS '+candidate);
+    await c.query('GRANT SELECT ON public.rca06_candidate TO authenticated');
+    await c.query('COMMIT');
+    const snapshot=async()=> (await c.query("select pg_get_viewdef(oid,true) as definition,relacl::text,reloptions,pg_get_userbyid(relowner) as owner,oid from pg_class where oid='public.owner_accessible_events'::regclass")).rows[0];
+    const baseline=await snapshot();
+    const load=name=>require('node:fs').readFileSync(require('node:path').join(__dirname,'../../docs/rca06',name+'-review.sql'),'utf8');
+    await c.query(load('install'));
+    const installed=await snapshot();
+    assert.equal(installed.definition,(await c.query("select pg_get_viewdef('public.rca06_candidate'::regclass,true) as def")).rows[0].def);
+    assert.deepEqual({...installed,definition:baseline.definition},baseline);
+    await c.query('BEGIN');
+    for(const u of users){await as('authenticated',u.id);await parity('INSTALL '+u.email);}
+    await c.query('RESET ROLE');await c.query('COMMIT');
+    await c.query(load('rollback'));
+    assert.deepEqual(await snapshot(),baseline);
+    console.log('PASS RCA06 exact install/rollback roundtrip');
+    console.log('PASS RCA06 isolated experiment; no production migration installed');
   }finally{await c.end();}
 }
 main().catch(e=>{console.error(e);process.exitCode=1;});
