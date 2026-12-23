@@ -81,7 +81,7 @@ async function cloud(app) {
 }
 async function main() {
   const phase=process.argv[2];
-  assert.ok(['baseline','installed','restored'].includes(phase));
+  assert.ok(['baseline','installed','installed-cold','restored'].includes(phase));
   const app=await load(git('rev-parse','HEAD'),phase);
   const owner=await login(app);
   await app.pullOwnerEvents(owner,()=>{},3);
@@ -93,7 +93,12 @@ async function main() {
   if(phase==='baseline') fs.writeFileSync(statePath,JSON.stringify({before,server}));
   else {
     const prior=JSON.parse(fs.readFileSync(statePath,'utf8'));
-    assert.deepEqual(before,prior.before);
+    if(phase==='installed-cold') {
+      const id=prior.newId;
+      assert.ok(id);
+      assert.deepEqual(before,{...prior.before,events:prior.before.events.map(e=>e.id===id?{...e,payload:{...e.payload,marketId:e.payload.market_id}}:e)});
+      fs.writeFileSync(statePath,JSON.stringify({before,server}));
+    } else assert.deepEqual(before,prior.before);
     assert.deepEqual(server,prior.server);
   }
   if(phase==='installed'){
@@ -111,7 +116,7 @@ async function main() {
     assert.deepEqual(after.events.find(e=>e.id===id).payload,remote.find(e=>e.id===id).payload);
     assert.equal(after.events.find(e=>e.id===id).sync_status,'synced');
     assert.equal(await app.pushEvents(owner),0);
-    fs.writeFileSync(statePath,JSON.stringify({before:after,server:remote}));
+    fs.writeFileSync(statePath,JSON.stringify({before:after,server:remote,newId:id}));
   }
   console.log('PASS RCA06 APP '+phase+' authenticated current runtime pull/write/replay');
 }

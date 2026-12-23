@@ -195,6 +195,7 @@ async function main(){
     for(const u of users){await as('authenticated',u.id);await parity('INSTALL '+u.email);}
     await c.query('RESET ROLE');await c.query('COMMIT');
     appPhase('installed');
+    appPhase('installed-cold');
     await c.query(load('rollback'));
     appPhase('restored');
     require('node:fs').unlinkSync(appState);
