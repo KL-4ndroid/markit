@@ -215,6 +215,8 @@ export function useSync(options: UseSyncOptions = {}) {
     const openPhases = new Map<symbol, SyncPhase>();
     let explicitFailedPhase: SyncPhase | null = null;
     const phaseMs: Partial<Record<SyncPhase, number>> = {};
+    const phaseCounts: Partial<Record<SyncPhase, number[]>> = {};
+    const failedSubphases = new Set<SyncPhase>();
     const timing: SyncTiming = (phase, cause) => {
       const finish = baseTiming(phase, cause);
       const token = Symbol();
@@ -226,7 +228,11 @@ export function useSync(options: UseSyncOptions = {}) {
         done = true;
         openPhases.delete(token);
         phaseMs[phase] = (phaseMs[phase] ?? 0) + Math.max(0, performance.now() - started);
-        if (outcome === 'error') explicitFailedPhase = phase;
+        if (typeof rows === 'number' && Number.isSafeInteger(rows) && rows >= 0) {
+          const counts = phaseCounts[phase] ?? (phaseCounts[phase] = []);
+          if (counts.length < 64) counts.push(rows);
+        }
+        if (outcome === 'error') { explicitFailedPhase = phase; failedSubphases.add(phase); }
         if (!outcome || outcome === 'finished' || outcome === 'success') lastCompletedPhase = phase;
         finish(rows, outcome);
       };
@@ -318,7 +324,7 @@ export function useSync(options: UseSyncOptions = {}) {
         : failedPhase === 'sync.push' ? 'push'
         : failedPhase === 'sync.pull' ? 'pull' : 'other');
       const safeCode = `sync.failure.${code}` as const;
-      updateGlobalState(prev => ({ ...prev, failureDetails: { code: safeCode, lastCompletedPhase, failedPhase, phaseMs: { ...phaseMs } } }));
+      updateGlobalState(prev => ({ ...prev, failureDetails: { code: safeCode, lastCompletedPhase, failedPhase, phaseMs: { ...phaseMs }, phaseCounts, failedSubphases: [...failedSubphases] } }));
       if (code === 'cursor') timing('sync.failure.cursor')(undefined, 'error');
       else if (code === 'revision') timing('sync.failure.revision')(undefined, 'error');
       else if (code === 'reconciliation') timing('sync.failure.reconciliation')(undefined, 'error');
