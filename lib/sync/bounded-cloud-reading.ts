@@ -43,3 +43,34 @@ export async function readCloudIdBatches<T>(ids: readonly string[], read: (ids: 
   }
   return rows;
 }
+
+export interface CountedCloudPage<T> { rows: T[]; count: number | null }
+
+/** Advance by actual returned rows, never by the requested range. Exact count
+ * permits a single short page; without count, require an empty terminal page.
+ * Reject changing counts rather than checkpointing an observed partial set. */
+export async function readOwnerCountedPages<T>(
+  readPage: (start: number, end: number) => Promise<CountedCloudPage<T>>,
+  options: { pageSize: number; assertActive?: () => void; onPage?: (count: number) => void },
+): Promise<T[]> {
+  const rows: T[] = [];
+  let expected: number | null = null;
+  for (;;) {
+    options.assertActive?.();
+    const page = await readPage(rows.length, rows.length + options.pageSize - 1);
+    options.assertActive?.();
+    if (page.rows.length > options.pageSize) throw new Error('Invalid cloud page size');
+    if (page.count != null) {
+      if (!Number.isSafeInteger(page.count) || page.count < 0 || (expected != null && expected !== page.count)) throw new Error('Owner cloud history count changed');
+      expected = page.count;
+    }
+    rows.push(...page.rows);
+    options.onPage?.(rows.length);
+    if (expected != null && rows.length > expected) throw new Error('Owner cloud history count exceeded');
+    if (expected != null && rows.length === expected) return rows;
+    if (!page.rows.length) {
+      if (expected != null) throw new Error('Owner cloud history truncated');
+      return rows;
+    }
+  }
+}
