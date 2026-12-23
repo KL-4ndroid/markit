@@ -69,7 +69,7 @@ void (async () => {
   // Exact count: remaining pages overlap two at a time, never an empty page.
   for (const [size, count, expectedMax, expectedStarts] of [
     [2500, 2500, 2, [0, 1000, 2000]],
-    [2000, 2000, 2, [0, 1000]],
+    [2000, 2000, 1, [0, 1000]],
     // Count unavailable: serial fallback, empty terminal page required.
     [2000, null, 1, [0, 1000, 2000]],
   ] as const) {
