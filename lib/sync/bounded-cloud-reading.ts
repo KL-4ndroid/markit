@@ -46,8 +46,13 @@ export async function readCloudIdBatches<T>(ids: readonly string[], read: (ids: 
 
 export interface CountedCloudPage<T> { rows: T[]; count: number | null }
 
-/** Advance by actual returned rows, never by the requested range. Exact count
- * permits a single short page; without count, require an empty terminal page.
+/** Exact count fixes the remaining segment offsets, so they can be read two
+ * at a time without ever requesting an empty terminal page. Segment width is
+ * the actual length of the page that revealed the count, because the server
+ * may cap a page below the requested range. A later short page leaves a gap
+ * that is repaired serially by actual returned rows; an over-long page is
+ * sliced to its segment so segments never overlap. Without a count, fall
+ * back to serial advance-by-actual-rows and require an empty terminal page.
  * Reject changing counts rather than checkpointing an observed partial set. */
 export async function readOwnerCountedPages<T>(
   readPage: (start: number, end: number) => Promise<CountedCloudPage<T>>,
@@ -55,15 +60,26 @@ export async function readOwnerCountedPages<T>(
 ): Promise<T[]> {
   const rows: T[] = [];
   let expected: number | null = null;
-  for (;;) {
-    options.assertActive?.();
-    const page = await readPage(rows.length, rows.length + options.pageSize - 1);
-    options.assertActive?.();
+  const acceptCount = (page: CountedCloudPage<T>) => {
     if (page.rows.length > options.pageSize) throw new Error('Invalid cloud page size');
     if (page.count != null) {
       if (!Number.isSafeInteger(page.count) || page.count < 0 || (expected != null && expected !== page.count)) throw new Error('Owner cloud history count changed');
       expected = page.count;
     }
+  };
+  const readAt = async (start: number) => {
+    options.assertActive?.();
+    const page = await readPage(start, start + options.pageSize - 1);
+    options.assertActive?.();
+    acceptCount(page);
+    return page;
+  };
+  // Serial phase: until an exact count is known or the history ends. This is
+  // also the whole read when the count stays unavailable.
+  let stride = 0;
+  for (;;) {
+    const page = await readAt(rows.length);
+    stride = page.rows.length;
     rows.push(...page.rows);
     options.onPage?.(rows.length);
     if (expected != null && rows.length > expected) throw new Error('Owner cloud history count exceeded');
@@ -72,5 +88,32 @@ export async function readOwnerCountedPages<T>(
       if (expected != null) throw new Error('Owner cloud history truncated');
       return rows;
     }
+    if (expected != null) break;
   }
+  const total: number = expected;
+  const starts: number[] = [];
+  for (let start = rows.length; start < total; start += stride) starts.push(start);
+  for (let offset = 0; offset < starts.length; offset += 2) {
+    const batch = starts.slice(offset, offset + 2);
+    options.assertActive?.();
+    const pages = await Promise.allSettled(batch.map(async start => readAt(start)));
+    options.assertActive?.();
+    for (const page of pages) if (page.status === 'rejected') throw page.reason;
+    for (let index = 0; index < batch.length; index++) {
+      const page = pages[index];
+      if (page.status !== 'fulfilled') continue;
+      const segmentEnd = Math.min(batch[index] + stride, total);
+      rows.push(...page.value.rows.slice(0, segmentEnd - batch[index]));
+      options.onPage?.(rows.length);
+      // Repair a short page serially, advancing by actual returned rows.
+      while (rows.length < segmentEnd) {
+        const repair = await readAt(rows.length);
+        if (!repair.rows.length) throw new Error('Owner cloud history truncated');
+        rows.push(...repair.rows.slice(0, segmentEnd - rows.length));
+        options.onPage?.(rows.length);
+      }
+    }
+  }
+  if (rows.length !== total) throw new Error('Owner cloud history truncated');
+  return rows;
 }
