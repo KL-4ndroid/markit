@@ -13,6 +13,10 @@ async function main(){
     const users=(await c.query("select id,email from auth.users where email in ('paid-owner@local.test','free-owner@local.test','second-owner@local.test','staff@local.test') order by email")).rows;
     assert.equal(users.length,4);
     const original=(await c.query("select pg_get_viewdef('public.owner_accessible_events'::regclass,true) as def")).rows[0].def;
+    const production=" SELECT id,\n    type,\n    payload,\n    actor_id,\n    market_id,\n    \"timestamp\",\n    metadata,\n    sync_status,\n    created_at\n   FROM ( SELECT e.id,\n            e.type,\n                CASE\n                    WHEN subscription_read_paid(auth.uid()) THEN e.payload\n                    ELSE subscription_free_payload(e.payload)\n                END AS payload,\n            e.actor_id,\n            e.market_id,\n            e.\"timestamp\",\n                CASE\n                    WHEN subscription_read_paid(auth.uid()) THEN e.metadata\n                    ELSE NULL::jsonb\n                END AS metadata,\n            e.sync_status,\n            e.created_at\n           FROM events e\n             LEFT JOIN markets m ON m.id = e.market_id\n             LEFT JOIN products p ON e.market_id IS NULL AND (e.type = ANY (ARRAY['product_created'::text, 'product_updated'::text, 'product_deleted'::text])) AND p.id::text = COALESCE(e.payload ->> 'productId'::text, e.payload ->> 'product_id'::text)\n          WHERE (m.owner_id = auth.uid() OR e.market_id IS NULL AND\n                CASE\n                    WHEN e.type = ANY (ARRAY['product_created'::text, 'product_updated'::text, 'product_deleted'::text]) THEN p.owner_id = auth.uid()\n                    ELSE e.actor_id = auth.uid()\n                END) AND (subscription_read_paid(auth.uid()) OR subscription_foundation_event(e.type))) visible\n  WHERE deletion_engine_private.visible_row(to_jsonb(visible.*));";
+    const normalize=s=>s.replace(/\s+/g,' ').trim();
+    console.log('VIEW_PARITY',normalize(original)===normalize(production));
+    if(normalize(original)!==normalize(production)) console.log('ISOLATED_VIEW',original);
     const matches=original.match(/subscription_read_paid\(auth\.uid\(\)\)/g)||[];
     assert.ok(matches.length>=3,'expected production subscription checks');
     assert.match(original,/visible_row/);
@@ -43,6 +47,25 @@ async function main(){
     if(allowed)assert.equal((await parity('anon')).length,0);
     const paid=users.find(u=>u.email==='paid-owner@local.test');
     await as('authenticated',paid.id);
+    await c.query('RESET ROLE');
+    await c.query('SAVEPOINT special_cases');
+    const product=(await c.query('select id from public.products where owner_id=$1 limit 1',[paid.id])).rows[0];
+    assert.ok(product);
+    const legacy={product_id:product.id,items:[{product_id:product.id,price_at_time_of_sale:123,cost_at_time_of_sale:45}],extra:{nullable:null,zero:0}};
+    const fixture=(await c.query("insert into public.events(type,payload,actor_id,market_id,metadata) values ('interaction_recorded',$1,$2,null,'{\"legacy\":true}'),('product_deleted',$3,$2,null,null),('product_deleted',$4,$2,null,null) returning id,type,payload",[JSON.stringify(legacy),paid.id,JSON.stringify({productId:product.id}),JSON.stringify({product_id:'00000000-0000-4000-8000-000000000099'})])).rows;
+    assert.equal(fixture.length,3);
+    await as('authenticated',paid.id);
+    const special=await parity('S03-S05');
+    assert.deepEqual(special.find(x=>x.id===fixture[0].id)?.payload,legacy);
+    assert.ok(special.some(x=>x.id===fixture[1].id),'product deletion history with retained product');
+    assert.ok(!special.some(x=>x.id===fixture[2].id),'missing product must remain hidden');
+    await c.query('RESET ROLE');
+    await c.query("insert into deletion_engine_private.frozen(actor_hash,request_id) values (encode(extensions.digest($1::text,'sha256'),'hex'),gen_random_uuid())",[paid.id]);
+    await as('authenticated',paid.id);
+    assert.equal((await parity('S02 frozen owner')).length,0);
+    await c.query('RESET ROLE');
+    await c.query('ROLLBACK TO SAVEPOINT special_cases');
+    await as('authenticated',paid.id);
     async function bench(label,view){
       const times=[];
       for(let i=0;i<3;i++){
@@ -55,6 +78,7 @@ async function main(){
         times.push(total);
       }
       console.log('BENCH',label,JSON.stringify(times));
+      console.log('FUNCTION_CUMULATIVE',label,JSON.stringify((await c.query("select funcname,calls,total_time,self_time from pg_stat_xact_user_functions where funcname in ('visible_row','subscription_read_paid')")).rows));
     }
     await bench('A0','owner_accessible_events');
     await bench('A1','rca06_candidate');
