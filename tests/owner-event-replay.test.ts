@@ -31,12 +31,30 @@ async function totals() {
   return [market?.totalRevenue, market?.totalProfit, market?.totalDeals, product?.stock];
 }
 
+async function snapshotForReplay() {
+  return { events: await db.events.toArray(), markets: await db.markets.toArray(), products: await db.products.toArray(), days: await db.dailyStats.toArray() };
+}
 async function main() {
   try {
     const shared = { value: 7 };
     assert.equal(sameReplayRecord({ a: shared, b: shared }, { a: { value: 7 }, b: { value: 7 } }), true);
     assert.equal(sameReplayRecord({ a: shared, b: shared }, { a: { value: 7 }, b: { value: 8 } }), false);
     assert.equal(sameReplayRecord({ value: NaN }, { value: null }), false);
+    // Fresh cloud sale with a real product: the deal handler writes nested
+    // snapshot fields. Neither the canonical source nor stored history may change.
+    await seed();
+    const cloudSale = structuredClone(sale);
+    const pristine = structuredClone(cloudSale);
+    await replayOwnerEvents([cloudSale]);
+    assert.deepEqual(cloudSale, pristine, 'handler must not mutate canonical cloud payload');
+    assert.deepEqual(await db.events.get(cloudSale.id!), pristine, 'stored event remains exact cloud history');
+    await db.markets.update(marketId, { totalRevenue: 0, totalDeals: 0, totalProfit: 0 });
+    await db.dailyStats.clear();
+    await repairExactLowerOwnerProjections(owner, [cloudSale], [marketId], () => undefined);
+    assert.deepEqual(await db.events.get(cloudSale.id!), pristine);
+    const repaired = await snapshotForReplay();
+    await replayOwnerEvents([cloudSale], { refreshSyncedPayloads: true });
+    assert.deepEqual(await snapshotForReplay(), repaired, 'retry must not apply sale twice');
     await seed();
     assert.deepEqual(orderOwnerReplayEvents(rows).map(e => e.id), ['sale', 'source', 'delete', 'manual']);
     assert.deepEqual(orderOwnerReplayEvents([manual, { ...source, timestamp: 30 }]).map(e => e.id), ['manual', 'source'], 'equal timestamps preserve input order');
