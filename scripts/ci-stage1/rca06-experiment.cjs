@@ -57,6 +57,8 @@ async function main(){
     const product=(await c.query('select id from public.products where owner_id=$1 limit 1',[paid.id])).rows[0];
     assert.ok(product);
     const legacy={product_id:product.id,items:[{product_id:product.id,price_at_time_of_sale:123,cost_at_time_of_sale:45}],extra:{nullable:null,zero:0}};
+    // Historical fixtures only: seed under the same service claim as seed-local.
+    await c.query("select set_config('request.jwt.claims','{\"role\":\"service_role\"}',true),set_config('request.jwt.claim.sub','',true)");
     const fixture=(await c.query("insert into public.events(type,payload,actor_id,market_id,metadata) values ('interaction_recorded',$1,$2,null,'{\"legacy\":true}'),('product_deleted',$3,$2,null,null),('product_deleted',$4,$2,null,null) returning id,type,payload",[JSON.stringify(legacy),paid.id,JSON.stringify({productId:product.id}),JSON.stringify({product_id:'00000000-0000-4000-8000-000000000099'})])).rows;
     assert.equal(fixture.length,3);
     await as('authenticated',paid.id);
