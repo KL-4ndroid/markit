@@ -18,7 +18,7 @@ export interface SyncState {
   pendingCount: number;
   error: string | null;
   uploadProgress?: { current: number; total: number; currentItem?: string };
-  downloadProgress?: { current: number; total: number; currentItem?: string; phase?: 'incremental' };
+  downloadProgress?: { current: number; total: number; currentItem?: string; phase?: 'incremental' | 'replaying' };
 }
 
 let hasExecutedInitialSync = false;
