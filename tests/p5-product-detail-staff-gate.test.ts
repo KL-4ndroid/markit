@@ -41,9 +41,9 @@ runTest('ProductDetailPage initializes Dexie with staff scoped profile', () => {
   assert.match(productDetailSource, /if\s*\(isRoleLoading\)\s*return/);
   assert.match(
     productDetailSource,
-    /initializeDatabaseSafely\(\{\s*profile:\s*isStaff\s*\?\s*['"]staff_scoped['"]\s*:\s*['"]owner_full['"]\s*\}\)/
+    /initializeDatabaseSafely\(\{\s*profile:\s*isStaff\s*\?\s*['"]staff_scoped['"]\s*:\s*['"]owner_full['"]/
   );
-  assert.match(productDetailSource, /\},\s*\[isRoleLoading,\s*isStaff\]\)/);
+  assert.match(productDetailSource, /\},\s*\[isRoleLoading,\s*isStaff,\s*user\?\.\id,\s*userRole\.ownerId\]\)/);
 });
 
 runTest('ProductDetailPage delegates mutations to the permission-gated management form', () => {

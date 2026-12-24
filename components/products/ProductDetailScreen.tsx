@@ -86,7 +86,16 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
     if (isRoleLoading) return;
 
     setDbStatus(null);
-    initializeDatabaseSafely({ profile: isStaff ? 'staff_scoped' : 'owner_full' })
+    initializeDatabaseSafely({
+      profile: isStaff ? 'staff_scoped' : 'owner_full',
+      identity: user?.id
+        ? {
+            userId: user.id,
+            ownerId: isStaff ? (userRole.ownerId ?? '') : user.id,
+            profile: isStaff ? 'staff_scoped' : 'owner_full',
+          }
+        : undefined,
+    })
       .then((result) => setDbStatus(result))
       .catch((error) => {
         console.error('資料庫初始化失敗：', error);
@@ -96,7 +105,7 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
           recoverable: true,
         });
       });
-  }, [isRoleLoading, isStaff]);
+  }, [isRoleLoading, isStaff, user?.id, userRole.ownerId]);
   useEffect(() => {
     let cancelled = false;
 
