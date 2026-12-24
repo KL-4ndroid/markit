@@ -1,6 +1,6 @@
 import { SyncStatus } from './sync-runtime-state';
 
-interface Progress { current: number; total: number; currentItem?: string }
+interface Progress { current: number; total: number; currentItem?: string; phase?: string }
 export interface InitialSyncPresentationInput {
   status: SyncStatus;
   pendingCount: number;
@@ -17,6 +17,8 @@ export function getInitialSyncPresentation(input: InitialSyncPresentationInput) 
   const failed = !offline && (input.status === SyncStatus.ERROR
     || (input.status === SyncStatus.SUCCESS && input.pendingCount > 0));
   const syncing = !offline && input.status === SyncStatus.SYNCING;
+  // Download finished, local replay running: safe to enter, data incomplete.
+  const canEnterEarly = syncing && input.downloadProgress?.phase === 'replaying';
   const progress = input.uploadProgress && input.uploadProgress.current < input.uploadProgress.total
     ? input.uploadProgress : input.downloadProgress;
   const validProgress = syncing && progress && Number.isSafeInteger(progress.total) && progress.total > 0
@@ -33,7 +35,7 @@ export function getInitialSyncPresentation(input: InitialSyncPresentationInput) 
     hint: succeeded ? null : failed || offline ? '本機已有的資料仍保留；尚未送達雲端的內容不代表已完成同步。'
       : input.isTakingLonger ? '仍在處理中，可先查看本機資料；資料可能尚未完整。'
       : '完成後會自動開啟，請保持此頁開啟。',
-    succeeded, failed, offline, syncing,
+    succeeded, failed, offline, syncing, canEnterEarly,
     canRetry: !succeeded && !syncing && input.isOnline,
     canContinue: !succeeded && (failed || offline || input.isTakingLonger),
     progress: validProgress,
