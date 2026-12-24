@@ -21,7 +21,7 @@ interface SyncContextType {
   pendingCount: number;
   error: string | null;
   uploadProgress?: { current: number; total: number; currentItem?: string };
-  downloadProgress?: { current: number; total: number; currentItem?: string; phase?: 'snapshot' | 'incremental' };
+  downloadProgress?: { current: number; total: number; currentItem?: string; phase?: 'snapshot' | 'incremental' | 'replaying' };
   sync: () => void;
   isOnline: boolean;
   isDataSanitized: boolean;

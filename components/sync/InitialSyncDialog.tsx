@@ -31,6 +31,7 @@ export function InitialSyncDialog({ isSuppressed = false, onVisibilityChange }: 
   const isEligible = Boolean(user && isConfigured && isRoleReady);
   const [isOpen, setIsOpen] = useState(() => isEligible && !getHasCompletedInitialSync(initialSyncKey));
   const [slowSyncKey, setSlowSyncKey] = useState<string | null>(null);
+  const [enteredEarlyKey, setEnteredEarlyKey] = useState<string | null>(null);
   const isTakingLonger = slowSyncKey === initialSyncKey;
   const input = { status, pendingCount, isOnline, isTakingLonger, downloadProgress, uploadProgress };
   const view = getInitialSyncPresentation(input);
@@ -43,6 +44,13 @@ export function InitialSyncDialog({ isSuppressed = false, onVisibilityChange }: 
 
   useEffect(() => { onVisibilityChange?.(showDialog); }, [showDialog, onVisibilityChange]);
   useEffect(() => () => onVisibilityChange?.(false), [onVisibilityChange]);
+
+  useEffect(() => {
+    if (isEligible && roleMode === 'owner' && view.canEnterEarly && isOpen) {
+      setEnteredEarlyKey(initialSyncKey);
+      setIsOpen(false);
+    }
+  }, [isEligible, roleMode, view.canEnterEarly, isOpen, initialSyncKey]);
 
   useEffect(() => {
     setIsOpen(isEligible && !getHasCompletedInitialSync(initialSyncKey));
@@ -70,6 +78,11 @@ export function InitialSyncDialog({ isSuppressed = false, onVisibilityChange }: 
   // A completed sync has no modal. Unmount the dialog rather than passing a
   // success title to a closing Headless UI instance during its lifecycle handoff.
   if (view.succeeded) return null;
+  if (!isOpen && enteredEarlyKey === initialSyncKey && (view.syncing || view.failed)) {
+    return <div role="status" className="fixed inset-x-0 bottom-16 z-40 mx-auto w-fit rounded-control bg-foreground/85 px-4 py-2 text-sm text-background">
+      {view.failed ? <>資料整理未完成 <button type="button" onClick={() => sync()} className="underline">重新載入</button></> : '資料整理中，數字可能尚未完整'}
+    </div>;
+  }
 
   return <AppDialog open={showDialog && !isSuppressed} onClose={() => {}} title={view.title} dismissible={false} fitVisibleViewport
     footer={view.canContinue || (roleMode === 'owner' && view.syncing) ? <>

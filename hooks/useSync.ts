@@ -500,7 +500,7 @@ export function useSync(options: UseSyncOptions = {}) {
  */
 async function pullAllEvents(
   userId: string,
-  onProgress: (current: number, total: number, currentItem?: string, phase?: 'incremental') => void,
+  onProgress: (current: number, total: number, currentItem?: string, phase?: 'incremental' | 'replaying') => void,
   infoLevel: InfoLevel,
   assertActive: () => void,
   ownerPullDeps?: OwnerPullDeps,

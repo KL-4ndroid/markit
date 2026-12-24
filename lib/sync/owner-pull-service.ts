@@ -39,7 +39,7 @@ export function getLatestCloudEventTimestamp(events: readonly CloudCreatedAtRow[
 
 export async function pullOwnerEvents(
   userId: string,
-  onProgress: (current: number, total: number, currentItem?: string, phase?: 'incremental') => void,
+  onProgress: (current: number, total: number, currentItem?: string, phase?: 'incremental' | 'replaying') => void,
   infoLevel: InfoLevel,
   assertActive: () => void = () => undefined,
   deps: OwnerPullDeps = {},
@@ -208,12 +208,12 @@ export async function pullOwnerEvents(
   const canonicalTiming = timing('owner.canonicalize');
   const canonical = newEvents.map(createCanonicalSyncedEvent);
   canonicalTiming(canonical.length);
-  onProgress(0, canonical.length, '正在整理歷史紀錄', 'incremental');
+  onProgress(0, canonical.length, '正在整理歷史紀錄', 'replaying');
   const replayTiming = timing('owner.replay');
   await replayOwnerEvents(canonical, {
     assertActive,
     refreshSyncedPayloads: needsHistoryVerification && readScope.scope === 'paid',
-    onProgress: (current, total) => onProgress(current, total, '正在整理歷史紀錄', 'incremental'),
+    onProgress: (current, total) => onProgress(current, total, '正在整理歷史紀錄', 'replaying'),
   });
   replayTiming(canonical.length);
   // Newly replayed records are already canonical/synced. Do not acknowledge a

@@ -528,3 +528,4 @@ tests/f07-login-path.test.tsx
 tests/use-sync-hook.test.tsx
 
 tests/owner-cloud-page-boundaries.test.ts
+tests/background-replay-presentation.test.ts
