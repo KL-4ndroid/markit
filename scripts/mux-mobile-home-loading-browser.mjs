@@ -97,7 +97,7 @@ try{
      for(const theme of ['default','coastal-breeze','forest-lifestyle']){
       await page.evaluate(t=>{if(t==='default')delete document.documentElement.dataset.appearanceStyle;else document.documentElement.dataset.appearanceStyle=t;},theme);
       await patch({routeLoading:true,staff:false,query:'loading',status:'syncing',lastSyncAt:null,online:true,rows:[]});
-      await status.waitFor();
+      await status.waitFor({state:'attached'});assert.ok(await page.locator('.animate-pulse').count()>0,'skeleton background');
       // Switching route/data states renders identical shared geometry.
       const routeFrame=await geometry();
       assert.equal(routeFrame.accent,theme==='default'||width<=360?'none':'block');
@@ -106,7 +106,7 @@ try{
       await page.waitForFunction(()=>!window.__f.routeLoading);
       // Ensure React has committed, not just the mutable fixture state.
       await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
-      await status.waitFor();const dataFrame=await geometry();
+      await status.waitFor({state:'attached'});const dataFrame=await geometry();
       sameFrame(routeFrame,dataFrame,theme+' route/data');
       await patch({query:'ready'});await status.waitFor();
       assert.equal(await empty.count(),0,'initial empty query is not confirmed empty until first sync');
