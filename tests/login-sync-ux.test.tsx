@@ -59,7 +59,8 @@ assert.doesNotMatch(notice, /市集總收入|商品清單/);
 const skeleton = renderToStaticMarkup(<GlobalLoadingSkeleton message="正在確認登入狀態…" />);
 assert.match(skeleton, /role="status"/);
 assert.equal(skeleton.split('正在確認登入狀態…').length - 1, 1);
-assert.doesNotMatch(skeleton, /animate-pulse|aria-valuenow/);
+assert.match(skeleton, /animate-pulse/, 'login background is a skeleton');
+assert.doesNotMatch(skeleton, /aria-valuenow/);
 
 const read = (file: string) => readFileSync(join(__dirname,'..',file),'utf8');
 const fallback = read('components/auth/RoleLoadingFallback.tsx');

@@ -8,7 +8,7 @@ interface HomeLoadingStateProps {
   onRetry?: () => void;
 }
 
-/** Presentation only: no account data, fake controls or simulated sync progress. */
+/** Skeleton only: the InitialSyncDialog owns loading copy/progress; the page behind it must not repeat a loading screen. Message stays for screen readers, and as visible copy only with a retry action. */
 export function HomeLoadingState({
   message = '正在載入市集資料…',
   isStaff = false,
@@ -16,7 +16,7 @@ export function HomeLoadingState({
 }: HomeLoadingStateProps) {
   return (
     <HomePageFrame header={(
-      <div aria-hidden="true">
+      <div aria-hidden="true" className="animate-pulse">
         <div className="home-appearance-brand min-w-0">
           <p className="min-w-0 text-xs font-semibold leading-4">
             <span className="block h-4 w-28 max-w-full rounded bg-white/20" />
@@ -31,20 +31,28 @@ export function HomeLoadingState({
       </div>
     )}>
       <section className="min-w-0" aria-label="市集資料載入">
-        <div aria-hidden="true" className="mb-3">
+        <div aria-hidden="true" className="mb-3 animate-pulse">
           <div className="h-4 w-10 rounded bg-muted" />
           <div className="mt-1 h-7 w-40 max-w-full rounded bg-muted" />
         </div>
-        <div className="min-h-20 rounded-card border border-atelier-line bg-atelier-paper px-4 py-4">
-          <p role="status" className="break-words text-sm leading-6 text-muted-foreground">{message}</p>
-          {onRetry && (
+        {onRetry ? (
+          <div className="min-h-20 rounded-card border border-atelier-line bg-atelier-paper px-4 py-4">
+            <p role="status" className="break-words text-sm leading-6 text-muted-foreground">{message}</p>
             <button type="button" onClick={onRetry} className="mt-3 min-h-11 rounded-control bg-primary px-5 py-2 text-sm text-white focus-visible:ring-2 focus-visible:ring-primary">
               重新載入
             </button>
-          )}
-        </div>
+          </div>
+        ) : (
+          <>
+            <p role="status" className="sr-only">{message}</p>
+            <div aria-hidden="true" className="min-h-20 animate-pulse rounded-card border border-atelier-line bg-atelier-paper px-4 py-4">
+              <div className="h-4 w-48 max-w-full rounded bg-muted" />
+              <div className="mt-3 h-4 w-32 max-w-full rounded bg-muted/60" />
+            </div>
+          </>
+        )}
       </section>
-      <div aria-hidden="true" className="-mx-4 mt-7 border-t border-atelier-line px-4 py-5 sm:-mx-6 sm:px-6">
+      <div aria-hidden="true" className="-mx-4 animate-pulse mt-7 border-t border-atelier-line px-4 py-5 sm:-mx-6 sm:px-6">
         <div className="h-4 w-12 rounded bg-muted" />
         <div className="mt-1 h-7 w-24 rounded bg-muted" />
         <div className="mt-3 min-h-20 rounded-card bg-atelier-paper/90 px-3 py-3">

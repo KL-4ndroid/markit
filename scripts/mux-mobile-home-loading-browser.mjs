@@ -97,7 +97,7 @@ try{
      for(const theme of ['default','coastal-breeze','forest-lifestyle']){
       await page.evaluate(t=>{if(t==='default')delete document.documentElement.dataset.appearanceStyle;else document.documentElement.dataset.appearanceStyle=t;},theme);
       await patch({routeLoading:true,staff:false,query:'loading',status:'syncing',lastSyncAt:null,online:true,rows:[]});
-      await status.waitFor();
+      await status.waitFor({state:'attached'});assert.ok(await page.locator('.animate-pulse').count()>0,'skeleton background');
       // Switching route/data states renders identical shared geometry.
       const routeFrame=await geometry();
       assert.equal(routeFrame.accent,theme==='default'||width<=360?'none':'block');
@@ -106,9 +106,9 @@ try{
       await page.waitForFunction(()=>!window.__f.routeLoading);
       // Ensure React has committed, not just the mutable fixture state.
       await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
-      await status.waitFor();const dataFrame=await geometry();
+      await status.waitFor({state:'attached'});const dataFrame=await geometry();
       sameFrame(routeFrame,dataFrame,theme+' route/data');
-      await patch({query:'ready'});await status.waitFor();
+      await patch({query:'ready'});await status.waitFor({state:'attached'});
       assert.equal(await empty.count(),0,'initial empty query is not confirmed empty until first sync');
       await patch({query:'error'});await error.waitFor();assert.equal(await retry.count(),1);
       sameFrame(dataFrame,await geometry(),theme+' data/error');
@@ -133,7 +133,7 @@ try{
       // Role-known staff fallback reserves the badge space, and owner
       // planning is not exposed in the rendered staff view.
       await patch({staff:true,query:'loading',rows:[],status:'syncing',online:true,pendingCount:0,lastSyncAt:null});
-      await status.waitFor();const staffLoading=await geometry();
+      await status.waitFor({state:'attached'});const staffLoading=await geometry();
       // Assert on the actual shared badge, not its aria-hidden parent.
       const hiddenBadge=page.locator('header div[aria-hidden="true"].inline-flex').filter({hasText:'員工模式'});
       assert.equal(await hiddenBadge.count(),1);
@@ -187,7 +187,7 @@ try{
      await geometry();
      // Route unmount should detach old subscription; remount in active
      // state must start with the current date rather than old cached time.
-     await patch({routeLoading:true});await status.waitFor();
+     await patch({routeLoading:true});await status.waitFor({state:'attached'});
      await patch({routeLoading:false});await evening.waitFor();await empty.waitFor();
      assert.equal(await page.locator('header h1 + p').innerText(),newDate);
      console.log('MUX-05d-2 foreground clock PASS '+label+' '+JSON.stringify({originalDate,newDate}));

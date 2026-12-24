@@ -170,7 +170,7 @@ try{
      await continueLocal.click();
      await page.waitForFunction(()=>document.querySelectorAll('[role=dialog]').length===0);
      assert.equal(await page.locator('#protected').count(),0,label+' incomplete data blocked');
-     await page.getByRole('heading',{name:'歷史資料尚未完整'}).waitFor();
+     await page.getByLabel('市集資料載入').waitFor();assert.equal(await page.getByRole('heading',{name:'歷史資料尚未完整'}).count(),0,label+' background is skeleton, not duplicate loading screen');
      await page.locator('#background').click();
      await page.locator('#background').focus();
      assert.equal(await page.locator('#background').evaluate(el=>document.activeElement===el),true,label+' background focus returns');

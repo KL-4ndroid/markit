@@ -31,7 +31,8 @@ const ownerGate = read('components/sync/InitialOwnerSyncGate.tsx');
 assert.match(appChrome, /<InitialOwnerSyncGate><RecurringOperationsMaterializationGate/);
 assert.match(appChrome, /<InitialOwnerSyncGate showStatus><SubscriptionSurfaceGate>/);
 assert.match(ownerGate, /hasCompletedCurrentIdentitySync/);
-assert.match(ownerGate, /歷史資料尚未完整/);
+assert.match(ownerGate, /<HomeLoadingState/);
+assert.doesNotMatch(ownerGate, /InitialSyncContent|歷史資料尚未完整/, 'background must be skeleton only, dialog owns loading copy');
 
 // Render the actual failure component, not merely its state shape.
 import { createElement } from 'react';
