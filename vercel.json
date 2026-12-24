@@ -28,7 +28,9 @@
       "codex/markit-rca-02": false,
       "codex/markit-rca-03": false,
       "codex/markit-rca-04": false,
-      "codex/markit-rca-05": false
+      "codex/markit-rca-05": false,
+      "codex/markit-rca-06": false,
+      "codex/markit-rca06-integration": false
     }
   }
 }
