@@ -16,7 +16,7 @@ interface SyncProgressDialogProps {
   current: number;
   total: number;
   currentItem?: string;
-  phase?: 'snapshot' | 'incremental';
+  phase?: 'snapshot' | 'incremental' | 'replaying';
 }
 
 export function SyncProgressDialog({
