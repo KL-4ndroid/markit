@@ -118,6 +118,8 @@ jobs:
         run: node_modules/.bin/tsx scripts/verify-stage1-auth-isolated.ts
       - name: B-02 fixed-version rollback rehearsal
         run: node scripts/ci-stage1/verify-rollback.mjs
+      - name: RCA06 isolated query experiment
+        run: node scripts/ci-stage1/rca06-experiment.cjs
       - name: Cleanup isolated stack
         if: always()
         run: |
