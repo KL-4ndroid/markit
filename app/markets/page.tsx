@@ -140,7 +140,12 @@ function ScopedMarketsPage({ stateKey }: { stateKey: string }) {
 
     let active = true;
     setDbStatus(null);
-    initializeDatabaseSafely({ profile: isStaffMode ? 'staff_scoped' : 'owner_full' })
+    initializeDatabaseSafely({
+      profile: isStaffMode ? 'staff_scoped' : 'owner_full',
+      identity: user?.id
+        ? { userId: user.id, ownerId: currentOwnerId, profile: isStaffMode ? 'staff_scoped' : 'owner_full' }
+        : undefined,
+    })
       .then(result => { if (active) setDbStatus(result); })
       .catch(error => {
         if (!active) return;
@@ -152,7 +157,7 @@ function ScopedMarketsPage({ stateKey }: { stateKey: string }) {
         });
       });
     return () => { active = false; };
-  }, [currentOwnerId, isRoleReady, isStaffMode]);
+  }, [currentOwnerId, isRoleReady, isStaffMode, user?.id]);
 
   useEffect(() => {
     const intervalId = window.setInterval(() => setNow(new Date()), 60_000);

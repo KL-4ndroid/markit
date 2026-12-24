@@ -32,7 +32,8 @@
       "codex/markit-rca-06": false,
       "codex/markit-rca06-integration": false,
       "codex/markit-background-replay": false,
-      "codex/markit-login-skeleton": false
+      "codex/markit-login-skeleton": false,
+      "codex/pnr-page-navigation": false
     }
   }
 }

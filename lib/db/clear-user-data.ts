@@ -6,6 +6,7 @@
  */
 
 import { db } from './index';
+import { invalidateDatabaseInitCache } from './init-scope';
 import { invalidateJournalCacheScope } from '@/lib/markets/market-journal-cache-scope';
 import { invalidatePreparationTemplateScope } from '@/lib/markets/preparation-template-scope';
 import { invalidateCashScope } from '@/lib/markets/market-cash-scope';
@@ -66,6 +67,7 @@ function getEventProjectionMarketId(event: Event): string | undefined {
 export async function clearStaffLocalProjections(
   options: ClearStaffLocalProjectionsOptions
 ): Promise<ClearStaffLocalProjectionsResult> {
+  invalidateDatabaseInitCache();
   invalidatePreparationTemplateScope();
   const { staffUserId, ownerId } = options;
   const deleted: ClearStaffLocalProjectionsResult = {
@@ -163,6 +165,7 @@ export async function clearUserData(
     clearStats = true,
   } = options;
 
+  invalidateDatabaseInitCache();
   console.log('🧹 開始清除用戶數據...', {
     userId: userId?.substring(0, 8) || 'ALL',
     options,
@@ -285,6 +288,7 @@ export async function resetAuthenticatedCache(
   scope: AuthCacheResetScope,
   userId?: string
 ): Promise<void> {
+  invalidateDatabaseInitCache();
   invalidateJournalCacheScope();
   invalidateOwnerFollowupScope();
   invalidateCashScope();
@@ -376,6 +380,7 @@ export async function resetAuthenticatedCache(
  *   authenticated cache, leaving stale data from the previous role.
  */
 export async function clearOtherUsersData(currentUserId: string): Promise<void> {
+  invalidateDatabaseInitCache();
   console.log('🧹 清除其他用戶的數據...', {
     currentUserId: currentUserId.substring(0, 8),
   });

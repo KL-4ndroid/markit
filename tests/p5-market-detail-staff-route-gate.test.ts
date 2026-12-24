@@ -30,9 +30,9 @@ const staffMarketViewSource = readFileSync(
 runTest('MarketDetailPage initializes Dexie with staff scoped profile', () => {
   assert.match(
     marketDetailSource,
-    /initializeDatabaseSafely\(\{\s*profile:\s*isStaff\s*\?\s*['"]staff_scoped['"]\s*:\s*['"]owner_full['"]\s*\}\)/
+    /initializeDatabaseSafely\(\{\s*profile:\s*isStaff\s*\?\s*['"]staff_scoped['"]\s*:\s*['"]owner_full['"]/
   );
-  assert.match(marketDetailSource, /\},\s*\[isRoleLoading,\s*isStaff\]\)/);
+  assert.match(marketDetailSource, /\},\s*\[isRoleLoading,\s*isStaff,\s*user\?\.\id,\s*userRole\.ownerId\]\)/);
 });
 
 runTest('MarketDetailPage routes staff to StaffMarketDetailView before owner UI', () => {

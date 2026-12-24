@@ -44,6 +44,14 @@ import type { FinancialReviewDraft } from '@/lib/markets/financial-review-drafts
 import { invalidateFinancialReviewScope } from '@/lib/markets/financial-review-scope';
 import { invalidateRegionBackfillScope } from '@/lib/markets/market-region-backfill';
 import { invalidateOwnerFollowupScope } from '@/lib/markets/owner-followup';
+import {
+  databaseInitGeneration,
+  invalidateDatabaseInitCache,
+  runCachedDatabaseInit,
+  type DatabaseInitIdentity,
+} from './init-scope';
+
+export { invalidateDatabaseInitCache, type DatabaseInitIdentity } from './init-scope';
 
 export type DatabaseInitResult =
   | { ok: true; integrity: IntegrityResult }
@@ -396,6 +404,7 @@ export async function initializeDatabase(): Promise<void> {
  * ⚠️ 警告：此操作不可逆！
  */
 export async function clearAllData(): Promise<void> {
+  invalidateDatabaseInitCache();
   invalidateOwnerFollowupScope();
   invalidateJournalCacheScope();
   invalidatePreparationTemplateScope();
@@ -486,7 +495,29 @@ export async function checkAppDatabaseIntegrity(
   }, options);
 }
 
+export interface InitializeDatabaseSafelyOptions extends IntegrityCheckOptions {
+  /**
+   * PNR: when a complete identity is provided, initialization + integrity
+   * check run once per identity per session generation and repeat page
+   * entries reuse the result. Without identity (e.g. recovery paths) the
+   * real check always runs.
+   */
+  identity?: DatabaseInitIdentity;
+}
+
 export async function initializeDatabaseSafely(
+  options: InitializeDatabaseSafelyOptions = {}
+): Promise<DatabaseInitResult> {
+  const { identity, ...integrityOptions } = options;
+  if (identity?.userId && identity.ownerId && identity.profile) {
+    return runCachedDatabaseInit(identity, () =>
+      runInitializeDatabaseSafely(integrityOptions),
+    );
+  }
+  return runInitializeDatabaseSafely(integrityOptions);
+}
+
+async function runInitializeDatabaseSafely(
   options: IntegrityCheckOptions = {}
 ): Promise<DatabaseInitResult> {
   try {
@@ -652,8 +683,16 @@ export async function importData(jsonData: string): Promise<void> {
     const originalError = error instanceof ImportOutcomeError ? error.originalError : error;
     console.error('❌ 匯入資料失敗：', originalError);
     throw originalError;
+  } finally {
+    // PNR R03/R07: imported data is a new data generation. The next page
+    // entry must re-run initialization, integrity and the dates migration
+    // (imported markets may lack `dates`) instead of reusing a cached PASS.
+    invalidateDatabaseInitCache();
   }
 }
+
+let datesMigrationGeneration = -1;
+let datesMigrationPromise: Promise<void> | null = null;
 
 /**
  * ✅ 自動遷移：為舊市集資料生成 dates 陣列
@@ -666,7 +705,27 @@ export async function importData(jsonData: string): Promise<void> {
  * - 不會修改已有 dates 的記錄
  * - 不會影響其他欄位
  */
+/**
+ * PNR: the dates migration scans every market, so it runs once per data
+ * generation (invalidation on import/clear/identity switch re-arms it for
+ * data that may still lack `dates`). Concurrent callers share one run; a
+ * failed run is not latched, so the next caller retries.
+ */
 export async function migrateDatesField(): Promise<void> {
+  const currentGeneration = databaseInitGeneration();
+  if (datesMigrationPromise && datesMigrationGeneration === currentGeneration) {
+    return datesMigrationPromise;
+  }
+  datesMigrationGeneration = currentGeneration;
+  datesMigrationPromise = runDatesMigration().then((succeeded) => {
+    if (!succeeded && datesMigrationGeneration === currentGeneration) {
+      datesMigrationPromise = null;
+    }
+  });
+  return datesMigrationPromise;
+}
+
+async function runDatesMigration(): Promise<boolean> {
   try {
     const markets = await db.markets.toArray();
     
@@ -683,8 +742,10 @@ export async function migrateDatesField(): Promise<void> {
         await db.markets.update(market.id!, { dates });
       }
     }
+    return true;
   } catch (error) {
     console.error('❌ 日期遷移失敗：', error);
+    return false;
   }
 }
 
