@@ -406,16 +406,11 @@ function ScopedMarketsPage({ stateKey }: { stateKey: string }) {
         isStaff={isStaffMode}
         widthMode="workspace"
         action={!isStaffMode ? (
-            <IconButton
-              label="新增營業"
-              tone="inverse"
-              icon={<Plus className="h-5 w-5" aria-hidden="true" />}
-              onClick={handleOpenAddChoice}
-            />
+            <Button onClick={handleOpenAddChoice} leadingIcon={<Plus className="h-4 w-4" aria-hidden="true" />}>新增營業</Button>
         ) : undefined}
       />
 
-      <div className="mx-auto max-w-5xl px-4 pb-8 pt-6 sm:px-6">
+      <div className="mx-auto max-w-5xl px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-6 sm:px-6 lg:pb-8">
         {!isStaffMode && marketJournalsEnabled() && <Link href="/markets/journals" className="mb-4 inline-flex min-h-11 items-center rounded-xl border border-primary/20 bg-white px-4 text-sm font-medium text-primary">出攤心得・集中回顧</Link>}
         {activeView === 'cancelled' ? (
           <div className="mb-5 flex items-center gap-3">
@@ -453,7 +448,7 @@ function ScopedMarketsPage({ stateKey }: { stateKey: string }) {
 
         {activeView === 'preparing' && (
           <section className="mt-4" aria-labelledby="preparation-filter-label">
-            <p id="preparation-filter-label" className="text-xs font-semibold text-muted-foreground">報名進度</p>
+            
             <div className="mt-2 grid grid-cols-3 gap-2" role="group" aria-label="待準備報名進度篩選">
               {preparationFilters.map(filter => {
                 const selected = preparationFilter === filter.id;

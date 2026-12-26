@@ -110,9 +110,9 @@
   --atelier-blue-soft: 231 239 241;             /* 霧藍柔面 */
   --atelier-rose-soft: 244 229 228;             /* 玫瑰柔面 */
   --atelier-sun: 226 185 104;                   /* 日光黃點綴 */
-  --atelier-shadow: 0 10px 28px rgb(var(--brand-primary) / 0.10);
+  --atelier-shadow: 0 5px 14px rgb(var(--brand-primary) / 0.05);
   --atelier-key-shadow: 0 2px 0 rgb(var(--brand-primary) / 0.10), 0 8px 18px rgb(var(--brand-primary) / 0.10);
-  --atelier-lift-shadow: 0 18px 42px rgb(var(--brand-primary) / 0.15);
+  --atelier-lift-shadow: 0 9px 21px rgb(var(--brand-primary) / 0.08);
 
   /* 圓角系統 */
   --radius: 1.25rem;
@@ -200,8 +200,8 @@ body {
 }
 
 .japanese-gradient-header {
-  background: linear-gradient(135deg, rgb(var(--brand-header-primary)) 0%, rgb(var(--brand-header-secondary)) 100%);
-  box-shadow: var(--atelier-lift-shadow);
+  background: rgb(var(--brand-header-primary));
+  border-bottom: 1px solid rgb(var(--atelier-line));
 }
 
 .japanese-gradient-header-staff {
@@ -210,7 +210,7 @@ body {
 
 .japanese-surface-card {
   border: 1px solid rgb(var(--brand-primary) / 0.12);
-  border-radius: 1.5rem;
+  border-radius: 1rem;
   background: rgb(var(--brand-card));
   box-shadow: var(--atelier-shadow);
 }

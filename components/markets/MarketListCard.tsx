@@ -79,9 +79,7 @@ export function MarketListCard({ item, isStaff, contextLabel, isOpening = false,
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap gap-2">
-                  <span className={`inline-flex rounded-full px-3 py-1 text-[13px] font-semibold ring-1 ${statusClasses(item)}`}>
-                    {item.statusLabel}
-                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-foreground"><span className={`h-2 w-2 rounded-full ${statusClasses(item)}`} aria-hidden="true" />{item.statusLabel}</span>
                   {contextLabel ? (
                     <span className="inline-flex rounded-full bg-muted/55 px-2.5 py-1 text-xs font-medium text-foreground">
                       {contextLabel}

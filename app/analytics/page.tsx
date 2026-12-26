@@ -138,7 +138,7 @@ export default function AnalyticsPage() {
   const { isStaff, isLoading: isRoleLoading, roleError } = useRoleContext();
   const { status: syncStatus, pendingCount } = useSyncContext();
   const { clearAllCache } = useAnalyticsCache();
-  const [dateRange, setDateRange] = useState<AnalyticsRange>('recent3');
+  const [dateRange, setDateRange] = useState<AnalyticsRange>('all');
   const [selectedMarketId, setSelectedMarketId] = useState('');
   const [activeTab, setActiveTab] = useState<AnalyticsTab>('summary');
   const [refreshRevision, setRefreshRevision] = useState(0);
@@ -446,7 +446,7 @@ export default function AnalyticsPage() {
   };
 
   if (isRoleLoading) {
-    return <StateView className="mx-auto mt-20 max-w-xl" title="正在確認分析權限" description="完成後會載入你的營運資料。" />;
+    return <div className="mx-auto mt-10 max-w-xl space-y-4 px-4" aria-busy="true" aria-label="正在確認分析權限"><div className="h-8 w-40 animate-pulse rounded-control bg-muted" /><div className="grid grid-cols-2 gap-3">{[1,2,3,4].map(i=><div key={i} className="h-24 animate-pulse rounded-card bg-muted" />)}</div><div className="h-48 animate-pulse rounded-card bg-muted" /></div>;
   }
 
   if (roleError || isStaff) {

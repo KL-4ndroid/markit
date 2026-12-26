@@ -1,7 +1,8 @@
 'use client';
 
 import { useSubscriptionExperience } from '@/components/subscription/SubscriptionExperienceProvider';
-import { ArrowRight, Clock3, MapPin } from 'lucide-react';
+import { ArrowRight, Banknote, Clock3, MapPin } from 'lucide-react';
+import { OperatingInteractionPanel } from '@/components/markets/OperatingInteractionPanel';
 
 import { Button } from '@/components/ui/Button';
 import {
@@ -28,10 +29,11 @@ interface TodayMarketCardProps {
   isStaff: boolean;
   onOpen: () => void;
   onStart?: () => void;
+  onQuickCheckout?: () => void;
   isStarting?: boolean;
 }
 
-export function TodayMarketCard({ item, isStaff, onOpen, onStart, isStarting = false }: TodayMarketCardProps) {
+export function TodayMarketCard({ item, isStaff, onOpen, onStart, onQuickCheckout, isStarting = false }: TodayMarketCardProps) {
   const { canRecord } = useSubscriptionExperience();
   const timeLabel = marketTimeLabel(item.market);
   const companionLine = item.phase === 'operating'
@@ -45,11 +47,12 @@ export function TodayMarketCard({ item, isStaff, onOpen, onStart, isStarting = f
       <div className="p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
-            <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${todayMarketPhaseClasses(item.phase)}`}>
+            <span className="inline-flex items-center gap-1.5 text-xs font-medium text-atelier-ink">
+              <span className={`h-2 w-2 rounded-full ${item.phase === 'operating' ? 'bg-primary' : 'bg-atelier-muted'}`} aria-hidden="true" />
               {item.phaseLabel}
             </span>
             {item.market.sessionOrigin === 'schedule' && (
-              <span className="ml-2 inline-flex rounded-full bg-white/65 px-2.5 py-1 text-xs font-medium text-atelier-muted">
+              <span className="ml-2 text-xs font-medium text-atelier-muted">
                 固定
               </span>
             )}
@@ -73,6 +76,10 @@ export function TodayMarketCard({ item, isStaff, onOpen, onStart, isStarting = f
           )}
         </div>
 
+        {item.phase === 'operating' && item.market.id && (
+          <div className="mt-5"><OperatingInteractionPanel marketId={item.market.id} canOpenSettings={!isStaff} /></div>
+        )}
+        <div className="flex flex-wrap gap-2">
         <Button
           onClick={onStart ?? onOpen}
           isLoading={isStarting}
@@ -81,6 +88,11 @@ export function TodayMarketCard({ item, isStaff, onOpen, onStart, isStarting = f
         >
           {onStart ? '開始今天營業' : getTodayMarketActionLabel(item.phase, isStaff, canRecord)}
         </Button>
+        {item.phase === 'operating' && onQuickCheckout && (
+          <Button variant="secondary" onClick={onQuickCheckout} className="mt-5 min-h-12"
+            leadingIcon={<Banknote className="h-4 w-4" aria-hidden="true" />}>快速收款</Button>
+        )}
+        </div>
       </div>
     </article>
   );

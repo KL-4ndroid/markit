@@ -1450,7 +1450,7 @@ export function MarketDetailScreen() {
                 <OperatingMarketWorkbench
                   marketId={marketId}
                   marketReturnTo={requestedReturnTo}
-                  initialMode={requestedTask === 'products' ? 'products' : undefined}
+                  initialMode={requestedTask === 'products' ? 'products' : requestedTask === 'quick-checkout' ? 'quick' : undefined}
                   canRecordDeal
                   salesPhotoEvidenceRequired={salesPhotoEvidenceRequired}
                   pendingPhotoCount={canAnalyze ? salesPhotoEvidenceFlow.pendingCount : 0}

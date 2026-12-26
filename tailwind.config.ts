@@ -105,8 +105,8 @@ const config: Config = {
         '2xl': '1.25rem',
         '3xl': '1.5rem',
         control: '1rem',
-        card: '1.5rem',
-        dialog: '1.5rem',
+        card: '1rem',
+        dialog: '1rem',
       },
       zIndex: {
         navigation: '50',

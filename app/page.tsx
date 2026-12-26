@@ -214,7 +214,7 @@ export default function HomePage() {
   });
   const pendingPhotoItems = photoReminders.items;
 
-  const openMarket = (marketId?: string, task?: 'pending-photos') => {
+  const openMarket = (marketId?: string, task?: 'pending-photos' | 'quick-checkout') => {
     if (!marketId) return;
     router.push(buildMarketDetailHref(marketId, { task, returnTo: 'today' }));
   };
@@ -299,6 +299,7 @@ export default function HomePage() {
               item={todayView.primaryMarket}
               isStaff={isStaff}
               onOpen={() => openMarket(todayView.primaryMarket?.market.id)}
+              onQuickCheckout={() => openMarket(todayView.primaryMarket?.market.id, 'quick-checkout')}
               onStart={todayView.primaryMarket.market.id
                 && canStartMarketByRole
                 && canStartScheduledMarket(todayView.primaryMarket.market, now)

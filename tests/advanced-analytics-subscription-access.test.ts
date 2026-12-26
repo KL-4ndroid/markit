@@ -126,7 +126,7 @@ const pageSource = readFileSync(join(root, 'app/analytics/page.tsx'), 'utf8');
 const policySource = readFileSync(join(root, 'lib/analytics/subscription-view.ts'), 'utf8');
 const manifestSource = readFileSync(join(root, 'scripts/test-files.txt'), 'utf8');
 
-assert.match(pageSource, /useState<AnalyticsRange>\('recent3'\)/);
+assert.match(pageSource, /useState<AnalyticsRange>\('all'\)/);
 assert.match(pageSource, /feature: 'advancedAnalytics'/);
 assert.match(pageSource, /resolveAnalyticsSubscriptionView/);
 assert.match(pageSource, /analyticsView\.canReadSummaryEvents/);
