@@ -81,7 +81,7 @@ export function ProductCard({ product, onOpen, canEdit = false, coverPhotoVersio
             fallback={<CategoryIcon className="h-8 w-8 text-foreground/60" aria-hidden="true" />}
           />
           ) : (
-            <CategoryIcon className="h-6 w-6 text-foreground/60" aria-hidden="true" />
+            <span className="text-xl font-semibold text-foreground/70" aria-hidden="true">{product.name.trim().charAt(0) || '商'}</span>
           )}
         </div>
 
@@ -109,7 +109,7 @@ export function ProductCard({ product, onOpen, canEdit = false, coverPhotoVersio
         {showSoldCount ? `${product.totalSold ?? 0} 件` : <span aria-label="已售數量尚未確認">—</span>}
       </p>
 
-      <Button variant="secondary" className="mt-4 w-full whitespace-nowrap xl:mt-0 xl:w-auto" onClick={handleOpen} disabled={isOpening} aria-busy={isOpening}>
+      <Button variant="secondary" className="mt-4 min-h-11 w-full whitespace-nowrap xl:mt-0 xl:w-auto" onClick={handleOpen} disabled={isOpening} aria-busy={isOpening}>
         {isOpening ? '開啟中...' : canEdit ? '查看與編輯' : '查看商品'}
       </Button>
     </article>

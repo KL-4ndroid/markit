@@ -27,7 +27,8 @@ export function MarketReferenceNotePanel({ note }: MarketReferenceNotePanelProps
         {normalizedNote ? (
           <p className="whitespace-pre-wrap text-sm leading-6 text-foreground">{normalizedNote}</p>
         ) : (
-          <p className="text-sm text-muted-foreground">尚未填寫主辦／場地備註。</p>
+          <details><summary className="min-h-11 cursor-pointer text-sm text-muted-foreground">尚未填寫（點開說明）</summary>
+          <p className="mt-1 text-sm text-muted-foreground">主辦／場地備註可在管理頁補上。</p></details>
         )}
       </div>
     </section>

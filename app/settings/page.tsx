@@ -1,5 +1,7 @@
 'use client';
 
+import { useState } from 'react';
+
 import { salesSettingsPresentation } from '@/lib/subscription/ui-presentation';
 import { useSubscriptionExperience } from '@/components/subscription/SubscriptionExperienceProvider';
 import { SubscriptionSimulationPanel } from '@/components/subscription/SubscriptionSimulationPanel';
@@ -45,6 +47,7 @@ export default function SettingsPage() {
   const { tier, canAnalyze } = useSubscriptionExperience();
   const { userRole, isStaff } = useRoleContext();
   const groups = getSettingsDestinationGroups(isStaff);
+  const [activeSection, setActiveSection] = useState('settings-personalization');
   const settingsIndexItems = [
     { id: 'settings-personalization', label: '個人化' },
     ...groups.map(group => ({ id: `settings-${group.id}`, label: group.label })),
@@ -82,7 +85,9 @@ export default function SettingsPage() {
               <a
                 key={item.id}
                 href={`#${item.id}`}
-                className="block min-h-11 rounded-control px-3 py-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-primary/5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                aria-current={activeSection === item.id ? 'true' : undefined}
+                onClick={() => setActiveSection(item.id)}
+                className={`block min-h-11 rounded-control px-3 py-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${activeSection === item.id ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-primary/5 hover:text-foreground'}`}
               >
                 {item.label}
               </a>

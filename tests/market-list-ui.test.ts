@@ -29,7 +29,7 @@ assert.match(source, /item\.preparationAttention === preparationFilter/);
 assert.match(source, /scrollY: window\.scrollY/);
 assert.match(source, /<MarketListCard/);
 assert.match(cardSource, /\{item\.statusLabel\}/);
-assert.match(cardSource, /text-\[13px\] font-semibold ring-1/);
+assert.match(cardSource, /text-\[13px\] font-semibold text-foreground/);
 assert.match(cardSource, /item\.market\.status === 'accepted'/);
 assert.match(cardSource, /item\.market\.status === 'paid'/);
 assert.match(cardSource, /\{item\.dateRangeLabel\}/);

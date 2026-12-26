@@ -36,7 +36,7 @@ assert.match(marketCard, /DialogTitle[\s\S]*主辦／場地備註/);
 
 assert.match(referencePanel, /interface MarketReferenceNotePanelProps[\s\S]*note\?: string \| null/);
 assert.match(referencePanel, /整場適用/);
-assert.match(referencePanel, /尚未填寫主辦／場地備註/);
+assert.match(referencePanel, /尚未填寫（點開說明）/);
 assert.doesNotMatch(referencePanel, /useLiveQuery|useAuth|useUserRole|supabase|createFieldNote/);
 assert.match(fieldOpsSection, /<MarketReferenceNotePanel note=\{referenceNote\}/);
 assert.match(ownerDetail, /referenceNote=\{market\.notes\}/);
