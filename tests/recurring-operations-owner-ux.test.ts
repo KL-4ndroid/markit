@@ -29,7 +29,7 @@ assert.match(page, /還沒有固定安排/);
 assert.match(page, /pauseOperationSchedule/);
 assert.match(page, /resumeOperationSchedule/);
 assert.match(page, /archiveOperationSchedule/);
-assert.match(markets, /label="新增營業"/);
+assert.match(markets, />新增營業</);
 assert.match(markets, /onSingle=\{handleSelectSingle\}/);
 assert.match(markets, /onWeekly=\{handleSelectWeekly\}/);
 

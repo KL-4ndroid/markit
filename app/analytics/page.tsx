@@ -1,6 +1,9 @@
 'use client';
 
+import { MarketFeeReviewNotice } from '@/components/markets/MarketFeeConflictNotice';
+
 import dynamic from 'next/dynamic';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   AlertCircle,
@@ -27,12 +30,14 @@ import { DateRangeFilter } from '@/components/analytics/DateRangeFilter';
 import { MarketRecapCard } from '@/components/analytics/MarketRecapCard';
 import { MarketTrendCard } from '@/components/analytics/MarketTrendCard';
 import { RecentMarketRevenuePreview } from '@/components/analytics/RecentMarketRevenuePreview';
+import { RegionAnalyticsPanel } from '@/components/analytics/RegionAnalyticsPanel';
 import { UpgradePrompt } from '@/components/subscription/UpgradePrompt';
 import { IconButton } from '@/components/ui/IconButton';
 import { StateView } from '@/components/ui/StateView';
 import { Tabs, type TabItem } from '@/components/ui/Tabs';
 import { useAccountCapabilities } from '@/hooks/useAccountCapabilities';
 import { useAnalyticsCache, useAnalyticsCacheInvalidation } from '@/hooks/useAnalyticsCache';
+import { useMarketFinancialReadings } from '@/hooks/useMarketFinancialReadings';
 import { SyncStatus } from '@/hooks/useSync';
 import { useRoleContext } from '@/lib/role-context';
 import { db } from '@/lib/db';
@@ -55,6 +60,7 @@ import {
 } from '@/lib/analytics/metrics-engine';
 import {
   EMPTY_MARKET_METRICS_VIEW_MODEL,
+  applyFinancialReadingsToMetrics,
   loadMarketMetricsViewModel,
   type MarketMetricsViewModel,
 } from '@/lib/analytics/market-metrics-view-model';
@@ -114,6 +120,7 @@ const ANALYTICS_TABS: readonly TabItem<AnalyticsTab>[] = [
   { id: 'summary', label: '摘要' },
   { id: 'trends', label: '趨勢' },
   { id: 'products', label: '商品' },
+  { id: 'regions', label: '縣市' },
   { id: 'advanced', label: '進階' },
 ];
 
@@ -131,7 +138,7 @@ export default function AnalyticsPage() {
   const { isStaff, isLoading: isRoleLoading, roleError } = useRoleContext();
   const { status: syncStatus, pendingCount } = useSyncContext();
   const { clearAllCache } = useAnalyticsCache();
-  const [dateRange, setDateRange] = useState<AnalyticsRange>('recent3');
+  const [dateRange, setDateRange] = useState<AnalyticsRange>('all');
   const [selectedMarketId, setSelectedMarketId] = useState('');
   const [activeTab, setActiveTab] = useState<AnalyticsTab>('summary');
   const [refreshRevision, setRefreshRevision] = useState(0);
@@ -148,7 +155,7 @@ export default function AnalyticsPage() {
   const shouldLoadAnalyticsCapability = !isRoleLoading
     && !roleError
     && !isStaff;
-  const capabilityQuery = useAccountCapabilities({
+  const capabilityQuery = useAccountCapabilities({ traceSource: 'capability.analytics',
     accessToken: session?.access_token,
     enabled: shouldLoadAnalyticsCapability,
   });
@@ -382,12 +389,18 @@ export default function AnalyticsPage() {
     }
   }, [activeTab, analyticsView.canReadProductAffinity, marketIdsKey, validMarketCount, refreshRevision]);
 
+  const finance = useMarketFinancialReadings(currentOwnerId ?? '', markets,
+    Boolean(currentOwnerId) && (analyticsView.canComputeMarketMetrics || analyticsView.canComputeFullMarketTrend), todayString);
+  const reviewedMetrics = useMemo(() => applyFinancialReadingsToMetrics(metricsResult?.data ?? EMPTY_MARKET_METRICS_VIEW_MODEL, finance.readings), [metricsResult, finance.readings]);
+  const financeComplete = markets.length > 0 && markets.every(market => finance.readings.get(market.id ?? '')?.status === 'ready');
   const analyticsInput = useMemo(() => ({
     markets: analyticsView.canReadSummaryEvents ? markets : [],
     events: analyticsView.canReadSummaryEvents ? summaryResult?.data.events ?? [] : [],
     dailyStats: analyticsView.canReadSummaryEvents ? summaryResult?.data.dailyStats ?? [] : [],
     products: analyticsView.canReadSummaryEvents ? products : [],
-  }), [analyticsView.canReadSummaryEvents, markets, products, summaryResult]);
+    financialReadings: finance.readings,
+    asOfDate: todayString,
+  }), [analyticsView.canReadSummaryEvents, markets, products, summaryResult, finance.readings, todayString]);
   const dataCompleteness = useMemo(
     () => analyzeDataCompleteness(analyticsInput),
     [analyticsInput],
@@ -413,8 +426,8 @@ export default function AnalyticsPage() {
     [analyticsInput, analyticsView.canComputeMarketRecap],
   );
   const marketTrend = useMemo(
-    () => analyticsView.canComputeFullMarketTrend ? buildMarketTrend(markets) : null,
-    [analyticsView.canComputeFullMarketTrend, markets],
+    () => analyticsView.canComputeFullMarketTrend ? buildMarketTrend(markets, finance.readings) : null,
+    [analyticsView.canComputeFullMarketTrend, markets, finance.readings],
   );
 
   const handleRecalculate = async () => {
@@ -433,7 +446,7 @@ export default function AnalyticsPage() {
   };
 
   if (isRoleLoading) {
-    return <StateView className="mx-auto mt-20 max-w-xl" title="正在確認分析權限" description="完成後會載入你的營運資料。" />;
+    return <div className="mx-auto mt-10 max-w-xl space-y-4 px-4" aria-busy="true" aria-label="正在確認分析權限"><div className="h-8 w-40 animate-pulse rounded-control bg-muted" /><div className="grid grid-cols-2 gap-3">{[1,2,3,4].map(i=><div key={i} className="h-24 animate-pulse rounded-card bg-muted" />)}</div><div className="h-48 animate-pulse rounded-card bg-muted" /></div>;
   }
 
   if (roleError || isStaff) {
@@ -463,13 +476,9 @@ export default function AnalyticsPage() {
         action={(
           <div className="flex items-center gap-1">
             {!isStaff && !isRoleLoading && !roleError && (
-              <IconButton
-                label="開啟結算報告"
-                tooltip="結算報告"
-                tone="inverse"
-                icon={<FileText className="h-5 w-5" aria-hidden="true" />}
-                onClick={() => router.push('/reports/settlement')}
-              />
+              <Link href="/reports/settlement" className="inline-flex min-h-11 items-center gap-2 rounded-control bg-transparent px-3 text-sm font-medium text-white transition hover:bg-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
+                <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />查看完整報告
+              </Link>
             )}
             <IconButton
               label="重新整理分析"
@@ -485,13 +494,13 @@ export default function AnalyticsPage() {
 
       <div className="mx-auto max-w-7xl px-4 pb-10 pt-6 sm:px-6">
         <section className="space-y-3 lg:sticky lg:top-3 lg:z-20 lg:rounded-card lg:border lg:border-primary/10 lg:bg-background/95 lg:p-3 lg:shadow-sm lg:backdrop-blur" aria-label="分析範圍與內容">
-          <DateRangeFilter
+          {activeTab !== 'regions' && <DateRangeFilter
             value={dateRange}
             onChange={setDateRange}
             markets={selectableMarkets}
             selectedMarketId={selectedMarketId}
             onMarketChange={setSelectedMarketId}
-          />
+          />}
 
           <Tabs
             items={ANALYTICS_TABS}
@@ -513,7 +522,7 @@ export default function AnalyticsPage() {
           </section>
         )}
 
-        {markets.length === 0 ? (
+        {(activeTab === 'regions' ? allMarkets.length === 0 : markets.length === 0) ? (
           <StateView
             className="mt-5"
             icon={<BarChart3 className="h-5 w-5" aria-hidden="true" />}
@@ -540,12 +549,21 @@ export default function AnalyticsPage() {
           </div>
         ) : (
           <div className="mt-5 space-y-5">
-            <AnalyticsKpiRow
+            <MarketFeeReviewNotice markets={markets} />
+            {finance.error && <div role="status" className="rounded-control border border-border bg-atelier-paper p-4 text-sm text-muted-foreground">
+              <p>{finance.error}</p>
+              <button type="button" onClick={() => void finance.refresh()} className="mt-2 min-h-11 font-medium text-primary underline">重新讀取成本核對</button>
+            </div>}
+            {activeTab !== 'regions' && <AnalyticsKpiRow
               marketCount={validMarketCount}
               totalRevenue={summaryKpis.totalRevenue}
               totalDeals={summaryKpis.totalDeals}
               confidenceLabel={confidencePresentation.label}
-            />
+            />}
+            {activeTab === 'regions' && currentOwnerId && advancedAnalyticsAccess.allowed && (
+              <RegionAnalyticsPanel key={currentOwnerId} ownerId={currentOwnerId} markets={allMarkets} today={todayString}
+                productNames={new Map(products.flatMap(p=>p.id?[[p.id,p.name] as [string,string]]:[]))} refreshRevision={refreshRevision}/>
+            )}
             {activeTab === 'summary' && (
               analyticsView.mode === 'free_preview' && recentMarketPreview ? (
                 <div className="grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(280px,0.65fr)] lg:items-start">
@@ -559,7 +577,7 @@ export default function AnalyticsPage() {
                       /></div>
                   )}
                 </div>
-              ) : summaryResult === undefined || metricsResult === undefined ? (
+              ) : summaryResult === undefined || metricsResult === undefined || finance.loading ? (
                 <StateView title="正在整理摘要" description="只會讀取目前範圍內的成交、互動與統計資料。" />
               ) : summaryResult.error || metricsResult.error ? (
                 <StateView
@@ -581,15 +599,13 @@ export default function AnalyticsPage() {
                       )}
                   </div>
                   <div className="min-w-0 space-y-5">
-                    <AnalyticsConfidencePanel presentation={confidencePresentation} />
+                    <details className="rounded-card border border-border bg-atelier-paper p-4">
+                      <summary className="min-h-11 cursor-pointer text-sm font-semibold">資料可靠度與計算說明</summary>
+                      <AnalyticsConfidencePanel presentation={confidencePresentation} />
+                    </details>
                     {confidencePresentation.canShowFormalConclusions ? (
-                      <AnalyticsSummaryHighlights viewModel={metricsResult.data} />
-                    ) : (
-                      <StateView
-                        title="比較結果仍在累積"
-                        description={confidencePresentation.missingDataAction}
-                      />
-                    )}
+                      <AnalyticsSummaryHighlights viewModel={reviewedMetrics} />
+                    ) : null}
                   </div>
                 </div>
               )
@@ -667,7 +683,7 @@ export default function AnalyticsPage() {
                   {validMarketCount < 15 ? (
                     <AdvancedAnalysisGate
                       title="商品關聯需要更多場次"
-                      description="目前先顯示可靠的單品排行，累積更多市集後再比較商品搭配。"
+                      description="商品關聯需要更多場次，才能比較一起售出的商品搭配。"
                       requirement={`目前 ${validMarketCount} 場，累積 15 場後開放商品關聯。`}
                     />
                   ) : affinityResult === undefined ? (
@@ -684,16 +700,16 @@ export default function AnalyticsPage() {
             )}
 
             {activeTab === 'advanced' && (
-              metricsResult === undefined ? (
+              metricsResult === undefined || finance.loading ? (
                 <StateView title="正在整理進階指標" description="核心指標只會計算一次，再供評分與象限共用。" />
               ) : metricsResult.error ? (
                 <StateView title="進階分析暫時無法完成" description={metricsResult.error} />
               ) : (
                 <AdvancedAnalyticsSection
-                  viewModel={metricsResult.data}
+                  viewModel={reviewedMetrics}
                   validMarketCount={validMarketCount}
-                  canShowFormalConclusions={confidencePresentation.canShowFormalConclusions}
-                  missingDataAction={confidencePresentation.missingDataAction}
+                  canShowFormalConclusions={confidencePresentation.canShowFormalConclusions && financeComplete}
+                  missingDataAction={!financeComplete ? '部分場次的收入或成本待確認，請先在場次回顧核對，再查看綜合評分與象限。' : confidencePresentation.missingDataAction}
                 />
               )
             )}

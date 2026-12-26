@@ -1,5 +1,17 @@
 'use client';
 
+import { useSubscriptionExperience } from '@/components/subscription/SubscriptionExperienceProvider';
+import { SubscriptionFeatureNotice } from '@/components/subscription/SubscriptionFeatureNotice';
+import { getMarketBoothFee } from '@/lib/markets/market-booth-fee';
+import { MarketEquipmentSummary } from './MarketEquipmentSummary';
+import { getDealPaymentMethod } from '@/lib/events/event-read-model';
+import { formatSalesPaymentMethod } from '@/lib/sales/payment-methods';
+import { MarketFeeConflictNotice } from './MarketFeeConflictNotice';
+import { FreeMarketWorkspace } from './FreeMarketWorkspace';
+import { MarketRegistrationPanel } from '@/components/markets/MarketRegistrationPanel';
+import { MarketReturnLink } from '@/components/markets/MarketReturnLink';
+import { MarketTodayTimeline } from '@/components/markets/MarketTodayTimeline';
+
 import { useEffect, useState, useMemo, useCallback, useTransition, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import dynamic from 'next/dynamic';
@@ -10,7 +22,6 @@ import {
   MapPin,
   DollarSign,
   TrendingUp,
-  Clock,
   AlertCircle,
   Trash2,
   Ban,
@@ -18,31 +29,21 @@ import {
   Pause,
   CheckCircle,
   Edit,
-  Check,
-  DoorOpen,
   ClipboardCheck,
   Camera,
   Store,
-  Moon,
   BarChart3,
-  Table,
-  Armchair,
-  Umbrella,
-  Circle,
   Package,
-  ChevronDown,
+  Wallet,
+  BookOpen,
 } from 'lucide-react';
 import { useMarket, updateMarket, updateMarketStatus, startMarket, endMarket, useMarketStatsFromProjection } from '@/lib/db/hooks';
-import { initializeDatabaseSafely, type DatabaseInitResult } from '@/lib/db';
+import { db, initializeDatabaseSafely, type DatabaseInitResult } from '@/lib/db';
 import { recordEvent } from '@/lib/db/events';
-import {
-  getActiveDealEventsForMarket,
-  getActiveInteractionEventsForMarket,
-} from '@/lib/events/active-event-service';
 import { formatCurrency, formatDateRanges } from '@/lib/utils';
-import { formatClockTime, formatClockTimeRange, formatDisplayDateRange } from '@/lib/presentation/formatters';
+import { formatClockTimeRange, formatDisplayDateRange } from '@/lib/presentation/formatters';
 import { toast } from 'sonner';
-import { hideNavigation, showNavigation } from '@/lib/navigation-store';
+import { NavigationVisibilityLease } from '@/components/navigation/NavigationVisibilityLease';
 import { InteractionButtons } from '@/components/sales/InteractionButtons';
 import { TransactionWorkspace } from '@/components/sales/TransactionWorkspace';
 import { InteractionPreferenceChart } from '@/components/analytics/InteractionPreferenceChart';
@@ -59,14 +60,31 @@ import { InteractionDetailModal } from '@/components/markets/InteractionDetailMo
 import { DailyTransactionLog } from '@/components/markets/DailyTransactionLog';
 import { MarketFieldOpsSection } from '@/components/markets/MarketFieldOpsSection';
 import { MarketDetailLoadingShell } from '@/components/markets/MarketDetailLoadingShell';
-import { MarketReferenceNotePanel } from '@/components/markets/MarketReferenceNotePanel';
+import { MarketPaymentDeadlineNotice } from '@/components/markets/MarketPaymentDeadlineNotice';
+import { MarketJournalWorkspace } from '@/components/markets/MarketJournalWorkspace';
+import { MarketCashPanel } from '@/components/markets/MarketCashPanel';
+import { marketCashEnabled } from '@/lib/markets/market-cash';
+import { marketJournalsEnabled } from '@/lib/markets/market-journal';
 import { MarketWorkspaceDetailTabs } from '@/components/markets/MarketWorkspaceDetailTabs';
 import { MarketWorkspaceNavigation } from '@/components/markets/MarketWorkspaceNavigation';
+import { calculateTrackedMarketFixedCost } from '@/lib/analytics/market-financial-summary';
+import { buildMarketFinancialReadings } from '@/lib/analytics/market-financial-reading';
+import { MarketFinancialRecordNotice } from './MarketFinancialRecordNotice';
+import { FinancialReviewPanel } from './FinancialReviewPanel';
+import { useLiveQuery } from 'dexie-react-hooks';
+import { getLocalDateString } from '@/lib/time-utils';
+import { useFinancialReviews } from '@/hooks/useFinancialReviews';
+import { useMarketActivity } from '@/hooks/useMarketActivity';
+import { applyFinancialReviews,financialReviewsEnabled } from '@/lib/markets/financial-reviews';
+import { ContextHelp } from '@/components/ui/ContextHelp';
 import { MarketWorkspaceSummary } from '@/components/markets/MarketWorkspaceSummary';
-import { MarketOperatingSessionControl } from '@/components/markets/MarketOperatingSessionControl';
+import { MarketSaleReceipt } from '@/components/markets/MarketSaleReceipt';
+import { MarketLiveLayout } from '@/components/markets/MarketLiveLayout';
+import { MarketLiveSummaryActions } from '@/components/markets/MarketLiveSummaryActions';
+import { getMarketLiveStage, getMarketLiveBackfillDate } from '@/lib/markets/market-live-presentation';
 import { FutureScheduleEditDialog } from '@/components/recurring-operations/FutureScheduleEditDialog';
+import { marketRegionLabel } from '@/lib/markets/market-region';
 import { AppDialog } from '@/components/ui/AppDialog';
-import { MarketOverviewPhotoStory } from '@/components/markets/MarketOverviewPhotoStory';
 import { OperatingInteractionPanel } from '@/components/markets/OperatingInteractionPanel';
 import { OperatingMarketWorkbench } from '@/components/markets/OperatingMarketWorkbench';
 import { SalesPhotoEvidenceFlowDialog } from '@/components/markets/SalesPhotoEvidenceFlowDialog';
@@ -74,6 +92,8 @@ import { SalesPhotoEvidenceOwnerAlbumRouteSection } from '@/components/markets/S
 import { getQuickActionButtons } from '@/lib/quick-actions-store';
 import { getInteractionButtons, type InteractionButton } from '@/lib/interaction-buttons-store';
 import { useRoleContext } from '@/lib/role-context';
+import { canReadCachedEntity } from '@/lib/permissions/cached-entity-access';
+import { RetainedDataAccessNotice } from '@/components/common/RetainedDataAccessNotice';
 import { useSalesPhotoEvidenceFlow } from '@/hooks/useSalesPhotoEvidenceFlow';
 import { useMarketOperatingSession } from '@/hooks/useMarketOperatingSession';
 import { StaffMarketDetailView } from '@/components/markets/StaffMarketDetailView';
@@ -82,7 +102,7 @@ import { normalizeMarketRouteId, shouldShowMarketDetailLoading } from '@/lib/mar
 import { getMarketDetail } from '@/lib/markets/detail-service';
 import { shouldTrySupabaseFallback, selectMarketDetailRecord } from '@/lib/markets/detail-fallback';
 import { deleteDealEvent } from '@/lib/markets/event-deletion-service';
-import { getDealEventDate, getDealEventRevenue, getInteractionType, getLocalDateStringFromTimestamp } from '@/lib/markets/event-view-utils';
+import { countDealRecordsByDate, getDealEventDate, getDealEventRevenue, getInteractionType } from '@/lib/markets/event-view-utils';
 import { buildMarketInteractionSummary } from '@/lib/markets/market-interaction-summary';
 import {
   completeMarketDetailTransition,
@@ -94,6 +114,8 @@ import {
   type OwnerMarketWorkspaceView,
 } from '@/lib/markets/market-workspace';
 import type { LocalPendingSalesPhotoEvidenceCreation } from '@/lib/sales/photo-evidence-pending-creation';
+import type { SalesPhotoEvidenceRuntimeResultHandler } from '@/lib/sales/photo-evidence-runtime-enqueue';
+import type { SalesTransactionSummary } from '@/lib/sales/sale-summary';
 import {
   listOwnerSalesPhotoEvidenceAlbumMetadataRows,
 } from '@/lib/supabase/sales-photo-evidence';
@@ -107,7 +129,7 @@ import {
   findSalesPhotoEvidenceOwnerExpiredStateForSale,
   findSalesPhotoEvidenceOwnerImageForSale,
 } from '@/lib/sales/photo-evidence-owner-view';
-import type { Market, MarketStatus, Event, InteractionRecordedPayload, DealClosedPayload } from '@/types/db';
+import type { Market, MarketStatus, Event, DealClosedPayload } from '@/types/db';
 import {
   restoreSkippedScheduledOccurrence,
   skipScheduledOccurrence,
@@ -117,7 +139,7 @@ const EditMarketForm = dynamic(() =>
   import('@/components/markets/EditMarketForm').then(module => module.EditMarketForm)
 );
 
-type OwnerOverviewDetail = 'performance' | 'interactions' | 'photos' | 'costs';
+type OwnerOverviewDetail = 'performance' | 'cash' | 'journal' | 'interactions' | 'photos' | 'costs';
 
 type SalesPhotoEvidenceMarket = Market & {
   salesPhotoEvidenceRequired?: boolean;
@@ -125,10 +147,13 @@ type SalesPhotoEvidenceMarket = Market & {
 
 export function MarketDetailScreen() {
   const router = useRouter();
+  const { canRecord, canAnalyze, tier } = useSubscriptionExperience();
   const searchParams = useSearchParams();
+  const requestedTask = searchParams.get('task');
+  const requestedReturnTo = searchParams.get('returnTo');
   const marketId = normalizeMarketRouteId(searchParams.get('id') ?? undefined) ?? ''; // UUID 字符串，不需要 parseInt
   const localMarket = useMarket(marketId); // 本地 Dexie 數據（老闆模式使用）
-  const { isStaff, canViewSensitiveData, isLoading: isRoleLoading } = useRoleContext(); // ✅ 員工權限檢查
+  const { isStaff, userRole, canViewSensitiveData, isLoading: isRoleLoading } = useRoleContext(); // ✅ 員工權限檢查
   const { user } = useAuth(); // ✅ 檢查是否已登入
   const [dbStatus, setDbStatus] = useState<DatabaseInitResult | null>(null);
   const [isMounted, setIsMounted] = useState(false);
@@ -257,9 +282,17 @@ export function MarketDetailScreen() {
 
   // ✅ 根據模式選擇數據源（優先順序：員工 Supabase > 本地 > 降級 Supabase）
   const effectiveLocalMarket = localMarket ?? directLocalMarket;
-  const market = selectMarketDetailRecord(supabaseMarket, effectiveLocalMarket);
+  const candidateMarket = selectMarketDetailRecord(supabaseMarket, effectiveLocalMarket);
+  const cacheAccessDenied = Boolean(candidateMarket && !canReadCachedEntity(candidateMarket, user?.id, userRole));
+  const market = cacheAccessDenied ? undefined : candidateMarket;
+  const canReviewFinance=Boolean(financialReviewsEnabled() && !isStaff && !isRoleLoading && canRecord && user?.id && market?.owner_id===user.id && market.access_type!=='staff');
+  const canReadFinance=Boolean(!isStaff && !isRoleLoading && canRecord && user?.id && market?.owner_id===user.id && market.access_type!=='staff');
+  const rawFinancialStats=useLiveQuery(async()=>canReadFinance && market?.id ? db.dailyStats.where('marketId').equals(market.id).toArray():[],[canReadFinance,market?.id,user?.id]);
+  const finance=useFinancialReviews(user?.id ?? '',market?.id?[market.id]:[],canReviewFinance);
+  const financialOverlay=useMemo(()=>finance.enabled && market ? applyFinancialReviews([market],rawFinancialStats ?? [],finance.snapshots,finance.blocked):null,[finance.enabled,market,rawFinancialStats,finance.snapshots,finance.blocked]);
+  const ownerFinancialReading=useMemo(()=>canReadFinance && market ? buildMarketFinancialReadings({markets:[market],dailyStats:financialOverlay?.stats ?? rawFinancialStats ?? [],confirmations:financialOverlay?.confirmations,asOfDate:getLocalDateString(),loading:finance.loading || rawFinancialStats===undefined}).get(market.id ?? ''):undefined,[canReadFinance,financialOverlay,rawFinancialStats,finance.loading,market]);
   const salesPhotoEvidenceRequired = Boolean(
-    (market as SalesPhotoEvidenceMarket | undefined)?.salesPhotoEvidenceRequired
+    canAnalyze && (market as SalesPhotoEvidenceMarket | undefined)?.salesPhotoEvidenceRequired
   );
   const addRevenueSalesPhotoEvidenceContext = {
     ownerId: (market as Market | undefined)?.owner_id ?? user?.id ?? null,
@@ -291,7 +324,6 @@ export function MarketDetailScreen() {
     role: InteractionButton['role'];
   } | null>(null);
   const [countdown, setCountdown] = useState<string>('--');
-  const [isTimelineCollapsed, setIsTimelineCollapsed] = useState(false);  // 今日時間軸折疊（預設展開）
   const [showStatusChangeConfirm, setShowStatusChangeConfirm] = useState(false);  // 狀態變更確認
   const [pendingStatus, setPendingStatus] = useState<MarketStatus | null>(null);  // 待變更的狀態
   
@@ -300,8 +332,19 @@ export function MarketDetailScreen() {
   const DEBOUNCE_DELAY = 300; // 300ms 防抖
   
   // 互動行為數據狀態
-  const [interactionEvents, setInteractionEvents] = useState<Event<InteractionRecordedPayload>[]>([]);
-  const [dealEvents, setDealEvents] = useState<Event<DealClosedPayload>[]>([]);
+  const activity = useMarketActivity(user?.id ?? '', market, Boolean(!isStaff && !isRoleLoading && canRecord && dbStatus?.ok !== false));
+  const interactionEvents = activity.interactions;
+  const dealEvents = activity.deals;
+  const paymentTotals = useMemo(() => {
+    const totals = new Map<string, number>();
+    for (const deal of dealEvents) {
+      const method = formatSalesPaymentMethod(getDealPaymentMethod(deal));
+      totals.set(method, (totals.get(method) ?? 0) + getDealEventRevenue(deal));
+    }
+    return [...totals];
+  }, [dealEvents]);
+  const commission = market?.commissionRate ?? 0;
+  const dealRecordCountByDate = useMemo(() => countDealRecordsByDate(dealEvents), [dealEvents]);
   const [buttonLabels, setButtonLabels] = useState<Record<string, { label: string; role: InteractionButton['role'] }>>({});
   const selectedDealPhotoEvidence = useMemo(
     () => findSalesPhotoEvidenceOwnerImageForSale(ownerSalesPhotoEvidenceRows, selectedDeal?.id),
@@ -317,7 +360,16 @@ export function MarketDetailScreen() {
     if (isRoleLoading) return;
 
     setDbStatus(null);
-    initializeDatabaseSafely({ profile: isStaff ? 'staff_scoped' : 'owner_full' })
+    initializeDatabaseSafely({
+      profile: isStaff ? 'staff_scoped' : 'owner_full',
+      identity: user?.id
+        ? {
+            userId: user.id,
+            ownerId: isStaff ? (userRole.ownerId ?? '') : user.id,
+            profile: isStaff ? 'staff_scoped' : 'owner_full',
+          }
+        : undefined,
+    })
       .then((result) => setDbStatus(result))
       .catch((error) => {
         console.error('資料庫初始化失敗：', error);
@@ -327,7 +379,7 @@ export function MarketDetailScreen() {
           recoverable: true,
         });
       });
-  }, [isRoleLoading, isStaff]);
+  }, [isRoleLoading, isStaff, user?.id, userRole.ownerId]);
 
   // 確保只在客戶端渲染
   useEffect(() => {
@@ -410,73 +462,12 @@ export function MarketDetailScreen() {
     return () => clearInterval(interval);
   }, [market]);
 
-  // 載入互動事件數據
+  // Labels follow the current market; activity itself observes IndexedDB writes.
   useEffect(() => {
-    const loadInteractionData = async () => {
-      if (!market) return;
-
-      try {
-        // 獲取按鈕配置（使用新版 interaction-buttons-store）
-        const buttons = getInteractionButtons();
-        const labelMap: Record<string, { label: string; role: InteractionButton['role'] }> = {};
-        buttons.forEach(btn => {
-          labelMap[btn.id] = { label: btn.label, role: btn.role };
-        });
-        setButtonLabels(labelMap);
-
-        // ✅ 修復：使用 dates 陣列或降級到 startDate/endDate
-        const marketDates = market.dates && market.dates.length > 0 
-          ? market.dates 
-          : (() => {
-              // 降級：生成連續日期範圍
-              const dates: string[] = [];
-              const start = new Date(market.startDate);
-              const end = new Date(market.endDate);
-              for (let d = new Date(start); d <= end; d.setDate(d.getDate() + 1)) {
-                const dateStr = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-                dates.push(dateStr);
-              }
-              return dates;
-            })();
-
-        // 獲取互動事件 - 只篩選在 marketDates 中的日期
-        const interactions = (await getActiveInteractionEventsForMarket(marketId))
-          .filter(e => {
-            return marketDates.includes(getLocalDateStringFromTimestamp(e.timestamp));
-          });
-
-        console.log('✅ 找到互動事件:', interactions.length);
-
-        setInteractionEvents(interactions);
-
-        // 獲取成交事件 - 只篩選在 marketDates 中的日期
-        const deals = (await getActiveDealEventsForMarket(marketId))
-          .filter(e => {
-            return marketDates.includes(getDealEventDate(e));
-          });
-
-        setDealEvents(deals);
-      } catch (error) {
-        console.error('載入互動數據失敗：', error);
-      }
-    };
-
-    if (market && dbStatus?.ok !== false) {
-      loadInteractionData();
-    }
-
-    // 監聽互動記錄事件，重新載入數據
-    const handleInteractionRecorded = () => {
-      loadInteractionData();
-    };
-
-    window.addEventListener('interaction-recorded', handleInteractionRecorded);
-    window.addEventListener('deal-closed', handleInteractionRecorded);
-
-    return () => {
-      window.removeEventListener('interaction-recorded', handleInteractionRecorded);
-      window.removeEventListener('deal-closed', handleInteractionRecorded);
-    };
+    if (!market || dbStatus?.ok === false) return;
+    const labelMap: Record<string, { label: string; role: InteractionButton['role'] }> = {};
+    getInteractionButtons().forEach(button => { labelMap[button.id] = { label: button.label, role: button.role }; });
+    setButtonLabels(labelMap);
   }, [market, marketId, dbStatus]);
 
   const interactionSummary = useMemo(
@@ -661,7 +652,7 @@ export function MarketDetailScreen() {
   }, [market, marketId, dbStatus]);
 
   const [ownerWorkspaceView, setOwnerWorkspaceView] = useState<OwnerMarketWorkspaceView | null>(null);
-  const [ownerOverviewDetail, setOwnerOverviewDetail] = useState<OwnerOverviewDetail>('performance');
+  const [ownerOverviewDetail, setOwnerOverviewDetail] = useState<OwnerOverviewDetail>(requestedTask === 'costs' ? 'costs' : requestedTask === 'journal' && marketJournalsEnabled() ? 'journal' : 'performance');
   const [isUpdatingOperationSession, setIsUpdatingOperationSession] = useState(false);
   const operatingSession = useMarketOperatingSession(market);
   const operatingPhase = operatingSession?.workspacePhase ?? 'not-started';
@@ -676,17 +667,18 @@ export function MarketDetailScreen() {
       : market.endDate > currentDateKey
   ));
   const canManageOwnerFieldOps = marketWorkspacePhase !== 'ended';
-  const marketHeaderDescription = marketWorkspacePhase === 'ended'
-    ? '回顧這場市集的成果、照片與成本。'
-    : operatingSession?.phase === 'closed' && hasFutureMarketDate
+  const marketHeaderDescription = operatingSession?.phase === 'closed' && hasFutureMarketDate
       ? '今天已收攤，下一個場次仍可繼續準備。'
-      : '現場、照片與回顧，都替你整理在這裡。';
+      : null;
 
   useEffect(() => {
     if (!isOperatingPhaseReady || ownerWorkspaceView !== null) return;
-    setOwnerWorkspaceView(getDefaultOwnerMarketWorkspaceView(marketWorkspacePhase));
-  }, [isOperatingPhaseReady, marketWorkspacePhase, ownerWorkspaceView]);
+    setOwnerWorkspaceView(requestedTask === 'products' ? 'live' : ['journal','performance','costs'].includes(requestedTask ?? '') ? 'overview' : requestedTask === 'registration'
+      ? 'manage'
+      : getDefaultOwnerMarketWorkspaceView(marketWorkspacePhase));
+  }, [isOperatingPhaseReady, marketWorkspacePhase, ownerWorkspaceView, requestedTask]);
 
+  const visibleOverviewDetail = !canAnalyze && ownerOverviewDetail === 'photos' ? 'performance' : ownerOverviewDetail;
   const resolvedOwnerWorkspaceView = ownerWorkspaceView
     ?? getDefaultOwnerMarketWorkspaceView(marketWorkspacePhase);
 
@@ -730,8 +722,10 @@ export function MarketDetailScreen() {
         operationPhase: 'closing',
         operationSessionDate: operatingSession.sessionDate,
       });
+      setOwnerOverviewDetail('performance');
+      setOwnerWorkspaceView('overview');
       toast.success('今日現場操作已關閉', {
-        description: '遺漏收入仍可從紀錄頁補登。',
+        description: '可在回顧查看成果；現金與心得都可稍後補記。',
       });
     } catch (error) {
       console.error('提前結束今日營業失敗：', error);
@@ -874,7 +868,6 @@ export function MarketDetailScreen() {
     }
     setMarkScheduleOverride(false);
     setShowEditForm(true);
-    hideNavigation(); // 隱藏導航列
   };
 
   const handleSkipScheduledOccurrence = async () => {
@@ -911,7 +904,6 @@ export function MarketDetailScreen() {
   // 處理關閉編輯表單
   const handleCloseEditForm = () => {
     setShowEditForm(false);
-    showNavigation(); // 顯示導航列
   };
 
   // 處理打開補登收入對話框
@@ -935,8 +927,8 @@ export function MarketDetailScreen() {
     }
   };
 
-  const ownerSalesPhotoEvidenceAlbumOwnerId = user?.id ?? (market as Market | undefined)?.owner_id ?? null;
-  const ownerSalesPhotoEvidenceDeleteUserId = user?.id ?? null;
+  const ownerSalesPhotoEvidenceAlbumOwnerId = canAnalyze ? user?.id ?? null : null;
+  const ownerSalesPhotoEvidenceDeleteUserId = canAnalyze ? user?.id ?? null : null;
 
   const loadOwnerSalesPhotoEvidenceAlbumRows = useCallback(async () => {
     if (isStaff || isRoleLoading || !marketId || !ownerSalesPhotoEvidenceAlbumOwnerId) {
@@ -1011,21 +1003,42 @@ export function MarketDetailScreen() {
   const isLocalSalesPhotoEvidenceCaptureAllowed = useCallback(
     (item: LocalPendingSalesPhotoEvidenceCreation) => {
       return Boolean(
-        ownerSalesPhotoEvidenceActorId &&
+        canAnalyze && ownerSalesPhotoEvidenceActorId &&
         item.ownerId === ownerSalesPhotoEvidenceActorId &&
         item.marketId === marketId
       );
     },
-    [marketId, ownerSalesPhotoEvidenceActorId]
+    [canAnalyze, marketId, ownerSalesPhotoEvidenceActorId]
   );
 
   const salesPhotoEvidenceFlow = useSalesPhotoEvidenceFlow({
     marketId,
+    actorId: user?.id,
+    recoveryOwnerId: canAnalyze && !isStaff && !isRoleLoading && market?.owner_id === user?.id ? user?.id : null,
     canHandleItem: isLocalSalesPhotoEvidenceCaptureAllowed,
     onUploadCompleted: loadOwnerSalesPhotoEvidenceAlbumRows,
-    initialView: searchParams.get('task') === 'pending-photos' ? 'pending_list' : undefined,
+    initialView: canAnalyze && searchParams.get('task') === 'pending-photos' ? 'pending_list' : undefined,
   });
   const handleSalesPhotoEvidenceResult = salesPhotoEvidenceFlow.handleSalesPhotoEvidenceResult;
+  const [savedSale, setSavedSale] = useState<{ scope: string; transaction: SalesTransactionSummary } | null>(null);
+  const [reviewSaleId, setReviewSaleId] = useState<string | null>(null);
+  const receiptScope = user?.id && marketId && canRecord && !isStaff && !isRoleLoading
+    ? `${user.id}:${marketId}` : null;
+  const latestSale = receiptScope && savedSale?.scope === receiptScope ? savedSale.transaction : null;
+  const latestDeal = latestSale ? dealEvents.find(deal => deal.id === latestSale.dealEventId) : undefined;
+  const saleReviewDate = latestSale && latestSale.dealEventId === reviewSaleId
+    ? latestDeal ? getDealEventDate(latestDeal) : getLocalDateString(new Date(latestSale.completedAt))
+    : undefined;
+  const handleLiveSaleResult: SalesPhotoEvidenceRuntimeResultHandler = result => {
+    if (receiptScope) setSavedSale({ scope: receiptScope, transaction: result.transaction });
+    return handleSalesPhotoEvidenceResult(result);
+  };
+  const reviewLatestSale = () => {
+    if (!latestSale) return;
+    setReviewSaleId(latestSale.dealEventId);
+    setOwnerOverviewDetail('performance');
+    setOwnerWorkspaceView('overview');
+  };
   const handleOpenPendingSalesPhotoEvidence = salesPhotoEvidenceFlow.openPendingList;
 
   const handleOpenAddRevenue = (date: string) => {
@@ -1083,41 +1096,23 @@ export function MarketDetailScreen() {
     setSelectedInteractionType(null);
   };
 
-  // 處理編輯成交記錄（暫時只顯示提示）
-  const handleEditDeal = (deal: Event<DealClosedPayload>) => {
-    toast.info('編輯功能即將推出', {
-      description: '目前僅支援查看成交詳情',
-    });
-  };
-
   // 處理刪除成交記錄 - 優化版本
-  const handleDeleteDeal = useCallback(async (deal: Event<DealClosedPayload>) => {
-    if (dbStatus?.ok === false) return;
-    try {
-      const result = await deleteDealEvent(deal, { allowDelete: !isStaff });
+  const handleDeleteDeal = useCallback(async (deal: Event<DealClosedPayload>): Promise<void> => {
+    // Reject every unsuccessful deletion. DealDetailModal owns error feedback,
+    // retry and closing only after the existing deletion service succeeds.
+    if (dbStatus?.ok === false) throw new Error('Local database is not ready');
+    const result = await deleteDealEvent(deal, { allowDelete: !isStaff });
+    setSavedSale(current => current?.transaction.dealEventId === deal.id ? null : current);
 
-      setDealEvents(prev => prev.filter(d => d.id !== deal.id));
-
-      toast.success('成交記錄已刪除', {
-        description: `已扣回 ${formatCurrency(result.totalAmount)}`,
-      });
-
-      if (selectedDeal?.id === deal.id) {
-        handleCloseDealDetail();
-      }
-    } catch (error) {
-      console.error('刪除成交記錄失敗:', error);
-      toast.error('刪除失敗，請稍後再試');
-
-      const updatedDeals = await getActiveDealEventsForMarket(marketId);
-      setDealEvents(updatedDeals);
-    }
-  }, [marketId, selectedDeal, dbStatus, isStaff]);
+    toast.success('成交記錄已刪除', {
+      description: `已扣回 ${formatCurrency(result.totalAmount)}`,
+    });
+  }, [dbStatus, isStaff]);
   const isDetailLoading = dbStatus === null || shouldShowMarketDetailLoading({
     isInitialized: dbStatus?.ok !== false,
     localLookupComplete,
     hasUser: !!user && !!marketId,
-    hasMarket: !!market,
+    hasMarket: !!candidateMarket,
     hasTriedSupabaseFallback,
     isLoadingSupabase,
   });
@@ -1128,9 +1123,13 @@ export function MarketDetailScreen() {
     setTransitionSnapshot(null);
   }, [isDetailLoading, isMounted, market, marketId, user?.id]);
 
+  if (isMounted && !isRoleLoading && cacheAccessDenied) {
+    return <RetainedDataAccessNotice href="/markets" returnLabel="返回市集" />;
+  }
+
   // ✅ 防止 hydration 錯誤，同時維持目的地框架而不是空白畫面
   if (!isMounted || isDetailLoading) {
-    return <MarketDetailLoadingShell snapshot={transitionSnapshot} />;
+    return <MarketDetailLoadingShell snapshot={transitionSnapshot} returnTo={requestedReturnTo} />;
   }
 
   // DB 不健康
@@ -1141,12 +1140,12 @@ export function MarketDetailScreen() {
           <div className="max-w-lg mx-auto">
             <button
               onClick={() => router.push('/markets')}
-              className="mb-4 text-white/80 hover:text-white transition-colors flex items-center gap-2"
+              className="mb-4 text-white hover:text-white transition-colors flex items-center gap-2"
             >
               <ArrowLeft className="w-5 h-5" />
               <span>返回</span>
             </button>
-            <h1 className="text-2xl font-medium text-white opacity-90">
+            <h1 className="text-2xl font-medium text-white">
               資料庫異常
             </h1>
           </div>
@@ -1165,14 +1164,14 @@ export function MarketDetailScreen() {
             </p>
             {dbStatus.recoverable && (
               <p className="text-muted-foreground text-sm">
-                建議前往「資料修復」頁面嘗試還原資料庫。
+                請保留這台裝置的資料，重新開啟頁面；若問題持續，可前往支援頁取得協助。
               </p>
             )}
             <button
-              onClick={() => router.push('/recovery')}
+              onClick={() => router.push('/support')}
               className="w-full bg-secondary text-white px-6 py-3 rounded-2xl hover:bg-secondary/85 transition-colors font-medium"
             >
-              前往資料修復
+              取得協助
             </button>
             <button
               onClick={() => router.push('/markets')}
@@ -1195,12 +1194,12 @@ export function MarketDetailScreen() {
           <div className="max-w-lg mx-auto">
             <button
               onClick={() => router.push('/markets')}
-              className="mb-4 text-white/80 hover:text-white transition-colors flex items-center gap-2"
+              className="mb-4 text-white hover:text-white transition-colors flex items-center gap-2"
             >
               <ArrowLeft className="w-5 h-5" />
               <span>返回</span>
             </button>
-            <h1 className="text-2xl font-medium text-white opacity-90">
+            <h1 className="text-2xl font-medium text-white">
               找不到市集
             </h1>
           </div>
@@ -1236,11 +1235,29 @@ export function MarketDetailScreen() {
   if (isStaff) {
     return (
       <StaffMarketDetailView
+        returnTo={requestedReturnTo}
         market={market}
         initialPhotoEvidenceView={searchParams.get('task') === 'pending-photos' ? 'pending_list' : undefined}
+        initialTransactionMode={requestedTask === 'products' ? 'products' : undefined}
       />
     );
   }
+
+  const liveStage = getMarketLiveStage(operatingSession?.phase, marketWorkspacePhase);
+  const summaryEstimatedProfit = ownerFinancialReading?.estimatedProfit ?? null;
+  const liveBackfillDate = getMarketLiveBackfillDate(market, operatingSession?.sessionDate, currentDateKey);
+  const pendingPhotoSummary = {
+    label: '待補照片',
+    value: salesPhotoEvidenceFlow.pendingCount > 0
+      ? `${salesPhotoEvidenceFlow.pendingCount} 筆`
+      : salesPhotoEvidenceFlow.isLoadingPendingItems ? '確認中…'
+      : salesPhotoEvidenceFlow.pendingItemsError ? '尚未確認'
+      : '本機無待補',
+    onClick: handleOpenPendingSalesPhotoEvidence,
+    actionLabel: '查看本機待補照片與資料範圍',
+  };
+  const showPreparingPhotoSummary = canAnalyze && (salesPhotoEvidenceFlow.pendingCount > 0
+    || salesPhotoEvidenceFlow.isLoadingPendingItems || Boolean(salesPhotoEvidenceFlow.pendingItemsError));
 
   // ✅ 老闆模式：使用完整功能視圖
   return (
@@ -1248,19 +1265,12 @@ export function MarketDetailScreen() {
       {/* Header */}
       <header className="japanese-gradient-header rounded-b-[2rem] px-4 pb-6 pt-[calc(1rem+env(safe-area-inset-top))] text-white">
         <div className="mx-auto max-w-5xl">
-          <div className="flex items-start justify-between gap-3">
-            <div className="flex min-w-0 flex-1 items-start gap-3">
-              <button
-                onClick={() => router.back()}
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-control bg-atelier-paper text-atelier-muted shadow-sm transition-colors hover:bg-atelier-blue-soft hover:text-atelier-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                aria-label="返回市集列表"
-              >
-                <ArrowLeft className="h-5 w-5" />
-              </button>
+          <div className="relative sm:flex sm:items-start sm:justify-between sm:gap-3">
+            <div className="flex min-w-0 flex-1 flex-col items-start gap-3 sm:flex-row">
+              <MarketReturnLink returnTo={requestedReturnTo} />
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold text-white/85">一起顧好這場市集</p>
-                <h1 className="mt-1 break-words text-2xl font-semibold leading-tight text-white">{market.name}</h1>
-                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-white/80">
+                <h1 className="break-words text-xl font-semibold leading-snug text-white sm:text-2xl">{market.name}</h1>
+                <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-white">
                   {/* 日期 - 完整顯示，支援換行 */}
                   <div className="flex items-start gap-1.5">
                     <Calendar className="mt-0.5 h-3.5 w-3.5 flex-shrink-0" />
@@ -1272,17 +1282,18 @@ export function MarketDetailScreen() {
                     </span>
                   </div>
                   {/* 地點 */}
-                  <div className="flex min-w-0 items-center gap-1.5">
+                  <div className="flex min-w-0 flex-wrap items-start gap-1.5">
                     <MapPin className="h-3.5 w-3.5 flex-shrink-0" />
-                    <span className="truncate">{market.location}</span>
+                    <span className="shrink-0 rounded-md bg-transparent px-1.5 text-xs">{marketRegionLabel(market.regionCode)}</span>
+                    <span className="min-w-0 break-words">{market.location}</span>
                   </div>
                 </div>
-                <p className={`mt-2 text-xs leading-5 text-white/80 ${isOperating ? 'hidden sm:block' : ''}`}>{marketHeaderDescription}</p>
+                {marketHeaderDescription && <p className={`mt-2 text-xs leading-5 text-white ${isOperating ? 'hidden sm:block' : ''}`}>{marketHeaderDescription}</p>}
               </div>
             </div>
             
             {/* 右側操作區 */}
-            <div className="flex shrink-0 items-center gap-1">
+            <div className="absolute right-0 top-0 flex shrink-0 items-center gap-1 sm:static">
               {/* ✅ 同步狀態指示器 */}
               <SyncStatusIndicator tone="default" />
               
@@ -1303,13 +1314,14 @@ export function MarketDetailScreen() {
 
       {/* Content */}
       <div className="mx-auto max-w-5xl px-4 pb-6">
+        {canRecord ? <>
         <MarketWorkspaceNavigation
           value={resolvedOwnerWorkspaceView}
           onChange={setOwnerWorkspaceView}
           ariaLabel="老闆市集工作台"
           panelId="owner-market-workspace-panel"
           items={[
-            { id: 'live', label: '現場', icon: Store, badge: salesPhotoEvidenceFlow.pendingCount },
+            { id: 'live', label: '現場', icon: Store, badgeLabel: '待補照片', badge: canAnalyze ? salesPhotoEvidenceFlow.pendingCount : 0 },
             { id: 'overview', label: '回顧', icon: BarChart3 },
             { id: 'manage', label: '管理', icon: ClipboardCheck },
           ]}
@@ -1325,79 +1337,90 @@ export function MarketDetailScreen() {
           phase={marketWorkspacePhase}
           phaseLabel={operatingSession?.label}
           operatingTime={formatClockTimeRange(market.operatingStartTime, market.operatingEndTime) || null}
-          compactOnMobile={marketWorkspacePhase === 'operating' && resolvedOwnerWorkspaceView === 'live'}
+          compactOnMobile
+          description={resolvedOwnerWorkspaceView === 'live' && operatingSession?.phase !== 'operating'
+            ? operatingSession?.message : undefined}
           items={resolvedOwnerWorkspaceView === 'manage'
             ? [
                 { label: market.sessionOrigin === 'schedule' ? '營業安排' : '報名進度', value: market.sessionOrigin === 'schedule' ? '已排定' : getStatusText(market.status) },
                 {
                   label: '固定成本',
-                  value: formatCurrency(
-                    (market.boothCost || 0) +
-                    (market.tableFree ? 0 : (market.tableRental || 0)) +
-                    (market.chairFree ? 0 : (market.chairRental || 0)) +
-                    (market.umbrellaFree ? 0 : (market.umbrellaRental || 0))
-                  ),
+                  value: formatCurrency(calculateTrackedMarketFixedCost(market)),
                 },
-                { label: '成交照片', value: salesPhotoEvidenceRequired ? '需要' : '不需要' },
+                ...(canAnalyze ? [{ label: '成交照片', value: salesPhotoEvidenceRequired ? '需要' : '不需要' }] : []),
               ]
             : resolvedOwnerWorkspaceView === 'overview'
               ? [
                   { label: '總收入', value: formatCurrency(stats?.totalRevenue ?? market.totalRevenue ?? 0), emphasis: true },
                   {
-                    label: '淨利潤',
-                    value: formatCurrency(
-                      (market.totalProfit || 0) -
-                      (market.boothCost || 0) -
-                      (market.tableFree ? 0 : (market.tableRental || 0)) -
-                      (market.chairFree ? 0 : (market.chairRental || 0)) -
-                      (market.umbrellaFree ? 0 : (market.umbrellaRental || 0))
-                    ),
+                    label: '估計淨利',
+                    value: ownerFinancialReading?.status === 'loading' ? '讀取中' : summaryEstimatedProfit == null ? '待確認' : formatCurrency(summaryEstimatedProfit),
+                    tone: summaryEstimatedProfit != null && summaryEstimatedProfit < 0 ? 'danger' : 'neutral',
                   },
                   { label: '成交', value: stats?.totalDeals ?? market.totalDeals ?? 0 },
                 ]
-              : [
-                  { label: '收入', value: formatCurrency(stats?.totalRevenue ?? market.totalRevenue ?? 0), emphasis: true },
-                  { label: '成交', value: stats?.totalDeals ?? market.totalDeals ?? 0 },
-                  {
-                    label: '待補照片',
-                    value: salesPhotoEvidenceFlow.pendingCount > 0
-                      ? `${salesPhotoEvidenceFlow.pendingCount} 筆`
-                      : '照片已齊',
-                    onClick: salesPhotoEvidenceFlow.pendingCount > 0
-                      ? handleOpenPendingSalesPhotoEvidence
-                      : undefined,
-                    actionLabel: `處理 ${salesPhotoEvidenceFlow.pendingCount} 筆待補照片`,
-                  },
-                ]}
-        />
+              : liveStage === 'preparing'
+                ? showPreparingPhotoSummary ? [pendingPhotoSummary] : []
+                : [
+                    { label: '收入', value: formatCurrency(stats?.totalRevenue ?? market.totalRevenue ?? 0), emphasis: true },
+                    { label: '成交', value: stats?.totalDeals ?? market.totalDeals ?? 0 },
+                    ...(canAnalyze ? [pendingPhotoSummary] : []),
+                  ]}
+        >
+          {resolvedOwnerWorkspaceView === 'live' && operatingSession && (
+            <MarketLiveSummaryActions
+              stage={liveStage}
+              session={operatingSession}
+              canManage={!isRoleLoading}
+              isUpdating={isUpdatingOperationSession}
+              onStartEarly={handleStartEarlyOperation}
+              onCloseToday={handleCloseTodayOperation}
+              onManage={() => setOwnerWorkspaceView('manage')}
+              onReview={() => {
+                setOwnerOverviewDetail('performance');
+                setOwnerWorkspaceView('overview');
+              }}
+              onBackfill={liveBackfillDate
+                ? () => handleOpenAddRevenue(liveBackfillDate) : undefined}
+            />
+          )}
+          {resolvedOwnerWorkspaceView === 'overview' && <ContextHelp label="淨利怎麼算">
+            <p>估計淨利＝已記錄銷售利潤－固定成本－營收抽成。固定成本包含攤位費（即報名費）與自付設備租金（含桌布）；免費提供的設備不扣款。</p>
+            <p>未記錄銷售利潤時，暫以營收估算。抽成留白以 0% 計算。未填成本不代表沒有支出；交通、人工等未記錄費用不會自動計入。可退保證金不列成本，現金盤點也不會改變淨利。</p>
+          </ContextHelp>}
+        </MarketWorkspaceSummary>
+        {resolvedOwnerWorkspaceView === 'live' && latestSale && <MarketSaleReceipt
+          amount={latestSale.totalAmount}
+          paymentLabel={formatSalesPaymentMethod(latestSale.paymentMethod)}
+          totalRevenue={stats?.totalRevenue ?? market.totalRevenue ?? 0}
+          onReview={reviewLatestSale}
+        />}
+        {resolvedOwnerWorkspaceView === 'overview' && canRecord && !isStaff && !isRoleLoading && user?.id && (finance.enabled
+          ? <FinancialReviewPanel key={`${user.id}:${market.id}`} market={market} rawStats={rawFinancialStats ?? []} finance={finance} initialDate={searchParams.get('reportDate') ?? undefined} />
+          : <MarketFinancialRecordNotice market={market} ownerId={user.id} />)}
 
-        {operatingSession && (
-          resolvedOwnerWorkspaceView === 'manage' ||
-          (
-            resolvedOwnerWorkspaceView === 'live' &&
-            ['early-window', 'closed'].includes(operatingSession.phase)
-          )
-        ) && (
-          <MarketOperatingSessionControl
-            session={operatingSession}
-            canManage={!isRoleLoading}
-            isUpdating={isUpdatingOperationSession}
-            showCloseAction={resolvedOwnerWorkspaceView === 'manage'}
-            onStartEarly={handleStartEarlyOperation}
-            onCloseToday={handleCloseTodayOperation}
-          />
+        {/* Registration is a current record, not proof of completed prior steps. */}
+        {resolvedOwnerWorkspaceView === 'manage' && !isOperating && market.sessionOrigin !== 'schedule' && (
+          <MarketRegistrationPanel status={market.status} ended={marketWorkspacePhase === 'ended'} busy={isUpdating} onChange={status => {
+            if (status === 'cancelled') setShowCancelConfirm(true);
+            else handleStatusChangeRequest(status);
+          }} />
         )}
+
+        {resolvedOwnerWorkspaceView === 'manage' && <MarketPaymentDeadlineNotice market={market} />}
 
         {resolvedOwnerWorkspaceView === 'overview' && (
           <MarketWorkspaceDetailTabs
-            value={ownerOverviewDetail}
+            value={visibleOverviewDetail}
             onChange={setOwnerOverviewDetail}
             ariaLabel="回顧詳細資料"
             panelId="owner-overview-detail-panel"
             items={[
               { id: 'performance', label: '每日表現', icon: Calendar },
+              ...(marketCashEnabled() ? [{ id: 'cash' as const, label: '現金紀錄', icon: Wallet }] : []),
+              ...(marketJournalsEnabled() ? [{ id: 'journal' as const, label: '出攤心得', icon: BookOpen }] : []),
               { id: 'interactions', label: '顧客互動', icon: TrendingUp },
-              { id: 'photos', label: '成交照片', icon: Camera },
+              ...(canAnalyze ? [{ id: 'photos' as const, label: '成交照片', icon: Camera }] : []),
               { id: 'costs', label: '成本設備', icon: DollarSign },
             ]}
           />
@@ -1407,295 +1430,138 @@ export function MarketDetailScreen() {
           id={resolvedOwnerWorkspaceView === 'overview' ? 'owner-overview-detail-panel' : undefined}
           role={resolvedOwnerWorkspaceView === 'overview' ? 'tabpanel' : undefined}
           aria-labelledby={resolvedOwnerWorkspaceView === 'overview'
-            ? `owner-overview-detail-panel-tab-${ownerOverviewDetail}`
+            ? `owner-overview-detail-panel-tab-${visibleOverviewDetail}`
             : undefined}
         >
 
-        {resolvedOwnerWorkspaceView === 'live' && !isOperating && ![
-          'early-window',
-          'closed',
-        ].includes(operatingSession?.phase ?? '') && (
-          <div className="mb-4 flex items-start gap-3 rounded-card bg-atelier-apricot-soft/70 px-4 py-3 text-sm text-atelier-muted shadow-sm">
-            <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-secondary" />
-            <span>{operatingSession?.message ?? '目前不在營業時段，交易功能會在營業期間顯示。'}</span>
-          </div>
+        {resolvedOwnerWorkspaceView === 'overview' && visibleOverviewDetail === 'cash' && (
+          <MarketCashPanel marketId={marketId} sessionDate={operatingSession?.sessionDate} presentation="review" />
         )}
+        {resolvedOwnerWorkspaceView === 'overview' && visibleOverviewDetail === 'journal' && (
+          <MarketJournalWorkspace marketId={marketId} returnTo={requestedReturnTo} />
+        )}
+
         {/* 營業中時的操作區 - 根據自動判斷顯示 */}
-        {resolvedOwnerWorkspaceView === 'live' && isOperating && (
-          <>
-            <OperatingInteractionPanel
-              marketId={marketId}
-              canOpenSettings
-              onInteractionRecorded={() => {
-                window.dispatchEvent(new Event('interaction-recorded'));
-              }}
-            />
-
-            <OperatingMarketWorkbench
-              marketId={marketId}
-              canRecordDeal
-              salesPhotoEvidenceRequired={salesPhotoEvidenceRequired}
-              pendingPhotoCount={salesPhotoEvidenceFlow.pendingCount}
-              onOpenPendingPhotos={handleOpenPendingSalesPhotoEvidence}
-              salesPhotoEvidenceContext={addRevenueSalesPhotoEvidenceContext}
-              onSalesPhotoEvidenceResult={handleSalesPhotoEvidenceResult}
-            />
-
-            <div className="lg:hidden">
-              <DailyTransactionLog
-                marketId={marketId}
-                limit={5}
-                showSummary={false}
-                compactEmpty
-                allowDelete
-                title="最近紀錄"
-                onViewAll={() => {
-                  setOwnerOverviewDetail('performance');
-                  setOwnerWorkspaceView('overview');
-                }}
-              />
-            </div>
-
-          <div className="hidden items-start gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem]">
-            <div className="lg:col-start-1 lg:row-start-1 lg:row-span-2">
-              <TransactionWorkspace
-                marketId={marketId}
-                salesPhotoEvidenceRequired={salesPhotoEvidenceRequired}
-                pendingPhotoCount={salesPhotoEvidenceFlow.pendingCount}
-                onOpenPendingPhotos={handleOpenPendingSalesPhotoEvidence}
-                salesPhotoEvidenceContext={addRevenueSalesPhotoEvidenceContext}
-                onSalesPhotoEvidenceResult={handleSalesPhotoEvidenceResult}
-              />
-            </div>
-
-            <section className="rounded-card bg-atelier-blue-soft/65 p-4 shadow-atelier lg:col-start-2 lg:row-start-1">
-              <h2 className="mb-3 flex items-center gap-2 text-base font-semibold text-atelier-ink">
-                <TrendingUp className="w-5 h-5 text-primary" />
-                記錄互動
-              </h2>
-              <InteractionButtons 
-                marketId={marketId}
-                onInteractionRecorded={() => {
-                  // 重新載入互動數據
-                  window.dispatchEvent(new Event('interaction-recorded'));
-                }}
-              />
-            </section>
-
-            <div className="lg:col-start-2 lg:row-start-2">
-              <DailyTransactionLog
-                marketId={marketId}
-                limit={5}
-                showSummary={false}
-                compactEmpty
-                allowDelete
-                title="最近紀錄"
-                onViewAll={() => {
-                  setOwnerOverviewDetail('performance');
-                  setOwnerWorkspaceView('overview');
-                }}
-              />
-            </div>
-          </div>
-          </>
-        )}
-
         {resolvedOwnerWorkspaceView === 'live' && (
-          <div className="mx-auto mt-3 max-w-3xl">
-            <MarketFieldOpsSection
-              marketId={marketId}
-              referenceNote={market.notes}
-              canManageFieldNotes={canManageOwnerFieldOps}
-              canManageChecklist={canManageOwnerFieldOps}
-              canToggleChecklistItem={canManageOwnerFieldOps}
-              collapsibleOnMobile={isOperating}
-              readOnlyReason={marketWorkspacePhase === 'ended'
-                ? '市集已完成，現場交接筆記與待辦清單已封存為唯讀紀錄。'
-                : undefined}
-            />
-          </div>
+          <MarketLiveLayout
+            stage={liveStage}
+            activity={isOperating && (
+              <>
+                <OperatingMarketWorkbench
+                  marketId={marketId}
+                  marketReturnTo={requestedReturnTo}
+                  initialMode={requestedTask === 'products' ? 'products' : requestedTask === 'quick-checkout' ? 'quick' : undefined}
+                  canRecordDeal
+                  salesPhotoEvidenceRequired={salesPhotoEvidenceRequired}
+                  pendingPhotoCount={canAnalyze ? salesPhotoEvidenceFlow.pendingCount : 0}
+                  onOpenPendingPhotos={handleOpenPendingSalesPhotoEvidence}
+                  salesPhotoEvidenceContext={addRevenueSalesPhotoEvidenceContext}
+                  onSalesPhotoEvidenceResult={handleLiveSaleResult}
+                />
+
+                <OperatingInteractionPanel
+                  marketId={marketId}
+                  canOpenSettings
+                  onInteractionRecorded={() => {
+                    window.dispatchEvent(new Event('interaction-recorded'));
+                  }}
+                />
+
+                <div className="lg:hidden">
+                  <DailyTransactionLog
+                    marketId={marketId}
+                    limit={5}
+                    showSummary={false}
+                    compactEmpty
+                    allowDelete
+                    title="最近紀錄"
+                    onViewAll={() => {
+                      setOwnerOverviewDetail('performance');
+                      setOwnerWorkspaceView('overview');
+                    }}
+                  />
+                </div>
+
+              <div className="hidden items-start gap-4 lg:grid lg:grid-cols-[minmax(0,1fr)_20rem]">
+                <div className="lg:col-start-1 lg:row-start-1 lg:row-span-2">
+                  <TransactionWorkspace
+                    marketId={marketId}
+                    marketReturnTo={requestedReturnTo}
+                    initialMode={requestedTask === 'products' ? 'products' : undefined}
+                    salesPhotoEvidenceRequired={salesPhotoEvidenceRequired}
+                    pendingPhotoCount={canAnalyze ? salesPhotoEvidenceFlow.pendingCount : 0}
+                    onOpenPendingPhotos={handleOpenPendingSalesPhotoEvidence}
+                    salesPhotoEvidenceContext={addRevenueSalesPhotoEvidenceContext}
+                    onSalesPhotoEvidenceResult={handleLiveSaleResult}
+                    showRecentSale={false}
+                  />
+                </div>
+
+                <section className="rounded-card border border-atelier-line bg-atelier-paper p-4 shadow-atelier lg:col-start-2 lg:row-start-1">
+                  <h2 className="mb-3 flex items-center gap-2 text-base font-semibold text-atelier-ink">
+                    <TrendingUp className="w-5 h-5 text-primary" />
+                    記錄互動
+                  </h2>
+                  <InteractionButtons
+                    marketId={marketId}
+                    onInteractionRecorded={() => {
+                      // 重新載入互動數據
+                      window.dispatchEvent(new Event('interaction-recorded'));
+                    }}
+                  />
+                </section>
+
+                <div className="lg:col-start-2 lg:row-start-2">
+                  <DailyTransactionLog
+                    marketId={marketId}
+                    limit={5}
+                    showSummary={false}
+                    compactEmpty
+                    allowDelete
+                    title="最近紀錄"
+                    onViewAll={() => {
+                      setOwnerOverviewDetail('performance');
+                      setOwnerWorkspaceView('overview');
+                    }}
+                  />
+                </div>
+              </div>
+              </>
+            )}
+            timeline={
+              <MarketTodayTimeline
+                market={market}
+                countdown={countdown}
+                defaultExpanded={liveStage === 'preparing'}
+                onEdit={!isRoleLoading ? handleOpenEditForm : undefined}
+              />
+            }
+            cash={<MarketCashPanel marketId={marketId} sessionDate={operatingSession?.sessionDate} />}
+            fieldwork={
+              <div className="mx-auto mt-3 max-w-3xl">
+                <MarketFieldOpsSection
+                  marketId={marketId}
+                  collaborationEnabled={canAnalyze}
+                  referenceNote={market.notes}
+                  canManageFieldNotes={canManageOwnerFieldOps}
+                  canManageChecklist={canManageOwnerFieldOps}
+                  canToggleChecklistItem={canManageOwnerFieldOps}
+                  collapsibleOnMobile
+                  defaultMobileExpanded={liveStage === 'preparing'}
+                  readOnlyReason={marketWorkspacePhase === 'ended'
+                    ? '市集已完成，現場交接筆記與待辦清單已封存為唯讀紀錄。'
+                    : undefined}
+                />
+              </div>
+            }
+          />
         )}
 
         {/* ✅ 當日流水帳 - 營業中或已結束時顯示（僅員工模式） */}
         {/* 老闆模式不顯示流水帳 */}
 
-        {/* 4. 報名狀態 Stepper - 營業中時完全隱藏 */}
-        {resolvedOwnerWorkspaceView === 'manage' && !isOperating && market.sessionOrigin !== 'schedule' && (
-          <section className="mx-auto mb-4 max-w-3xl rounded-lg border border-border bg-white p-4">
-          <div className="flex items-center justify-between mb-4">
-            <h2 className="text-lg font-medium text-foreground">報名狀態</h2>
-          </div>
-          <div className="space-y-4">
-            <div className="relative">
-              <div className="flex items-center justify-between">
-                {/* 已報名 */}
-                <div className="flex items-center flex-1">
-                  <div className="flex flex-col items-center flex-1">
-                    <button
-                      type="button"
-                      aria-label="將報名狀態設為已報名"
-                      onClick={() => {
-                        if (market.status !== 'registered') {
-                          handleStatusChangeRequest('registered');
-                        }
-                      }}
-                      className={`relative z-10 flex h-11 w-11 items-center justify-center rounded-full shadow-md transition-all duration-300 ${
-                        market.status === 'registered'
-                          ? 'ring-4 ring-offset-2 ring-primary/30 scale-110 bg-secondary text-white cursor-default'
-                          : ['accepted', 'paid', 'ongoing', 'completed'].includes(market.status)
-                          ? 'bg-primary text-white hover:scale-105 cursor-pointer'
-                          : 'bg-gray-200 text-gray-400 hover:scale-105 cursor-pointer'
-                      }`}
-                    >
-                      {['registered', 'accepted', 'paid', 'ongoing', 'completed'].includes(market.status) && (
-                        <Check className="w-5 h-5" />
-                      )}
-                    </button>
-                    <span className={`mt-2 text-xs font-medium text-center whitespace-nowrap ${
-                      market.status === 'registered' ? 'text-primary font-bold' : 'text-foreground'
-                    }`}>
-                      已報名
-                    </span>
-                  </div>
-                  <div className={`h-1 flex-1 mx-2 transition-all duration-300 rounded-full ${
-                    ['accepted', 'paid', 'ongoing', 'completed'].includes(market.status) ? 'bg-primary' : 'bg-gray-200'
-                  }`}></div>
-                </div>
-
-                {/* 已錄取 */}
-                <div className="flex items-center flex-1">
-                  <div className="flex flex-col items-center flex-1">
-                    <button
-                      type="button"
-                      aria-label="將報名狀態設為已錄取"
-                      onClick={() => {
-                        if (market.status !== 'accepted') {
-                          handleStatusChangeRequest('accepted');
-                        }
-                      }}
-                      className={`relative z-10 flex h-11 w-11 items-center justify-center rounded-full shadow-md transition-all duration-300 ${
-                        market.status === 'accepted'
-                          ? 'ring-4 ring-offset-2 ring-primary/30 scale-110 bg-secondary text-white cursor-default'
-                          : ['paid', 'ongoing', 'completed'].includes(market.status)
-                          ? 'bg-primary text-white hover:scale-105 cursor-pointer'
-                          : 'bg-gray-200 text-gray-400 hover:scale-105 cursor-pointer'
-                      }`}
-                    >
-                      {['accepted', 'paid', 'ongoing', 'completed'].includes(market.status) && (
-                        <Check className="w-5 h-5" />
-                      )}
-                    </button>
-                    <span className={`mt-2 text-xs font-medium text-center whitespace-nowrap ${
-                      market.status === 'accepted' ? 'text-primary font-bold' : market.status === 'registered' ? 'text-gray-400' : 'text-foreground'
-                    }`}>
-                      已錄取
-                    </span>
-                  </div>
-                  <div className={`h-1 flex-1 mx-2 transition-all duration-300 rounded-full ${
-                    ['paid', 'ongoing', 'completed'].includes(market.status) ? 'bg-primary' : 'bg-gray-200'
-                  }`}></div>
-                </div>
-
-                {/* 已繳費 */}
-                <div className="flex items-center flex-1">
-                  <div className="flex flex-col items-center flex-1">
-                    <button
-                      type="button"
-                      aria-label="將報名狀態設為已繳費"
-                      onClick={() => {
-                        if (market.status !== 'paid') {
-                          handleStatusChangeRequest('paid');
-                        }
-                      }}
-                      className={`relative z-10 flex h-11 w-11 items-center justify-center rounded-full shadow-md transition-all duration-300 ${
-                        market.status === 'paid'
-                          ? 'ring-4 ring-offset-2 ring-primary/30 scale-110 bg-secondary text-white cursor-default'
-                          : ['ongoing', 'completed'].includes(market.status)
-                          ? 'bg-primary text-white hover:scale-105 cursor-pointer'
-                          : 'bg-gray-200 text-gray-400 hover:scale-105 cursor-pointer'
-                      }`}
-                    >
-                      {['paid', 'ongoing', 'completed'].includes(market.status) && (
-                        <Check className="w-5 h-5" />
-                      )}
-                    </button>
-                    <span className={`mt-2 text-xs font-medium text-center whitespace-nowrap ${
-                      market.status === 'paid' ? 'text-primary font-bold' : ['registered', 'accepted'].includes(market.status) ? 'text-gray-400' : 'text-foreground'
-                    }`}>
-                      已繳費
-                    </span>
-                  </div>
-                  <div className={`h-1 flex-1 mx-2 transition-all duration-300 rounded-full ${
-                    ['ongoing', 'completed'].includes(market.status) ? 'bg-primary' : 'bg-gray-200'
-                  }`}></div>
-                </div>
-
-                {/* 如期舉行 */}
-                <div className="flex items-center flex-1">
-                  <div className="flex flex-col items-center flex-1">
-                    <button
-                      type="button"
-                      aria-label="將報名狀態設為如期舉行"
-                      onClick={() => {
-                        if (market.status !== 'ongoing') {
-                          handleStatusChangeRequest('ongoing');
-                        }
-                      }}
-                      className={`relative z-10 flex h-11 w-11 items-center justify-center rounded-full shadow-md transition-all duration-300 ${
-                        market.status === 'ongoing'
-                          ? 'ring-4 ring-offset-2 ring-primary/30 scale-110 bg-secondary text-white cursor-default'
-                          : market.status === 'completed'
-                          ? 'bg-primary text-white hover:scale-105 cursor-pointer'
-                          : 'bg-gray-200 text-gray-400 hover:scale-105 cursor-pointer'
-                      }`}
-                    >
-                      {['ongoing', 'completed'].includes(market.status) && (
-                        <Check className="w-5 h-5" />
-                      )}
-                    </button>
-                    <span className={`mt-2 text-xs font-medium text-center whitespace-nowrap ${
-                      market.status === 'ongoing' ? 'text-primary font-bold' : ['registered', 'accepted', 'paid'].includes(market.status) ? 'text-gray-400' : 'text-foreground'
-                    }`}>
-                      如期舉行
-                    </span>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* 延期/取消按鈕 */}
-            <div className="flex items-center justify-center gap-4 pt-2">
-              <div className="text-xs text-muted-foreground">或</div>
-              <button
-                onClick={() => handleStatusChangeRequest('postponed')}
-                className={`px-4 py-2 rounded-xl text-sm font-medium transition-all duration-300 ${
-                  market.status === 'postponed'
-                    ? 'bg-soft-pink text-foreground ring-2 ring-secondary'
-                    : 'bg-neutral-alt text-muted-foreground hover:bg-border-hairline cursor-pointer'
-                }`}
-              >
-                已延期
-              </button>
-              <button
-                onClick={() => {
-                  setShowCancelConfirm(true);
-                }}
-                className={`px-4 py-2 rounded-xl text-sm font-medium transition-all duration-300 ${
-                  market.status === 'cancelled'
-                    ? 'bg-soft-pink text-danger ring-2 ring-danger'
-                    : 'bg-neutral-alt text-muted-foreground hover:bg-border-hairline cursor-pointer'
-                }`}
-              >
-                已取消
-              </button>
-            </div>
-
-          </div>
-          </section>
-        )}
-
         {/* 7. 每日收入統計（多天市集才顯示） */}
-        {resolvedOwnerWorkspaceView === 'manage' && !isOperating && (
+        {canAnalyze && resolvedOwnerWorkspaceView === 'manage' && !isOperating && (
         <section className="mx-auto mb-4 max-w-3xl rounded-lg border border-border bg-white p-4">
           <div className="mb-4 flex items-start gap-3">
             <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-2xl bg-primary/10 text-primary">
@@ -1739,7 +1605,9 @@ export function MarketDetailScreen() {
         </section>
         )}
 
-        {resolvedOwnerWorkspaceView === 'overview' && ownerOverviewDetail === 'photos' && (
+        {resolvedOwnerWorkspaceView === 'overview' && visibleOverviewDetail === 'photos' && canAnalyze && (
+        <>
+        {salesPhotoEvidenceFlow.pendingCount > 0 && <button type="button" onClick={handleOpenPendingSalesPhotoEvidence} className="mb-3 min-h-11 rounded-xl border border-border bg-atelier-paper px-4 text-sm text-primary">待補照片 {salesPhotoEvidenceFlow.pendingCount} 筆</button>}
         <SalesPhotoEvidenceOwnerAlbumRouteSection
           actorRole={isStaff ? 'staff' : 'owner'}
           ownerId={ownerSalesPhotoEvidenceAlbumOwnerId}
@@ -1755,52 +1623,40 @@ export function MarketDetailScreen() {
           marketRequiresEvidence={salesPhotoEvidenceRequired}
           className="mb-6"
         />
+        </>
         )}
 
-        {resolvedOwnerWorkspaceView === 'overview' && ownerOverviewDetail === 'performance' && (
+        {resolvedOwnerWorkspaceView === 'overview' && visibleOverviewDetail === 'performance' && (
         <>
-          <MarketOverviewPhotoStory
-            actorRole={isStaff ? 'staff' : 'owner'}
-            ownerId={ownerSalesPhotoEvidenceAlbumOwnerId}
-            marketId={marketId}
-            rows={ownerSalesPhotoEvidenceRows}
-            dealEvents={dealEvents}
-            onViewAll={() => setOwnerOverviewDetail('photos')}
-          />
+          {activity.failed && <p role="status" className="mb-4 text-sm text-danger">暫時無法讀取成交與互動紀錄。<button type="button" onClick={activity.refresh} className="ml-2 min-h-11 underline">重新讀取紀錄</button></p>}
+          {activity.ready && paymentTotals.length > 0 ? (
+            <details className="mb-4 rounded-card border border-border bg-atelier-paper px-4">
+              <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium">本場付款方式小計</summary>
+              <dl className="space-y-2 pb-3 text-sm">{paymentTotals.map(([method, amount]) => (
+                <div key={method} className="flex justify-between gap-3">
+                  <dt className="text-muted-foreground">{method}</dt><dd className="font-medium tabular-nums">{formatCurrency(amount)}</dd>
+                </div>
+              ))}</dl>
+            </details>
+          ) : null}
           <DailyRevenueStats
             market={market}
+            reviewedStats={financialOverlay?.stats}
+            financialConfirmations={financialOverlay?.confirmations[market.id ?? '']?.days}
+            focusDate={saleReviewDate ?? searchParams.get('reportDate') ?? undefined}
+            focusDateLabel={saleReviewDate ? '查看剛才成交的日期' : undefined}
+            dealRecordCountByDate={activity.ready ? dealRecordCountByDate : undefined}
             onAddRevenue={handleOpenAddRevenue}
             onDateClick={handleDateClick}
             showTotals={false}
             reviewMode={marketWorkspacePhase === 'ended'}
           />
+          {canAnalyze && <button type="button" onClick={() => setOwnerOverviewDetail('photos')} className="mb-4 inline-flex min-h-11 items-center gap-2 rounded-xl border border-border bg-atelier-paper px-4 text-sm text-primary"><Camera className="h-4 w-4" aria-hidden="true" />查看成交照片</button>}
         </>
         )}
 
-        {resolvedOwnerWorkspaceView === 'manage' && (
-        <div className="mx-auto max-w-3xl">
-        <section className="mb-4 rounded-card border border-atelier-line bg-atelier-blue-soft/55 p-4">
-          <div className="flex items-start gap-3">
-            <Clock className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
-            <div>
-              <h2 className="text-base font-semibold text-atelier-ink">今日現場模式</h2>
-              <p className="mt-1 text-sm leading-relaxed text-foreground">
-                {market.operatingStartTime && market.operatingEndTime
-                  ? '系統會在正式營業時間自動開啟現場工具；原定結束後保留 60 分鐘延長記錄，之後自動收起。'
-                  : '請在編輯市集中補上營業時間，系統才能自動開啟與收起現場工具。'}
-              </p>
-              <p className="mt-1 text-xs leading-relaxed text-muted-foreground">
-                這不會提前結束整場多日市集；整場狀態仍依市集日期與管理設定保留。
-              </p>
-            </div>
-          </div>
-        </section>
-        <MarketReferenceNotePanel note={market.notes} />
-        </div>
-        )}
-
         {/* 6. 即時統計 */}
-        {resolvedOwnerWorkspaceView === 'overview' && ownerOverviewDetail === 'interactions' && (
+        {canRecord && resolvedOwnerWorkspaceView === 'overview' && visibleOverviewDetail === 'interactions' && (
         <section className="mb-4 rounded-lg border border-border bg-white p-4">
           <div className="flex justify-between items-center mb-4">
             <h2 className="flex items-center gap-2 text-base font-medium text-foreground">
@@ -1854,7 +1710,7 @@ export function MarketDetailScreen() {
         {/* 8. 成本明細 - ✅ 員工模式下隱藏 */}
         {(
           resolvedOwnerWorkspaceView === 'manage' ||
-          (resolvedOwnerWorkspaceView === 'overview' && ownerOverviewDetail === 'costs')
+          (resolvedOwnerWorkspaceView === 'overview' && visibleOverviewDetail === 'costs')
         ) && (
           <section className="mx-auto mb-4 max-w-3xl rounded-lg border border-border bg-white p-4">
             <h2 className="text-lg font-medium mb-4 flex items-center gap-2 text-foreground">
@@ -1866,75 +1722,22 @@ export function MarketDetailScreen() {
             <div className="flex justify-between">
               <span className="text-muted-foreground">攤位費</span>
               <span className="font-medium text-foreground">
-                {formatCurrency(market.boothCost || 0)}
+                {formatCurrency(getMarketBoothFee(market))}
               </span>
             </div>
             
-            {/* 設備租賃 - 始終顯示 */}
-            <div className="space-y-1 pl-4 py-2 bg-background rounded-xl">
-              <div className="text-xs font-medium text-muted-foreground mb-1">設備租賃：</div>
-              
-              {/* 桌子 */}
-              <div className="flex justify-between items-center">
-                <span className="flex items-center gap-1 text-muted-foreground">
-                  <Table className="w-4 h-4" />
-                  桌子
-                </span>
-                <span className="font-medium text-foreground">
-                  {market.tableFree 
-                    ? <span className="text-primary">免費提供</span>
-                    : (market.tableRental && market.tableRental > 0)
-                    ? formatCurrency(market.tableRental)
-                    : <span className="text-muted-foreground">自備</span>
-                  }
-                </span>
-              </div>
-              
-              {/* 椅子 */}
-              <div className="flex justify-between items-center">
-                <span className="flex items-center gap-1 text-muted-foreground">
-                  <Armchair className="w-4 h-4" />
-                  椅子
-                </span>
-                <span className="font-medium text-foreground">
-                  {market.chairFree 
-                    ? <span className="text-primary">免費提供</span>
-                    : (market.chairRental && market.chairRental > 0)
-                    ? formatCurrency(market.chairRental)
-                    : <span className="text-muted-foreground">自備</span>
-                  }
-                </span>
-              </div>
-              
-              {/* 傘架 */}
-              <div className="flex justify-between items-center">
-                <span className="flex items-center gap-1 text-muted-foreground">
-                  <Umbrella className="w-4 h-4" />
-                  傘架
-                </span>
-                <span className="font-medium text-foreground">
-                  {market.umbrellaFree 
-                    ? <span className="text-primary">免費提供</span>
-                    : (market.umbrellaRental && market.umbrellaRental > 0)
-                    ? formatCurrency(market.umbrellaRental)
-                    : <span className="text-muted-foreground">自備</span>
-                  }
-                </span>
-              </div>
+            <MarketFeeConflictNotice market={market} />
+            <div className="rounded-xl bg-background p-3">
+              <h3 className="text-sm font-medium">設備準備</h3>
+              <MarketEquipmentSummary market={market} />
+            </div>
+            <div className="flex justify-between gap-3">
+              <span className="text-muted-foreground">主辦抽成（{commission}%）</span>
+              <span className="font-medium tabular-nums">
+                {formatCurrency(((market.totalRevenue ?? 0) * commission) / 100)}
+              </span>
             </div>
 
-            {/* 抽成 */}
-            <div className="flex justify-between">
-              <span className="text-muted-foreground">
-                抽成 ({market.commissionRate || 0}%)
-              </span>
-              <span className="font-medium text-foreground">
-                {formatCurrency(
-                  ((market.totalRevenue || 0) * (market.commissionRate || 0)) / 100
-                )}
-              </span>
-            </div>
-            
             {/* 保證金 - 不計入成本，僅作提醒 */}
             {(market.deposit ?? 0) > 0 && (
               <div className="flex justify-between items-center bg-soft-yellow px-3 py-2 rounded-lg">
@@ -1954,221 +1757,15 @@ export function MarketDetailScreen() {
             <div className="border-t border-primary/10 pt-2 flex justify-between font-medium">
               <span className="text-foreground">固定成本總計</span>
               <span className="text-secondary">
-                {formatCurrency(
-                  (market.boothCost || 0) +
-                  (market.tableFree ? 0 : (market.tableRental || 0)) +
-                  (market.chairFree ? 0 : (market.chairRental || 0)) +
-                  (market.umbrellaFree ? 0 : (market.umbrellaRental || 0))
-                )}
+                {formatCurrency(calculateTrackedMarketFixedCost(market))}
               </span>
             </div>
           </div>
         </section>
         )}
 
-        {/* 5. 今日時間軸（折疊） */}
-        {resolvedOwnerWorkspaceView === 'manage' && (
-        <section className="mx-auto mb-4 max-w-3xl rounded-lg border border-border bg-white p-4">
-          <button
-            type="button"
-            onClick={() => setIsTimelineCollapsed(!isTimelineCollapsed)}
-            className="w-full flex items-center justify-between"
-            aria-expanded={!isTimelineCollapsed}
-            aria-controls="owner-market-timeline-panel"
-          >
-            <h2 className="text-lg font-medium flex items-center gap-2 text-foreground">
-              <Clock className="w-5 h-5 text-primary" />
-              今日時間軸
-            </h2>
-            <ChevronDown
-              className={`h-5 w-5 text-muted-foreground transition-transform ${isTimelineCollapsed ? '' : 'rotate-180'}`}
-              aria-hidden="true"
-            />
-          </button>
-
-          {/* 倒數提示 - 始終顯示，不受折疊影響 */}
-          {countdown !== '--' && countdown !== '已開始' && (
-            <div className="bg-soft-green border border-primary/20 rounded-xl p-3 text-center mt-4">
-              <p className="text-sm text-foreground">
-                <span className="font-bold text-lg text-primary">{countdown}</span>
-              </p>
-            </div>
-          )}
-
-          {!isTimelineCollapsed && (
-          <div id="owner-market-timeline-panel" className="space-y-4 mt-4">
-            {/* 檢查是否有任何時間設定 */}
-            {!market.checkInTime && !market.operatingStartTime && !market.operatingEndTime && !(market.earlyEntryEnabled && market.earlyEntryTime) ? (
-              <div className="bg-soft-yellow border border-secondary/30 rounded-xl p-4 text-center">
-                <Clock className="w-8 h-8 text-secondary mx-auto mb-2 opacity-50" />
-                <p className="text-sm text-foreground font-medium mb-1">
-                  尚未設定時間資訊
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  請點擊右上角「編輯」按鈕，設定報到時間、營業開始時間和營業結束時間
-                </p>
-              </div>
-            ) : (
-              <>
-            {/* 時間線 */}
-            <div className="space-y-3">
-              {/* 提前進場 */}
-              {market.earlyEntryEnabled && market.earlyEntryTime && (
-                <>
-                  <div>
-                    <div className="flex items-center gap-3">
-                      <div className="flex-shrink-0">
-                        <Circle className="w-6 h-6 text-gray-300" />
-                      </div>
-                      <div className="flex-1 flex items-center justify-between px-4 py-3 rounded-xl border-2 transition-all bg-soft-pink/30 text-muted-foreground border-soft-pink">
-                        <div className="flex items-center gap-3">
-                          <DoorOpen className="w-5 h-5" />
-                          <div>
-                            <div className="font-semibold">提前進場</div>
-                            <div className="text-sm opacity-70">{market.earlyEntryTime}</div>
-                          </div>
-                        </div>
-                        <div className="text-xs font-medium flex items-center gap-1 opacity-60">
-                          <Clock className="w-3 h-3" />
-                          30m
-                        </div>
-                      </div>
-                    </div>
-                    <div className="ml-3 my-1">
-                      <div className="w-0.5 h-4 bg-gray-200"></div>
-                    </div>
-                  </div>
-                </>
-              )}
-
-              {/* 報到 */}
-              {market.checkInTime && (
-                <>
-                  <div>
-                    <div className="flex items-center gap-3">
-                      <div className="flex-shrink-0">
-                        <Circle className="w-6 h-6 text-gray-300" />
-                      </div>
-                      <div className="flex-1 flex items-center justify-between px-4 py-3 rounded-xl border-2 transition-all bg-soft-green/30 text-muted-foreground border-soft-green">
-                        <div className="flex items-center gap-3">
-                          <ClipboardCheck className="w-5 h-5" />
-                          <div>
-                            <div className="font-semibold">報到</div>
-                            <div className="text-sm opacity-70">{market.checkInTime}</div>
-                          </div>
-                        </div>
-                        <div className="text-xs font-medium flex items-center gap-1 opacity-60">
-                          <Clock className="w-3 h-3" />
-                          30m
-                        </div>
-                      </div>
-                    </div>
-                    <div className="ml-3 my-1">
-                      <div className="w-0.5 h-4 bg-gray-200"></div>
-                    </div>
-                  </div>
-                </>
-              )}
-
-              {/* 營業中 */}
-              {market.operatingStartTime && market.operatingEndTime && (
-                <>
-                  <div>
-                    <div className="flex items-center gap-3">
-                      <div className="flex-shrink-0">
-                        <Circle className="w-6 h-6 text-gray-300" />
-                      </div>
-                      <div className="flex-1 flex items-center justify-between px-4 py-3 rounded-xl border-2 transition-all bg-soft-green/30 text-muted-foreground border-soft-green">
-                        <div className="flex items-center gap-3">
-                          <Store className="w-5 h-5" />
-                          <div>
-                            <div className="font-semibold">營業中</div>
-                            <div className="text-sm opacity-70">{formatClockTime(market.operatingStartTime)}</div>
-                          </div>
-                        </div>
-                        <div className="text-xs font-medium flex items-center gap-1 opacity-60">
-                          <Clock className="w-3 h-3" />
-                          {(() => {
-                            const start = market.operatingStartTime.split(':');
-                            const end = market.operatingEndTime.split(':');
-                            const startMinutes = parseInt(start[0]) * 60 + parseInt(start[1]);
-                            const endMinutes = parseInt(end[0]) * 60 + parseInt(end[1]);
-                            const duration = endMinutes - startMinutes;
-                            return `${Math.floor(duration / 60)}h`;
-                          })()}
-                        </div>
-                      </div>
-                    </div>
-                    <div className="ml-3 my-1">
-                      <div className="w-0.5 h-4 bg-gray-200"></div>
-                    </div>
-                  </div>
-                </>
-              )}
-
-              {/* 營業結束 */}
-              {market.operatingEndTime && (
-                <div>
-                  <div className="flex items-center gap-3">
-                    <div className="flex-shrink-0">
-                      <Circle className="w-6 h-6 text-gray-300" />
-                    </div>
-                    <div className="flex-1 flex items-center justify-between px-4 py-3 rounded-xl border-2 transition-all bg-soft-yellow/30 text-muted-foreground border-soft-yellow">
-                      <div className="flex items-center gap-3">
-                        <Moon className="w-5 h-5" />
-                        <div>
-                          <div className="font-semibold">營業結束</div>
-                          <div className="text-sm opacity-70">{formatClockTime(market.operatingEndTime)}</div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              )}
-            </div>
-
-            {/* 統計摘要 */}
-            {market.operatingStartTime && market.operatingEndTime && (
-              <div className="grid grid-cols-2 gap-3 pt-2">
-                <div className="bg-soft-green rounded-xl p-3 text-center">
-                  <p className="text-xs text-muted-foreground mb-1">營業時長</p>
-                  <p className="text-lg font-bold text-primary">
-                    {(() => {
-                      const start = market.operatingStartTime.split(':');
-                      const end = market.operatingEndTime.split(':');
-                      const startMinutes = parseInt(start[0]) * 60 + parseInt(start[1]);
-                      const endMinutes = parseInt(end[0]) * 60 + parseInt(end[1]);
-                      const duration = endMinutes - startMinutes;
-                      return `${Math.floor(duration / 60)}h`;
-                    })()}
-                  </p>
-                </div>
-                <div className="bg-soft-pink rounded-xl p-3 text-center">
-                  <p className="text-xs text-muted-foreground mb-1">總時長</p>
-                  <p className="text-lg font-bold text-secondary">
-                    {(() => {
-                      const checkIn = market.checkInTime?.split(':') || market.operatingStartTime.split(':');
-                      const end = market.operatingEndTime.split(':');
-                      const startMinutes = parseInt(checkIn[0]) * 60 + parseInt(checkIn[1]);
-                      const endMinutes = parseInt(end[0]) * 60 + parseInt(end[1]);
-                      const duration = endMinutes - startMinutes;
-                      const hours = Math.floor(duration / 60);
-                      const minutes = duration % 60;
-                      return minutes > 0 ? `${hours}h${minutes}m` : `${hours}h`;
-                    })()}
-                  </p>
-                </div>
-              </div>
-            )}
-            </>
-            )}
-          </div>
-          )}
-        </section>
-        )}
-        
         {/* 顧客行為分析區塊 */}
-        {resolvedOwnerWorkspaceView === 'overview' && ownerOverviewDetail === 'interactions' && interactionEvents.length > 0 && (
+        {canAnalyze && resolvedOwnerWorkspaceView === 'overview' && visibleOverviewDetail === 'interactions' && interactionEvents.length > 0 && (
           <>
             <div className="mb-4">
               <h2 className="text-xl font-medium text-foreground flex items-center gap-2">
@@ -2182,20 +1779,20 @@ export function MarketDetailScreen() {
 
             {/* 智能洞察提示 */}
             <div className="mb-6">
-              <BehaviorInsightCard insights={behaviorInsights} />
+              {canAnalyze && <BehaviorInsightCard insights={behaviorInsights} />}
             </div>
 
             {/* 互動偏好佔比圖 */}
             {interactionPreferenceData.length > 0 && (
               <div className="mb-6">
-                <InteractionPreferenceChart data={interactionPreferenceData} />
+                {canAnalyze && <InteractionPreferenceChart data={interactionPreferenceData} />}
               </div>
             )}
 
             {/* 互動時序熱力圖 */}
             {timeHeatmapData.length > 0 && (
               <div className="mb-6">
-                <InteractionTimeHeatmap data={timeHeatmapData} />
+                {canAnalyze && <InteractionTimeHeatmap data={timeHeatmapData} />}
               </div>
             )}
           </>
@@ -2241,6 +1838,10 @@ export function MarketDetailScreen() {
         )}
         </div>
         </div>
+        </> : <>
+          {tier === 'unavailable' && <SubscriptionFeatureNotice compact />}
+          <FreeMarketWorkspace initialView={requestedTask === 'journal' ? 'journal' : 'arrangement'} canManageFieldOps={canManageOwnerFieldOps} market={market} returnTo={requestedReturnTo} busy={isUpdating || isUpdatingOperationSession || isSkippingOccurrence || isRestoringOccurrence} onSkip={handleSkipScheduledOccurrence} onRestore={handleRestoreScheduledOccurrence} onStatus={status => { if (status === 'cancelled') setShowCancelConfirm(true); else handleStatusChangeRequest(status); }} onEdit={handleOpenEditForm} onDelete={() => setShowDeleteConfirm(true)} session={operatingSession} onStart={handleStartEarlyOperation} onClose={handleCloseTodayOperation} />
+        </>}
       </div>
 
       {/* 狀態變更確認對話框 */}
@@ -2406,7 +2007,6 @@ export function MarketDetailScreen() {
                 setShowScheduleEditScope(false);
                 setMarkScheduleOverride(true);
                 setShowEditForm(true);
-                hideNavigation();
               }}
               className="min-h-12 w-full rounded-xl border border-primary/15 bg-atelier-paper px-4 text-left text-sm font-medium text-foreground hover:border-primary"
             >
@@ -2433,24 +2033,21 @@ export function MarketDetailScreen() {
           onClose={() => setShowFutureScheduleEdit(false)}
         />
       )}
+      <NavigationVisibilityLease active={Boolean(market && showEditForm)} />
       {market && showEditForm && (
         <EditMarketForm
           isOpen={showEditForm}
           onClose={handleCloseEditForm}
           market={market}
           markScheduleOverride={markScheduleOverride}
-          onSuccess={() => {
-            showNavigation(); // 顯示導航列
-          }}
         />
       )}
 
       {/* 成交詳情彈窗 */}
       <DealDetailModal
-        isOpen={showDealDetailModal}
+        isOpen={canRecord && showDealDetailModal}
         deal={selectedDeal}
         onClose={handleCloseDealDetail}
-        onEdit={handleEditDeal}
         onDelete={handleDeleteDeal}
         photoEvidence={selectedDealPhotoEvidence}
         expiredPhotoEvidence={selectedDealExpiredPhotoEvidence}
@@ -2458,7 +2055,7 @@ export function MarketDetailScreen() {
 
       {/* 補登收入對話框 */}
       <AddRevenueDialog
-        isOpen={showAddRevenueDialog}
+        isOpen={canRecord && showAddRevenueDialog}
         onClose={handleCloseAddRevenue}
         marketId={marketId}
         selectedDate={selectedDate}
@@ -2466,11 +2063,12 @@ export function MarketDetailScreen() {
         onSalesPhotoEvidenceResult={handleSalesPhotoEvidenceResult}
       />
 
-      <SalesPhotoEvidenceFlowDialog
+      {canAnalyze && <SalesPhotoEvidenceFlowDialog
         state={salesPhotoEvidenceFlow.state}
         pendingItems={salesPhotoEvidenceFlow.pendingItems}
         isLoadingPendingItems={salesPhotoEvidenceFlow.isLoadingPendingItems}
         pendingItemsError={salesPhotoEvidenceFlow.pendingItemsError}
+        pendingScopeMessage={salesPhotoEvidenceFlow.pendingScopeMessage}
         payloadRefreshByQueueId={salesPhotoEvidenceFlow.payloadRefreshByQueueId}
         canHandleItem={isLocalSalesPhotoEvidenceCaptureAllowed}
         onCapture={(item, source) => void salesPhotoEvidenceFlow.capture(item, source)}
@@ -2479,21 +2077,22 @@ export function MarketDetailScreen() {
         onRefresh={() => void salesPhotoEvidenceFlow.loadPendingItems()}
         onBack={salesPhotoEvidenceFlow.back}
         onClose={salesPhotoEvidenceFlow.close}
-      />
+      />}
 
       {/* 日期成交記錄彈窗 */}
       <DailyDealsModal
-        isOpen={showDailyDealsModal}
+        isOpen={canRecord && showDailyDealsModal}
         onClose={handleCloseDailyDeals}
         date={selectedDate}
         deals={getDealsByDate(selectedDate)}
+        highlightedDealId={latestSale?.dealEventId}
         onDealClick={handleDealClick}
       />
 
       {/* 互動詳情彈窗 */}
       {selectedInteractionType && (
         <InteractionDetailModal
-          isOpen={showInteractionDetailModal}
+          isOpen={canRecord && showInteractionDetailModal}
           onClose={handleCloseInteractionDetail}
           interactionType={selectedInteractionType.type}
           label={selectedInteractionType.label}

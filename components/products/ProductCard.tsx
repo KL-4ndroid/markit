@@ -26,6 +26,8 @@ interface ProductCardProps {
   canEdit?: boolean;
   coverPhotoVersion?: number | null;
   isOpening?: boolean;
+  showSoldCount?: boolean;
+  showOperationalData?: boolean;
 }
 
 const CATEGORY_PRESENTATION: Record<ProductCategory, {
@@ -49,7 +51,7 @@ const STOCK_TONE_CLASSES: Record<ProductStockTone, string> = {
   neutral: 'bg-muted text-muted-foreground',
 };
 
-export function ProductCard({ product, onOpen, canEdit = false, coverPhotoVersion, isOpening = false }: ProductCardProps) {
+export function ProductCard({ product, onOpen, canEdit = false, coverPhotoVersion, isOpening = false, showSoldCount = true, showOperationalData = true }: ProductCardProps) {
   const router = useRouter();
   const category = CATEGORY_PRESENTATION[product.category] ?? {
     label: '其他',
@@ -79,35 +81,35 @@ export function ProductCard({ product, onOpen, canEdit = false, coverPhotoVersio
             fallback={<CategoryIcon className="h-8 w-8 text-foreground/60" aria-hidden="true" />}
           />
           ) : (
-            <CategoryIcon className="h-6 w-6 text-foreground/60" aria-hidden="true" />
+            <span className="text-xl font-semibold text-foreground/70" aria-hidden="true">{product.name.trim().charAt(0) || '商'}</span>
           )}
         </div>
 
         <div className="min-w-0 flex-1">
           <div className="flex items-start justify-between gap-2">
             <span className="text-xs text-muted-foreground">{category.label}</span>
-            <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium xl:hidden ${STOCK_TONE_CLASSES[stockState.tone]}`}>
+            {showOperationalData && <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium xl:hidden ${STOCK_TONE_CLASSES[stockState.tone]}`}>
               {stockState.label}
-            </span>
+            </span>}
           </div>
           <h2 className="mt-1 break-words text-base font-semibold text-foreground">{product.name}</h2>
-          <p className="mt-1 text-lg font-semibold tabular-nums text-primary xl:hidden">{formatCurrency(product.price)}</p>
+          {showOperationalData && <p className="mt-1 text-lg font-semibold tabular-nums text-primary xl:hidden">{formatCurrency(product.price)}</p>}
         </div>
       </div>
 
       <p className="hidden text-sm font-semibold tabular-nums text-primary xl:block">
-        {formatCurrency(product.price)}
+        {showOperationalData ? formatCurrency(product.price) : '未提供'}
       </p>
       <div className="hidden xl:block">
-        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${STOCK_TONE_CLASSES[stockState.tone]}`}>
-          {stockState.label}
+        <span className={`inline-flex rounded-full px-2.5 py-1 text-xs font-medium ${STOCK_TONE_CLASSES[showOperationalData ? stockState.tone : 'neutral']}`}>
+          {showOperationalData ? stockState.label : '未提供'}
         </span>
       </div>
       <p className="hidden text-sm tabular-nums text-foreground xl:block">
-        {product.totalSold ?? 0} 件
+        {showSoldCount ? `${product.totalSold ?? 0} 件` : <span aria-label="已售數量尚未確認">—</span>}
       </p>
 
-      <Button variant="secondary" className="mt-4 w-full whitespace-nowrap xl:mt-0 xl:w-auto" onClick={handleOpen} disabled={isOpening} aria-busy={isOpening}>
+      <Button variant="secondary" className="mt-4 min-h-11 w-full whitespace-nowrap xl:mt-0 xl:w-auto" onClick={handleOpen} disabled={isOpening} aria-busy={isOpening}>
         {isOpening ? '開啟中...' : canEdit ? '查看與編輯' : '查看商品'}
       </Button>
     </article>

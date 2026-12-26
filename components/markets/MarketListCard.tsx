@@ -1,3 +1,4 @@
+import { useSubscriptionExperience } from '@/components/subscription/SubscriptionExperienceProvider';
 import { CalendarDays, Clock, MapPin, StickyNote } from 'lucide-react';
 import { useState } from 'react';
 
@@ -9,16 +10,17 @@ import {
   type MarketListViewItem,
 } from '@/lib/markets/market-list-view-model';
 import { formatClockTime, formatClockTimeRange, formatCurrency } from '@/lib/presentation/formatters';
+import { marketPaymentReminderClasses } from '@/lib/presentation/market-payment-reminder';
 
 function statusClasses(item: MarketListViewItem): string {
   if (item.stage === 'active') return 'bg-status-good-bg text-status-good-text ring-status-good-border';
   if (item.stage === 'cancelled') return 'bg-status-danger-bg text-status-danger-text ring-status-danger-border';
   if (item.stage !== 'preparing') return 'bg-muted text-muted-foreground ring-primary/10';
-  if (item.market.sessionOrigin === 'schedule') return 'bg-atelier-blue-soft text-atelier-blue ring-primary/15';
+  if (item.market.sessionOrigin === 'schedule') return 'bg-muted/55 text-foreground ring-atelier-line';
   if (item.market.status === 'accepted') return 'bg-status-warn-bg text-status-warn-text ring-status-warn-border';
   if (item.market.status === 'paid' || item.market.status === 'ongoing') return 'bg-status-good-bg text-status-good-text ring-status-good-border';
   if (item.market.status === 'postponed') return 'bg-status-danger-bg text-status-danger-text ring-status-danger-border';
-  return 'bg-atelier-blue-soft text-atelier-blue ring-primary/15';
+  return 'bg-muted/55 text-foreground ring-atelier-line';
 }
 
 function equipmentStatusLabel(equipment: MarketEquipmentSummaryItem): string {
@@ -36,6 +38,7 @@ interface MarketListCardProps {
 }
 
 export function MarketListCard({ item, isStaff, contextLabel, isOpening = false, onOpen }: MarketListCardProps) {
+  const { canRecord } = useSubscriptionExperience();
   const [isNotesOpen, setIsNotesOpen] = useState(false);
   const preparation = item.preparationSummary;
   const completion = item.completionSummary;
@@ -51,12 +54,12 @@ export function MarketListCard({ item, isStaff, contextLabel, isOpening = false,
     : [];
   const financeParts = preparation
     ? [
-        preparation.estimatedExpense > 0 ? `預估支出 ${formatCurrency(preparation.estimatedExpense)}` : '',
+        canRecord ? (preparation.estimatedExpense > 0 ? `預估支出 ${formatCurrency(preparation.estimatedExpense)}` : '') : (item.market.boothCost > 0 ? `攤位費 ${formatCurrency(item.market.boothCost)}` : ''),
         preparation.deposit > 0 ? `保證金 ${formatCurrency(preparation.deposit)}` : '',
       ].filter(Boolean)
     : [];
   const hasVisibleCompletion = Boolean(
-    completion && (completion.totalDeals !== null || (!isStaff && completion.totalRevenue !== null)),
+    (canRecord || isStaff) && completion && (completion.totalDeals !== null || (!isStaff && completion.totalRevenue !== null)),
   );
 
   return (
@@ -76,11 +79,9 @@ export function MarketListCard({ item, isStaff, contextLabel, isOpening = false,
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap gap-2">
-                  <span className={`inline-flex rounded-full px-3 py-1 text-[13px] font-semibold ring-1 ${statusClasses(item)}`}>
-                    {item.statusLabel}
-                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-foreground"><span className={`h-2 w-2 rounded-full ${statusClasses(item)}`} aria-hidden="true" />{item.statusLabel}</span>
                   {contextLabel ? (
-                    <span className="inline-flex rounded-full bg-atelier-blue-soft px-2.5 py-1 text-xs font-medium text-atelier-blue">
+                    <span className="inline-flex rounded-full bg-muted/55 px-2.5 py-1 text-xs font-medium text-foreground">
                       {contextLabel}
                     </span>
                   ) : null}
@@ -105,7 +106,7 @@ export function MarketListCard({ item, isStaff, contextLabel, isOpening = false,
                     tooltip="查看主辦／場地備註"
                     icon={<StickyNote className="h-5 w-5" aria-hidden="true" />}
                     onClick={() => setIsNotesOpen(true)}
-                    className="-mr-2 -mt-2 bg-soft-yellow/70 text-secondary hover:bg-soft-yellow"
+                    className="-mr-2 -mt-2 bg-muted/45 text-muted-foreground hover:bg-muted/70"
                   />
                 ) : null}
               </div>
@@ -129,6 +130,12 @@ export function MarketListCard({ item, isStaff, contextLabel, isOpening = false,
 
           {preparation ? (
             <div className="mt-4 space-y-2.5 border-t border-primary/10 pt-3 text-sm">
+              {!isStaff && item.paymentReminder ? (
+                <p className={`rounded-control border px-3 py-2 text-xs leading-5 ${marketPaymentReminderClasses(item.paymentReminder.kind)}`}>
+                  <span className="font-semibold">{item.paymentReminder.label}</span>
+                  {item.paymentReminder.deadlineLabel ? <span className="mt-1 block">{item.paymentReminder.deadlineLabel}</span> : null}
+                </p>
+              ) : null}
               {preparation.timeStatus === 'preset' ? (
                 <div className="flex items-start gap-2 rounded-control bg-status-warn-bg px-3 py-2 text-status-warn-text">
                   <Clock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -154,10 +161,10 @@ export function MarketListCard({ item, isStaff, contextLabel, isOpening = false,
               ) : null}
 
               <div className="flex flex-wrap items-center gap-2">
-                {preparation.equipment.map(equipment => (
+                {(canRecord ? preparation.equipment : []).map(equipment => (
                   <span
                     key={equipment.id}
-                    className="rounded-full border border-primary/10 bg-atelier-blue-soft/55 px-2.5 py-1 text-xs font-medium text-foreground"
+                    className="rounded-full border border-atelier-line bg-muted/35 px-2.5 py-1 text-xs font-medium text-foreground"
                   >
                     {equipment.label} {equipmentStatusLabel(equipment)}
                   </span>
@@ -169,19 +176,19 @@ export function MarketListCard({ item, isStaff, contextLabel, isOpening = false,
           {completion && hasVisibleCompletion ? (
             <div className="mt-4 flex flex-wrap gap-2 border-t border-primary/10 pt-3 text-sm">
               {!isStaff && completion.totalRevenue !== null ? (
-                <span className="rounded-full border border-primary/10 bg-atelier-blue-soft/55 px-3 py-1.5 font-medium text-foreground">
+                <span className="rounded-full border border-atelier-line bg-muted/35 px-3 py-1.5 font-medium text-foreground">
                   營收 {formatCurrency(completion.totalRevenue)}
                 </span>
               ) : null}
-              {!isStaff && completion.estimatedNetProfit !== null ? (
-                <span className={`rounded-full border px-3 py-1.5 font-medium ${completion.estimatedNetProfit >= 0
-                  ? 'border-status-good-border bg-status-good-bg text-status-good-text'
+              {!isStaff ? (
+                <span className={`rounded-full border px-3 py-1.5 font-medium ${completion.estimatedNetProfit === null || completion.estimatedNetProfit >= 0
+                  ? 'border-atelier-line bg-muted/35 text-foreground'
                   : 'border-status-danger-border bg-status-danger-bg text-status-danger-text'}`}>
-                  估計淨利 {formatCurrency(completion.estimatedNetProfit)}
+                  估計淨利 {completion.profitStatus === 'loading' ? '讀取中' : completion.estimatedNetProfit === null ? '待確認' : formatCurrency(completion.estimatedNetProfit)}
                 </span>
               ) : null}
               {completion.totalDeals !== null ? (
-                <span className="rounded-full border border-primary/10 bg-muted/55 px-3 py-1.5 font-medium text-foreground">
+                <span className="rounded-full border border-atelier-line bg-muted/35 px-3 py-1.5 font-medium text-foreground">
                   成交 {completion.totalDeals} 筆
                 </span>
               ) : null}

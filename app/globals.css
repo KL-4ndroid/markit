@@ -15,6 +15,9 @@
 
   /* 主色：霧藍 */
   --brand-primary: 96 123 130;           /* #607B82 — 保留霧藍調並讓白字符合 AA */
+  --brand-primary-hover: 86 110 117;     /* opaque, darker hover; also derived by ThemeLab */
+  --brand-header-primary: 88 113 120;
+  --brand-header-secondary: 140 109 76;
 
   /* 次色：暖木 */
   --brand-secondary: 140 109 76;         /* #8C6D4C — 保留暖木調並讓白字符合 AA */
@@ -41,6 +44,8 @@
 
   /* 功能色：危險 / 提醒 / 資訊 */
   --brand-danger: 168 100 93;            /* #A8645D — 一般文字在白底符合 AA */
+  --brand-danger-action: 168 100 93;
+  --brand-danger-hover: 151 90 83;
   --brand-warn: 229 196 107;             /* #E5C46B 柔霧黃（舊 #FFF8E7 柔黃） */
   --brand-info: 126 154 160;             /* #7E9AA0 霧藍灰 */
 
@@ -105,9 +110,9 @@
   --atelier-blue-soft: 231 239 241;             /* 霧藍柔面 */
   --atelier-rose-soft: 244 229 228;             /* 玫瑰柔面 */
   --atelier-sun: 226 185 104;                   /* 日光黃點綴 */
-  --atelier-shadow: 0 10px 28px rgb(var(--brand-primary) / 0.10);
+  --atelier-shadow: 0 5px 14px rgb(var(--brand-primary) / 0.05);
   --atelier-key-shadow: 0 2px 0 rgb(var(--brand-primary) / 0.10), 0 8px 18px rgb(var(--brand-primary) / 0.10);
-  --atelier-lift-shadow: 0 18px 42px rgb(var(--brand-primary) / 0.15);
+  --atelier-lift-shadow: 0 9px 21px rgb(var(--brand-primary) / 0.08);
 
   /* 圓角系統 */
   --radius: 1.25rem;
@@ -175,9 +180,7 @@ body {
 
 /* JapaneseD 的招牌霧藍 × 暖木漸層，降低飽和度以維持新版可讀性。 */
 .japanese-warm-header {
-  background:
-    radial-gradient(circle at 86% 12%, rgb(255 255 255 / 0.18), transparent 15rem),
-    linear-gradient(135deg, rgb(var(--brand-primary)) 0%, rgb(var(--brand-primary) / 0.94) 46%, rgb(var(--brand-secondary)) 100%);
+  background: linear-gradient(135deg, rgb(var(--brand-header-primary)) 0%, rgb(var(--brand-header-secondary)) 100%);
 }
 
 /* JapaneseD 全專案視覺基準。 */
@@ -190,22 +193,24 @@ body {
     rgb(var(--brand-background));
 }
 
+/* Welcome only: use document flow so short screens can reach both ends. */
+.welcome-screen {
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
 .japanese-gradient-header {
-  background:
-    radial-gradient(circle at 86% 12%, rgb(255 255 255 / 0.18), transparent 15rem),
-    linear-gradient(135deg, rgb(var(--brand-primary)) 0%, rgb(var(--brand-primary) / 0.94) 46%, rgb(var(--brand-secondary)) 100%);
-  box-shadow: var(--atelier-lift-shadow);
+  background: rgb(var(--brand-header-primary));
+  border-bottom: 1px solid rgb(var(--atelier-line));
 }
 
 .japanese-gradient-header-staff {
-  background:
-    radial-gradient(circle at 86% 12%, rgb(255 255 255 / 0.14), transparent 15rem),
-    linear-gradient(135deg, rgb(var(--brand-primary)) 0%, rgb(var(--brand-primary) / 0.88) 100%);
+  background: rgb(var(--brand-header-primary));
 }
 
 .japanese-surface-card {
   border: 1px solid rgb(var(--brand-primary) / 0.12);
-  border-radius: 1.5rem;
+  border-radius: 1rem;
   background: rgb(var(--brand-card));
   box-shadow: var(--atelier-shadow);
 }
@@ -427,4 +432,458 @@ a, button {
   background-size: 200% 100%;
   animation: skeleton-shimmer 2s ease-in-out infinite;
   opacity: 1;
+}
+
+
+/* MUX-01: mobile text-entry baseline, including portalled dialogs.
+   Preserve larger explicit typography; leave native non-text controls alone.
+   Do not disable user zoom or apply desktop-wide font overrides. */
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
+  :root :is(
+    input:not([type]),
+    input:is([type="text"], [type="search"], [type="email"], [type="password"],
+      [type="number"], [type="tel"], [type="url"], [type="date"], [type="time"],
+      [type="datetime-local"], [type="month"], [type="week"]),
+    textarea,
+    select
+  ) {
+    min-width: 0;
+    max-width: 100%;
+  }
+  :root :is(
+    input:not([type]),
+    input:is([type="text"], [type="search"], [type="email"], [type="password"],
+      [type="number"], [type="tel"], [type="url"], [type="date"], [type="time"],
+      [type="datetime-local"], [type="month"], [type="week"]),
+    textarea,
+    select
+  ):not(.text-lg, .text-xl, .text-2xl, .text-3xl, .text-4xl, .text-5xl,
+    .text-6xl, .text-7xl, .text-8xl, .text-9xl) {
+    font-size: max(1rem, 16px);
+  }
+}
+
+/* Text-import workspace: opt-in, never disable system pinch zoom.
+   Use actual visual viewport height at scale 1, with CSS-only fallbacks. */
+.market-import-workspace {
+  overflow-wrap: anywhere;
+}
+.market-import-input {
+  font-size: max(1rem, 16px);
+}
+.market-import-source-actions {
+  display: none;
+}
+@media (max-width: 639px), (max-height: 500px) and (pointer: coarse) {
+  .mobile-workspace-frame {
+    inset: auto 0 auto;
+    top: var(--workspace-visible-top, 0px);
+    height: 100vh;
+    height: 100dvh;
+    height: var(--workspace-visible-height, 100dvh);
+    overflow: hidden;
+    overscroll-behavior: contain;
+    padding: 0;
+  }
+  .mobile-workspace-backdrop {
+    backdrop-filter: none;
+  }
+  .mobile-workspace-position {
+    height: 100%;
+    min-height: 0;
+    align-items: stretch;
+  }
+  .mobile-workspace-panel {
+    height: 100%;
+    max-height: none;
+    max-width: none;
+    min-width: 0;
+    border: 0;
+    border-radius: 0;
+  }
+  .mobile-workspace-header {
+    padding: max(.625rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) .625rem max(1rem, env(safe-area-inset-left));
+    gap: .5rem;
+  }
+  .mobile-workspace-header > div > p {
+    display: none;
+  }
+  .mobile-workspace-body {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 0;
+    overflow: hidden;
+    padding: 0;
+  }
+  .market-import-workspace {
+    display: flex;
+    flex: 1 1 0;
+    flex-direction: column;
+    min-height: 0;
+    max-width: 100%;
+    overflow: hidden;
+  }
+  .market-import-scroll {
+    flex: 1 1 0;
+    min-height: 0;
+    min-width: 0;
+    overflow-y: auto;
+    overflow-x: hidden;
+    overscroll-behavior-y: contain;
+    overflow-anchor: none;
+    padding: .75rem max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
+    scroll-padding-block: .75rem;
+  }
+  .market-import-intro {
+    display: none;
+  }
+  .market-import-workspace[data-mobile-stage="source"] .market-import-review,
+  .market-import-workspace[data-mobile-stage="source"] .market-import-actions {
+    display: none;
+  }
+  .market-import-input {
+    box-sizing: border-box;
+    min-height: 5rem;
+    height: clamp(5rem, 34vh, 14rem);
+    height: clamp(5rem, calc(var(--workspace-visible-height, 100dvh) * .34), 14rem);
+    resize: none;
+    touch-action: pan-y pinch-zoom;
+    scroll-margin-block: .5rem;
+  }
+  .market-import-inline-analyze {
+    display: none;
+  }
+  .market-import-source-actions {
+    display: flex;
+  }
+  .market-import-source-actions,
+  .market-import-actions {
+    position: static;
+    flex-direction: column;
+    flex: 0 0 auto;
+    margin: 0;
+    padding: .625rem max(.75rem, env(safe-area-inset-right)) max(.625rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
+  }
+  .market-import-source-actions > button,
+  .market-import-actions > button {
+    width: 100%;
+    min-height: 48px;
+  }
+}
+
+/* MUX-02a: opt-in centered dialog and sheet. Use the same presentation-only
+   viewport samples as the accepted text-import workspace. */
+@media (max-width: 639px), (max-height: 500px) and (pointer: coarse) {
+  .mobile-dialog-fit-frame {
+    inset: auto 0 auto;
+    top: var(--workspace-visible-top, 0px);
+    height: 100vh;
+    height: 100dvh;
+    height: var(--workspace-visible-height, 100dvh);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    padding: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
+  }
+  .mobile-dialog-fit-frame.mobile-dialog-text-reflow {
+    container: mux-dialog / size;
+  }
+  .mobile-dialog-fit-position {
+    height: 100%;
+    min-height: 0;
+    align-items: center;
+  }
+  .mobile-dialog-fit-panel {
+    min-width: 0;
+    max-height: 100%;
+  }
+  .mobile-dialog-fit-body {
+    min-height: 0;
+    min-width: 0;
+    overflow-wrap: anywhere;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+  }
+  /* A very short visible area must still allow all actions to be reached.
+     Switch to a single outer scroll instead of clipping the header/footer. */
+  .mobile-dialog-fit-frame[data-viewport-compact="true"] .mobile-dialog-fit-position {
+    height: auto;
+    min-height: 100%;
+    align-items: flex-start;
+  }
+  .mobile-dialog-fit-frame[data-viewport-compact="true"] .mobile-dialog-fit-panel {
+    max-height: none;
+    overflow: visible;
+  }
+  .mobile-dialog-fit-frame[data-viewport-compact="true"] .mobile-dialog-fit-body {
+    overflow: visible;
+  }
+}
+
+
+/* MUX-02b: maintain a sheet's bottom placement on narrow phones.
+   The panel already owns its bottom safe-area padding. */
+@media (max-width: 639px) {
+  .mobile-dialog-fit-sheet-frame {
+    padding: max(.75rem, env(safe-area-inset-top)) env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  }
+  .mobile-dialog-fit-sheet-frame .mobile-dialog-fit-position {
+    align-items: flex-end;
+  }
+  .mobile-dialog-fit-sheet-frame[data-viewport-compact="true"] .mobile-dialog-fit-position {
+    align-items: flex-start;
+  }
+}
+
+/* Without a viewport sample, a genuinely short layout viewport must also
+   have a scrollable escape hatch. Do not depend on JS being available. */
+@media (max-width: 639px) and (max-height: 319px), (max-height: 319px) and (pointer: coarse) {
+  .mobile-dialog-fit-frame:not([data-viewport-compact]) .mobile-dialog-fit-position {
+    height: auto;
+    min-height: 100%;
+    align-items: flex-start;
+  }
+  .mobile-dialog-fit-frame:not([data-viewport-compact]) .mobile-dialog-fit-panel {
+    max-height: none;
+    overflow: visible;
+  }
+  .mobile-dialog-fit-frame:not([data-viewport-compact]) .mobile-dialog-fit-body {
+    overflow: visible;
+  }
+}
+
+/* Large text can use up the dialog body even in a normal-height viewport. */
+@container mux-dialog (height < 18.5rem) {
+  .mobile-dialog-fit-frame .mobile-dialog-fit-position {
+    height: auto;
+    min-height: 100%;
+    align-items: flex-start;
+  }
+  .mobile-dialog-fit-panel {
+    max-height: none;
+    overflow: visible;
+  }
+  .mobile-dialog-fit-body {
+    overflow: visible;
+  }
+}
+
+/* MUX-02c: full-screen form opt-in. The header/footer are larger than
+   a short dialog; use a 420px compact threshold for these form shells. */
+@media (max-width: 639px), (max-height: 500px) and (pointer: coarse) {
+  .mobile-form-fit-frame {
+    container: mux-form / size;
+    inset: auto 0 auto;
+    top: var(--workspace-visible-top, 0px);
+    height: 100vh;
+    height: 100dvh;
+    height: var(--workspace-visible-height, 100dvh);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    padding: 0 env(safe-area-inset-right) 0 env(safe-area-inset-left);
+  }
+  .mobile-form-fit-position {
+    height: 100%;
+    min-height: 0;
+    align-items: stretch;
+  }
+  .mobile-form-fit-panel {
+    height: 100%;
+    max-height: 100%;
+    min-width: 0;
+    border-radius: 0;
+  }
+  .mobile-form-fit-header {
+    padding-top: calc(1rem + env(safe-area-inset-top));
+    padding-bottom: 1rem;
+    overflow-wrap: anywhere;
+  }
+  .mobile-form-fit-body {
+    min-width: 0;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    scroll-padding-block: .75rem;
+    overflow-wrap: anywhere;
+  }
+  .mobile-form-fit-footer {
+    padding-bottom: calc(.75rem + env(safe-area-inset-bottom));
+    padding-top: .75rem;
+  }
+  .mobile-form-fit-frame[data-viewport-compact="true"] .mobile-form-fit-position {
+    height: auto;
+    min-height: 100%;
+    align-items: flex-start;
+  }
+  .mobile-form-fit-frame[data-viewport-compact="true"] .mobile-form-fit-panel {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+  .mobile-form-fit-frame[data-viewport-compact="true"] .mobile-form-fit-body {
+    flex: 1 0 auto;
+    overflow: visible;
+  }
+}
+@media (max-width: 639px) and (max-height: 419px), (max-height: 419px) and (pointer: coarse) {
+  .mobile-form-fit-frame:not([data-viewport-compact]) .mobile-form-fit-position {
+    height: auto;
+    min-height: 100%;
+    align-items: flex-start;
+  }
+  .mobile-form-fit-frame:not([data-viewport-compact]) .mobile-form-fit-panel {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+  .mobile-form-fit-frame:not([data-viewport-compact]) .mobile-form-fit-body {
+    flex: 1 0 auto;
+    overflow: visible;
+  }
+}
+
+@container mux-form (height < 26.25rem) {
+  .mobile-form-fit-position {
+    height: auto;
+    min-height: 100%;
+    align-items: flex-start;
+  }
+  .mobile-form-fit-panel {
+    height: auto;
+    max-height: none;
+    overflow: visible;
+  }
+  .mobile-form-fit-body {
+    flex: 1 0 auto;
+    overflow: visible;
+  }
+}
+
+/* MUX-04b: scoped operational checkout only. The existing viewport port
+   supplies presentation dimensions; no transaction or keyboard APIs here. */
+@media (max-width: 1023px) {
+  .sales-workbench-frame {
+    inset: auto 0 auto;
+    top: var(--workspace-visible-top, 0px);
+    height: 100vh;
+    height: 100dvh;
+    height: var(--workspace-visible-height, 100dvh);
+    overflow-y: auto;
+    overscroll-behavior-y: contain;
+    padding-top: max(.75rem, env(safe-area-inset-top));
+    padding-left: max(env(safe-area-inset-left), 0px);
+    padding-right: max(env(safe-area-inset-right), 0px);
+  }
+  .sales-workbench-position { height: 100%; min-height: 0; }
+  .sales-workbench-panel { max-height: 100%; }
+  .sales-workbench-body { min-height: 0; overflow-y: auto; overscroll-behavior-y: contain; }
+  .sales-workbench-frame[data-viewport-compact="true"] .sales-workbench-position { height: auto; min-height: 100%; align-items: flex-start; }
+  .sales-workbench-frame[data-viewport-compact="true"] .sales-workbench-panel { max-height: none; overflow: visible; }
+  .sales-workbench-frame[data-viewport-compact="true"] .sales-workbench-body { overflow: visible; }
+  .sales-workbench-frame[data-viewport-compact="true"] .sales-checkout-action { position: static; }
+}
+@media (min-width: 640px) and (max-width: 1023px) {
+  .sales-workbench-frame { padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }
+}
+/* Short layout fallback even if an adapter cannot provide a viewport sample. */
+@media (max-width: 1023px) and (max-height: 419px) {
+  .sales-workbench-frame:not([data-viewport-compact]) .sales-workbench-position { height: auto; min-height: 100%; align-items: flex-start; }
+  .sales-workbench-frame:not([data-viewport-compact]) .sales-workbench-panel { max-height: none; overflow: visible; }
+  .sales-workbench-frame:not([data-viewport-compact]) .sales-workbench-body { overflow: visible; }
+  .sales-workbench-frame:not([data-viewport-compact]) .sales-checkout-action { position: static; }
+}
+
+/* MUX-04d-2: private photo viewer only; geometry comes from the existing viewport port. */
+@media (max-width: 1023px), (max-height: 500px) and (pointer: coarse) {
+  .sales-photo-viewer-frame {
+    inset: auto 0 auto;
+    top: var(--workspace-visible-top, 0px);
+    height: 100vh;
+    height: 100dvh;
+    height: var(--workspace-visible-height, 100dvh);
+    padding: max(.75rem, env(safe-area-inset-top)) max(.75rem, env(safe-area-inset-right)) max(.75rem, env(safe-area-inset-bottom)) max(.75rem, env(safe-area-inset-left));
+    overscroll-behavior-y: contain;
+  }
+  .sales-photo-viewer-panel { min-height: 144px; }
+}
+
+/* Optional appearance skins: geometry, information hierarchy and business
+   semantics stay unchanged. Only these two exact built-in palettes opt in. */
+.home-appearance-accent { display: none; }
+.appearance-coastal-mark, .appearance-forest-mark { display: none; }
+:root[data-appearance-style="coastal-breeze"] .rounded-card { border-radius: 1.25rem; }
+:root[data-appearance-style="coastal-breeze"] button.rounded-control { border-radius: 999px; }
+:root[data-appearance-style="forest-lifestyle"] .rounded-card { border-radius: 1.75rem; }
+:root[data-appearance-style="forest-lifestyle"] button.rounded-control { border-radius: 1.5rem; }
+:root[data-appearance-style="coastal-breeze"] .home-appearance-brand,
+:root[data-appearance-style="forest-lifestyle"] .home-appearance-brand {
+  display: flex;
+  align-items: center;
+  gap: .5rem;
+}
+:root[data-appearance-style="coastal-breeze"] .home-appearance-brand > p,
+:root[data-appearance-style="forest-lifestyle"] .home-appearance-brand > p { min-width: 0; flex: 1; }
+:root[data-appearance-style="coastal-breeze"] .home-appearance-accent,
+:root[data-appearance-style="forest-lifestyle"] .home-appearance-accent {
+  display: block; width: 4rem; max-width: 22%; height: auto; flex-shrink: 0; color: white;
+}
+:root[data-appearance-style="coastal-breeze"] .appearance-coastal-mark,
+:root[data-appearance-style="forest-lifestyle"] .appearance-forest-mark { display: inline; }
+@media (max-width: 360px) {
+  :root[data-appearance-style] .home-appearance-accent { display: none; }
+}
+
+/* MUX-05b-2: shared, stable sizing for the authenticated shell and its dock.
+   No visualViewport/resize listeners or global scroll reset. Keep the reserved
+   space while a modal hides navigation to avoid moving the underlying page. */
+.app-chrome-layout {
+  --app-nav-content-size: 5rem;
+}
+@media (max-width: 1023px) {
+  .app-chrome-content {
+    padding-bottom: calc(var(--app-nav-content-size, 5rem) + var(--app-nav-safe-bottom, env(safe-area-inset-bottom)) + 1rem);
+  }
+  .app-bottom-navigation-fit {
+    height: calc(var(--app-nav-content-size, 5rem) + var(--app-nav-safe-bottom, env(safe-area-inset-bottom)));
+    padding: .5rem max(.5rem, var(--app-nav-safe-right, env(safe-area-inset-right))) calc(.5rem + var(--app-nav-safe-bottom, env(safe-area-inset-bottom))) max(.5rem, var(--app-nav-safe-left, env(safe-area-inset-left)));
+  }
+  .app-bottom-navigation-fit .app-bottom-navigation-items { height: 100%; }
+  .app-bottom-navigation-fit .app-bottom-navigation-items > :is(a, button) {
+    min-height: 44px;
+    min-width: 0;
+    padding-inline: 2px;
+    text-align: center;
+  }
+  .app-bottom-navigation-fit .app-bottom-navigation-items > :is(a, button) > span:first-child {
+    min-width: 0;
+    width: 2.5rem;
+    max-width: 100%;
+    flex-shrink: 0;
+    padding-inline: .125rem;
+    transform: none;
+  }
+  .app-bottom-navigation-fit .app-bottom-navigation-items > :is(a, button) > span:nth-child(2) {
+    min-width: 0;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    line-height: 1rem;
+  }
+}
+/* Compact landscape only: keep all five destinations and 44px targets. */
+@media (max-width: 1023px) and (max-height: 500px) and (orientation: landscape) {
+  .app-chrome-layout { --app-nav-content-size: 3.5rem; }
+  .app-bottom-navigation-fit {
+    height: calc(var(--app-nav-content-size, 3.5rem) + var(--app-nav-safe-bottom, env(safe-area-inset-bottom)));
+    padding-block: .25rem calc(.25rem + var(--app-nav-safe-bottom, env(safe-area-inset-bottom)));
+  }
+  .app-bottom-navigation-fit .app-bottom-navigation-items { max-width: 42rem; }
+  .app-bottom-navigation-fit .app-bottom-navigation-items > :is(a, button) {
+    flex-direction: row;
+    gap: .25rem;
+  }
+  .app-bottom-navigation-fit .app-bottom-navigation-items > :is(a, button) > span:first-child {
+    width: 2rem;
+    height: 2rem;
+  }
 }
