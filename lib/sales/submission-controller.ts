@@ -15,6 +15,35 @@ export class SubmissionController {
   state: SubmitState = 'idle';
   private lockedDealEventId: string | null = null;
   private lastOutcome: SubmitOutcome | null = null;
+  private scopeKey: string | null = null;
+  private activeWorkspace = '';
+  // No amounts, cart or user-facing state here. A sign-out clears all draft content,
+  // but must not let a returning cashier resubmit an unresolved event.
+  private readonly unresolved = new Map<string, { key: string | null; id: string | null }>();
+  activateWorkspace(workspace: string) {
+    if (this.activeWorkspace === workspace || this.state === 'submitting' || this.lookupInProgress) return;
+    if (this.state === 'unknown') {
+      this.unresolved.set(this.activeWorkspace, { key: this.scopeKey, id: this.lockedDealEventId });
+    }
+    this.activeWorkspace = workspace;
+    const pending = this.unresolved.get(workspace);
+    this.unresolved.delete(workspace);
+    this.state = pending ? 'unknown' : 'idle';
+    this.scopeKey = pending?.key ?? null;
+    this.lockedDealEventId = pending?.id ?? null;
+    this.lastOutcome = null;
+    this.notify();
+  }
+  belongsTo(workspace: string) { return this.activeWorkspace === workspace; }
+  private lookupInProgress = false;
+  private listeners = new Set<() => void>();
+  subscribe = (notify: () => void) => {
+    this.listeners.add(notify);
+    return () => { this.listeners.delete(notify); };
+  };
+  snapshot = () => this.state;
+  private notify() { for (const notify of this.listeners) notify(); }
+  isUnresolvedFor(key: string) { return this.state === 'unknown' && this.scopeKey === key; }
 
   get isLocked() { return this.state === 'submitting' || this.state === 'unknown'; }
   get unknownDealEventId() { return this.state === 'unknown' ? this.lockedDealEventId : null; }
@@ -25,17 +54,22 @@ export class SubmissionController {
    * If `fn` throws UnknownResultError, the order locks until verify() proves
    * by dealEventId whether it was recorded. Other errors = known failure.
    */
-  async submit(
-    fn: () => Promise<SubmitOutcome>,
-    opts: { revalidate?: () => boolean | Promise<boolean> } = {},
-  ): Promise<SubmitOutcome> {
+  async submit<T extends SubmitOutcome = SubmitOutcome>(
+    fn: () => Promise<T>,
+    opts: { revalidate?: () => boolean | Promise<boolean>; scopeKey?: string } = {},
+  ): Promise<T> {
     if (this.isLocked) throw new Error('submit-in-progress');
-    if (opts.revalidate && !(await opts.revalidate())) throw new Error('session-revalidation-failed');
     this.state = 'submitting';
+    this.scopeKey = opts.scopeKey ?? null;
+    this.lastOutcome = null;
+    this.lockedDealEventId = null;
+    this.notify();
     try {
+      if (opts.revalidate && !(await opts.revalidate())) throw new Error('session-revalidation-failed');
       const outcome = await fn();
+      if (!outcome.dealEventId) throw new UnknownResultError();
       this.state = 'recorded';
-      this.lastOutcome = outcome;
+      this.lastOutcome = { dealEventId: outcome.dealEventId, pendingSync: outcome.pendingSync };
       this.lockedDealEventId = outcome.dealEventId;
       return outcome;
     } catch (e) {
@@ -46,21 +80,28 @@ export class SubmissionController {
         this.state = 'idle'; // known not-written: retry allowed, draft retained by caller
       }
       throw e;
-    }
+    } finally { this.notify(); }
   }
 
   /** Resolve an unknown result by looking up the original dealEventId only. */
   async verify(lookup: (dealEventId: string) => Promise<boolean>): Promise<'recorded' | 'not-recorded' | 'still-unknown'> {
     if (this.state !== 'unknown') return this.state === 'recorded' ? 'recorded' : 'not-recorded';
     if (!this.lockedDealEventId) return 'still-unknown'; // no reliable ID: stay locked, guide manual check
-    const found = await lookup(this.lockedDealEventId);
+    if (this.lookupInProgress) return 'still-unknown';
+    this.lookupInProgress = true;
+    let found: boolean;
+    try { found = await lookup(this.lockedDealEventId); }
+    catch { return 'still-unknown'; }
+    finally { this.lookupInProgress = false; }
     if (found) {
       this.state = 'recorded';
       this.lastOutcome = { dealEventId: this.lockedDealEventId, pendingSync: true };
+      this.notify();
       return 'recorded';
     }
     this.state = 'idle';
     this.lockedDealEventId = null;
+    this.notify();
     return 'not-recorded';
   }
 
@@ -70,7 +111,7 @@ export class SubmissionController {
     return photoFn(dealEventId);
   }
 
-  reset() { if (!this.isLocked) { this.state = 'idle'; this.lockedDealEventId = null; } }
+  reset() { if (!this.isLocked) { this.state = 'idle'; this.lockedDealEventId = null; this.lastOutcome = null; this.notify(); } }
   get outcome() { return this.lastOutcome; }
 }
 

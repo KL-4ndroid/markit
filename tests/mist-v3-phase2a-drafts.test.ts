@@ -41,6 +41,22 @@ await ok('submit lock rejects double submit, failure retains', async () => {
   assert.equal(s.get(scope, 'quick').amount, 100);
   assert.equal(s.get(scope, 'quick').error, 'rejected');
 });
+await ok('T09 observable snapshots and sign-out cleanup', async () => {
+  const s = new TransactionDraftStore();
+  const initial = s.get(scope, 'quick');
+  let updates = 0;
+  const stop = s.subscribe(() => updates++);
+  s.update(scope, 'quick', { amount: 800, note: 'A' });
+  assert.equal(initial.amount, null);
+  assert.equal(s.hasDirtyDrafts(), true);
+  const pending = s.submit(scope, 'quick', async () => { throw Error('old user'); });
+  s.clearAll();
+  await assert.rejects(pending);
+  assert.equal(s.hasDirtyDrafts(), false);
+  assert.deepEqual(s.get(scope, 'quick'), initial);
+  assert.equal(updates, 2);
+  stop();
+});
 await ok('T09 scope isolation user/brand/market/date', () => {
   const s = new TransactionDraftStore();
   s.update(scope, 'quick', { amount: 880 });

@@ -241,6 +241,12 @@ export function resolveMarketOperatingSession(
       return buildResult('ended', 'ended', lastSession);
     }
 
+    // Today has finished, but this multi-day market still has a later session.
+    // Keep today's review addressable until the next operating window opens.
+    const today = toDateKey(now);
+    const finishedToday = sessions.find(session => session.date === today && session.flexibleEndAt <= nowAt);
+    if (finishedToday) return buildResult('closed', 'not-started', finishedToday);
+
     const nextSession = sessions.find(session => nowAt < session.flexibleStartAt) ?? null;
     return buildResult('upcoming', 'not-started', nextSession, nextSession ? {
       message: `下一場於 ${new Date(nextSession.officialStartAt).toLocaleString('zh-TW', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })} 開始營業；${new Date(nextSession.flexibleStartAt).toLocaleString('zh-TW', { year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hour12: false })} 起可手動提前開始。可先確認場次安排。`,

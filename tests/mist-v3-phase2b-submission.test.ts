@@ -5,9 +5,30 @@ let pass = 0; const ok = async (n: string, fn: () => void | Promise<void>) => { 
 async function main() {
 await ok('T06 single in-flight submit across modes', async () => {
   const c = new SubmissionController(); let release!: () => void;
-  const p = c.submit(() => new Promise(r => { release = () => r({ dealEventId: 'e1', pendingSync: true }); }));
+  const p = c.submit(() => new Promise<{ dealEventId: string; pendingSync: boolean }>(r => { release = () => r({ dealEventId: 'e1', pendingSync: true }); }));
   await assert.rejects(c.submit(async () => ({ dealEventId: 'e2', pendingSync: true })), /submit-in-progress/);
   release(); assert.equal((await p).dealEventId, 'e1');
+});
+await ok('T06 locks before async role revalidation, releases on rejection', async () => {
+  const c = new SubmissionController(); let calls = 0;
+  const record = async () => ({dealEventId: String(++calls), pendingSync: true});
+  const gate = { revalidate: async () => true };
+  const results = await Promise.allSettled([c.submit(record, gate), c.submit(record, gate)]);
+  assert.deepEqual(results.map(x => x.status), ['fulfilled', 'rejected']);
+  assert.equal(calls, 1);
+  await assert.rejects(c.submit(record, { revalidate: async () => { throw Error('denied'); } }), /denied/);
+  assert.equal(c.isLocked, false);
+  assert.equal(calls, 1);
+});
+await ok('T07 uncertainty is scoped, lookup failure cannot permit a duplicate', async () => {
+  const c = new SubmissionController();
+  await assert.rejects(c.submit(async () => { throw new UnknownResultError('original'); }, {scopeKey:'u1'}));
+  assert.equal(c.isUnresolvedFor('u1'), true);
+  assert.equal(c.isUnresolvedFor('u2'), false);
+  assert.equal(await c.verify(async () => { throw Error('unreadable'); }), 'still-unknown');
+  assert.equal(c.isLocked, true);
+  assert.equal(await c.verify(async id => {assert.equal(id, 'original'); return false;}), 'not-recorded');
+  assert.equal(c.isLocked, false);
 });
 await ok('T07 unknown locks, verify by dealEventId, no re-record; same amount distinct IDs ok', async () => {
   const c = new SubmissionController();
@@ -22,8 +43,23 @@ await ok('T07 unknown locks, verify by dealEventId, no re-record; same amount di
   await assert.rejects(c3.submit(async () => { throw new Error('rejected-before-write'); }));
   assert.equal(c3.isLocked, false); // known failure retryable
 });
+await ok('T07 retained unknown lock does not expose data to another cashier', async () => {
+  const c = new SubmissionController();
+  c.activateWorkspace('A');
+  await assert.rejects(c.submit(async () => { throw new UnknownResultError('a1'); }, {scopeKey:'A-quick'}));
+  c.activateWorkspace('B');
+  assert.equal(c.isLocked, false);
+  assert.equal(c.unknownDealEventId, null);
+  await c.submit(async () => ({dealEventId:'b1', pendingSync:true}));
+  c.activateWorkspace('A');
+  assert.equal(c.isUnresolvedFor('A-quick'), true);
+  assert.equal(await c.verify(async id => id === 'a1'), 'recorded');
+  c.activateWorkspace('B'); c.activateWorkspace('A');
+  assert.equal(c.isLocked, false);
+});
 await ok('T08/T10 live sessionDate not backfill; explicit backfill preserved; legacy date-only backfill', () => {
-  assert.deepEqual(resolveDealModeFlags({ isBackfill: false, isManualEntry: false }, '2026-12-26'), { isBackfill: false, isManualEntry: false });
+  assert.deepEqual(resolveDealModeFlags({ isBackfill: false, isManualEntry: false }, '2026-12-26'), { isBackfill: true, isManualEntry: false });
+  assert.deepEqual(resolveDealModeFlags({ isBackfill: false, isManualEntry: false }), { isBackfill: false, isManualEntry: false });
   assert.deepEqual(resolveDealModeFlags({ isBackfill: true, isManualEntry: false }, '2026-12-20'), { isBackfill: true, isManualEntry: false });
   assert.deepEqual(resolveDealModeFlags({ isManualEntry: true }, '2026-12-20'), { isBackfill: true, isManualEntry: true });
 });

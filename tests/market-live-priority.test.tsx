@@ -14,10 +14,20 @@ const market = {
 } as Market;
 const write = () => { throw new Error('rendering a layout must never change operational data'); };
 
-for (const [hour, stage] of [[8, 'preparing'], [12, 'operating'], [22, 'preparing']] as const) {
+// At 22:00 the first session is over. Today's review remains accessible
+// even though the market still has a future preparation task.
+for (const [hour, stage] of [[8, 'preparing'], [12, 'operating'], [22, 'closed']] as const) {
   const session = resolveMarketOperatingSession(market, new Date(2026, 9, 26, hour));
   assert.equal(getMarketLiveStage(session.phase, session.workspacePhase), stage);
+  if (hour === 22) {
+    assert.equal(session.sessionDate,'2026-10-26');
+    assert.equal(session.canRecordLiveActivity,false);
+    assert.equal(session.workspacePhase,'not-started');
+  }
 }
+const between = resolveMarketOperatingSession(market,new Date(2026,9,27,12));
+assert.equal(getMarketLiveStage(between.phase,between.workspacePhase),'preparing');
+assert.equal(between.sessionDate,'2026-10-28');
 const closed = resolveMarketOperatingSession({ ...market, operationPhase: 'closing', operationSessionDate: '2026-10-26' }, new Date(2026, 9, 26, 12));
 assert.equal(closed.workspacePhase, 'not-started', 'future dates still exist');
 assert.equal(getMarketLiveStage(closed.phase, closed.workspacePhase), 'closed', 'today remains closed despite a future session');

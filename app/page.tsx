@@ -113,7 +113,7 @@ function TaskRow({ icon, title, description, actionLabel, onClick, tone = 'neutr
 
 export default function HomePage() {
   const router = useRouter();
-  const { canAnalyze } = useSubscriptionExperience();
+  const { canAnalyze, canRecord } = useSubscriptionExperience();
   const { user } = useAuth();
   const { userRole, isStaff, isOwner, roleRefreshState } = useRoleContext();
   const { status, pendingCount, sync, lastSyncAt, isOnline } = useSyncContext();
@@ -146,7 +146,7 @@ export default function HomePage() {
       if (state === 'active') updateNow();
     });
     updateNow();
-    const intervalId = window.setInterval(updateNow, 60_000);
+    const intervalId = window.setInterval(updateNow, 30_000);
     return () => {
       unsubscribe();
       window.clearInterval(intervalId);
@@ -193,12 +193,14 @@ export default function HomePage() {
     [allMarkets, canViewOwnerPlanning, now],
   );
   const todayArrangement = planning.sameDayArrangements.find(arrangement => arrangement.date === todayView.dateKey);
-  const canStartMarketByRole = roleRefreshState.stage === 'ready'
-    && roleRefreshState.isAuthorizationFresh
-    && hasCapability(deriveRoleCapabilities({
-      isOwner: roleRefreshState.permissions.isOwner,
-      staffRole: userRole.staffRole,
-    }), 'canEditMarketBasic');
+  const roleReady = roleRefreshState.stage === 'ready' && roleRefreshState.isAuthorizationFresh
+    && roleRefreshState.shouldMountProtectedChildren;
+  const capabilities = deriveRoleCapabilities({
+    isOwner: roleRefreshState.permissions.isOwner,
+    staffRole: userRole.staffRole,
+  });
+  const canStartMarketByRole = roleReady && hasCapability(capabilities, 'canEditMarketBasic');
+  const canReview = roleReady && (isStaff ? roleRefreshState.syncInfoLevel >= 2 : canRecord);
   const todayMarketIds = useMemo(
     () => todayView.todayMarkets.flatMap(item => item.market.id ? [item.market.id] : []),
     [todayView.todayMarkets],
@@ -214,8 +216,15 @@ export default function HomePage() {
   });
   const pendingPhotoItems = photoReminders.items;
 
-  const openMarket = (marketId?: string, task?: 'pending-photos' | 'quick-checkout') => {
+  const openMarket = (marketId?: string, task?: 'pending-photos' | 'checkout' | 'registration') => {
     if (!marketId) return;
+    const item = todayView.todayMarkets.find(candidate => candidate.market.id === marketId);
+    if (!task && item?.phase === 'ended' && canReview) {
+      router.push(buildMarketDetailHref(marketId, {
+        task: 'day-review', reportDate: item.sessionDate ?? todayView.dateKey, returnTo: 'today',
+      }));
+      return;
+    }
     router.push(buildMarketDetailHref(marketId, { task, returnTo: 'today' }));
   };
 
@@ -284,12 +293,11 @@ export default function HomePage() {
       </>
     )}>
         <section aria-labelledby="today-focus-title">
-          <div className="mb-3">
-            <p className="text-xs font-semibold text-atelier-clay">現在</p>
-            <h2 id="today-focus-title" className="mt-1 text-lg font-semibold text-atelier-ink">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <h2 id="today-focus-title" className="text-base font-semibold text-atelier-ink">
               {isStaff ? '你的今日工作' : '今天的營運重點'}
             </h2>
-            {todaySummary.total > 0 && <p className="mt-2 text-sm leading-6 text-muted-foreground">
+            {todaySummary.total > 0 && <p className={todaySummary.total > 1 ? 'text-xs leading-5 text-muted-foreground' : 'sr-only'}>
               今日 {todaySummary.total} 場：營業中 {todaySummary.operating}・待確認／準備 {todaySummary.preparing}・已收攤 {todaySummary.ended}
             </p>}
           </div>
@@ -299,7 +307,11 @@ export default function HomePage() {
               item={todayView.primaryMarket}
               isStaff={isStaff}
               onOpen={() => openMarket(todayView.primaryMarket?.market.id)}
-              onQuickCheckout={() => openMarket(todayView.primaryMarket?.market.id, 'quick-checkout')}
+              roleReady={roleReady}
+              staffCanRecordDeal={isStaff && hasCapability(capabilities, 'canRecordDeal')}
+              staffCanRecordInteraction={isStaff && hasCapability(capabilities, 'canRecordInteraction')}
+              canReview={canReview}
+              onQuickCheckout={() => openMarket(todayView.primaryMarket?.market.id, 'checkout')}
               onStart={todayView.primaryMarket.market.id
                 && canStartMarketByRole
                 && canStartScheduledMarket(todayView.primaryMarket.market, now)
@@ -334,15 +346,8 @@ export default function HomePage() {
           )}
         </section>
 
-        {canViewOwnerPlanning && (
-          <MarketPlanningOverview
-            planning={planning}
-            onOpenProgress={filter => router.push(`/markets?view=preparing&progress=${filter}`)}
-          />
-        )}
-
         {(pendingPhotoItems.length > 0 || photoReminders.loading || photoReminders.warning || showSyncTask) && (
-          <section className="mt-8" aria-labelledby="today-tasks-title">
+          <section className="mt-5" aria-labelledby="today-tasks-title">
             <div className="flex items-center gap-3">
               <h2 id="today-tasks-title" className="text-base font-semibold text-atelier-ink">待處理</h2>
             </div>
@@ -380,6 +385,13 @@ export default function HomePage() {
           </section>
         )}
 
+        {canViewOwnerPlanning && (
+          <MarketPlanningOverview
+            planning={planning}
+            onOpenProgress={filter => router.push(`/markets?view=preparing&progress=${filter}`)}
+          />
+        )}
+
         {todayView.todayMarkets.length > 1 && (
           <section className="mt-8" aria-labelledby="other-today-title">
             <h2 id="other-today-title" className="text-base font-semibold text-atelier-ink">今日其他場次</h2>
@@ -405,7 +417,7 @@ export default function HomePage() {
                 <div className="divide-y divide-border">
                   {otherClosedMarkets.map(item => <button key={item.market.id ?? item.market.name} type="button" onClick={() => openMarket(item.market.id)} className="flex min-h-12 w-full items-center justify-between gap-3 py-3 text-left text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
                     <span className="min-w-0 break-words">{item.market.name}</span>
-                    <span className="shrink-0 text-muted-foreground">查看回顧</span>
+                    <span className="shrink-0 text-muted-foreground">{canReview ? '查看回顧' : '查看市集'}</span>
                   </button>)}
                 </div>
               </details>}

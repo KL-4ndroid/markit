@@ -1,5 +1,9 @@
 # Féria - 出攤筆記 — 視覺識別（VI）設計 token 對照
 
+## 霧藍現場 V3 預設外觀
+
+預設外觀沿用 mist-primary、mist-ink、mist-soft、mist-canvas，新增 mist-muted（82 101 106）供次要資訊。分隔線使用 atelier-line（224 231 230）。使用者選取海岸或森林外觀時，以該外觀的品牌與 atelier 色票解析同一批語意色。對話框及交易面板沿用根節點色票。
+
 > 文件版本：2026-06-17
 > 對應設計框架：`docs/brand/VI_DESIGN_SYSTEM.md`（2026-06-16）
 > 變更內容：把 Féria 內部色票（霧藍 / 暖木 / 米白）對齊到「Féria - 出攤筆記」對外品牌色（霧松綠 / 暖杏橘 / 奶油米白）

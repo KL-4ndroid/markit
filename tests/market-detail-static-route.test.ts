@@ -11,7 +11,19 @@ assert.equal(
 );
 assert.equal(
   buildMarketDetailHref(' market/one ', { task: 'pending photos' }),
-  '/markets/detail/?id=market%2Fone&task=pending+photos',
+  '/markets/detail/?id=market%2Fone&task=pending-photos',
+);
+assert.equal(
+  buildMarketDetailHref('m1', { task: 'pending-photos', returnTo: 'today' }),
+  '/markets/detail/?id=m1&task=pending-photos&returnTo=today',
+);
+assert.equal(
+  buildMarketDetailHref('m1', { task: 'day-review', reportDate: '2026-12-27', returnTo: 'today' }),
+  '/markets/detail/?id=m1&task=day-review&reportDate=2026-12-27&returnTo=today',
+);
+assert.equal(
+  buildMarketDetailHref('m1', { task: 'checkout', reportDate: '2026-12-27' }),
+  '/markets/detail/?id=m1&task=checkout',
 );
 assert.throws(() => buildMarketDetailHref('   '), /requires a market ID/);
 

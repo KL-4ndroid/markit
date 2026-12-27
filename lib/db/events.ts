@@ -16,6 +16,7 @@ import {
 } from './integrity';
 import { assertFreshStaffCapability } from '@/lib/permissions/role-freshness';
 import { shouldRestoreStock } from '@/lib/sales/submission-controller';
+import { assertLiveSale, type LiveSaleGuard } from '@/lib/sales/live-sale-guard';
 import {
   getDealClosedManualProjection,
   getDealClosedMode,
@@ -388,6 +389,7 @@ export function subtractProductsSold(
  * @param eventId - 可選的事件 ID（用於同步）
  * @returns 事件 ID（UUID）
  */
+export async function recordEvent(type: 'deal_closed', payload: DealClosedPayload, eventId: string, live: LiveSaleGuard): Promise<string>;
 export async function recordEvent<T extends EventType>(
   type: T,
   payload: EventPayloadMap[T],
@@ -401,7 +403,8 @@ export async function recordEvent(
 export async function recordEvent(
   type: EventType,
   payload: EventPayload,
-  eventId?: string
+  eventId?: string,
+  live?: LiveSaleGuard
 ): Promise<string> {
   try {
     // 確保資料庫已開啟
@@ -495,6 +498,11 @@ export async function recordEvent(
       'rw',
       [db.events, db.markets, db.products, db.dailyStats, db.venues, db.operationSchedules],
       async () => {
+        // A second tab, role refresh or clock change can invalidate a sale after the form check.
+        // Validate against the same snapshot used for the stock and event writes.
+        if (live) {
+          await assertLiveSale(live, payload as DealClosedPayload, authenticatedUserId, db);
+        }
         // 步驟 1：寫入事件到 events 表
         await db.events.add(event);
 

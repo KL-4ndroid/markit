@@ -31,6 +31,8 @@ import {
 import { isEntityCreateDeepLink } from '@/lib/navigation/entity-create-deep-link';
 import { NavigationVisibilityLease } from '@/components/navigation/NavigationVisibilityLease';
 import { buildMarketDetailHref } from '@/lib/navigation/market-detail-route';
+import { deriveRoleCapabilities, hasCapability } from '@/lib/permissions/role-capabilities';
+import { getLifecyclePort } from '@/lib/platform/lifecycle-capability';
 import {
   beginMarketDetailTransition,
   type MarketDetailTransitionSnapshot,
@@ -103,6 +105,12 @@ function ScopedMarketsPage({ stateKey }: { stateKey: string }) {
   const currentOwnerId = isRoleReady ? (isStaffMode ? userRole.ownerId : user?.id) : undefined;
   const scopedOwnerId = currentOwnerId ?? ROLE_NOT_READY_OWNER_ID;
   const canLoadScopedData = isRoleReady && Boolean(currentOwnerId);
+  const canOpenTransactions = canLoadScopedData && roleRefreshState.isAuthorizationFresh
+    && (isStaffMode
+      ? hasCapability(deriveRoleCapabilities({ isOwner: false, staffRole: userRole.staffRole }), 'canRecordDeal')
+      : canRecord);
+  const canReadRecords = canLoadScopedData && roleRefreshState.isAuthorizationFresh
+    && (isStaffMode ? roleRefreshState.syncInfoLevel >= 2 : canRecord);
 
   const [initialReturnState] = useState(() => isRoleReady ? readMarketListState(stateKey) : null);
   const [selectedView, setSelectedView] = useState<MarketListStage | null>(() => (
@@ -160,8 +168,10 @@ function ScopedMarketsPage({ stateKey }: { stateKey: string }) {
   }, [currentOwnerId, isRoleReady, isStaffMode, user?.id]);
 
   useEffect(() => {
-    const intervalId = window.setInterval(() => setNow(new Date()), 60_000);
-    return () => window.clearInterval(intervalId);
+    const refresh = () => setNow(new Date());
+    const intervalId = window.setInterval(refresh, 30_000);
+    const unsubscribe = getLifecyclePort().subscribe(state => { if (state === 'active') refresh(); });
+    return () => { window.clearInterval(intervalId); unsubscribe(); };
   }, []);
 
   useEffect(() => {
@@ -274,7 +284,7 @@ function ScopedMarketsPage({ stateKey }: { stateKey: string }) {
     setSearchQuery(query);
   };
 
-  const openMarket = (item: MarketListViewItem) => {
+  const openMarket = (item: MarketListViewItem, task?: 'checkout' | 'day-review') => {
     const marketId = item.market.id;
     if (!marketId || !canPersistReturnStateRef.current) return;
     // Capture before the loading shell shortens the page or navigation resets scroll.
@@ -293,7 +303,9 @@ function ScopedMarketsPage({ stateKey }: { stateKey: string }) {
       setOpeningMarketId(marketId);
       setOpeningMarketSnapshot(snapshot);
     });
-    router.push(buildMarketDetailHref(marketId));
+    router.push(task ? buildMarketDetailHref(marketId, {
+      task, reportDate: item.closedSessionDate, returnTo: 'markets',
+    }) : buildMarketDetailHref(marketId));
   };
 
   useEffect(() => {
@@ -410,8 +422,12 @@ function ScopedMarketsPage({ stateKey }: { stateKey: string }) {
         ) : undefined}
       />
 
-      <div className="mx-auto max-w-5xl px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-6 sm:px-6 lg:pb-8">
-        {!isStaffMode && marketJournalsEnabled() && <Link href="/markets/journals" className="mb-4 inline-flex min-h-11 items-center rounded-xl border border-primary/20 bg-white px-4 text-sm font-medium text-primary">出攤心得・集中回顧</Link>}
+      <div className="mx-auto max-w-5xl px-4 pb-[calc(6rem+env(safe-area-inset-bottom))] pt-4 sm:px-6 lg:pb-8">
+        <MarketSearchField value={searchQuery} onChange={changeSearchQuery} />
+        <div className="mt-3 flex min-h-11 flex-wrap items-center justify-between gap-2">
+          <h2 className="text-base font-semibold text-atelier-ink">找場次</h2>
+          {!isStaffMode && marketJournalsEnabled() && <Link href="/markets/journals" className="inline-flex min-h-11 items-center rounded-control px-2 text-sm font-medium text-primary hover:bg-mist-soft">出攤心得・集中回顧</Link>}
+        </div>
         {activeView === 'cancelled' ? (
           <div className="mb-5 flex items-center gap-3">
             <IconButton
@@ -433,7 +449,6 @@ function ScopedMarketsPage({ stateKey }: { stateKey: string }) {
           />
         )}
 
-        <MarketSearchField value={searchQuery} onChange={changeSearchQuery} />
         {activeView === 'ended' && finance.error ? (
           <div className="mt-3 text-sm text-muted-foreground" role="status">
             <p>{finance.error}</p>
@@ -448,6 +463,7 @@ function ScopedMarketsPage({ stateKey }: { stateKey: string }) {
 
         {activeView === 'preparing' && (
           <section className="mt-4" aria-labelledby="preparation-filter-label">
+            <h3 id="preparation-filter-label" className="sr-only">按報名進度篩選</h3>
             
             <div className="mt-2 grid grid-cols-3 gap-2" role="group" aria-label="待準備報名進度篩選">
               {preparationFilters.map(filter => {
@@ -488,6 +504,8 @@ function ScopedMarketsPage({ stateKey }: { stateKey: string }) {
                 isStaff={isStaffMode}
                 isOpening={openingMarketId === item.market.id}
                 onOpen={() => openMarket(item)}
+                onCheckout={item.stage === 'active' && canOpenTransactions ? () => openMarket(item, 'checkout') : undefined}
+                onDayReview={item.closedSessionDate && canReadRecords ? () => openMarket(item, 'day-review') : undefined}
               />
             ))}
           </div>

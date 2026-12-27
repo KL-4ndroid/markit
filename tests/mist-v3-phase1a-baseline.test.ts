@@ -6,23 +6,20 @@ import { buildMarketDetailHref, resolveMarketDetailReturn } from '@/lib/navigati
 import { resolveDealModeFlags } from '@/lib/db/hooks';
 import type { Market } from '@/types/db';
 
-// Phase 1A baseline (Mist V3). Characterization of current behavior +
-// XFAIL markers for known gaps (R01/R03/R05). XFAIL asserts the gap still
-// exists so Phase 1B+ fixes must flip these to real assertions; standards
-// are not lowered.
-let pass = 0, xfail = 0;
+import { TransactionDraftStore } from '@/lib/sales/transaction-drafts';
+import { deriveRoleCapabilities } from '@/lib/permissions/role-capabilities';
+import { resolveWorkspace } from '@/lib/markets/workspace-resolver';
+
+let pass = 0;
 function ok(name: string, fn: () => void) { fn(); pass++; console.log('ok -', name); }
-function gap(name: string, fn: () => void) {
-  try { fn(); } catch { xfail++; console.log('XFAIL (known gap) -', name); return; }
-  throw new Error('XFAIL unexpectedly passed, flip to ok(): ' + name);
-}
 const src = (p: string) => readFileSync(join(process.cwd(), p), 'utf8');
 const mkt = (o: Partial<Market>): Market => ({
   id: 'm1', name: '測試市集', owner_id: 'a', location: '廣場', status: 'paid',
   startDate: '2026-12-27', endDate: '2026-12-27', startTime: '10:00', endTime: '20:00',
   registrationFee: 0, boothCost: 0, createdAt: 1, updatedAt: 1, ...o,
 } as Market);
-const at = (s: string) => new Date(s + '+08:00');
+// Business times in this fixture are local wall-clock values in each TZ.
+const at = (s: string) => new Date(s);
 
 // Dual entry: today & markets converge on same detail route; return whitelist.
 ok('dual-entry same market href, return whitelist', () => {
@@ -40,37 +37,56 @@ ok('same-day two markets listed', () => {
 
 // Multi-day: day1 ended label is today-review, market not completed.
 ok('multi-day day1 ended label, upcoming kept', () => {
-  const vm = buildTodayViewModel([mkt({ endDate: '2026-12-28' })], at('2026-12-27T21:00:00'));
+  const market = mkt({ endDate: '2026-12-28', dates: ['2026-12-27', '2026-12-28'],
+    operationPhase: 'closing', operationSessionDate: '2026-12-27' });
+  const vm = buildTodayViewModel([market], at('2026-12-27T21:00:00'));
   assert.equal(getTodayMarketActionLabel('ended', false), '查看今日回顧');
-  assert.ok(vm.todayMarkets.length >= 0);
+  assert.equal(vm.primaryMarket?.sessionDate, '2026-12-27');
+  assert.equal(vm.focusState, 'ended');
+  assert.equal(buildTodayViewModel([market], at('2026-12-28T12:00:00')).focusState, 'operating');
 });
 
-// Cross-midnight gap R01: after midnight, yesterday session absent from today.
+// R01: yesterday's session must remain actionable after midnight.
 ok('R01 cross-midnight session still in today view', () => {
   const vm = buildTodayViewModel([mkt({ startTime: '18:00', endTime: '02:00' })], at('2026-12-28T01:00:00'));
   assert.equal(vm.todayMarkets.length, 1, 'cross-midnight market missing from today');
+  assert.equal(vm.primaryMarket?.sessionDate, '2026-12-27');
+  assert.equal(vm.focusState, 'operating');
 });
 
 // Role/subscription negative: free owner label hides record entry.
 ok('free owner (canRecord=false) gets view-only label', () => {
   assert.equal(getTodayMarketActionLabel('operating', false, false), '查看今日市集');
 });
-ok('R03 TodayMarketCard gates quick/interaction by canRecord', () => {
-  const s = src('components/home/TodayMarketCard.tsx');
-  assert.match(s, /canRecord[\s\S]{0,200}OperatingInteractionPanel/);
+ok('R03 viewer cannot enter checkout, staff with deal access can', () => {
+  for (const staffRole of ['viewer','operator','manager'] as const) {
+    const rights = deriveRoleCapabilities({ isOwner: false, staffRole });
+    const route = resolveWorkspace({ market: mkt({}), now: at('2026-12-27T12:00:00'),
+      task: 'checkout', isStaff: true, staffCanRecordDeal: rights.canRecordDeal });
+    assert.equal(route.taskAllowed, staffRole !== 'viewer');
+    assert.equal(rights.canRecordInteraction, staffRole !== 'viewer');
+  }
 });
 
 // Transaction date second arg triggers backfill (inventory not deducted) R01.
-ok('explicit live sessionDate is not backfill (R01 fixed 2B)', () => {
-  assert.equal(resolveDealModeFlags({ isBackfill: false, isManualEntry: false }, '2026-12-26').isBackfill, false);
+ok('date parameter stays historical, live payload does not set this parameter', () => {
+  assert.equal(resolveDealModeFlags({ isBackfill: false, isManualEntry: false }, '2026-12-26').isBackfill, true);
   assert.equal(resolveDealModeFlags({ isManualEntry: false }, '2026-12-26').isBackfill, true); // legacy undefined+date
   assert.equal(resolveDealModeFlags({ isBackfill: false, isManualEntry: false }).isBackfill, false);
 });
 
-// Dual-mode shared payment gap R05.
-ok('R05 two modes have independent paymentMethod state', () => {
-  const s = src('components/sales/TransactionWorkspace.tsx');
-  assert.ok((s.match(/useState<SalesPaymentMethod>/g) ?? []).length >= 2);
+ok('R05 two drafts retain independent payment, quantity and amount', () => {
+  const store = new TransactionDraftStore();
+  const scope = { userId:'staff', brandId:'owner', marketId:'m1', sessionDate:'2026-12-27' };
+  store.update(scope, 'products', { items:[{productId:'p',quantity:2,unitPrice:800}],paymentMethod:'card' });
+  store.update(scope, 'quick', { amount:880, paymentMethod:'mobile' });
+  assert.equal(store.get(scope,'products').paymentMethod,'card');
+  assert.equal(store.get(scope,'products').items[0].quantity,2);
+  assert.equal(store.get(scope,'quick').amount,880);
+  assert.equal(store.get(scope,'quick').paymentMethod,'mobile');
+  for (const key of Object.keys(scope)) assert.equal(store.isDirty({ ...scope, [key]:'other' }),false,key);
+  store.clearAll();
+  assert.equal(store.hasDirtyDrafts(),false);
 });
 
 // Offline/photo preservation guards exist in source (no clearing pending).
@@ -85,4 +101,4 @@ ok('R12 home fixture stub has rejecting recordInteraction', () => {
   assert.match(s, /recordInteraction\(\)\{window\.__f\.writeAttempts\+\+;throw/);
 });
 
-console.log(`\nPhase1A baseline: ${pass} pass, ${xfail} XFAIL known gaps`);
+console.log(`\nPhase1A baseline: ${pass} pass`);

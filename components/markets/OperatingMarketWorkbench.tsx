@@ -3,10 +3,12 @@
 import { Dialog, DialogPanel, DialogTitle } from '@headlessui/react';
 import {
   Banknote,
-  ShoppingBag,
+
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { isLiveScope, sharedDraftStore, type DraftScope } from '@/lib/sales/transaction-drafts';
+import { sharedSubmissionController } from '@/lib/sales/submission-controller';
 import { useVisibleViewportFrame } from '@/hooks/useVisibleViewportFrame';
 
 import {
@@ -28,13 +30,10 @@ interface OperatingMarketWorkbenchProps {
   salesPhotoEvidenceContext?: SalesPhotoEvidenceTransactionContext;
   onSalesPhotoEvidenceResult?: SalesPhotoEvidenceRuntimeResultHandler;
   hideProfit?: boolean;
-  initialMode?: TransactionMode;
+  scope?: Omit<DraftScope, 'marketId'>;
+  initialMode?: TransactionMode | 'preferred';
+  onInitialModeConsumed?: () => void;
 }
-
-const MODE_TITLES: Record<TransactionMode, string> = {
-  quick: '快速收款',
-  products: '商品銷售',
-};
 
 export function OperatingMarketWorkbench({
   marketId,
@@ -46,26 +45,36 @@ export function OperatingMarketWorkbench({
   salesPhotoEvidenceContext,
   onSalesPhotoEvidenceResult,
   hideProfit = false,
+  scope,
   initialMode,
+  onInitialModeConsumed,
 }: OperatingMarketWorkbenchProps) {
-  const [activeTransactionMode, setActiveTransactionMode] = useState<TransactionMode | null>(initialMode ?? null);
+  const [activeTransactionMode, setActiveTransactionMode] = useState<TransactionMode | 'preferred' | null>(null);
   const [isTransactionProcessing, setIsTransactionProcessing] = useState(false);
   const viewportFrame = useVisibleViewportFrame(420);
+  const ready = canRecordDeal && isLiveScope({ ...scope, marketId });
+  const consumed = useRef(false);
+  const dirty = useSyncExternalStore(sharedDraftStore.subscribe,
+    () => ready && sharedDraftStore.isDirty({ ...scope, marketId }), () => false);
 
   useEffect(() => {
-    if (!canRecordDeal) {
+    if (!ready) {
       setIsTransactionProcessing(false);
       setActiveTransactionMode(null);
+      return;
     }
-  }, [canRecordDeal]);
+    if (!initialMode) consumed.current = false;
+    else if (!consumed.current && !window.matchMedia('(min-width: 1024px)').matches) {
+      consumed.current = true;
+      setActiveTransactionMode(initialMode);
+      onInitialModeConsumed?.();
+    }
+  }, [ready, initialMode, onInitialModeConsumed]);
 
-  if (!canRecordDeal) return null;
+  if (!ready) return null;
 
-  const openTransaction = (mode: TransactionMode) => {
-    setIsTransactionProcessing(false);
-    setActiveTransactionMode(mode);
-  };
   const requestCloseTransaction = () => {
+    if (sharedSubmissionController.state === 'submitting') return;
     if (!isTransactionProcessing) setActiveTransactionMode(null);
   };
   const completeTransaction = () => {
@@ -76,24 +85,13 @@ export function OperatingMarketWorkbench({
   return (
     <>
       <section className="mb-4 lg:hidden" aria-label="收款與銷售">
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => openTransaction('quick')}
-            className="flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-control bg-primary px-2 text-xs font-semibold text-white shadow-atelier-key transition-colors hover:bg-primary/90 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-          >
-            <Banknote className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="truncate">快速收款</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => openTransaction('products')}
-            className="flex min-h-12 min-w-0 items-center justify-center gap-1.5 rounded-control bg-atelier-sage-soft px-2 text-xs font-semibold text-atelier-ink shadow-atelier-key transition-colors hover:bg-atelier-sage-soft/75 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
-          >
-            <ShoppingBag className="h-4 w-4 shrink-0" aria-hidden="true" />
-            <span className="truncate">商品銷售</span>
-          </button>
-        </div>
+        <button type="button" aria-haspopup="dialog" aria-expanded={activeTransactionMode !== null}
+          onClick={() => setActiveTransactionMode('preferred')}
+          className="flex min-h-14 w-full items-center justify-center gap-2 rounded-card bg-mist-primary px-4 text-base font-semibold text-white shadow-atelier-key focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2">
+          <Banknote className="h-5 w-5 shrink-0" aria-hidden="true" />
+          記一筆
+        </button>
+        {dirty && <p role="status" className="mt-1 text-center text-xs text-mist-ink">這場有未完成的單，開啟後可以繼續。</p>}
       </section>
 
       <Dialog
@@ -105,11 +103,10 @@ export function OperatingMarketWorkbench({
         <div ref={activeTransactionMode !== null ? viewportFrame : undefined} className="sales-workbench-frame fixed inset-0 overflow-y-auto sm:p-4">
           <div className="sales-workbench-position flex min-h-full items-end justify-center sm:items-center">
           <DialogPanel className="sales-workbench-panel flex max-h-[92dvh] w-full min-w-0 max-w-lg flex-col overflow-hidden rounded-t-lg bg-background shadow-2xl sm:rounded-lg">
-            <header className="flex shrink-0 items-center justify-between gap-3 border-b border-atelier-line bg-atelier-paper px-4 py-3">
+            <header className="flex shrink-0 items-center justify-between gap-3 border-b border-atelier-line bg-atelier-paper px-4 py-2">
               <div>
-                <p className="text-xs font-semibold text-primary">營業工作台</p>
                 <DialogTitle className="mt-0.5 text-lg font-semibold text-atelier-ink">
-                  {activeTransactionMode ? MODE_TITLES[activeTransactionMode] : '現場收款'}
+                  記一筆
                 </DialogTitle>
               </div>
               <button
@@ -123,12 +120,13 @@ export function OperatingMarketWorkbench({
               </button>
             </header>
 
-            <div className="sales-workbench-body min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
+            <div className="sales-workbench-body min-h-0 min-w-0 flex-1 overflow-y-auto px-4 py-2 pb-[max(1rem,env(safe-area-inset-bottom))]">
               {activeTransactionMode && (
                 <TransactionWorkspace
                   marketId={marketId}
                   marketReturnTo={marketReturnTo}
-                  mode={activeTransactionMode}
+                  scope={scope}
+                  initialMode={activeTransactionMode}
                   presentation="sheet"
                   salesPhotoEvidenceRequired={salesPhotoEvidenceRequired}
                   pendingPhotoCount={pendingPhotoCount}

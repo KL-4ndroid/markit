@@ -15,18 +15,31 @@ ok('mist semantic vars map V3 palette, components use vars not hex', () => {
 ok('today card: no money, 記一筆 entry, permission gate kept', () => {
   const s = read('components/home/TodayMarketCard.tsx');
   assert.ok(!/NT\$|formatCurrency|totalRevenue|營收|收入/.test(s));
-  assert.ok(s.includes('記一筆') && s.includes('isStaff || canRecord'));
+  assert.ok(s.includes('記一筆') && s.includes('allowCheckout && onQuickCheckout'));
+  assert.ok(s.includes('allowInteraction && item.market.id'));
+  assert.ok(s.includes('isStaff ? staffCanRecordDeal : canRecord'));
+  assert.ok(s.includes('isStaff ? staffCanRecordInteraction : canRecord'));
+  assert.doesNotMatch(s, /isStaff\s*\|\|\s*canRecord/);
 });
 ok('markets page mist canvas; workspace dual modes + controller wiring', () => {
   assert.ok(read('app/markets/page.tsx').includes('bg-mist-canvas'));
   const w = read('components/sales/TransactionWorkspace.tsx');
-  for (const t of ['快速記帳', '商品點單', 'pendingSyncLabel', 'sharedSubmissionController.isLocked', 'aria-busy'])
+  for (const t of ['快速記帳', '商品點單', 'useSaleSyncLabel', 'useLiveSale(props)', 'aria-busy'])
     assert.ok(w.includes(t), t);
+  const live = read('components/sales/useLiveSale.ts');
+  assert.match(live, /sharedSubmissionController as controller/);
+  assert.match(live, /await controller\.submit\(/);
+  assert.match(live, /await controller\.verify\(/);
+  assert.match(live, /controller\.isLocked/);
+  assert.match(live, /dealDate: scope\.sessionDate/);
   assert.ok(w.includes('hidden={selectedMode')); // drafts not unmounted
 });
 ok('receipt + photo pending: mist surface, sync label distinct', () => {
   const r = read('components/markets/MarketSaleReceipt.tsx');
-  assert.ok(r.includes('bg-mist-soft') && r.includes('本機已記 · 待同步'));
+  assert.ok(r.includes('bg-mist-soft') && r.includes('useSaleSyncLabel(dealEventId)'));
+  const sync = read('lib/sales/use-sale-sync-label.ts');
+  assert.ok(sync.includes('本機已記 · 待同步') && sync.includes('已同步'));
+  assert.ok(sync.includes('event.sync_status') && sync.includes('同步需處理'));
   assert.ok(read('components/markets/SalesPhotoEvidencePendingTaskCard.tsx').includes('border-mist-line'));
 });
 ok('touch targets >=44px on core tabs/actions', () => {

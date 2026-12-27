@@ -34,11 +34,18 @@ export function filterProductList(
   });
 }
 
+/** Keep the quick filter aligned with the same thresholds and exclusions shown on the row. */
+export function needsRestock(product: Product): boolean {
+  const { tone } = getProductStockState(product);
+  return tone === 'danger' || tone === 'warn';
+}
+
 export function getProductStockState(product: Product): ProductStockState {
   if (!product.isActive) return { label: '已停用', tone: 'neutral' };
   if (product.unlimitedStock) return { label: '不限庫存', tone: 'good' };
 
-  const stock = Math.max(0, product.stock ?? 0);
+  if (product.stock == null) return { label: '庫存未提供', tone: 'neutral' };
+  const stock = Math.max(0, product.stock);
   if (stock === 0) return { label: '已售完', tone: 'danger' };
   if (stock <= 5) return { label: `庫存 ${stock}`, tone: 'warn' };
   return { label: `庫存 ${stock}`, tone: 'good' };

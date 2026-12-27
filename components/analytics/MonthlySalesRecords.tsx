@@ -35,8 +35,8 @@ export function MonthlySalesRecords({ ownerId, isSyncing }: { ownerId: string; i
           <section aria-labelledby="monthly-records-title" className="rounded-card border border-border bg-atelier-paper p-4">
             <h2 id="monthly-records-title" className="font-semibold">本月紀錄</h2>
             <p className="mt-1 text-sm text-muted-foreground">{monthStart.replaceAll('-', '/')} 至 {today.replaceAll('-', '/')}</p>
-            <dl className="mt-4 grid grid-cols-2 gap-4">
-              <div><dt className="text-sm text-muted-foreground">已記錄收入</dt><dd className="mt-1 text-xl font-semibold tabular-nums">{formatCurrency(result.summary.revenue)}</dd></div>
+            <dl className="mt-4 grid gap-4 border-t border-atelier-line pt-4 [overflow-wrap:anywhere] sm:grid-cols-2">
+              <div><dt className="text-sm text-muted-foreground">已記錄收入</dt><dd className="mt-1 text-2xl font-semibold tabular-nums text-primary">{formatCurrency(result.summary.revenue)}</dd></div>
               <div><dt className="text-sm text-muted-foreground">成交筆數</dt><dd className="mt-1 text-xl font-semibold tabular-nums">{result.summary.deals} 筆</dd></div>
             </dl>
             {isSyncing ? <p className="mt-3 text-sm text-muted-foreground" role="status">目前顯示這台裝置的紀錄，同步後金額可能更新。</p> : null}
@@ -48,7 +48,7 @@ export function MonthlySalesRecords({ ownerId, isSyncing }: { ownerId: string; i
                 <Link href={buildMarketDetailHref(row.id, { task: 'performance', returnTo: 'records' })}
                   className="flex min-h-14 items-center gap-3 rounded-control py-2 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
                   <span className="min-w-0 flex-1 break-words text-sm font-medium">{row.name}</span>
-                  <span className="shrink-0 text-right text-sm tabular-nums">{formatCurrency(row.revenue)}<span className="block text-xs text-muted-foreground">{row.deals} 筆</span></span>
+                  <span className="max-w-[48%] text-right text-sm tabular-nums [overflow-wrap:anywhere]">{formatCurrency(row.revenue)}<span className="block text-xs text-muted-foreground">{row.deals} 筆</span></span>
                   <ChevronRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
                 </Link>
               </li>)}

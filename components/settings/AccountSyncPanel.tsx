@@ -113,8 +113,8 @@ export function AccountSyncPanel() {
   }
 
   return (
-    <div className="space-y-6">
-      <section className="rounded-card border border-primary/10 bg-white p-5">
+    <div className="space-y-4">
+      <section className="rounded-card border border-atelier-line bg-atelier-paper p-4">
         <div className="flex items-start gap-3">
           <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
             <User className="h-5 w-5" aria-hidden="true" />
@@ -138,7 +138,7 @@ export function AccountSyncPanel() {
         )}
       </section>
 
-      <section className="rounded-card border border-primary/10 bg-white p-5" aria-labelledby="sync-status-title">
+      <section className="rounded-card border border-atelier-line bg-atelier-paper p-4" aria-labelledby="sync-status-title">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h2 id="sync-status-title" className="text-base font-semibold text-foreground">紀錄同步</h2>
@@ -150,25 +150,25 @@ export function AccountSyncPanel() {
           </span>
         </div>
 
-        <dl className="mt-5 divide-y divide-primary/10 border-y border-primary/10 text-sm [overflow-wrap:anywhere]">
-          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3">
+        <dl className="mt-4 grid grid-cols-2 gap-3 rounded-control bg-mist-canvas p-3 text-sm [overflow-wrap:anywhere]">
+          <div>
+            <dt className="text-muted-foreground">待同步紀錄</dt>
+            <dd className="mt-1 text-lg font-semibold tabular-nums text-foreground">{pendingCount} 筆</dd>
+          </div>
+          <div>
+            <dt className="text-muted-foreground">網路</dt>
+            <dd className="mt-1 text-lg font-semibold text-foreground">{isOnline ? '已連線' : '離線'}</dd>
+          </div>
+          <div className="col-span-2 flex flex-wrap items-start justify-between gap-x-4 gap-y-1 border-t border-atelier-line pt-3">
             <dt className="text-muted-foreground">上次完成同步</dt>
             <dd className="font-medium text-foreground">{syncPresentation.lastSyncLabel}</dd>
-          </div>
-          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3">
-            <dt className="text-muted-foreground">待同步紀錄</dt>
-            <dd className="font-medium text-foreground">{pendingCount} 筆</dd>
-          </div>
-          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-1 py-3">
-            <dt className="text-muted-foreground">網路</dt>
-            <dd className="font-medium text-foreground">{isOnline ? '已連線' : '離線'}</dd>
           </div>
         </dl>
 
         {error && <p role="alert" className="mt-3 text-sm text-danger">{error}</p>}
         <Button
           className="mt-4 w-full sm:w-auto"
-          variant="secondary"
+          variant="primary"
           isLoading={syncPresentation.kind === 'syncing'}
           disabled={!syncPresentation.canSync}
           leadingIcon={<RefreshCw className="h-4 w-4" aria-hidden="true" />}

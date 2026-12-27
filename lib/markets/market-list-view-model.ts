@@ -47,6 +47,7 @@ export interface MarketListViewItem {
   stageLabel: string;
   statusLabel: string;
   displayDate: string;
+  closedSessionDate?: string;
   dateRangeLabel: string;
 }
 
@@ -165,17 +166,17 @@ export function formatMarketListDateRange(market: Market): string {
   return formatDisplayDateRange(first, last);
 }
 
-function resolveStage(market: Market, now: Date): MarketListStage {
+function resolveStage(market: Market, now: Date, session: MarketOperatingSession): MarketListStage {
   if (market.status === 'cancelled') return 'cancelled';
   if (market.status === 'completed') return 'ended';
+  // An ongoing overnight session can still belong to yesterday's market.
+  if (session.canRecordLiveActivity) return 'active';
 
   const today = dateKey(now);
   const dates = sortedDates(market);
   const lastDate = dates[dates.length - 1] ?? market.endDate;
   if (lastDate && lastDate < today) return 'ended';
 
-  const session = resolveMarketOperatingSession(market, now);
-  if (session.workspacePhase === 'operating') return 'active';
   if (session.workspacePhase === 'ended') return 'ended';
   return 'preparing';
 }
@@ -222,7 +223,7 @@ function displayDateForStage(
       ?? dates[0]
       ?? market.startDate;
   }
-  if (stage === 'active') return today;
+  if (stage === 'active') return session.sessionDate ?? today;
   return dates[dates.length - 1] ?? market.endDate;
 }
 
@@ -242,7 +243,7 @@ export function buildMarketListGroups(
   for (const market of markets) {
     if (market.isDeleted || !isScheduleOccurrenceVisible(market)) continue;
     const session = resolveMarketOperatingSession(market, now);
-    const stage = resolveStage(market, now);
+    const stage = resolveStage(market, now, session);
     groups[stage].push({
       market,
       paymentReminder: stage === 'preparing' ? getMarketPaymentReminder(market, now) : null,
@@ -253,6 +254,8 @@ export function buildMarketListGroups(
       stageLabel: STAGE_LABEL[stage],
       statusLabel: stage === 'preparing' ? preparingStatusLabel(market) : STAGE_LABEL[stage],
       displayDate: displayDateForStage(market, stage, today, session),
+      ...(session.phase === 'closed' && session.sessionDate && stage === 'preparing'
+        ? { closedSessionDate: session.sessionDate } : {}),
       dateRangeLabel: formatMarketListDateRange(market),
     });
   }

@@ -25,6 +25,7 @@ const config: Config = {
       colors: {
         // 主品牌色
         primary: "rgb(var(--brand-primary) / <alpha-value>)",
+        'mist-muted': "rgb(var(--mist-muted) / <alpha-value>)",
         'primary-hover': "rgb(var(--brand-primary-hover) / <alpha-value>)",
         secondary: "rgb(var(--brand-secondary) / <alpha-value>)",
         // 文字

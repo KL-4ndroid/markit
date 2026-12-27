@@ -32,9 +32,9 @@ createRoot(document.getElementById('root')).render(<Fixture/>);
 `;
 const stubs={
  'next/navigation': "const router={push(href){window.__f.routes.push(href);},prefetch(){},replace(){}};export function useRouter(){return router;}",
- '@/lib/role-context': "export function useRoleContext(){const f=window.__f;return {userRole:{ownerId:'a',ownerEmail:'fixture@example.invalid',staffRole:f.staff?'viewer':null},isStaff:f.staff,isOwner:!f.staff,roleRefreshState:{stage:'ready',shouldMountProtectedChildren:true,isAuthorizationFresh:true,permissions:{isOwner:!f.staff}}};}",
+ '@/lib/role-context': "export function useRoleContext(){const f=window.__f;return {userRole:{ownerId:'a',ownerEmail:'fixture@example.invalid',isStaff:f.staff,staffRole:f.staff?(f.role??'viewer'):null},isStaff:f.staff,isOwner:!f.staff,roleRefreshState:{stage:'ready',syncInfoLevel:f.staff?2:3,shouldMountProtectedChildren:true,isAuthorizationFresh:true,permissions:{isOwner:!f.staff}}};}",
  '@/lib/supabase/auth-context': "export function useAuth(){return {user:{id:window.__f.staff?'b':'a'}};}",
- '@/components/subscription/SubscriptionExperienceProvider': "export function useSubscriptionExperience(){return {canAnalyze:true,canRecord:true};}",
+ '@/components/subscription/SubscriptionExperienceProvider': "export function useSubscriptionExperience(){const paid=!window.__f.staff&&!window.__f.free;return {canAnalyze:paid,canRecord:paid};}",
  '@/hooks/useHomePhotoReminders': "export function useHomePhotoReminders(){return {items:[],loading:false,warning:null,canRefresh:false,refresh(){}};}",
  '@/hooks/useSync': "export const SyncStatus={IDLE:'idle',SYNCING:'syncing',SUCCESS:'success',ERROR:'error',OFFLINE:'offline'};",
  '@/lib/sync-context': "export function useSyncContext(){const f=window.__f;return {status:f.status,pendingCount:f.pendingCount,lastSyncAt:f.lastSyncAt,isOnline:f.online,sync(){f.syncCalls++;}};}",
@@ -48,7 +48,9 @@ const isolated={name:'mux-home-loading-isolation',setup(b){
  b.onLoad({filter:/.*/,namespace:'mux-fixture'},args=>({contents:stubs[args.path],loader:'js',resolveDir:root}));
 }};
 try{
- const bundle=await build({stdin:{contents:source,resolveDir:root,loader:'tsx'},bundle:true,write:false,platform:'browser',format:'iife',jsx:'automatic',tsconfig:join(root,'tsconfig.json'),plugins:[isolated],define:{'process.env.NODE_ENV':'"production"'}});
+ // next/link also reads __NEXT_ROUTER_BASEPATH. Keep this fixture independent
+ // of both the Next runtime and the environment of the host running esbuild.
+ const bundle=await build({stdin:{contents:source,resolveDir:root,loader:'tsx'},bundle:true,write:false,platform:'browser',format:'iife',jsx:'automatic',tsconfig:join(root,'tsconfig.json'),plugins:[isolated],define:{'process.env':'{}','process.env.NODE_ENV':'"production"'}});
  const cssFile=join(temp,'app.css');
  execFileSync(process.execPath,[join(root,'node_modules/tailwindcss/lib/cli.js'),'-c',join(root,'tailwind.config.ts'),'-i',join(root,'app/globals.css'),'-o',cssFile],{cwd:root,stdio:'inherit'});
  const css=readFileSync(cssFile,'utf8'),js=bundle.outputFiles[0].text;
@@ -63,7 +65,7 @@ try{
     let page;
     try{
      page=await context.newPage();page.setDefaultTimeout(12000);
-     const errors=[];page.on('pageerror',e=>errors.push(e.message));
+     const errors=[];page.on('pageerror',e=>{ errors.push(e.message); console.error(label, e.stack ?? e.message); });
      await page.route('**/*',route=>{
       const url=new URL(route.request().url());
       if(url.origin!=='https://mux-fixture.invalid')return route.abort();
@@ -151,6 +153,39 @@ try{
       assert.equal(await page.getByRole('heading',{name:'報名與出攤準備'}).count(),0);
       metrics.push({theme,routeFrame,dataFrame,ownerFrame,staffLoading,staffFrame,placeholderBadgeHeight:placeholderBox.height,realBadgeHeight:realBadgeBox.height});
       console.log('MUX-05d-1b theme PASS '+label+' '+theme);
+     }
+     // Mount the actual homepage across roles. An older version granted
+     // every staff member the shortcuts even with canRecord=false.
+     const active = await page.evaluate(() => ({
+       ...window.__f.sample[0], status:'paid', startTime:'07:00', endTime:'20:00',
+     }));
+     const checkout=page.getByRole('button',{name:'記一筆',exact:true});
+     for (const [staff,role,free,allowed] of [
+       [false,null,false,true],[false,null,true,false],
+       [true,'operator',false,true],[true,'viewer',false,false],
+     ]) {
+       const name='現場驗收 '+(role??(free?'免費':'進階'));
+       await patch({staff,role,free,rows:[{...active,name}]});
+       await page.getByRole('heading',{name,exact:true}).waitFor();
+       assert.equal(await checkout.count(),allowed?1:0,name+' checkout gate');
+       const card=page.locator('article').filter({hasText:name});
+       const interactions=card.getByRole('region',{name:'記錄互動'});
+       // InteractionButtons loads the device's button definitions in an effect.
+       // Synchronize with the first real control, not just the heading paint.
+       assert.equal(await interactions.count(),allowed?1:0,name+' interaction region');
+       if (allowed) await interactions.getByRole('button').first().waitFor({state:'visible'});
+       assert.equal(await card.locator('section button').count()>0,allowed,name+' interaction gate');
+       assert.doesNotMatch(await card.innerText(),/NT\$|營收|收入/);
+       if (allowed) {
+         const box=await checkout.boundingBox();
+         assert.ok(box&&box.height>=48&&box.width>=44);
+         await checkout.click();
+         const url=new URL(await page.evaluate(()=>window.__f.routes.at(-1)),'https://mux-fixture.invalid');
+         assert.equal(url.searchParams.get('task'),'checkout');
+         assert.equal(url.searchParams.get('id'),'m1');
+         assert.equal(url.searchParams.get('returnTo'),'today');
+       }
+       await geometry();
      }
      // Exercise the real web lifecycle adapter, not a replacement hook.
      // Hold the mounted homepage in a synthetic background over midnight;

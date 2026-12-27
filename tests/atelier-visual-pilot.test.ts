@@ -65,12 +65,16 @@ assert.equal(manifest.background_color, '#FAFAF8');
 assert.equal(manifest.theme_color, '#7B9FA6');
 assert.match(bottomNavigation, /AppBottomNavigationBar/);
 assert.match(bottomNavigationBar, /bg-atelier-paper\/95/);
-assert.match(bottomNavigationBar, /bg-primary text-white/);
-assert.match(bottomNavigationBar, /bg-atelier-clay/);
+// V3 distinguishes the current destination with a mist tint, a heavier
+// icon and text, and aria-current for non-visual navigation.
+assert.match(bottomNavigationBar, /bg-mist-soft text-mist-primary/);
+assert.match(bottomNavigationBar, /font-bold text-mist-primary/);
+assert.match(bottomNavigationBar, /stroke-\[2\.4\]/);
+assert.equal((bottomNavigationBar.match(/aria-current=\{active \? 'page' : undefined\}/g) ?? []).length, 2);
 
 assert.match(ownerMarket, /<SalesPhotoEvidenceOwnerAlbumRouteSection/);
-assert.match(ownerMarket, /bg-atelier-canvas/);
-assert.match(staffMarket, /bg-atelier-canvas/);
+assert.match(ownerMarket, /min-h-screen bg-mist-canvas/);
+assert.match(staffMarket, /min-h-screen bg-mist-canvas/);
 assert.match(photoStory, /buildSalesPhotoEvidenceOwnerAlbumViewModel/);
 assert.match(photoStory, /buildSalesPhotoEvidenceTransactionIndex/);
 assert.match(photoStory, /SalesPhotoEvidenceOwnerAlbumImage/);
@@ -78,7 +82,8 @@ assert.doesNotMatch(photoStory, /supabase|recordInteraction|addSale|updateSale|u
 
 assert.match(transactionWorkspace, /addEventListener\('deal-closed'/);
 assert.match(transactionWorkspace, /aria-live="polite"/);
-assert.match(transactionWorkspace, /pendingSyncLabel/);
+assert.match(transactionWorkspace, /useSaleSyncLabel\(recentSale\?\.dealEventId\)/);
+assert.match(read('lib/sales/use-sale-sync-label.ts'), /event\.sync_status/);
 assert.match(quickIncome, /min-h-14/);
 assert.match(productSale, /min-h-14/);
 assert.match(paymentSelector, /min-h-12/);

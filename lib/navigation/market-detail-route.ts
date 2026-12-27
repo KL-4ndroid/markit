@@ -1,7 +1,26 @@
 export type MarketDetailRouteOptions = {
   task?: string | null;
   returnTo?: string | null;
+  reportDate?: string | null;
 };
+
+export const WORKSPACE_TASKS = [
+  'checkout', 'quick-checkout', 'products', 'pending-photos', 'day-review',
+  'journal', 'registration', 'performance', 'costs',
+] as const;
+export type WorkspaceTask = typeof WORKSPACE_TASKS[number];
+
+export function sanitizeWorkspaceTask(raw?: string | null): WorkspaceTask | null {
+  const task = raw?.trim();
+  if (task === 'pending photos') return 'pending-photos';
+  return task && (WORKSPACE_TASKS as readonly string[]).includes(task) ? task as WorkspaceTask : null;
+}
+
+export function isReportDate(value?: string | null): value is string {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + 'T00:00:00Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
 
 const RETURN_DESTINATIONS = {
   today: { href: '/', label: '返回今日' },
@@ -33,8 +52,11 @@ export function buildMarketDetailHref(
   }
 
   const searchParams = new URLSearchParams({ id: normalizedMarketId });
-  const task = options.task?.trim();
-  if (task && ['quick-checkout','products','journal','registration','performance','costs','pending photos'].includes(task)) searchParams.set('task', task);
+  const task = sanitizeWorkspaceTask(options.task);
+  if (task) searchParams.set('task', task);
+  if ((task === 'day-review' || task === 'performance') && isReportDate(options.reportDate)) {
+    searchParams.set('reportDate', options.reportDate);
+  }
   if (options.returnTo) searchParams.set('returnTo', returnDestinationKey(options.returnTo));
 
   return `/markets/detail/?${searchParams.toString()}`;

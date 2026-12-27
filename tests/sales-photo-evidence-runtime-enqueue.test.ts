@@ -205,7 +205,16 @@ runTest('owner and staff market detail provide scoped local runtime context', ()
 });
 
 runTest('all transaction entries use the wrapper and share one result controller', () => {
-  for (const source of [addRevenueDialogSource, quickRevenueSource, quickTransactionSource, cartDrawerSource]) {
+  const live = readFileSync(join(projectRoot, 'components/sales/useLiveSale.ts'), 'utf8');
+  for (const source of [quickRevenueSource, quickTransactionSource]) {
+    assert.match(source, /onComplete/);
+    assert.doesNotMatch(source, /recordDeal|recordEvent/);
+  }
+  const workspace = readFileSync(join(projectRoot, 'components/sales/TransactionWorkspace.tsx'), 'utf8');
+  assert.match(workspace, /useLiveSale\(props\)/);
+  assert.match(workspace, /submit\('quick'\)/);
+  assert.match(workspace, /submit\('products'\)/);
+  for (const source of [addRevenueDialogSource, live, cartDrawerSource]) {
     assert.match(source, /recordDealWithOptionalSalesPhotoEvidence/);
     assert.match(source, /onSalesPhotoEvidenceResult/);
   }
