@@ -26,7 +26,7 @@ export function PublicDocumentShell({
   children,
 }: PublicDocumentShellProps) {
   return (
-    <div className="min-h-screen bg-atelier-canvas/80 text-atelier-ink">
+    <div className="min-h-screen bg-mist-canvas text-mist-ink">
       <header className="border-b border-primary/10 bg-atelier-paper">
         <div className="mx-auto max-w-3xl px-5 pb-8 pt-[calc(1.25rem+env(safe-area-inset-top))] sm:px-6">
           <Link

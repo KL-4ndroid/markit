@@ -140,7 +140,7 @@ export function QuickTransactionGrid({
     setCart(new Map());
     if (!onPaymentMethodChange) setLocalPaymentMethod('cash');
     window.dispatchEvent(new CustomEvent('deal-closed', {
-      detail: { marketId, amount: totalAmount, paymentMethod: selectedPaymentMethod },
+      detail: { marketId, amount: totalAmount, paymentMethod: selectedPaymentMethod, dealEventId: result.dealEventId },
     }));
     onTransactionCompleted?.();
 

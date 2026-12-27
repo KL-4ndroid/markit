@@ -58,7 +58,7 @@ assert.match(summary, /onClick\?: \(\) => void/);
 assert.match(summary, /<SummaryValue item=\{item\}/);
 
 assert.match(transaction, /presentation\?: TransactionPresentation/);
-assert.match(transaction, /onTransactionCompleted=\{completeTransaction\}/g);
+assert.match(transaction, /onTransactionCompleted=\{completeTransactionFor\('(quick|products)'\)\}/g);
 for (const source of [quickSale, productSale]) {
   assert.match(source, /onTransactionCompleted\?\.\(\)/);
 }

@@ -28,8 +28,8 @@ function main(): void {
 
   assert.deepEqual(
     resolveDealModeFlags({ isBackfill: false, isManualEntry: false }, '2026-06-12'),
-    { isBackfill: true, isManualEntry: false },
-    'explicit false backfill is overridden by a historical deal date'
+    { isBackfill: false, isManualEntry: false },
+    'explicit false backfill with sessionDate is live, stock deducts (R01/T08)'
   );
 
   console.log('PASS deal mode flags');

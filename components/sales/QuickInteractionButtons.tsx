@@ -88,7 +88,7 @@ export function QuickInteractionButtons({
     setDisplayAmount('0');
     if (!onPaymentMethodChange) setLocalPaymentMethod('cash');
     window.dispatchEvent(new CustomEvent('deal-closed', {
-      detail: { marketId, amount, paymentMethod: selectedPaymentMethod },
+      detail: { marketId, amount, paymentMethod: selectedPaymentMethod, dealEventId: result.dealEventId },
     }));
     onInteractionRecorded?.();
     onTransactionCompleted?.();

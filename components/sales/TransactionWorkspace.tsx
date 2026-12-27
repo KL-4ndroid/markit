@@ -12,6 +12,8 @@ import {
   isSalesPaymentMethod,
   type SalesPaymentMethod,
 } from '@/lib/sales/payment-methods';
+import { parseModePreference, preferenceKey, sharedDraftStore } from '@/lib/sales/transaction-drafts';
+import { pendingSyncLabel, sharedSubmissionController } from '@/lib/sales/submission-controller';
 import { QuickInteractionButtons } from './QuickInteractionButtons';
 import { QuickTransactionGrid } from './QuickTransactionGrid';
 
@@ -51,9 +53,17 @@ export function TransactionWorkspace({
   presentation = 'card',
   showRecentSale = true,
 }: TransactionWorkspaceProps) {
-  const [mode, setMode] = useState<TransactionMode>(initialMode);
-  const [paymentMethod, setPaymentMethod] = useState<SalesPaymentMethod>('cash');
-  const [recentSale, setRecentSale] = useState<{ amount: number; paymentMethod: SalesPaymentMethod } | null>(null);
+  const [mode, setMode] = useState<TransactionMode>(() => {
+    try { return parseModePreference(window.localStorage.getItem(preferenceKey())); }
+    catch { return initialMode; }
+  });
+  // Phase 2A: two independent drafts (R05) — payment per mode, scoped by market.
+  const scope = { marketId };
+  const [quickPayment, setQuickPayment] = useState<SalesPaymentMethod>(() => sharedDraftStore.get(scope, 'quick').paymentMethod);
+  const [productsPayment, setProductsPayment] = useState<SalesPaymentMethod>(() => sharedDraftStore.get(scope, 'products').paymentMethod);
+  const paymentFor = (m: TransactionMode) => (m === 'quick' ? quickPayment : productsPayment);
+  const [recentSale, setRecentSale] = useState<{ amount: number; paymentMethod: SalesPaymentMethod; dealEventId?: string } | null>(null);
+  const [processingMode, setProcessingMode] = useState<TransactionMode | null>(null);
   const noticeTimeoutRef = useRef<number | null>(null);
   const selectedMode = controlledMode ?? mode;
   const isSheet = presentation === 'sheet';
@@ -65,6 +75,7 @@ export function TransactionWorkspace({
         marketId?: string;
         amount?: number;
         paymentMethod?: unknown;
+        dealEventId?: string;
       }>).detail;
       if (
         detail?.marketId !== marketId ||
@@ -77,6 +88,7 @@ export function TransactionWorkspace({
       setRecentSale({
         amount: detail.amount,
         paymentMethod: isSalesPaymentMethod(detail.paymentMethod) ? detail.paymentMethod : 'other',
+        dealEventId: detail.dealEventId,
       });
       if (noticeTimeoutRef.current) window.clearTimeout(noticeTimeoutRef.current);
       noticeTimeoutRef.current = window.setTimeout(() => setRecentSale(null), 4000);
@@ -89,11 +101,26 @@ export function TransactionWorkspace({
     };
   }, [marketId, isSheet, showRecentSale]);
 
-  const changePaymentMethod = (next: SalesPaymentMethod) => setPaymentMethod(next);
-  const completeTransaction = () => {
-    setPaymentMethod('cash');
+  const changePaymentMethodFor = (m: TransactionMode) => (next: SalesPaymentMethod) => {
+    sharedDraftStore.update(scope, m, { paymentMethod: next });
+    (m === 'quick' ? setQuickPayment : setProductsPayment)(next);
+  };
+  const completeTransactionFor = (m: TransactionMode) => () => {
+    // Success clears only the submitted draft; the other mode's draft survives (T02-T04).
+    sharedDraftStore.update(scope, m, { amount: null, items: [], paymentMethod: 'cash', note: '', error: null });
+    (m === 'quick' ? setQuickPayment : setProductsPayment)('cash');
+    try { window.localStorage.setItem(preferenceKey(), m); } catch { /* preference failure must not retry trade */ }
     onTransactionCompleted?.();
   };
+  // Close protection: warn when either draft is dirty.
+  useEffect(() => {
+    const warn = (e: BeforeUnloadEvent) => {
+      if (sharedDraftStore.isDirty(scope)) { e.preventDefault(); }
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [marketId, quickPayment, productsPayment]);
 
   const changeModeFromKeyboard = (
     event: React.KeyboardEvent<HTMLButtonElement>,
@@ -108,11 +135,11 @@ export function TransactionWorkspace({
   };
 
   return (
-    <section className={isSheet ? '' : 'mb-6 overflow-hidden rounded-card bg-atelier-paper shadow-atelier-lift'}>
+    <section aria-label="記一筆" className={isSheet ? '' : 'mb-6 overflow-hidden rounded-card border border-mist-line bg-mist-canvas shadow-atelier-lift'}>
       {!isSheet && <div className="flex items-start justify-between gap-3 border-b border-atelier-line bg-atelier-paper px-4 py-4 sm:px-5">
         <div className="min-w-0">
-          <p className="text-xs font-semibold text-atelier-ink">現場收款</p>
-          <h2 className="mt-1 text-lg font-semibold text-atelier-ink">把這筆交易收好</h2>
+          <p className="text-xs font-semibold text-mist-primary">現場 · 記一筆</p>
+          <h2 className="mt-1 text-lg font-semibold text-mist-ink">把這筆交易收好</h2>
           <p className="mt-1 text-xs text-foreground">
             成交後安全儲存 · {salesPhotoEvidenceRequired ? '本場需拍照' : '本場免拍照'}
           </p>
@@ -138,7 +165,7 @@ export function TransactionWorkspace({
         )}
       </div>}
 
-      <div className={isSheet ? '' : 'p-4 sm:p-5'}>
+      <div className={isSheet ? '' : 'p-4 sm:p-5'} aria-busy={processingMode !== null || sharedSubmissionController.isLocked}>
         {!isSheet && <div className="mb-5 grid grid-cols-2 rounded-control border border-atelier-line bg-atelier-paper p-1" role="tablist" aria-label="交易方式">
           <button
             id={`transaction-tab-quick-${marketId}`}
@@ -147,12 +174,12 @@ export function TransactionWorkspace({
             aria-selected={selectedMode === 'quick'}
             aria-controls={`transaction-panel-quick-${marketId}`}
             tabIndex={selectedMode === 'quick' ? 0 : -1}
-            onClick={() => setMode('quick')}
+            onClick={() => { if (!processingMode) setMode('quick'); }}
             onKeyDown={event => changeModeFromKeyboard(event, 'products')}
-            className={`flex min-h-11 items-center justify-center gap-2 rounded-control text-sm font-medium transition-colors ${selectedMode === 'quick' ? 'bg-primary/10 font-semibold text-foreground ring-1 ring-inset ring-primary' : 'text-atelier-muted hover:bg-muted/50 hover:text-atelier-ink'}`}
+            className={`flex min-h-11 items-center justify-center gap-2 rounded-control text-sm font-medium transition-colors ${selectedMode === 'quick' ? 'bg-mist-soft font-semibold text-mist-ink ring-1 ring-inset ring-mist-primary' : 'text-atelier-muted hover:bg-muted/50 hover:text-atelier-ink'}`}
           >
             <DollarSign className="h-4 w-4" />
-            快速收款
+            快速記帳
           </button>
           <button
             id={`transaction-tab-products-${marketId}`}
@@ -161,12 +188,12 @@ export function TransactionWorkspace({
             aria-selected={selectedMode === 'products'}
             aria-controls={`transaction-panel-products-${marketId}`}
             tabIndex={selectedMode === 'products' ? 0 : -1}
-            onClick={() => setMode('products')}
+            onClick={() => { if (!processingMode) setMode('products'); }}
             onKeyDown={event => changeModeFromKeyboard(event, 'quick')}
-            className={`flex min-h-11 items-center justify-center gap-2 rounded-control text-sm font-medium transition-colors ${selectedMode === 'products' ? 'bg-primary/10 font-semibold text-foreground ring-1 ring-inset ring-primary' : 'text-atelier-muted hover:bg-muted/50 hover:text-atelier-ink'}`}
+            className={`flex min-h-11 items-center justify-center gap-2 rounded-control text-sm font-medium transition-colors ${selectedMode === 'products' ? 'bg-mist-soft font-semibold text-mist-ink ring-1 ring-inset ring-mist-primary' : 'text-atelier-muted hover:bg-muted/50 hover:text-atelier-ink'}`}
           >
             <ShoppingBag className="h-4 w-4" />
-            商品銷售
+            商品點單
           </button>
         </div>}
 
@@ -175,7 +202,7 @@ export function TransactionWorkspace({
             <div className="mb-4 flex items-center gap-3 rounded-control bg-status-good-bg px-3 py-3 text-status-good-text shadow-sm" role="status">
               <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
               <p className="text-sm font-medium">
-                這筆收好了，已安全儲存 NT${recentSale.amount.toLocaleString()} · {formatSalesPaymentMethod(recentSale.paymentMethod)}
+                這筆收好了，{pendingSyncLabel({ dealEventId: recentSale.dealEventId ?? '', pendingSync: true }, typeof navigator === 'undefined' ? true : navigator.onLine)} NT${recentSale.amount.toLocaleString()} · {formatSalesPaymentMethod(recentSale.paymentMethod)}
               </p>
             </div>
           )}
@@ -190,12 +217,12 @@ export function TransactionWorkspace({
           <QuickInteractionButtons
             marketId={marketId}
             hideProfit={hideProfit}
-            paymentMethod={paymentMethod}
-            onPaymentMethodChange={changePaymentMethod}
+            paymentMethod={paymentFor('quick')}
+            onPaymentMethodChange={changePaymentMethodFor('quick')}
             salesPhotoEvidenceContext={salesPhotoEvidenceContext}
             onSalesPhotoEvidenceResult={onSalesPhotoEvidenceResult}
-            onTransactionCompleted={completeTransaction}
-            onProcessingChange={onProcessingChange}
+            onTransactionCompleted={completeTransactionFor('quick')}
+            onProcessingChange={(p) => { setProcessingMode(p ? 'quick' : null); onProcessingChange?.(p); }}
             presentation={presentation}
           />
         </div>
@@ -209,12 +236,12 @@ export function TransactionWorkspace({
             marketId={marketId}
             marketReturnTo={marketReturnTo}
             embedded
-            paymentMethod={paymentMethod}
-            onPaymentMethodChange={changePaymentMethod}
+            paymentMethod={paymentFor('products')}
+            onPaymentMethodChange={changePaymentMethodFor('products')}
             salesPhotoEvidenceContext={salesPhotoEvidenceContext}
             onSalesPhotoEvidenceResult={onSalesPhotoEvidenceResult}
-            onTransactionCompleted={completeTransaction}
-            onProcessingChange={onProcessingChange}
+            onTransactionCompleted={completeTransactionFor('products')}
+            onProcessingChange={(p) => { setProcessingMode(p ? 'products' : null); onProcessingChange?.(p); }}
             presentation={presentation}
           />
         </div>

@@ -10,6 +10,7 @@ const RETURN_DESTINATIONS = {
   records: { href: '/analytics', label: '返回營業紀錄' },
   analytics: { href: '/analytics', label: '返回分析' },
   account: { href: '/settings/account', label: '返回帳號' },
+  products: { href: '/products', label: '返回商品' },
 } as const;
 
 function returnDestinationKey(value?: string | null): keyof typeof RETURN_DESTINATIONS {
@@ -33,7 +34,7 @@ export function buildMarketDetailHref(
 
   const searchParams = new URLSearchParams({ id: normalizedMarketId });
   const task = options.task?.trim();
-  if (task) searchParams.set('task', task);
+  if (task && ['quick-checkout','products','journal','registration','performance','costs','pending photos'].includes(task)) searchParams.set('task', task);
   if (options.returnTo) searchParams.set('returnTo', returnDestinationKey(options.returnTo));
 
   return `/markets/detail/?${searchParams.toString()}`;

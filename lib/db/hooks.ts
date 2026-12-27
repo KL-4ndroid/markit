@@ -30,7 +30,9 @@ export function resolveDealModeFlags(
   dealDate?: string
 ): { isBackfill: boolean; isManualEntry: boolean } {
   return {
-    isBackfill: Boolean(dealDate || data.isBackfill),
+    // Explicit false = live sessionDate (cross-midnight), not backfill (R01/T08).
+    // Undefined + date keeps legacy backfill callers working.
+    isBackfill: data.isBackfill ?? Boolean(dealDate),
     isManualEntry: Boolean(data.isManualEntry),
   };
 }

@@ -99,6 +99,12 @@ const config: Config = {
         'atelier-blue-soft': "rgb(var(--atelier-blue-soft) / <alpha-value>)",
         'atelier-rose-soft': "rgb(var(--atelier-rose-soft) / <alpha-value>)",
         'atelier-sun': "rgb(var(--atelier-sun) / <alpha-value>)",
+        // 霧藍現場 V3 語意色
+        'mist-primary': "rgb(var(--mist-primary) / <alpha-value>)",
+        'mist-soft': "rgb(var(--mist-soft) / <alpha-value>)",
+        'mist-canvas': "rgb(var(--mist-canvas) / <alpha-value>)",
+        'mist-ink': "rgb(var(--mist-ink) / <alpha-value>)",
+        'mist-line': "rgb(var(--mist-line) / <alpha-value>)",
       },
       borderRadius: {
         'xl': '1rem',

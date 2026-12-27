@@ -530,3 +530,11 @@ tests/use-sync-hook.test.tsx
 
 tests/owner-cloud-page-boundaries.test.ts
 tests/background-replay-presentation.test.ts
+tests/mist-v3-phase1a-baseline.test.ts
+tests/p5-4e-p5-7-role-ui.test.ts
+tests/p5-5-operator-interaction.test.ts
+tests/mist-v3-phase1b-workspace.test.ts
+tests/mist-v3-phase2a-drafts.test.ts
+tests/mist-v3-phase2b-submission.test.ts
+tests/mist-v3-phase3a-core-ui.test.ts
+tests/mist-v3-phase3b-full-ui.test.ts

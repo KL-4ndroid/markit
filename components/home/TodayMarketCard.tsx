@@ -43,12 +43,12 @@ export function TodayMarketCard({ item, isStaff, onOpen, onStart, onQuickCheckou
       : '準備好了，就從這裡進入今天的市集。';
 
   return (
-    <article className="overflow-hidden rounded-card border border-atelier-line bg-atelier-paper shadow-atelier">
+    <article className="overflow-hidden rounded-card border border-mist-line bg-mist-canvas shadow-atelier">
       <div className="p-5 sm:p-6">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0">
             <span className="inline-flex items-center gap-1.5 text-xs font-medium text-atelier-ink">
-              <span className={`h-2 w-2 rounded-full ${item.phase === 'operating' ? 'bg-primary' : 'bg-atelier-muted'}`} aria-hidden="true" />
+              <span className={`h-2 w-2 rounded-full ${item.phase === 'operating' ? 'bg-mist-primary' : 'bg-atelier-muted'}`} aria-hidden="true" />
               {item.phaseLabel}
             </span>
             {item.market.sessionOrigin === 'schedule' && (
@@ -76,21 +76,21 @@ export function TodayMarketCard({ item, isStaff, onOpen, onStart, onQuickCheckou
           )}
         </div>
 
-        {item.phase === 'operating' && item.market.id && (
+        {item.phase === 'operating' && item.market.id && (isStaff || canRecord) && (
           <div className="mt-5"><OperatingInteractionPanel marketId={item.market.id} canOpenSettings={!isStaff} /></div>
         )}
         <div className="flex flex-wrap gap-2">
         <Button
           onClick={onStart ?? onOpen}
           isLoading={isStarting}
-          className="mt-5 min-h-12 w-full bg-primary shadow-atelier hover:bg-primary/90 sm:w-auto"
+          className="mt-5 min-h-12 w-full bg-mist-primary text-white shadow-atelier hover:bg-mist-primary/90 sm:w-auto"
           leadingIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />}
         >
           {onStart ? '開始今天營業' : getTodayMarketActionLabel(item.phase, isStaff, canRecord)}
         </Button>
-        {item.phase === 'operating' && onQuickCheckout && (
+        {item.phase === 'operating' && onQuickCheckout && (isStaff || canRecord) && (
           <Button variant="secondary" onClick={onQuickCheckout} className="mt-5 min-h-12"
-            leadingIcon={<Banknote className="h-4 w-4" aria-hidden="true" />}>快速收款</Button>
+            leadingIcon={<Banknote className="h-4 w-4" aria-hidden="true" />}>記一筆</Button>
         )}
         </div>
       </div>

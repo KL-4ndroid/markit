@@ -19,7 +19,7 @@ export default function StaffPage() {
 
   // 顯示導向提示
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-6">
+    <div className="min-h-screen bg-mist-canvas text-mist-ink flex items-center justify-center p-6">
       <div className="max-w-md w-full bg-white rounded-[2rem] p-8 shadow-xl text-center">
         <AlertCircle className="w-16 h-16 text-primary mx-auto mb-4 opacity-50" />
         <h2 className="text-xl font-medium text-foreground mb-2">

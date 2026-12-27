@@ -38,7 +38,7 @@ const stubs={
  '@/hooks/useHomePhotoReminders': "export function useHomePhotoReminders(){return {items:[],loading:false,warning:null,canRefresh:false,refresh(){}};}",
  '@/hooks/useSync': "export const SyncStatus={IDLE:'idle',SYNCING:'syncing',SUCCESS:'success',ERROR:'error',OFFLINE:'offline'};",
  '@/lib/sync-context': "export function useSyncContext(){const f=window.__f;return {status:f.status,pendingCount:f.pendingCount,lastSyncAt:f.lastSyncAt,isOnline:f.online,sync(){f.syncCalls++;}};}",
- '@/lib/db/hooks': "export function useMarketsQuery({ownerId}){const f=window.__f;return {markets:f.query==='ready'?f.rows.filter(row=>row.owner_id===ownerId):[],isLoading:f.query==='loading',error:f.query==='error'?'隔離市集資料讀取失敗':null};}export async function startMarket(){window.__f.writeAttempts++;throw Error('fixture must not write');}",
+ '@/lib/db/hooks': "export function useMarketsQuery({ownerId}){const f=window.__f;return {markets:f.query==='ready'?f.rows.filter(row=>row.owner_id===ownerId):[],isLoading:f.query==='loading',error:f.query==='error'?'隔離市集資料讀取失敗':null};}export async function startMarket(){window.__f.writeAttempts++;throw Error('fixture must not write');}export async function recordInteraction(){window.__f.writeAttempts++;throw Error('fixture must not write');}",
  '@/lib/owner-brand': "export const OWNER_BRAND_NAME_UPDATED_EVENT='fixture-brand-update';export function readCachedOwnerBrandName(){return '隔離品牌';}export async function loadOwnerBrandName(){return '隔離品牌';}",
  '@/lib/recurring-operations': "export {canStartScheduledMarket} from './lib/recurring-operations/scheduled-market-start';",
  'sonner': "export const toast={success(){},error(){}};"

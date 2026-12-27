@@ -78,7 +78,7 @@ assert.doesNotMatch(photoStory, /supabase|recordInteraction|addSale|updateSale|u
 
 assert.match(transactionWorkspace, /addEventListener\('deal-closed'/);
 assert.match(transactionWorkspace, /aria-live="polite"/);
-assert.match(transactionWorkspace, /已安全儲存/);
+assert.match(transactionWorkspace, /pendingSyncLabel/);
 assert.match(quickIncome, /min-h-14/);
 assert.match(productSale, /min-h-14/);
 assert.match(paymentSelector, /min-h-12/);

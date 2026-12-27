@@ -28,7 +28,7 @@ export default function MarketRegionsPage() {
   const { user } = useAuth();
   const { userRole, roleRefreshState } = useRoleContext();
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-mist-canvas text-mist-ink">
       <WorkspacePageHeader
         title="市集縣市整理"
         eyebrow="資料整理"

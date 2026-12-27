@@ -15,6 +15,7 @@ import {
   type BackupData,
 } from './integrity';
 import { assertFreshStaffCapability } from '@/lib/permissions/role-freshness';
+import { shouldRestoreStock } from '@/lib/sales/submission-controller';
 import {
   getDealClosedManualProjection,
   getDealClosedMode,
@@ -1254,10 +1255,10 @@ registerEventHandler('deal_deleted', async (event: Event<DealDeletedPayload>, db
     // ==========================================================
     // Step 1b: stock 恢復 — 只有非補登的一般成交才執行
     // ==========================================================
-    if (canDetermineBackfillStatus && !originalWasBackfill) {
+    if (shouldRestoreStock({ canDetermineBackfill: canDetermineBackfillStatus, wasBackfill: originalWasBackfill, unlimitedStock: product.unlimitedStock, stock: product.stock })) {
       // 一般成交：可以恢復 stock
       if (!product.unlimitedStock && product.stock !== undefined) {
-        updates.stock = product.stock + quantity;
+        updates.stock = (product.stock ?? 0) + quantity;
         console.log(
           `📦 已恢復庫存：${product.name} x${quantity}（市集 ID: ${market_id.substring(0, 8)}...）`
         );

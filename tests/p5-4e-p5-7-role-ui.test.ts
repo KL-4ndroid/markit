@@ -74,7 +74,7 @@ runTest('RoleStatusBanner listens for role status events', () => {
 
 runTest('AuthGuard renders RoleStatusBanner for authenticated app', () => {
   assert.match(authGuardSource, /import \{ RoleStatusBanner \}/);
-  assert.match(authGuardSource, /<OfflineBanner readOnly=\{false\} \/>\s*<RoleStatusBanner \/>/);
+  assert.match(authGuardSource, /<RoleStatusBanner \/>\s*<OfflineBanner readOnly=\{false\} \/>/);
 });
 
 runTest('useStaffStatusMonitor dispatches status events on downgrade and cleanup', () => {

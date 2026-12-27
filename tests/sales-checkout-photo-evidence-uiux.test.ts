@@ -33,10 +33,10 @@ assert.match(workspaceSource, /const selectedMode = controlledMode \?\? mode/);
 assert.match(workspaceSource, /hidden=\{selectedMode !== 'quick'\}/);
 assert.match(workspaceSource, /hidden=\{selectedMode !== 'products'\}/);
 // A new sale defaults to cash; changing the method applies only to this sale.
-assert.match(workspaceSource, /useState<SalesPaymentMethod>\('cash'\)/);
+assert.match(workspaceSource, /useState<SalesPaymentMethod>\(\(\) => sharedDraftStore\.get\(scope, 'quick'\)\.paymentMethod\)/);
 assert.doesNotMatch(workspaceSource, /markit:last-sales-payment-method/);
-assert.match(workspaceSource, /const completeTransaction = \(\) => \{\s*setPaymentMethod\('cash'\);/);
-assert.equal((workspaceSource.match(/onTransactionCompleted=\{completeTransaction\}/g) ?? []).length, 2);
+assert.match(workspaceSource, /const completeTransactionFor = \(m: TransactionMode\) => \(\) => \{/);
+assert.equal((workspaceSource.match(/onTransactionCompleted=\{completeTransactionFor\('(quick|products)'\)\}/g) ?? []).length, 2);
 assert.match(workspaceSource, /<QuickInteractionButtons/);
 assert.match(workspaceSource, /<QuickTransactionGrid/);
 assert.match(workspaceSource, /本場需拍照/);

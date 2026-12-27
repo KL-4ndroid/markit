@@ -70,7 +70,7 @@ export function SalesPhotoEvidencePendingTaskCard({
     : actionable ? '這台裝置尚無照片' : '暫時不能處理';
 
   return (
-    <article className="overflow-hidden rounded-lg border border-border bg-white">
+    <article className="overflow-hidden rounded-card border border-mist-line bg-mist-canvas">
       <div className="flex min-w-0 flex-col gap-2 px-4 py-3 sm:flex-row sm:items-start sm:justify-between sm:gap-3">
         <div className="min-w-0 break-words [overflow-wrap:anywhere]">
           <p className="text-sm font-medium text-foreground">

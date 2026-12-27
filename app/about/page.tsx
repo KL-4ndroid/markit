@@ -37,7 +37,7 @@ const publicLinks = [
 
 export default function AboutPage() {
   return (
-    <div className="min-h-screen bg-atelier-canvas text-foreground">
+    <div className="min-h-screen bg-mist-canvas text-mist-ink text-foreground">
       <header className="border-b border-atelier-line bg-atelier-paper">
         <div className="mx-auto max-w-3xl px-5 pb-9 pt-[calc(0.75rem+env(safe-area-inset-top))] sm:px-8 sm:pb-12">
           <Link href="/" className="inline-flex min-h-11 items-center gap-2 rounded-md text-sm font-semibold text-primary hover:underline focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-primary">

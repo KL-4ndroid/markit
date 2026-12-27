@@ -467,7 +467,7 @@ export default function AnalyticsPage() {
     || syncStatus === SyncStatus.OFFLINE;
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-mist-canvas text-mist-ink">
       <WorkspacePageHeader
         title="分析"
         eyebrow="營運決策"

@@ -9,6 +9,8 @@ export interface TodayMarketViewItem {
   market: Market;
   phase: TodayMarketPhase;
   phaseLabel: string;
+  /** Business day of the operating session; may be yesterday when cross-midnight. */
+  sessionDate: string | null;
 }
 
 export interface UpcomingMarketViewItem {
@@ -70,7 +72,8 @@ export function buildTodayViewModel(
 
   const todayMarkets = markets
     .filter(market => !market.isDeleted && market.status !== 'cancelled' && isScheduleOccurrenceVisible(market))
-    .filter(market => marketOccursOnDate(market, dateKey))
+    .filter(market => marketOccursOnDate(market, dateKey)
+      || resolveMarketOperatingSession(market, now).canRecordLiveActivity)
     .map(market => {
       const session = resolveMarketOperatingSession(market, now);
       const phase: TodayMarketPhase = session.canRecordLiveActivity
@@ -81,6 +84,7 @@ export function buildTodayViewModel(
       return {
         market,
         phase,
+        sessionDate: session.sessionDate,
         phaseLabel: phase === 'ended' && market.status === 'completed' ? '整場已結束'
           : phase === 'preparing' && market.sessionOrigin === 'schedule' ? '固定場次待開始'
           : phase === 'preparing' && market.status === 'registered' ? '等待錄取'

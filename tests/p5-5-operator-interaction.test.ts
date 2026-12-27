@@ -46,7 +46,7 @@ runTest('StaffMarketDetailView consumes shared role context and role-capabilitie
     staffViewSource,
     /import\s*\{[^}]*deriveRoleCapabilities[^}]*hasCapability[^}]*\}\s*from\s*['"]@\/lib\/permissions\/role-capabilities['"]/
   );
-  assert.match(staffViewSource, /const\s*\{\s*userRole,\s*isOwner,\s*isLoading:\s*isRoleLoading\s*\}\s*=\s*useRoleContext\(\)/);
+  assert.match(staffViewSource, /const\s*\{\s*userRole,\s*isOwner,\s*isLoading:\s*isRoleLoading[^}]*\}\s*=\s*useRoleContext\(\)/);
 });
 
 runTest('staff interaction recorder is gated by canRecordInteraction', () => {
@@ -87,7 +87,7 @@ runTest('DailyRevenueStats can hide AddRevenue write entry point', () => {
   );
   assert.match(
     dailyRevenueStatsSource,
-    /\{!isFuture\s*&&\s*canAddRevenue\s*&&\s*\(/
+    /\{!isFuture\s*&&\s*\([\s\S]*?\{canAddRevenue\s*&&\s*\(/
   );
 });
 

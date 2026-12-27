@@ -21,7 +21,7 @@ export default function RecoveryPage() {
 
   if (isRoleLoading) {
     return (
-      <div className="min-h-screen bg-background px-4 py-6">
+      <div className="min-h-screen bg-mist-canvas text-mist-ink px-4 py-6">
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
           <Link
             href="/settings/data"
@@ -40,7 +40,7 @@ export default function RecoveryPage() {
 
   if (!canUseRepairTools) {
     return (
-      <div className="min-h-screen bg-background px-4 py-6">
+      <div className="min-h-screen bg-mist-canvas text-mist-ink px-4 py-6">
         <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
           <Link
             href="/settings/data"
@@ -64,7 +64,7 @@ export default function RecoveryPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background px-4 py-6">
+    <div className="min-h-screen bg-mist-canvas text-mist-ink px-4 py-6">
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-5">
         <header className="japanese-surface-card flex items-start justify-between gap-4 p-5">
           <div className="min-w-0">
