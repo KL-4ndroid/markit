@@ -47,8 +47,8 @@ assert.match(marketDetail, /\(market\.deposit \?\? 0\) > 0/);
 assert.match(marketDetail, /label: '回顧'/);
 
 assert.doesNotMatch(addRevenue, /mode === 'simple' && revenue[\s\S]*mode === 'full' && cart\.length > 0/);
-assert.match(addRevenue, /disabled=\{isSubmitting \|\| !revenue \|\| Number\(revenue\) <= 0\}/);
-assert.match(addRevenue, /disabled=\{isSubmitting \|\| cart\.length === 0\}/);
+assert.match(addRevenue, /disabled=\{!canRecordDeal \|\| isSubmitting \|\| !revenue \|\| Number\(revenue\) <= 0\}/);
+assert.match(addRevenue, /disabled=\{!canRecordDeal \|\| isSubmitting \|\| cart\.length === 0\}/);
 
 assert.ok(addProduct.indexOf('<ProductFormFields') < addProduct.indexOf('<ProductCoverPhotoField'));
 assert.match(productCard, /aspect-square h-16 w-16/);
