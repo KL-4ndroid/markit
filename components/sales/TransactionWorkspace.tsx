@@ -54,7 +54,7 @@ function ScopedTransactionWorkspace(props: TransactionWorkspaceProps & { scope: 
     initialMode && initialMode !== 'preferred' ? initialMode : readSaleMode(scope));
   const quick = useSyncExternalStore(sharedDraftStore.subscribe, () => sharedDraftStore.get(scope, 'quick'));
   const products = useSyncExternalStore(sharedDraftStore.subscribe, () => sharedDraftStore.get(scope, 'products'));
-  const { submit, verify, unresolved, state, locked } = useLiveSale(props);
+  const { submit, verify, unresolved, state, locked, invalid } = useLiveSale(props);
   const selectedMode = unresolved ?? mode;
   const selectedDraft = selectedMode === 'quick' ? quick : products;
   const viewId = marketId + '-' + presentation;
@@ -181,12 +181,17 @@ function ScopedTransactionWorkspace(props: TransactionWorkspaceProps & { scope: 
             商品點單{sharedDraftStore.isDirty(scope, 'products') && <span className="text-xs">暫存</span>}
           </button>
         </div>
-        {state === 'unknown' && <div role="alert" className="mb-3 rounded-control bg-status-warn-bg p-3 text-sm text-status-warn-text">
+        {invalid && <p role="alert" className="mb-3 rounded-control bg-status-warn-bg p-3 text-sm text-status-warn-text">
+          無法讀取本機交易狀態，請先核對紀錄。請勿清除網站資料或重複收款。
+        </p>}
+        {!invalid && state === 'unknown' && <div role="alert" className="mb-3 rounded-control bg-status-warn-bg p-3 text-sm text-status-warn-text">
           {unresolved ? '上一筆結果不明，請先核對原紀錄，勿重複記帳。' : '另有交易結果待確認，請回原場次核對。'}
           {unresolved && <button type="button" className="ml-1 min-h-11 px-3 font-semibold underline" onClick={() => void verify()}>核對原交易</button>}
         </div>}
         {selectedDraft.error && !locked && <p role="alert" className="mb-2 text-sm text-status-warn-text">
-          {selectedDraft.error === 'sale-products-changed' ? '商品價格或庫存有變動，請核對本單。' : '尚未完成記錄，本次輸入已保留。'}
+          {selectedDraft.error === 'sale-products-changed' ? '商品價格或庫存有變動，請核對本單。'
+            : selectedDraft.error === 'sale-invalid-amount' ? '金額或數量有誤，請確認單價、數量與合計均為有效整數。'
+            : '尚未完成記錄，本次輸入已保留。'}
         </p>}
         {!isSheet && showRecentSale && <div className="min-h-0" aria-live="polite" aria-atomic="true">
           {recentSale && (

@@ -15,8 +15,9 @@ import {
   type BackupData,
 } from './integrity';
 import { assertFreshStaffCapability } from '@/lib/permissions/role-freshness';
+import { putPending } from '@/lib/platform/pending-sale';
 import { shouldRestoreStock } from '@/lib/sales/submission-controller';
-import { assertLiveSale, type LiveSaleGuard } from '@/lib/sales/live-sale-guard';
+import { assertBackfillSale, assertLiveSale, type SaleWriteGuard } from '@/lib/sales/live-sale-guard';
 import {
   getDealClosedManualProjection,
   getDealClosedMode,
@@ -389,7 +390,7 @@ export function subtractProductsSold(
  * @param eventId - 可選的事件 ID（用於同步）
  * @returns 事件 ID（UUID）
  */
-export async function recordEvent(type: 'deal_closed', payload: DealClosedPayload, eventId: string, live: LiveSaleGuard): Promise<string>;
+export async function recordEvent(type: 'deal_closed', payload: DealClosedPayload, eventId: string, guard: SaleWriteGuard): Promise<string>;
 export async function recordEvent<T extends EventType>(
   type: T,
   payload: EventPayloadMap[T],
@@ -404,7 +405,7 @@ export async function recordEvent(
   type: EventType,
   payload: EventPayload,
   eventId?: string,
-  live?: LiveSaleGuard
+  guard?: SaleWriteGuard
 ): Promise<string> {
   try {
     // 確保資料庫已開啟
@@ -419,16 +420,29 @@ export async function recordEvent(
     let actor_id = 'local'; // 預設值
     let authenticatedUserId: string | null = null;
     if (typeof window !== 'undefined') {
+      let offline = false;
       try {
         const { supabase } = await import('@/lib/supabase/client');
-        const { data: { user } } = await supabase.auth.getUser();
+        const { data: { user }, error } = await supabase.auth.getUser();
+        offline = error?.name === 'AuthRetryableFetchError';
         if (user) {
           actor_id = user.id;
           authenticatedUserId = user.id;
         }
       } catch (error) {
-        console.warn('⚠️ 無法獲取用戶 ID，使用預設值 "local"');
+        offline = error instanceof TypeError || (error instanceof Error && error.name === 'AuthRetryableFetchError');
+        console.warn('⚠️ 暫時無法連線核對用戶 ID');
       }
+      // A rejected or missing session is different from an unreachable server.
+      if (guard && !authenticatedUserId && !offline) throw new Error('sale-context-changed');
+    }
+
+    // A guarded sale comes from a signed-in workspace. Never leave it for the
+    // next account on this device to claim when connectivity returns.
+    if (guard) {
+      if (type !== 'deal_closed' || id !== guard.eventId || !guard.stillAuthorized() ||
+          (authenticatedUserId && authenticatedUserId !== guard.scope.userId)) throw new Error('sale-context-changed');
+      actor_id = authenticatedUserId = guard.scope.userId;
     }
 
     // 補登保留交易日期；當天補登不得晚於真正記錄時間。
@@ -500,8 +514,10 @@ export async function recordEvent(
       async () => {
         // A second tab, role refresh or clock change can invalidate a sale after the form check.
         // Validate against the same snapshot used for the stock and event writes.
-        if (live) {
-          await assertLiveSale(live, payload as DealClosedPayload, authenticatedUserId, db);
+        if (guard?.kind === 'backfill') {
+          await assertBackfillSale(guard, payload as DealClosedPayload, authenticatedUserId, db);
+        } else if (guard) {
+          await assertLiveSale(guard, payload as DealClosedPayload, authenticatedUserId, db);
         }
         // 步驟 1：寫入事件到 events 表
         await db.events.add(event);
@@ -510,8 +526,19 @@ export async function recordEvent(
         const handler = eventHandlers[type];
         if (handler) {
           await handler(event, db);
+        } else if (guard) {
+          throw new Error('sale-handler-missing');
         } else {
           console.warn(`⚠️ 未找到事件類型 "${type}" 的處理器`);
+        }
+        if (guard?.kind === 'backfill') {
+          if (!guard.stillAuthorized()) throw new Error('sale-context-changed');
+          assertFreshStaffCapability({ userId: guard.scope.userId, liveBrandId: guard.scope.brandId, eventType: type, payload });
+        } else if (guard?.recoveryMode) {
+          // The marker must advance before IDB can commit. A late or cancelled
+          // writer fails this compare and aborts the event AND its projections.
+          if (!guard.stillAuthorized()) throw new Error('sale-context-changed');
+          putPending(guard.scope, id, guard.recoveryMode, 'committing');
         }
       }
     );
@@ -726,12 +753,13 @@ registerEventHandler('market_updated', async (event: Event<{ market_id: string; 
   const conditions = updates.registrationConditions;
   const existingConditions = conditions ? (await db.markets.get(market_id))?.registrationConditions : undefined;
   // 更新市集資料
-  await db.markets.update(market_id, {
+  const updated = await db.markets.update(market_id, {
     ...paymentDeadlineFieldsToLocal(marketRegionFieldsToLocal(updates)),
     ...(conditions ? { registrationConditions: { ...existingConditions, ...conditions } } : {}),
     updatedAt: event.timestamp,
   });
   
+  if (updated === 0) throw new Error(`Market not found for ${event.type}: ${market_id}`);
   console.log(`📅 市集已更新：ID ${market_id.substring(0, 8)}...`);
 });
 
@@ -1138,7 +1166,12 @@ registerEventHandler('deal_closed', async (event: Event<DealClosedPayload>, db, 
  * 3. 更新每日統計（扣除互動次數，支持自定義按鈕）
  */
 registerEventHandler('interaction_deleted', async (event: Event<InteractionDeletedPayload>, db) => {
-  const { eventId, market_id, interactionType } = event.payload;
+  const { eventId, market_id } = event.payload;
+  const original = await db.events.get(eventId);
+  if (!original || original.type !== 'interaction_recorded' ||
+      (original.market_id ?? pickMarketId(original.payload)) !== market_id ||
+      !Number.isFinite(original.timestamp)) throw new Error('interaction-origin-unverified');
+  const interactionType = (original.payload as InteractionRecordedPayload).type;
 
   // 2. 更新市集統計
   const market = await db.markets.get(market_id);
@@ -1150,7 +1183,7 @@ registerEventHandler('interaction_deleted', async (event: Event<InteractionDelet
   }
 
   // ✅ 更新每日統計（支持自定義按鈕）
-  const eventDate = new Date(event.timestamp);
+  const eventDate = new Date(original.timestamp);
   const date = `${eventDate.getFullYear()}-${String(eventDate.getMonth() + 1).padStart(2, '0')}-${String(eventDate.getDate()).padStart(2, '0')}`;
   const dailyStat = await db.dailyStats
     .where('[date+marketId]')

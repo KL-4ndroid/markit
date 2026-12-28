@@ -21,7 +21,8 @@ export class SubmissionController {
   // but must not let a returning cashier resubmit an unresolved event.
   private readonly unresolved = new Map<string, { key: string | null; id: string | null }>();
   activateWorkspace(workspace: string) {
-    if (this.activeWorkspace === workspace || this.state === 'submitting' || this.lookupInProgress) return;
+    if (this.activeWorkspace === workspace || this.state === 'submitting') return;
+    this.lookup = null;
     if (this.state === 'unknown') {
       this.unresolved.set(this.activeWorkspace, { key: this.scopeKey, id: this.lockedDealEventId });
     }
@@ -35,14 +36,39 @@ export class SubmissionController {
     this.notify();
   }
   belongsTo(workspace: string) { return this.activeWorkspace === workspace; }
-  private lookupInProgress = false;
+  restore(workspace: string, key: string, id: string) {
+    if (!this.belongsTo(workspace) || this.isLocked) return;
+    this.state = 'unknown';
+    this.scopeKey = key;
+    this.lockedDealEventId = id;
+    this.lastOutcome = null;
+    this.notify();
+  }
+  resolveOriginal(workspace: string, id: string) {
+    if (this.unresolved.get(workspace)?.id === id) this.unresolved.delete(workspace);
+    if (this.belongsTo(workspace) && this.unknownDealEventId === id) {
+      this.lookup = null;
+      this.state = 'idle';
+      this.lockedDealEventId = null;
+    }
+    this.notify();
+  }
+  isLockedFor(workspace: string) {
+    return this.belongsTo(workspace) ? this.isLocked : this.unresolved.has(workspace);
+  }
+  private lookup: symbol | null = null;
   private listeners = new Set<() => void>();
   subscribe = (notify: () => void) => {
     this.listeners.add(notify);
     return () => { this.listeners.delete(notify); };
   };
   snapshot = () => this.state;
-  private notify() { for (const notify of this.listeners) notify(); }
+  private revision = 0;
+  version = () => this.revision;
+  private notify() {
+    this.revision++;
+    for (const notify of this.listeners) notify();
+  }
   isUnresolvedFor(key: string) { return this.state === 'unknown' && this.scopeKey === key; }
 
   get isLocked() { return this.state === 'submitting' || this.state === 'unknown'; }
@@ -84,15 +110,27 @@ export class SubmissionController {
   }
 
   /** Resolve an unknown result by looking up the original dealEventId only. */
-  async verify(lookup: (dealEventId: string) => Promise<boolean>): Promise<'recorded' | 'not-recorded' | 'still-unknown'> {
+  async verify(lookup: (dealEventId: string, active: () => boolean) => Promise<boolean>): Promise<'recorded' | 'not-recorded' | 'still-unknown'> {
     if (this.state !== 'unknown') return this.state === 'recorded' ? 'recorded' : 'not-recorded';
     if (!this.lockedDealEventId) return 'still-unknown'; // no reliable ID: stay locked, guide manual check
-    if (this.lookupInProgress) return 'still-unknown';
-    this.lookupInProgress = true;
+    if (this.lookup) return 'still-unknown';
+    const token = this.lookup = Symbol();
+    let timer: ReturnType<typeof setTimeout> | undefined;
     let found: boolean;
-    try { found = await lookup(this.lockedDealEventId); }
+    try {
+      found = await Promise.race([
+        lookup(this.lockedDealEventId, () => this.lookup === token),
+        new Promise<never>((_, reject) => {
+          timer = setTimeout(() => reject(new Error('sale-lookup-timeout')), 15000);
+        }),
+      ]);
+      if (this.lookup !== token) return 'still-unknown';
+    }
     catch { return 'still-unknown'; }
-    finally { this.lookupInProgress = false; }
+    finally {
+      clearTimeout(timer);
+      if (this.lookup === token) this.lookup = null;
+    }
     if (found) {
       this.state = 'recorded';
       this.lastOutcome = { dealEventId: this.lockedDealEventId, pendingSync: true };

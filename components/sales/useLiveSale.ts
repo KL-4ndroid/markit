@@ -3,9 +3,11 @@
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import { toast } from 'sonner';
 import { saveSaleMode } from '@/lib/platform/sale-mode-preference';
-import { lookupSale, prepareSaleWriter } from '@/lib/sales/live-sale-checks';
+import { assertLiveAmount } from '@/lib/sales/live-sale-amount';
+import { prepareSaleWriter, settlePending, verifyPending } from '@/lib/sales/live-sale-checks';
+import { decodePending, pendingSnapshot, watchPending, type PendingSale } from '@/lib/platform/pending-sale';
 import { sharedSubmissionController as controller, UnknownResultError } from '@/lib/sales/submission-controller';
-import { isLiveScope, sharedDraftStore, type DraftMode, type LiveScope } from '@/lib/sales/transaction-drafts';
+import { isLiveScope, saleWorkspace, sharedDraftStore, type DraftMode, type LiveScope } from '@/lib/sales/transaction-drafts';
 import {
   recordDealWithOptionalSalesPhotoEvidence,
   type SalesPhotoEvidenceRuntimeResult,
@@ -24,16 +26,27 @@ interface LiveSaleProps {
 
 export function useLiveSale({ scope, salesPhotoEvidenceContext, onSalesPhotoEvidenceResult,
   onTransactionCompleted, onProcessingChange }: LiveSaleProps) {
-  const state = useSyncExternalStore(controller.subscribe, controller.snapshot, () => 'idle');
-  const workspace = JSON.stringify([scope.userId, scope.brandId, scope.marketId]);
+  useSyncExternalStore(controller.subscribe, controller.version, () => 0);
+  const workspace = saleWorkspace(scope);
+  const raw = useSyncExternalStore(watchPending, () => pendingSnapshot(scope), () => null);
+  let marker: PendingSale | null = null;
+  try { marker = decodePending(raw); } catch { /* Fail closed below. */ }
+  const invalid = raw !== null && (!marker || saleWorkspace(marker.scope) !== workspace);
+  const originalId = invalid ? undefined : marker?.eventId;
+  const originalMode = marker?.mode;
+  const localState = controller.state;
+  // A sibling tab's in-flight marker is a temporary lock. Mirroring it into
+  // the controller would leave a phantom order after that tab acknowledges it.
+  const state = originalId && !controller.isLocked ? 'unknown' : localState;
   const orderKey = (mode: DraftMode) => workspace + mode;
-  useEffect(() => { controller.activateWorkspace(workspace); }, [workspace, state]);
+  useEffect(() => { controller.activateWorkspace(workspace); }, [workspace, localState]);
   const current = useRef(false);
   useEffect(() => {
     current.current = true;
     return () => { current.current = false; };
   }, []);
-  const unresolved = (['quick', 'products'] as const).find(mode => controller.isUnresolvedFor(orderKey(mode)));
+  const unresolved = (['quick', 'products'] as const).find(mode => controller.isUnresolvedFor(orderKey(mode))) ??
+    (originalId ? originalMode : undefined);
 
   function finish(mode: DraftMode, sale: SalesTransactionSummary) {
     saveSaleMode(scope, mode);
@@ -45,7 +58,8 @@ export function useLiveSale({ scope, salesPhotoEvidenceContext, onSalesPhotoEvid
   }
 
   async function submit(mode: DraftMode) {
-    if (!isLiveScope(scope) || !controller.belongsTo(workspace) || controller.isLocked || sharedDraftStore.isSubmitting) return;
+    if (!isLiveScope(scope) || pendingSnapshot(scope) !== null ||
+      !controller.belongsTo(workspace) || controller.isLocked || sharedDraftStore.isSubmitting) return;
     const generation = sharedDraftStore.generation;
     const stillAuthorized = () => current.current && generation === sharedDraftStore.generation;
     onProcessingChange?.(true);
@@ -58,11 +72,8 @@ export function useLiveSale({ scope, salesPhotoEvidenceContext, onSalesPhotoEvid
             productId: item.productId, quantity: item.quantity, price: item.unitPrice ?? NaN,
           }));
           const totalAmount = quick ? draft.amount : items.reduce((n, item) => n + item.price * item.quantity, 0);
-          if (totalAmount == null || !Number.isFinite(totalAmount) || totalAmount < 0 ||
-            (quick ? !Number.isSafeInteger(totalAmount) || !totalAmount : !items.length)) {
-            throw new Error('sale-invalid-amount');
-          }
-          const { writer, eventId } = prepareSaleWriter(scope, stillAuthorized);
+          assertLiveAmount(quick, items, totalAmount);
+          const { writer, eventId } = prepareSaleWriter(scope, stillAuthorized, mode);
           const submittedAt = new Date().toISOString();
           let written = false;
           try {
@@ -80,7 +91,9 @@ export function useLiveSale({ scope, salesPhotoEvidenceContext, onSalesPhotoEvid
                 ...salesPhotoEvidenceContext, marketId: scope.marketId, saleCompletedAt: submittedAt, now: submittedAt,
               } : undefined,
             });
-            if (!receipt.dealEventId || !receipt.transaction || receipt.dealEventId !== eventId) {
+            if (!receipt.dealEventId || !receipt.transaction || receipt.dealEventId !== eventId ||
+                receipt.transaction.dealEventId !== eventId || !stillAuthorized() ||
+                !await settlePending(scope, eventId, stillAuthorized, 'acknowledge')) {
               throw new UnknownResultError(eventId);
             }
             return { receipt, dealEventId: receipt.dealEventId, pendingSync: true };
@@ -113,21 +126,30 @@ export function useLiveSale({ scope, salesPhotoEvidenceContext, onSalesPhotoEvid
   }
 
   async function verify() {
-    if (!unresolved || !isLiveScope(scope)) return;
+    if (!unresolved || !isLiveScope(scope) || !controller.belongsTo(workspace)) return;
+    if (!controller.isLocked) {
+      if (!originalId || raw !== pendingSnapshot(scope)) return;
+      controller.restore(workspace, orderKey(unresolved), originalId);
+    }
+    if (!controller.isUnresolvedFor(orderKey(unresolved))) return;
     const generation = sharedDraftStore.generation;
     let sale: SalesTransactionSummary | null = null;
-    const status = await controller.verify(async id => {
-      sale = await lookupSale(scope, id);
+    const id = controller.unknownDealEventId;
+    const status = await controller.verify(async (dealId, active) => {
+      const allowed = () => active() && current.current && generation === sharedDraftStore.generation;
+      sale = await verifyPending(scope, dealId, allowed);
+      if (!allowed()) throw new Error('sale-context-changed');
       return sale !== null;
     });
-    if (generation !== sharedDraftStore.generation) return;
-    if (status === 'recorded' && sale) {
-      sharedDraftStore.reset(scope, unresolved);
+    if (!current.current || generation !== sharedDraftStore.generation || !controller.belongsTo(workspace)) return;
+    if (status === 'recorded' && sale && id) {
+      sharedDraftStore.confirmOriginal(scope, unresolved, id);
       finish(unresolved, sale);
       toast.success('已核對成交紀錄，請至回顧確認照片。');
     } else if (status === 'not-recorded') {
       toast('確認本機未入帳，請檢查原單再送出。');
     } else toast.warning('暫時無法確認，請勿重複記帳。');
   }
-  return { submit, verify, unresolved, state, locked: controller.isLocked };
+  return { submit, verify, unresolved, state, invalid,
+    locked: controller.isLocked || raw !== null || !controller.belongsTo(workspace) };
 }

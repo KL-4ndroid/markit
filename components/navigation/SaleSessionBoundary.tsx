@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useRef, useSyncExternalStore } from 'react';
+import { useEffect, useSyncExternalStore } from 'react';
 import { useRoleContext } from '@/lib/role-context';
 import { useAuth } from '@/lib/supabase/auth-context';
 import { deriveRoleCapabilities } from '@/lib/permissions/role-capabilities';
@@ -24,32 +24,21 @@ export function SaleSessionBoundary() {
   const { userRole, roleRefreshState } = useRoleContext();
   const userId = user?.id;
   const ownerId = userRole.isStaff ? userRole.ownerId : userId;
-  const last = useRef<{ userId: string; ownerId?: string } | null>(null);
   const unfinished = useSyncExternalStore(watchUnfinished, hasUnfinished, serverEmpty);
 
   useEffect(() => {
     if (!userId) {
-      if (!loading && last.current) {
-        last.current = null;
-        sharedDraftStore.clearAll();
-      }
+      if (!loading) sharedDraftStore.bindSession();
       return;
     }
-    const previous = last.current;
-    const changedUser = previous && previous.userId !== userId;
-    if (changedUser) sharedDraftStore.clearAll();
     if (!roleRefreshState.isAuthorizationFresh) {
-      if (!previous || changedUser) last.current = { userId };
+      sharedDraftStore.bindSession(userId);
       return;
     }
     const permissions = deriveRoleCapabilities({
       isOwner: roleRefreshState.permissions.isOwner, staffRole: userRole.staffRole,
     });
-    const changedOwner = previous?.ownerId && previous.ownerId !== ownerId;
-    if (!changedUser && (changedOwner || !ownerId || !permissions.canRecordDeal)) {
-      sharedDraftStore.clearAll();
-    }
-    last.current = { userId, ownerId };
+    sharedDraftStore.bindSession(userId, { brandId: ownerId, canRecord: permissions.canRecordDeal });
   }, [userId, loading, ownerId, userRole.staffRole, roleRefreshState.isAuthorizationFresh,
     roleRefreshState.permissions.isOwner]);
 

@@ -209,3 +209,16 @@
 ## 2026-12-27　單人續接存檔
 
 本次新增的本機證據對應 M01–M04、M13 和 S01–S05 的跨入口與插單情境，S17–S18 的本機寫入與部分隔離重試。G04、G08–G09 仍待 Preview 付費權限實測。完整對照維持 65 條，逐條人工驗收待回填。
+
+## 2026-12-28　既有功能修復對照
+
+| 既有項目 | 本機調整 | 證據 |
+|---|---|---|
+| S01–S05 | 收款面板標出市集與營業日。只在成交確認後記憶模式，兩份草稿和付款方式獨立 | `mux-mobile-sales-browser.mjs`、`mist-v3-phase2a-drafts.test.ts` |
+| S17 | 整數、品項、角色與庫存驗證失敗時不新增成交。原單未決時跨日核對，拒絕晚到寫入 | `mist-v3-recovery.test.ts`、`mist-v3-live-writer.test.ts` |
+| S18 | 本人待送單保留原身分，重複 ID 需核對內容，其他帳號無法接手。不同 ID 同日同金額的成交分開入帳 | `mist-v3-sync-safety.test.ts`、`mist-v3-recovery.test.ts` |
+| 市集與互動 | 市集不存在時更新失敗。隔日刪除互動會回沖原發生日，保留既有曆日契約 | `event-handler-interaction-deleted.test.ts`、`mist-v3-recovery.test.ts` |
+
+上述對應沿用原 65 項清單。
+
+補登路徑補充（2026-12-28）。主理人與員工的市集詳情共用 `AddRevenueDialog`。簡易、完整與照片流程經 `recordDealWithOptionalSalesPhotoEvidence` 進入 `recordEvent`，驗證原身分後寫入，再由 `pushEvents` 以原 ID 同步。回歸證據見 `mist-v3-offline-backfill.test.ts` 和 `mux-mobile-backfill-browser.mjs`。

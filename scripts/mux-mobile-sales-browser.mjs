@@ -20,7 +20,8 @@ const stubs={"next/link":"import React from 'react';export default function Link
   "@/components/products/ProductCoverPhotoImage":"export function ProductCoverPhotoImage({fallback}){return fallback;}",
   "@/lib/sales/live-sale-checks":`
     export function prepareSaleWriter(){return {eventId:'id-'+(window.__calls.length+1),writer(){throw Error('no real writes');}};}
-    export async function lookupSale(scope,id){window.__lookups.push(id);return window.__recovery;}`,
+    export async function settlePending(){return true;}
+    export async function verifyPending(scope,id){window.__lookups.push(id);return window.__recovery;}`,
   "@/lib/sales/photo-evidence-runtime-enqueue":`
     import {UnknownResultError} from '@/lib/sales/submission-controller';
     export function recordDealWithOptionalSalesPhotoEvidence(payload,date) {
@@ -167,6 +168,25 @@ try{
      assert.equal(await quickTab.getAttribute('aria-selected'),'true');
      await productsTab.click();
      assert.match(await productDone().innerText(),/1,600.*信用卡／轉帳/,label+' interrupting quick sale preserved two items and payment');
+     if(width===390){
+       const other=await context.newPage();
+       await other.route('**/*',r=>r.fulfill({contentType:'text/html',body:'<main></main>'}));
+       await other.goto('https://mux-fixture.invalid/second');
+       const key='mist-v3:pending:'+JSON.stringify(['u','b','fixture-market','2026-12-26']);
+       await other.evaluate(k=>localStorage.setItem(k,JSON.stringify({
+         version:1,createdAt:1,updatedAt:1,phase:'committing',mode:'quick',eventId:'other-sale',
+         scope:{userId:'u',brandId:'b',marketId:'fixture-market',sessionDate:'2026-12-26'},
+       })),key);
+       await action('核對原交易').waitFor();
+       assert.equal(await busy.isDisabled(),true,label+' second tab temporarily locks the checkout action');
+       assert.equal(await productsTab.isDisabled(),true,label+' the cart cannot bypass the sibling lock');
+       await other.evaluate(k=>localStorage.removeItem(k),key);
+       await other.close();await page.bringToFront();
+       await action('核對原交易').waitFor({state:'detached'});
+       assert.equal(await productDone().isEnabled(),true,label+' second tab finished, workspace unlocked');
+       assert.match(await productDone().innerText(),/1,600.*信用卡／轉帳/,label+' another tab cannot clear the cart');
+       assert.equal(await page.evaluate(()=>window.__calls.length),4,label+' no submission on storage notification');
+     }
      await page.evaluate(()=>window.__changePrice(820));await quickTab.click();await productsTab.click();
      assert.equal(await productDone().isDisabled(),true,label+' changed price requires confirmation');
      await dialog.getByRole('button',{name:/確認套用/}).click();

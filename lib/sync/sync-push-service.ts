@@ -1,4 +1,6 @@
 import { db } from '@/lib/db';
+import { sameCloudDeal } from './deal-identity';
+import type { Event } from '@/types/db';
 import { supabase } from '@/lib/supabase/client';
 import { normalizeEventForCloud, pickMarketId } from '@/lib/data-mappers';
 import { canSyncEventInScope, parseSubscriptionReadScope } from '@/lib/subscription/read-access';
@@ -9,9 +11,14 @@ import {
   markEventSynced,
 } from '@/lib/sync/event-sync-service';
 
-/**
- * Push local pending events to Supabase with idempotency and actor safety checks.
- */
+async function confirmExistingDeal(event: Event) {
+  if (event.type !== 'deal_closed') return;
+  const { data, error } = await supabase.from('events')
+    .select('id, type, market_id, actor_id, timestamp, payload').eq('id', event.id).maybeSingle();
+  if (error || !sameCloudDeal(event, data)) throw new Error('sale-sync-unverified');
+}
+
+/** Push local pending events to Supabase with idempotency and actor safety checks. */
 export async function pushEvents(
   userId: string,
   onProgress?: (current: number, total: number, currentItem?: string) => void
@@ -35,10 +42,16 @@ export async function pushEvents(
       continue;
     }
 
+    // A sale is neither proof of ownership by the next login nor a disposable
+    // invalid event. Unbound historical sales need explicit migration first.
+    if (event.type === 'deal_closed') continue;
+
     if (event.actor_id === 'local') {
       if (!await mayAttemptEventSync(event, scope.scope, userId)) continue;
       console.log(`📝 更新本地事件的 actor_id: ${event.type} (${event.id?.substring(0, 8)}...)`);
-      await bindEventActor(event.id!, userId);
+      await db.transaction('rw', db.events, async () => {
+        await bindEventActor(event.id!, userId);
+      });
       event.actor_id = userId;
       validEvents.push(event);
       continue;
@@ -96,6 +109,7 @@ export async function pushEvents(
         }
 
         if (existing) {
+          await confirmExistingDeal(event);
           console.log(`✅ 事件已存在，跳過: ${event.type} (${event.id?.substring(0, 8)}...)`);
           await markEventSynced(event.id!);
           skippedCount++;
@@ -116,6 +130,7 @@ export async function pushEvents(
 
         if (insertError) {
           if (insertError.code === '23505') {
+            await confirmExistingDeal(event);
             console.log(`✅ 事件已存在（並發上傳），標記為已同步: ${event.id?.substring(0, 8)}...`);
             await markEventSynced(event.id!);
             skippedCount++;

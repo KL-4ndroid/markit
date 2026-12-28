@@ -1,4 +1,6 @@
 import { recordDeal } from '@/lib/db/hooks';
+import { generateUUID } from '@/lib/db/uuid';
+import type { BackfillAuthorization } from './live-sale-guard';
 import { isSalesPhotoEvidenceRuntimeEnqueueEnabled } from '@/lib/sales/photo-evidence-runtime-flags';
 import {
   enqueuePendingSalesPhotoEvidenceCreation,
@@ -33,6 +35,7 @@ export type SalesPhotoEvidenceTransactionContext = Pick<
 >;
 
 export type SalesPhotoEvidenceRuntimeEnqueueOptions = {
+  backfill?: BackfillAuthorization;
   evidenceContext?: SalesPhotoEvidenceRuntimeContext;
   deps?: Partial<SalesPhotoEvidenceRuntimeDeps>;
 };
@@ -96,6 +99,16 @@ export async function recordDealWithOptionalSalesPhotoEvidence(
   options: SalesPhotoEvidenceRuntimeEnqueueOptions = {}
 ): Promise<SalesPhotoEvidenceRuntimeResult> {
   const deps = resolveDeps(options.deps);
+  if (options.backfill) {
+    const { scope, stillAuthorized } = options.backfill;
+    if (!stillAuthorized() || !deal.isBackfill || !dealDate || scope.sessionDate !== dealDate ||
+        (options.evidenceContext?.ownerId && options.evidenceContext.ownerId !== scope.brandId) ||
+        (options.evidenceContext?.marketId && options.evidenceContext.marketId !== scope.marketId)) {
+      throw new Error('sale-context-changed');
+    }
+    const eventId = generateUUID();
+    deps.recordDeal = (input, date) => recordDeal(input, date, { kind: 'backfill', eventId, scope, stillAuthorized });
+  }
 
   if (!deps.isRuntimeEnqueueEnabled()) {
     const dealEventId = await deps.recordDeal(deal, dealDate);

@@ -89,6 +89,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const isManualSignOutRef = useRef(false);
   const userRef = useRef<User | null>(null);
   const blockedLocalChangesUserIdRef = useRef<string | null>(null);
+  const passiveResetRef = useRef<Promise<void> | null>(null);
   const syncUserSettingsRef = useRef<(userId: string) => Promise<void>>(async () => {});
   const clearUserDataRef = useRef<(reason: string) => Promise<void>>(async () => {});
 
@@ -198,6 +199,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       
       // ✅ 特別記錄登出事件
       if (event === 'SIGNED_OUT') {
+        const signedOutUserId = userRef.current?.id;
         const isManual = isManualSignOutRef.current;
         const logoutReason = {
           event: 'SIGNED_OUT',
@@ -215,27 +217,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           console.warn('⚠️ 用戶已登出（被動）', logoutReason);
         }
         
-        // ✅ 被動登出時也清除數據
-        guardedAuthenticatedCacheReset({
-          scope: 'full',
-          reason: 'passive_signout',
-          userId: userRef.current?.id,
-          allowSyncAttempt: false,
-        }).then(result => {
-          if (result.decision === 'blocked') {
-            blockedLocalChangesUserIdRef.current = userRef.current?.id ?? null;
-            console.warn('[auth] sign-out cache reset blocked by local pending writes', result.blockingReasonCodes);
-            dispatchAuthCacheBlockedEvent(
-              'passive_signout',
-              result,
-              'The session ended, but local changes have not reached Cloud yet. Local data was kept on this device.'
-            );
-          } else {
-            blockedLocalChangesUserIdRef.current = null;
-          }
-        }).catch(error => {
-          console.error('被動登出清除數據失敗:', error);
-        });
+        // Manual sign-out already passed the guard. A second reset after the
+        // auth session disappears can misclassify the original owner as offline.
+        if (!isManual && (signedOutUserId || !passiveResetRef.current)) {
+          passiveResetRef.current = guardedAuthenticatedCacheReset({
+            scope: 'full',
+            reason: 'passive_signout',
+            userId: signedOutUserId,
+            allowSyncAttempt: false,
+          }).then(result => {
+            if (result.decision === 'blocked') {
+              blockedLocalChangesUserIdRef.current = signedOutUserId ?? blockedLocalChangesUserIdRef.current;
+              console.warn('[auth] sign-out cache reset blocked by local pending writes', result.blockingReasonCodes);
+              dispatchAuthCacheBlockedEvent(
+                'passive_signout',
+                result,
+                'The session ended, but local changes have not reached Cloud yet. Local data was kept on this device.'
+              );
+            } else {
+              blockedLocalChangesUserIdRef.current = null;
+            }
+          }).catch(error => {
+            blockedLocalChangesUserIdRef.current = signedOutUserId ?? blockedLocalChangesUserIdRef.current;
+            console.error('被動登出清除數據失敗:', error);
+          });
+        }
         
         // 保存到 localStorage 供後續分析
         try {
@@ -267,6 +273,10 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       
       // ✅ 登入事件：檢測用戶切換
       if (event === 'SIGNED_IN') {
+        if (passiveResetRef.current) {
+          await passiveResetRef.current;
+          passiveResetRef.current = null;
+        }
         const newUserId = session?.user?.id;
         const previousUserId = userRef.current?.id;
         const blockedLocalChangesUserId = blockedLocalChangesUserIdRef.current;
@@ -405,8 +415,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   clearUserDataRef.current = clearUserData;
 
   const handleSignOut = async (options: AuthSignOutOptions = {}) => {
-    // ✅ 設置主動登出標記
-    isManualSignOutRef.current = true;
+    await passiveResetRef.current;
     
     // ✅ 記錄主動登出
     console.log('🚪 用戶主動登出', {
@@ -441,7 +450,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     // 執行登出
-    const { error } = await supabase.auth.signOut();
+    isManualSignOutRef.current = true;
+    const { error } = await supabase.auth.signOut().finally(() => { isManualSignOutRef.current = false; });
     if (error) {
       isManualSignOutRef.current = false;
       if (typeof window !== 'undefined') {

@@ -22,6 +22,7 @@ import type {
 
 interface OperatingMarketWorkbenchProps {
   marketId: string;
+  marketName?: string;
   marketReturnTo?: string | null;
   canRecordDeal: boolean;
   salesPhotoEvidenceRequired: boolean;
@@ -37,6 +38,7 @@ interface OperatingMarketWorkbenchProps {
 
 export function OperatingMarketWorkbench({
   marketId,
+  marketName,
   marketReturnTo,
   canRecordDeal,
   salesPhotoEvidenceRequired,
@@ -91,7 +93,7 @@ export function OperatingMarketWorkbench({
           <Banknote className="h-5 w-5 shrink-0" aria-hidden="true" />
           記一筆
         </button>
-        {dirty && <p role="status" className="mt-1 text-center text-xs text-mist-ink">這場有未完成的單，開啟後可以繼續。</p>}
+        {dirty && <p role="status" className="mt-1 text-center text-xs text-mist-ink">這場有未完成的單，開啟後可以繼續。重新整理或登出會清除草稿。</p>}
       </section>
 
       <Dialog
@@ -104,10 +106,14 @@ export function OperatingMarketWorkbench({
           <div className="sales-workbench-position flex min-h-full items-end justify-center sm:items-center">
           <DialogPanel className="sales-workbench-panel flex max-h-[92dvh] w-full min-w-0 max-w-lg flex-col overflow-hidden rounded-t-lg bg-background shadow-2xl sm:rounded-lg">
             <header className="flex shrink-0 items-center justify-between gap-3 border-b border-atelier-line bg-atelier-paper px-4 py-2">
-              <div>
+              <div className="min-w-0">
                 <DialogTitle className="mt-0.5 text-lg font-semibold text-atelier-ink">
                   記一筆
                 </DialogTitle>
+                <p className="flex gap-2 text-sm text-mist-ink">
+                  <span className="truncate" title={marketName}>{marketName ?? '本場市集'}</span>
+                  <span className="shrink-0">營業日 {scope?.sessionDate?.slice(5).replace('-', '/')}</span>
+                </p>
               </div>
               <button
                 type="button"

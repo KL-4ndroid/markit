@@ -72,6 +72,7 @@ async function runWithMocks(options: {
   assert.ok(handler, 'interaction_deleted handler should be registered');
 
   const originalMarketGet = db.markets.get.bind(db.markets);
+  const originalEventGet = db.events.get.bind(db.events);
   const originalMarketUpdate = db.markets.update.bind(db.markets);
   const originalDailyStatsWhere = db.dailyStats.where.bind(db.dailyStats);
   const originalDailyStatsUpdate = db.dailyStats.update.bind(db.dailyStats);
@@ -81,6 +82,12 @@ async function runWithMocks(options: {
   let dailyStatLookup: [string, string] | undefined;
 
   try {
+    const deletion = options.event ?? interactionDeletedEvent();
+    db.events.get = (async (id: string) => {
+      assert.equal(id, deletion.payload.eventId);
+      return { id, type: 'interaction_recorded', market_id: MARKET_ID, timestamp: TS,
+        payload: { market_id: MARKET_ID, type: deletion.payload.interactionType } };
+    }) as typeof db.events.get;
     db.markets.get = ((id: string) => {
       assert.equal(id, options.event?.payload.market_id ?? MARKET_ID);
       return Promise.resolve(options.market);
@@ -109,6 +116,7 @@ async function runWithMocks(options: {
 
     return { marketUpdate, dailyStatUpdate, dailyStatLookup };
   } finally {
+    db.events.get = originalEventGet;
     db.markets.get = originalMarketGet;
     db.markets.update = originalMarketUpdate;
     db.dailyStats.where = originalDailyStatsWhere;

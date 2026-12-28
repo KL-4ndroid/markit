@@ -1,6 +1,7 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef } from 'react';
+import type { BackfillAuthorization } from '@/lib/sales/live-sale-guard';
 import { useVisibleViewportFrame } from '@/hooks/useVisibleViewportFrame';
 import { Dialog, DialogPanel, DialogTitle } from '@headlessui/react';
 import { X, Calendar, AlertCircle } from 'lucide-react';
@@ -18,6 +19,9 @@ import type { Product } from '@/types/db';
 import { PaymentMethodSelector } from '@/components/sales/PaymentMethodSelector';
 
 interface AddRevenueDialogProps {
+  actorId?: string;
+  brandId?: string;
+  canRecordDeal: boolean;
   isOpen: boolean;
   onClose: () => void;
   marketId: string;
@@ -45,6 +49,9 @@ type InputMode = 'simple' | 'full';
  * 2. 完整輸入：選擇商品、數量、價格
  */
 export function AddRevenueDialog({
+  actorId,
+  brandId,
+  canRecordDeal,
   isOpen,
   onClose,
   marketId,
@@ -57,6 +64,22 @@ export function AddRevenueDialog({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const viewportFrame = useVisibleViewportFrame(420);
   useNavigationVisibilityLease(isOpen);
+  const authorization = useRef<BackfillAuthorization | null>(null);
+  useLayoutEffect(() => {
+    if (!isOpen || !canRecordDeal || !actorId || !brandId || !marketId || !selectedDate) return;
+    const grant: BackfillAuthorization = {
+      scope: { userId: actorId, brandId, marketId, sessionDate: selectedDate },
+      stillAuthorized: () => authorization.current === grant,
+    };
+    authorization.current = grant;
+    return () => { authorization.current = null; };
+  }, [isOpen, canRecordDeal, actorId, brandId, marketId, selectedDate]);
+
+  function requireAuthorization() {
+    const grant = authorization.current;
+    if (!grant) throw new Error('sale-context-changed');
+    return grant;
+  }
   
   // 簡化模式狀態
   const [revenue, setRevenue] = useState('');
@@ -130,7 +153,7 @@ export function AddRevenueDialog({
         totalAmount: revenueNum,
         paymentMethod, // 預設現金，亦可使用表單選擇的付款方式
         notes: simpleNotes || `補登收入 - ${formatDate(selectedDate)}`,
-      }, selectedDate, { evidenceContext: createSalesPhotoEvidenceRuntimeContext() });
+      }, selectedDate, { backfill: requireAuthorization(), evidenceContext: createSalesPhotoEvidenceRuntimeContext() });
     } catch (error) {
       console.error('補登收入失敗：', error);
       toast.error('補登失敗，請稍後再試');
@@ -217,7 +240,7 @@ export function AddRevenueDialog({
         totalAmount,
         paymentMethod,
         notes: fullNotes || `補登收入 - ${formatDate(selectedDate)}`,
-      }, selectedDate, { evidenceContext: createSalesPhotoEvidenceRuntimeContext() });
+      }, selectedDate, { backfill: requireAuthorization(), evidenceContext: createSalesPhotoEvidenceRuntimeContext() });
     } catch (error) {
       console.error('補登收入失敗：', error);
       toast.error('補登失敗，請稍後再試');
@@ -590,7 +613,7 @@ export function AddRevenueDialog({
                   
                   <button
                     onClick={handleSimpleSubmit}
-                    disabled={isSubmitting || !revenue || Number(revenue) <= 0}
+                    disabled={!canRecordDeal || isSubmitting || !revenue || Number(revenue) <= 0}
                     className="w-full bg-primary text-white py-4 rounded-2xl hover:bg-primary/85 transition-colors disabled:opacity-50 font-medium"
                   >
                     {isSubmitting ? '處理中...' : '確認補登'}
@@ -607,7 +630,7 @@ export function AddRevenueDialog({
                   
                   <button
                     onClick={handleFullSubmit}
-                    disabled={isSubmitting || cart.length === 0}
+                    disabled={!canRecordDeal || isSubmitting || cart.length === 0}
                     className="w-full bg-primary text-white py-4 rounded-2xl hover:bg-primary/85 transition-colors disabled:opacity-50 font-medium"
                   >
                     {isSubmitting ? '處理中...' : '確認補登'}
