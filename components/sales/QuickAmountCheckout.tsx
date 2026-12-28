@@ -34,9 +34,9 @@ export function QuickAmountCheckout({
     <div>
       <div className="mb-2 flex items-center justify-between gap-3">
         <p className="text-sm font-medium text-atelier-ink">收款金額</p>
-        <p className="text-xs text-atelier-muted">新台幣</p>
+        <p className="text-xs text-atelier-muted">台幣 · 不扣商品庫存</p>
       </div>
-      <div className="relative mb-4 overflow-hidden rounded-card bg-deep px-4 py-5 shadow-atelier">
+      <div className="relative mb-3 overflow-hidden rounded-card bg-deep px-4 py-3 shadow-atelier">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0 break-words [overflow-wrap:anywhere] text-3xl font-semibold tabular-nums text-white sm:text-4xl">
             NT$ {amount.toLocaleString()}
@@ -53,14 +53,14 @@ export function QuickAmountCheckout({
         </div>
       </div>
 
-      <div className="mb-5 grid min-w-0 grid-cols-3 gap-2.5">
+      <div className="mb-3 grid min-w-0 grid-cols-3 gap-2">
         {[1, 2, 3, 4, 5, 6, 7, 8, 9].map(number => (
           <button
             key={number}
             type="button"
             onClick={() => handleNumberClick(number)}
             disabled={isProcessing}
-            className="min-h-14 rounded-control bg-atelier-paper text-xl font-semibold text-atelier-ink shadow-atelier-key transition-[transform,box-shadow,background-color] duration-150 hover:bg-muted/50 active:translate-y-0.5 active:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 disabled:opacity-50"
+            className="min-h-12 rounded-control bg-atelier-paper text-xl font-semibold text-atelier-ink shadow-atelier-key transition-[transform,box-shadow,background-color] duration-150 hover:bg-muted/50 active:translate-y-0.5 active:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 disabled:opacity-50"
           >
             {number}
           </button>
@@ -69,7 +69,7 @@ export function QuickAmountCheckout({
           type="button"
           onClick={() => setDisplayAmount(previous => previous === '0' ? '0' : previous + '00')}
           disabled={isProcessing}
-          className="min-h-14 rounded-control bg-muted/50 text-lg font-semibold text-atelier-ink shadow-atelier-key transition-[transform,box-shadow,background-color] duration-150 hover:bg-muted/70 active:translate-y-0.5 active:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 disabled:opacity-50"
+          className="min-h-12 rounded-control bg-muted/50 text-lg font-semibold text-atelier-ink shadow-atelier-key transition-[transform,box-shadow,background-color] duration-150 hover:bg-muted/70 active:translate-y-0.5 active:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 disabled:opacity-50"
         >
           00
         </button>
@@ -77,7 +77,7 @@ export function QuickAmountCheckout({
           type="button"
           onClick={() => handleNumberClick(0)}
           disabled={isProcessing}
-          className="min-h-14 rounded-control bg-atelier-paper text-xl font-semibold text-atelier-ink shadow-atelier-key transition-[transform,box-shadow,background-color] duration-150 hover:bg-muted/50 active:translate-y-0.5 active:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 disabled:opacity-50"
+          className="min-h-12 rounded-control bg-atelier-paper text-xl font-semibold text-atelier-ink shadow-atelier-key transition-[transform,box-shadow,background-color] duration-150 hover:bg-muted/50 active:translate-y-0.5 active:shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-foreground focus-visible:ring-offset-2 disabled:opacity-50"
         >
           0
         </button>
@@ -92,21 +92,23 @@ export function QuickAmountCheckout({
         </button>
       </div>
 
-      <PaymentMethodSelector
-        value={selectedPaymentMethod}
-        onChange={changePaymentMethod}
-        disabled={isProcessing}
-      />
+      <div className={presentation === 'sheet' ? 'sales-checkout-action sticky bottom-0 z-10 bg-mist-canvas pt-2' : undefined}>
+        <PaymentMethodSelector
+          value={selectedPaymentMethod}
+          onChange={changePaymentMethod}
+          disabled={isProcessing}
+        />
 
-      <button
-        type="button"
-        onClick={onComplete}
-        disabled={isProcessing || !Number.isSafeInteger(amount) || amount <= 0}
-        className={`${presentation === 'sheet' ? 'sales-checkout-action sticky bottom-0 z-10 mt-5 shadow-[0_-10px_24px_rgb(255_255_255_/_0.92)]' : 'mt-4'} inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-control bg-primary px-4 text-base font-semibold text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-atelier-line disabled:text-atelier-muted disabled:opacity-100`}
-      >
-        {isProcessing ? <Loader2 className="h-5 w-5 shrink-0 animate-spin" /> : <Check className="h-5 w-5 shrink-0" aria-hidden="true" />}
-        <span className="min-w-0 break-words [overflow-wrap:anywhere]">{isProcessing ? '正在記錄交易' : `完成收款 NT${amount.toLocaleString()} · ${formatSalesPaymentMethod(selectedPaymentMethod)}`}</span>
-      </button>
+        <button
+          type="button"
+          onClick={onComplete}
+          disabled={isProcessing || !Number.isSafeInteger(amount) || amount <= 0}
+          className={`mt-3 inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-control bg-primary px-4 text-base font-semibold text-white transition-colors hover:bg-primary-hover disabled:cursor-not-allowed disabled:bg-atelier-line disabled:text-atelier-muted disabled:opacity-100`}
+        >
+          {isProcessing ? <Loader2 className="h-5 w-5 shrink-0 animate-spin" /> : <Check className="h-5 w-5 shrink-0" aria-hidden="true" />}
+          <span className="min-w-0 break-words [overflow-wrap:anywhere]">{isProcessing ? '正在記錄交易' : `完成收款 NT${amount.toLocaleString()} · ${formatSalesPaymentMethod(selectedPaymentMethod)}`}</span>
+        </button>
+      </div>
     </div>
   );
 }

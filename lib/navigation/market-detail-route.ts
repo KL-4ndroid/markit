@@ -1,7 +1,26 @@
 export type MarketDetailRouteOptions = {
   task?: string | null;
   returnTo?: string | null;
+  reportDate?: string | null;
 };
+
+export const WORKSPACE_TASKS = [
+  'checkout', 'quick-checkout', 'products', 'pending-photos', 'day-review',
+  'journal', 'registration', 'performance', 'costs',
+] as const;
+export type WorkspaceTask = typeof WORKSPACE_TASKS[number];
+
+export function sanitizeWorkspaceTask(raw?: string | null): WorkspaceTask | null {
+  const task = raw?.trim();
+  if (task === 'pending photos') return 'pending-photos';
+  return task && (WORKSPACE_TASKS as readonly string[]).includes(task) ? task as WorkspaceTask : null;
+}
+
+export function isReportDate(value?: string | null): value is string {
+  if (!value || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
+  const date = new Date(value + 'T00:00:00Z');
+  return Number.isFinite(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}
 
 const RETURN_DESTINATIONS = {
   today: { href: '/', label: '返回今日' },
@@ -10,6 +29,7 @@ const RETURN_DESTINATIONS = {
   records: { href: '/analytics', label: '返回營業紀錄' },
   analytics: { href: '/analytics', label: '返回分析' },
   account: { href: '/settings/account', label: '返回帳號' },
+  products: { href: '/products', label: '返回商品' },
 } as const;
 
 function returnDestinationKey(value?: string | null): keyof typeof RETURN_DESTINATIONS {
@@ -32,8 +52,11 @@ export function buildMarketDetailHref(
   }
 
   const searchParams = new URLSearchParams({ id: normalizedMarketId });
-  const task = options.task?.trim();
+  const task = sanitizeWorkspaceTask(options.task);
   if (task) searchParams.set('task', task);
+  if ((task === 'day-review' || task === 'performance') && isReportDate(options.reportDate)) {
+    searchParams.set('reportDate', options.reportDate);
+  }
   if (options.returnTo) searchParams.set('returnTo', returnDestinationKey(options.returnTo));
 
   return `/markets/detail/?${searchParams.toString()}`;

@@ -1,4 +1,6 @@
-import type { ReactNode } from 'react';
+'use client';
+
+import { useId, useState, type ReactNode } from 'react';
 import { ChevronRight, Clock3 } from 'lucide-react';
 import {
   getMarketWorkspacePhaseLabel,
@@ -22,6 +24,7 @@ interface MarketWorkspaceSummaryProps {
   children?: ReactNode;
   items: readonly MarketWorkspaceSummaryItem[];
   compactOnMobile?: boolean;
+  disclosure?: string;
 }
 
 const PHASE_STYLES: Record<MarketWorkspacePhase, string> = {
@@ -54,13 +57,16 @@ export function MarketWorkspaceSummary({
   children,
   items,
   compactOnMobile = false,
+  disclosure,
 }: MarketWorkspaceSummaryProps) {
+  const detailsId = useId();
+  const [expanded, setExpanded] = useState(false);
   const primaryIndex = Math.max(0, items.findIndex(item => item.emphasis));
   const primaryItem = items[primaryIndex];
   const secondaryItems = items.filter((_, index) => index !== primaryIndex);
 
   return (
-    <section className={`rounded-card border border-atelier-line bg-atelier-paper shadow-atelier ${compactOnMobile ? 'mb-3 p-4 sm:mb-5 sm:p-6' : 'mb-5 p-5 sm:p-6'}`} aria-label="市集摘要">
+    <section className={`rounded-card border border-mist-line bg-atelier-paper shadow-atelier ${compactOnMobile ? 'mb-3 p-3 sm:mb-5 sm:p-5' : 'mb-5 p-4 sm:p-5'}`} aria-label="市集摘要">
       <div className="flex min-h-8 items-center justify-between gap-3">
         <div className="flex min-w-0 items-center gap-2 text-sm font-semibold text-atelier-ink">
           <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${PHASE_STYLES[phase]}`} aria-hidden="true" />
@@ -75,6 +81,21 @@ export function MarketWorkspaceSummary({
       </div>
 
       {description && <p className="mt-1 text-xs leading-5 text-atelier-muted">{description}</p>}
+      {disclosure && (
+        <div className="flex flex-wrap items-center justify-between gap-1 lg:hidden">
+          <button type="button" aria-expanded={expanded} aria-controls={detailsId} onClick={() => setExpanded(!expanded)}
+            className="inline-flex min-h-11 items-center gap-1 rounded-control px-1 text-sm font-medium text-primary focus-visible:ring-2 focus-visible:ring-primary">
+            {expanded ? '收合小計' : disclosure}
+            <ChevronRight className={expanded ? 'h-4 w-4 rotate-90' : 'h-4 w-4'} aria-hidden="true" />
+          </button>
+          {!expanded && items.filter(item => item.onClick).map(item => (
+            <span className="rounded-control bg-mist-soft px-2 py-2 text-xs font-medium text-primary" key={item.label}>
+              {item.label} <SummaryValue item={item} />
+            </span>
+          ))}
+        </div>
+      )}
+      <div id={detailsId} className={disclosure && !expanded ? 'hidden lg:block' : undefined}>
       {items.length > 0 && <dl className={`${compactOnMobile ? 'mt-3 grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-end gap-3 sm:mt-5 sm:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] sm:gap-5' : 'mt-5 gap-5 sm:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)] sm:items-end'} grid`}>
         {primaryItem && (
           <div className="min-w-0">
@@ -105,6 +126,7 @@ export function MarketWorkspaceSummary({
         )}
       </dl>}
       {children && <div className="mt-3 border-t border-primary/10 pt-3">{children}</div>}
+      </div>
     </section>
   );
 }

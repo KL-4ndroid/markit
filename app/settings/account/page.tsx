@@ -14,13 +14,17 @@ export default function AccountSettingsPage() {
   return (
     <SettingsPageShell
       title="帳號與同步"
-      description="確認目前登入身分、雲端同步狀態與這台裝置的待同步資料。"
+      description="查看這台裝置的紀錄與同步進度"
       icon={Cloud}
       isStaff={isStaff}
       backHref="/settings"
     >
       <AccountSyncPanel />
-      {accountDeletionWorkflowUiEnabled() && <Link href="/settings/account/deletion" className="mt-6 flex min-h-11 items-center rounded-xl border border-primary/15 bg-white px-4 py-3 text-sm font-medium text-foreground">刪除帳號</Link>}
+      {accountDeletionWorkflowUiEnabled() && (
+        <section className="mt-8 border-t border-atelier-line pt-4" aria-label="帳號管理">
+          <Link href="/settings/account/deletion" className="inline-flex min-h-11 items-center rounded-control px-2 text-sm font-medium text-danger underline underline-offset-4 focus-visible:ring-2 focus-visible:ring-danger">刪除帳號</Link>
+        </section>
+      )}
     </SettingsPageShell>
   );
 }

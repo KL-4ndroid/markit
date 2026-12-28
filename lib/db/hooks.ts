@@ -30,6 +30,7 @@ export function resolveDealModeFlags(
   dealDate?: string
 ): { isBackfill: boolean; isManualEntry: boolean } {
   return {
+    // The second argument denotes historical entry. Live sales carry their day in the payload.
     isBackfill: Boolean(dealDate || data.isBackfill),
     isManualEntry: Boolean(data.isManualEntry),
   };
@@ -382,7 +383,8 @@ export async function recordInteraction(
  */
 export async function recordDeal(
   data: DealClosedPayload | { marketId: string } & Omit<DealClosedPayload, 'market_id'>,
-  dealDate?: string
+  dealDate?: string,
+  live?: import('@/lib/sales/live-sale-guard').LiveSaleGuard
 ): Promise<string> {
   const { isBackfill, isManualEntry } = resolveDealModeFlags(data, dealDate);
   const marketId = 'marketId' in data ? data.marketId : data.market_id;
@@ -443,6 +445,7 @@ export async function recordDeal(
   };
   
   // 庫存檢查通過，記錄成交事件
+  if (live) return recordEvent('deal_closed', payload, live.eventId, live);
   return await recordEvent('deal_closed', payload);
 }
 

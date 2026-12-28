@@ -5,6 +5,7 @@ export interface ProductListReturnState {
   category: ProductListCategory;
   query: string;
   showInactive: boolean;
+  needsRestock?: boolean;
   scrollY: number;
 }
 const CATEGORIES = new Set(['all', 'handmade', 'food', 'accessory', 'clothing', 'art', 'stationery', 'other']);
@@ -23,6 +24,7 @@ export function readProductListState(key: string): ProductListReturnState | null
       category: parsed.category as ProductListCategory,
       query: typeof parsed.query === 'string' ? parsed.query : '',
       showInactive: parsed.showInactive === true,
+      ...(parsed.needsRestock === true ? { needsRestock: true } : {}),
       scrollY: typeof parsed.scrollY === 'number' && Number.isFinite(parsed.scrollY) ? Math.max(0, parsed.scrollY) : 0,
     };
   } catch { return null; }

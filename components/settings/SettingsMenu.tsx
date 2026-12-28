@@ -25,7 +25,7 @@ export function SettingsMenuRow({
   return (
     <Link
       href={href}
-      className="group flex min-h-[72px] items-center gap-3 px-4 py-3 transition-colors hover:bg-soft-pink/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+      className="group flex min-h-16 items-center gap-3 px-4 py-3 transition-colors hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
     >
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
         <Icon className="h-5 w-5" aria-hidden="true" />
@@ -49,7 +49,7 @@ export function SettingsActionRow({
     <button
       type="button"
       onClick={onClick}
-      className="group flex min-h-[72px] w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-soft-pink/45 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
+      className="group flex min-h-16 w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-primary/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
     >
       <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
         <Icon className="h-5 w-5" aria-hidden="true" />
@@ -72,8 +72,8 @@ interface SettingsSectionProps {
 export function SettingsSection({ id, title, children }: SettingsSectionProps) {
   return (
     <section id={id} aria-label={title} className="scroll-mt-6">
-      <h2 className="mb-2 px-1 text-xs font-semibold text-muted-foreground">{title}</h2>
-      <div className="divide-y divide-primary/10 overflow-hidden rounded-card border border-primary/10 bg-white shadow-atelier">
+      <h2 className="mb-2 px-1 text-sm font-semibold text-foreground">{title}</h2>
+      <div className="divide-y divide-atelier-line overflow-hidden rounded-card border border-atelier-line bg-atelier-paper">
         {children}
       </div>
     </section>

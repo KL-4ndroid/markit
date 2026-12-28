@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { installSessionStatePort } from '../lib/platform/session-state-capability';
+import { consumeAnalyticsFilters, rememberAnalyticsFilters } from '../components/analytics/report-return-state';
 
 const root = join(__dirname, '..');
 const pageSource = readFileSync(join(root, 'app/analytics/page.tsx'), 'utf8');
@@ -51,5 +53,24 @@ assert.match(pageSource, /<AnalyticsConfidencePanel/);
 assert.match(pageSource, /<AnalyticsMethodologyDisclosure/);
 assert.match(pageSource, /canShowFormalConclusions/);
 assert.match(manifestSource, /tsx tests\/analytics-information-architecture\.test\.ts/);
+
+const data = new Map<string, string>();
+const uninstall = installSessionStatePort({
+  read: key => data.get(key) ?? null,
+  write: (key, value) => { data.set(key, value); },
+});
+try {
+  const origin = { tab: 'products', range: 'single', marketId: 'A' } as const;
+  rememberAnalyticsFilters('owner-A', origin);
+  assert.equal(consumeAnalyticsFilters('owner-B'), null);
+  assert.deepEqual(consumeAnalyticsFilters('owner-A'), origin);
+  assert.equal(consumeAnalyticsFilters('owner-A'), null);
+  rememberAnalyticsFilters('owner-A', { ...origin, range: 'recent3' });
+  assert.deepEqual(consumeAnalyticsFilters('owner-A'), { ...origin, range: 'recent3', marketId: '' });
+  for (const key of data.keys()) data.set(key, JSON.stringify({ ...origin, tab: 'invalid' }));
+  assert.equal(consumeAnalyticsFilters('owner-A'), null);
+} finally {
+  uninstall();
+}
 
 console.log('PASS analytics information architecture and query boundaries');

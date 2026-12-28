@@ -42,6 +42,7 @@ import { deriveRoleCapabilities, hasCapability } from '@/lib/permissions/role-ca
 import { buildProductDetailHref } from '@/lib/navigation/product-detail-route';
 import {
   filterProductList,
+  needsRestock,
   type ProductListCategory,
 } from '@/lib/products/product-list-view-model';
 import { useRoleContext } from '@/lib/role-context';
@@ -160,6 +161,9 @@ function ScopedProductsPage({ stateKey }: { stateKey: string }) {
   const [activeCategory, setActiveCategory] = useState<ProductListCategory>(initialState?.category ?? 'all');
   const [searchQuery, setSearchQuery] = useState(initialState?.query ?? '');
   const [showInactive, setShowInactive] = useState(!isStaffMode && initialState?.showInactive === true);
+  const [restockSelected, setRestockSelected] = useState(initialState?.needsRestock === true);
+  const canCheckStock = roleRefreshState.isAuthorizationFresh && roleRefreshState.syncInfoLevel >= 2;
+  const restockOnly = canCheckStock && restockSelected;
   const [isFormOpen, setIsFormOpen] = useState(false);
   const [openingProductId, setOpeningProductId] = useState<string | null>(null);
   const [dbStatus, setDbStatus] = useState<DatabaseInitResult | null>(null);
@@ -247,8 +251,8 @@ function ScopedProductsPage({ stateKey }: { stateKey: string }) {
     return () => { active = false; };
   }, [productIdKey,photoScope,photoMetadataRevision,canLoadScopedData,productsLoading,productsError]);
   const categorySource = useMemo(
-    () => allProducts.filter(product => showInactive || product.isActive),
-    [allProducts, showInactive],
+    () => allProducts.filter(product => restockOnly ? needsRestock(product) : showInactive || product.isActive),
+    [allProducts, showInactive, restockOnly],
   );
   const categoryCounts = useMemo(() => {
     const counts = new Map<ProductCategory, number>();
@@ -277,16 +281,21 @@ function ScopedProductsPage({ stateKey }: { stateKey: string }) {
     if (!tabs.some(tab => tab.id === activeCategory)) setActiveCategory('all');
   }, [activeCategory, tabs]);
 
-  const filteredProducts = useMemo(() => filterProductList(allProducts, {
+  const matchingProducts = useMemo(() => filterProductList(allProducts, {
     category: activeCategory,
     query: deferredSearchQuery,
     includeInactive: !isStaffMode && showInactive,
   }), [activeCategory, allProducts, deferredSearchQuery, isStaffMode, showInactive]);
+  const lowStockProducts = useMemo(
+    () => canCheckStock ? matchingProducts.filter(needsRestock) : [],
+    [matchingProducts, canCheckStock],
+  );
+  const filteredProducts = restockOnly ? lowStockProducts : matchingProducts;
 
   const rememberRestoredScroll = useListRefreshScroll(
     canPersistRef.current && !openingProductId,
     pendingScrollRef, openingFromListRef, filteredProducts.length,
-    JSON.stringify([activeCategory, searchQuery, showInactive]),
+    JSON.stringify([activeCategory, searchQuery, showInactive, restockOnly]),
   );
   useEffect(() => {
     if (!canPersistRef.current || pendingScrollRef.current === null || openingProductId) return;
@@ -319,6 +328,7 @@ function ScopedProductsPage({ stateKey }: { stateKey: string }) {
     category: activeCategory,
     query: searchQuery,
     showInactive,
+    ...(restockOnly ? { needsRestock: true } : {}),
     scrollY: typeof window === 'undefined' ? 0 : window.scrollY,
   };
 
@@ -362,6 +372,7 @@ function ScopedProductsPage({ stateKey }: { stateKey: string }) {
   const handleAddSuccess = () => {
     toast.success('商品建立成功');
     pendingScrollRef.current = null;
+    setRestockSelected(false);
     setActiveCategory('all');
     setSearchQuery('');
   };
@@ -415,11 +426,11 @@ function ScopedProductsPage({ stateKey }: { stateKey: string }) {
   );
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-mist-canvas text-mist-ink">
       {marketReturn && <Link href={marketReturn.href} className="mx-4 mt-4 inline-flex min-h-11 items-center rounded-xl border border-primary/20 bg-white px-4 text-sm font-medium text-primary">← {marketReturn.label}</Link>}
       <WorkspacePageHeader
         title="商品"
-        eyebrow={isStaffMode ? '銷售商品' : '商品管理'}
+        eyebrow={isStaffMode ? '現場查詢' : '查價與庫存'}
         icon={Package}
         isStaff={isStaffMode}
         widthMode="workspace"
@@ -436,7 +447,7 @@ function ScopedProductsPage({ stateKey }: { stateKey: string }) {
       <div className="mx-auto max-w-5xl px-4 pb-8 sm:px-6">
         <PhotoNoticeFrame
           noticeKey={photoNoticeKey}
-          viewKey={JSON.stringify([stateKey, productIdKey, activeCategory, searchQuery, deferredSearchQuery, showInactive, filteredProducts.length, productManagementHref])}
+          viewKey={JSON.stringify([stateKey, productIdKey, activeCategory, searchQuery, deferredSearchQuery, showInactive, restockOnly, filteredProducts.length, productManagementHref])}
           canPreservePosition={() => canPersistRef.current && pendingScrollRef.current === null && !openingFromListRef.current && !isFormOpen}
         >
         {photoNoticeKey !== 'hidden' && (
@@ -446,7 +457,7 @@ function ScopedProductsPage({ stateKey }: { stateKey: string }) {
           </div>
         )}
         </PhotoNoticeFrame>
-        <div className="sticky top-0 z-20 -mx-4 bg-background/95 px-4 pb-3 pt-4 backdrop-blur-sm sm:-mx-6 sm:px-6">
+        <div className="sticky top-0 z-20 -mx-4 bg-mist-canvas px-4 py-3 sm:-mx-6 sm:px-6 [@media(max-height:420px)]:static">
           <div className="relative">
             <label htmlFor="product-search" className="sr-only">搜尋商品</label>
             <Search className="pointer-events-none absolute left-3 top-1/2 h-5 w-5 -translate-y-1/2 text-muted-foreground" aria-hidden="true" />
@@ -470,32 +481,57 @@ function ScopedProductsPage({ stateKey }: { stateKey: string }) {
             )}
           </div>
 
+        </div>
+        <section aria-label="篩選商品">
           {tabs.length > 1 && (
             <Tabs
               items={tabs}
               value={activeCategory}
               onChange={changeCategory}
               ariaLabel="商品分類"
-              className="mt-3"
+              className="mb-1"
             />
           )}
 
-          {!isStaffMode && (
-            <label className="mt-3 inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground">
-              <input
-                type="checkbox"
-                checked={showInactive}
-                onChange={event => { pendingScrollRef.current = null; setShowInactive(event.target.checked); }}
-                className="h-4 w-4 rounded border-primary/30 text-primary focus:ring-primary"
-              />
-              顯示停用商品
-            </label>
-          )}
-          <p className="mt-2 text-xs text-muted-foreground" role="status">目前找到 {filteredProducts.length} 項商品</p>
-        </div>
+          <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+            {canCheckStock && (
+              <button
+                type="button"
+                aria-pressed={restockOnly}
+                className="inline-flex min-h-11 max-w-full items-center gap-2 rounded-control px-3 text-sm font-medium text-primary hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-primary aria-pressed:bg-primary/10 aria-pressed:ring-1 aria-pressed:ring-inset aria-pressed:ring-primary"
+                onClick={() => { pendingScrollRef.current = null; setRestockSelected(current => !current); }}
+              >
+                <Package aria-hidden="true" className="h-4 w-4 shrink-0" />
+                <span>待補貨 <span className="tabular-nums">{lowStockProducts.length}</span></span>
+              </button>
+            )}
+            {!isStaffMode && (
+              <label className="inline-flex min-h-11 items-center gap-2 text-sm text-muted-foreground">
+                <input
+                  type="checkbox"
+                  checked={showInactive && !restockOnly}
+                  onChange={event => { pendingScrollRef.current = null; setRestockSelected(false); setShowInactive(event.target.checked); }}
+                  className="h-4 w-4 rounded border-primary/30 text-primary focus:ring-primary"
+                />
+                顯示停用商品
+              </label>
+            )}
+          </div>
+          <div className="flex min-h-11 flex-wrap items-center justify-between gap-x-2">
+            <p className="text-xs leading-5 text-muted-foreground" role="status">
+              目前找到 {filteredProducts.length} 項商品{restockOnly && ' · 庫存剩 5 件以下'}
+            </p>
+            {(searchQuery || activeCategory !== 'all' || showInactive || restockOnly) && (
+              <button type="button" className="min-h-11 rounded-control px-2 text-sm font-medium text-primary focus-visible:ring-2 focus-visible:ring-primary"
+                onClick={() => { changeSearch(''); changeCategory('all'); setRestockSelected(false); setShowInactive(false); }}>
+                清除篩選
+              </button>
+            )}
+          </div>
+        </section>
 
         {filteredProducts.length > 0 ? (
-          <div className="grid gap-3 py-4 sm:grid-cols-2 xl:grid-cols-1">
+          <div className="grid gap-2 pb-4 sm:grid-cols-2 xl:grid-cols-1">
             <div className="hidden grid-cols-[minmax(15rem,1.5fr)_minmax(7rem,.65fr)_minmax(7rem,.7fr)_minmax(6rem,.55fr)_auto] gap-4 px-5 text-xs font-semibold text-muted-foreground xl:grid">
               <span>商品</span>
               <span>售價</span>
@@ -520,9 +556,9 @@ function ScopedProductsPage({ stateKey }: { stateKey: string }) {
           <StateView
             className="mt-4"
             icon={<Package className="h-5 w-5" aria-hidden="true" />}
-            title={searchQuery ? '找不到符合的商品' : '這個分類目前沒有商品'}
-            description={searchQuery ? '可清除搜尋或改用其他關鍵字。' : isStaffMode ? '目前沒有可銷售的商品。' : '新增商品後會顯示在這裡。'}
-            action={searchQuery
+            title={restockOnly ? '目前範圍沒有待補貨商品' : searchQuery ? '找不到符合的商品' : '這個分類目前沒有商品'}
+            description={restockOnly ? '只列出已啟用且庫存剩 5 件以下的商品。' : searchQuery ? '可清除搜尋或改用其他關鍵字。' : isStaffMode ? '目前沒有可銷售的商品。' : '新增商品後會顯示在這裡。'}
+            action={restockOnly ? <Button variant="secondary" onClick={() => setRestockSelected(false)}>取消待補貨篩選</Button> : searchQuery
               ? <Button variant="secondary" onClick={() => changeSearch('')}>清除搜尋</Button>
               : !isStaffMode
                 ? <Button onClick={handleOpenForm} leadingIcon={<Plus className="h-4 w-4" />}>新增商品</Button>

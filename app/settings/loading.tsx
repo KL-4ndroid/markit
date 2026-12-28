@@ -1,31 +1,34 @@
 export default function SettingsLoading() {
   return (
-    <div className="min-h-screen bg-background">
-      <div className="japanese-gradient-header border-b border-white/15 px-5 pb-7 pt-[calc(1.5rem+env(safe-area-inset-top))]">
-        <div className="mx-auto max-w-3xl">
-          <div className="h-7 w-24 rounded bg-white/30 skeleton-shimmer-header" />
-          <div className="mt-2 h-4 w-72 max-w-full rounded bg-white/20 skeleton-shimmer-header" />
+    <div className="min-h-screen bg-mist-canvas" aria-busy="true" role="status" aria-label="正在載入更多">
+      <div aria-hidden="true" className="border-b border-atelier-line bg-primary px-4 pb-5 pt-[calc(1rem+env(safe-area-inset-top))] sm:px-6">
+        <div className="mx-auto max-w-5xl space-y-2">
+          <div className="h-4 w-20 rounded bg-white/25" />
+          <div className="h-7 w-28 rounded bg-white/25" />
         </div>
       </div>
-
-      <div className="mx-auto max-w-3xl space-y-6 px-4 pb-10 pt-6 sm:px-6">
-        <div className="h-14 rounded bg-gray-100 skeleton-shimmer" />
-        {[2, 3].map((rowCount) => (
-          <section key={rowCount}>
-            <div className="mb-2 h-3 w-20 rounded bg-gray-200 skeleton-shimmer-dark" />
-            <div className="divide-y divide-gray-100 overflow-hidden rounded-card border border-gray-200 bg-white">
-              {Array.from({ length: rowCount }, (_, index) => (
-                <div key={index} className="flex h-[76px] items-center gap-3 px-4">
-                  <div className="h-10 w-10 rounded-lg bg-gray-100 skeleton-shimmer" />
-                  <div className="flex-1">
-                    <div className="h-4 w-28 rounded bg-gray-200 skeleton-shimmer-dark" />
-                    <div className="mt-2 h-3 w-48 max-w-full rounded bg-gray-100 skeleton-shimmer" />
-                  </div>
+      <div aria-hidden="true" className="mx-auto max-w-5xl space-y-3 px-4 py-4 motion-safe:animate-pulse sm:px-6">
+        <div className="grid items-start gap-5 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-8">
+          <div className="h-32 rounded-card border border-atelier-line bg-atelier-paper" />
+          <div className="space-y-5">
+            {[3, 1, 1, 1].map((total, section) => (
+              <div key={section}>
+                <div className="mb-2 h-5 w-20 rounded bg-muted" />
+                <div className="divide-y divide-atelier-line rounded-card border border-atelier-line bg-atelier-paper">
+                  {Array.from({ length: total }, (_, index) => (
+                    <div key={index} className="flex min-h-16 items-center gap-3 px-4 py-3">
+                      <div className="h-10 w-10 shrink-0 rounded-control bg-muted" />
+                      <div className="min-w-0 flex-1 space-y-2">
+                        <div className="h-4 w-1/3 rounded bg-muted" />
+                        <div className="h-3 w-2/3 rounded bg-muted" />
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              ))}
-            </div>
-          </section>
-        ))}
+              </div>
+            ))}
+          </div>
+        </div>
       </div>
     </div>
   );

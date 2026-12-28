@@ -35,9 +35,11 @@ interface MarketListCardProps {
   contextLabel?: string;
   isOpening?: boolean;
   onOpen: () => void;
+  onCheckout?: () => void;
+  onDayReview?: () => void;
 }
 
-export function MarketListCard({ item, isStaff, contextLabel, isOpening = false, onOpen }: MarketListCardProps) {
+export function MarketListCard({ item, isStaff, contextLabel, isOpening = false, onOpen, onCheckout, onDayReview }: MarketListCardProps) {
   const { canRecord } = useSubscriptionExperience();
   const [isNotesOpen, setIsNotesOpen] = useState(false);
   const preparation = item.preparationSummary;
@@ -64,7 +66,7 @@ export function MarketListCard({ item, isStaff, contextLabel, isOpening = false,
 
   return (
     <>
-      <article className="group relative rounded-card border border-primary/10 bg-atelier-paper p-4 shadow-atelier transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-atelier-lift sm:p-5 xl:px-5 xl:py-3">
+      <article className="group relative rounded-card border border-mist-line bg-atelier-paper p-4 shadow-atelier transition-shadow hover:shadow-atelier-lift sm:p-5 xl:px-5 xl:py-3">
         <button
           type="button"
           aria-label={`開啟「${item.market.name}」詳情`}
@@ -80,6 +82,7 @@ export function MarketListCard({ item, isStaff, contextLabel, isOpening = false,
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap gap-2">
                   <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-foreground"><span className={`h-2 w-2 rounded-full ${statusClasses(item)}`} aria-hidden="true" />{item.statusLabel}</span>
+                  {item.stage === 'active' && <span className="rounded-full bg-mist-soft px-2 py-1 text-xs font-medium tabular-nums text-atelier-ink">營業日 {item.displayDate.slice(5).replace('-', '/')}</span>}
                   {contextLabel ? (
                     <span className="inline-flex rounded-full bg-muted/55 px-2.5 py-1 text-xs font-medium text-foreground">
                       {contextLabel}
@@ -128,6 +131,22 @@ export function MarketListCard({ item, isStaff, contextLabel, isOpening = false,
             </p>
           </div>
 
+          {item.stage === 'active' && (
+            <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-mist-line pt-3">
+              <span className="flex items-center gap-1.5 text-sm font-medium text-primary">
+                <Clock className="h-4 w-4" aria-hidden="true" />
+                {formatClockTimeRange(item.market.operatingStartTime ?? item.market.startTime, item.market.operatingEndTime ?? item.market.endTime)}
+              </span>
+              {onCheckout && <button type="button" disabled={isOpening} onClick={onCheckout}
+                className="pointer-events-auto min-h-11 rounded-control bg-mist-primary px-5 text-sm font-semibold text-white focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2"
+                aria-label={`在「${item.market.name}」記一筆`}>記一筆</button>}
+            </div>
+          )}
+          {onDayReview && item.closedSessionDate && (
+            <button type="button" className="pointer-events-auto mt-2 min-h-11 rounded-control bg-mist-soft px-3 text-sm font-medium text-primary" disabled={isOpening} onClick={onDayReview}>
+              回顧 {item.closedSessionDate.slice(5).replace('-', '/')} 營業紀錄
+            </button>
+          )}
           {preparation ? (
             <div className="mt-4 space-y-2.5 border-t border-primary/10 pt-3 text-sm">
               {!isStaff && item.paymentReminder ? (

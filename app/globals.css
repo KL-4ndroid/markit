@@ -114,6 +114,15 @@
   --atelier-key-shadow: 0 2px 0 rgb(var(--brand-primary) / 0.10), 0 8px 18px rgb(var(--brand-primary) / 0.10);
   --atelier-lift-shadow: 0 9px 21px rgb(var(--brand-primary) / 0.08);
 
+  /* 霧藍現場 V3 語意色（Phase 3A）：核心 UI 只引用語意變數，
+     主題/ThemeLab 以 inline 變數覆寫，不在元件硬寫色碼。 */
+  --mist-primary: 76 105 114;        /* #4C6972 */
+  --mist-soft: 231 239 241;          /* #E7EFF1 */
+  --mist-canvas: 250 250 248;        /* #FAFAF8 */
+  --mist-ink: 37 62 67;              /* #253E43 */
+  --mist-line: 207 220 224;
+  --mist-muted: 82 101 106;
+
   /* 圓角系統 */
   --radius: 1.25rem;
   --radius-sm: 0.75rem;
@@ -185,13 +194,43 @@ body {
 }
 
 /* JapaneseD 全專案視覺基準。 */
+/* The default palette follows the supplied Mist design. Keep the two
+   user-selected palettes, including elements rendered through portals. */
+:root:not([data-appearance-style]) {
+  --brand-primary: var(--mist-primary);
+  --brand-primary-hover: var(--mist-ink);
+  --brand-header-primary: var(--mist-primary);
+  --brand-foreground: var(--mist-ink);
+  --brand-muted-foreground: var(--mist-muted);
+  --atelier-ink: var(--mist-ink);
+  --atelier-muted: var(--mist-muted);
+  --atelier-line: 224 231 230;
+}
+:root[data-appearance-style] {
+  --mist-primary: var(--brand-primary);
+  --mist-soft: var(--atelier-blue-soft);
+  --mist-ink: var(--atelier-ink);
+  --mist-line: var(--atelier-line);
+  --mist-canvas: var(--atelier-canvas);
+}
 .japanese-app {
   min-height: 100vh;
-  color: rgb(var(--brand-foreground));
-  background:
-    radial-gradient(circle at 10% 4%, rgb(var(--brand-soft-yellow) / 0.52), transparent 25rem),
-    radial-gradient(circle at 96% 20%, rgb(var(--brand-soft-green) / 0.42), transparent 30rem),
-    rgb(var(--brand-background));
+  background: rgb(var(--mist-canvas));
+  color: rgb(var(--mist-ink));
+}
+
+.app-chrome-content {
+  overflow-wrap: anywhere;
+  font-variant-numeric: tabular-nums;
+}
+.app-chrome-content :where(h1, h2, h3) {
+  text-wrap: balance;
+  letter-spacing: -.015em;
+}
+@media (max-width: 1023px) {
+  .app-chrome-content :where(button, a, summary, input, textarea, select) {
+    scroll-margin-block: 1rem calc(var(--app-nav-content-size) + env(safe-area-inset-bottom) + 1rem);
+  }
 }
 
 /* Welcome only: use document flow so short screens can reach both ends. */
@@ -783,6 +822,22 @@ a, button {
   .sales-workbench-frame[data-viewport-compact="true"] .sales-workbench-panel { max-height: none; overflow: visible; }
   .sales-workbench-frame[data-viewport-compact="true"] .sales-workbench-body { overflow: visible; }
   .sales-workbench-frame[data-viewport-compact="true"] .sales-checkout-action { position: static; }
+}
+
+/* Keep payment and the matching confirmation together. On shorter screens
+   they scroll normally so that every cart and keypad control can be reached. */
+@media (max-width: 1023px) {
+  .sales-workbench-body:has(.sales-checkout-action fieldset) {
+    scroll-padding-block-end: 15rem;
+  }
+  .sales-workbench-body .sales-checkout-action:has(fieldset) {
+    background-color: rgb(var(--mist-canvas));
+    box-shadow: 0 -4px 8px rgb(var(--mist-canvas));
+  }
+}
+@media (max-height: 43rem), (max-width: 359px) {
+  .sales-workbench-body .sales-checkout-action:has(fieldset) { position: static; }
+  .sales-workbench-body:has(.sales-checkout-action fieldset) { scroll-padding-block-end: 1rem; }
 }
 @media (min-width: 640px) and (max-width: 1023px) {
   .sales-workbench-frame { padding: max(1rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right)) max(1rem, env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left)); }

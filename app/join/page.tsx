@@ -292,7 +292,7 @@ function JoinPageContent() {
 
 function JoinShell({ children }: { children: React.ReactNode }) {
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-6">
+    <div className="min-h-screen bg-mist-canvas text-mist-ink flex items-center justify-center p-6">
       <div className="japanese-surface-card w-full max-w-md p-8">
         {children}
       </div>

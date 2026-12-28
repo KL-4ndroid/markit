@@ -28,18 +28,17 @@ function NavigationItemContent({
   return (
     <>
       <span
-        className={`flex h-8 min-w-10 items-center justify-center rounded-control px-2 transition-colors ${
+        className={`flex h-8 min-w-10 items-center justify-center rounded-full px-2 transition-colors ${
           active
-            ? 'scale-105 bg-primary text-white shadow-atelier-key'
-            : 'bg-transparent text-atelier-muted group-hover:bg-soft-pink group-hover:text-atelier-ink'
+            ? 'bg-mist-soft text-mist-primary'
+            : 'text-atelier-muted group-hover:bg-mist-soft group-hover:text-atelier-ink'
         }`}
       >
-        <AppNavigationIcon itemId={item.id} />
+        <AppNavigationIcon itemId={item.id} className={active ? 'h-5 w-5 stroke-[2.4]' : 'h-5 w-5'} />
       </span>
-      <span className={`text-xs ${active ? 'font-semibold text-primary' : 'text-atelier-muted'}`}>
+      <span className={`text-xs ${active ? 'font-bold text-mist-primary' : 'text-atelier-muted'}`}>
         {item.label}
       </span>
-      {active && <span className="absolute bottom-0 h-1 w-1 rounded-full bg-atelier-clay" aria-hidden="true" />}
     </>
   );
 }
@@ -65,7 +64,7 @@ export function AppBottomNavigationBar({
       aria-hidden={!visible || undefined}
       inert={inertAttribute}
       data-navigation-visible={visible ? 'true' : 'false'}
-      className={`fixed bottom-0 left-0 right-0 z-navigation border-t border-primary/10 bg-atelier-paper/95 shadow-[0_-10px_30px_rgb(123_159_166_/_0.10)] backdrop-blur-md ${showOnDesktop ? '' : 'lg:hidden'} ${
+      className={`fixed bottom-0 left-0 right-0 z-navigation border-t border-atelier-line bg-atelier-paper/95 backdrop-blur-md ${showOnDesktop ? '' : 'lg:hidden'} ${
         fitMobileShell ? 'app-bottom-navigation-fit' : 'px-2 pb-[calc(0.6rem+env(safe-area-inset-bottom))] pt-2.5'
       } ${visible ? '' : 'invisible pointer-events-none'}`}
     >

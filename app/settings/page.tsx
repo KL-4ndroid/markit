@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 
 import { salesSettingsPresentation } from '@/lib/subscription/ui-presentation';
 import { useSubscriptionExperience } from '@/components/subscription/SubscriptionExperienceProvider';
@@ -8,6 +9,7 @@ import { SubscriptionSimulationPanel } from '@/components/subscription/Subscript
 
 import {
   Camera,
+  ChevronRight,
   Cloud,
   Database,
   MoreHorizontal,
@@ -27,6 +29,8 @@ import { SettingsPageShell } from '@/components/settings/SettingsPageShell';
 import { StaffModeNotice } from '@/components/staff/StaffModeNotice';
 import { useRoleContext } from '@/lib/role-context';
 import { useAuth } from '@/lib/supabase/auth-context';
+import { useSyncContext } from '@/lib/sync-context';
+import { getSyncPresentation } from '@/lib/sync/sync-presentation';
 import { THEME_LAB_OPEN_EVENT } from '@/lib/theme-lab';
 import {
   getSettingsDestinationGroups,
@@ -46,11 +50,14 @@ export default function SettingsPage() {
   const { user } = useAuth();
   const { tier, canAnalyze } = useSubscriptionExperience();
   const { userRole, isStaff } = useRoleContext();
+  const sync = getSyncPresentation(useSyncContext());
   const groups = getSettingsDestinationGroups(isStaff);
-  const [activeSection, setActiveSection] = useState('settings-personalization');
+  const account = groups.flatMap(group => group.items).find(item => item.id === 'account');
+  const [activeSection, setActiveSection] = useState('settings-workspace');
   const settingsIndexItems = [
-    { id: 'settings-personalization', label: '個人化' },
     ...groups.map(group => ({ id: `settings-${group.id}`, label: group.label })),
+    { id: 'settings-personalization', label: '個人化' },
+    { id: 'settings-subscription', label: '訂閱方案' },
   ];
   const roleLabel = isStaff
     ? userRole.staffRole === 'manager'
@@ -63,22 +70,27 @@ export default function SettingsPage() {
   return (
     <SettingsPageShell
       title="更多"
-      description="帳號、團隊、營業偏好與系統工具都集中在這裡。"
+      description={isStaff ? '查看團隊權限與裝置設定' : '管理營業偏好與裝置設定'}
       icon={MoreHorizontal}
       isStaff={isStaff}
       maxWidthClass="max-w-5xl"
     >
       <div className="lg:grid lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-start lg:gap-8">
-        <aside className="mb-6 border-b border-primary/10 pb-5 lg:sticky lg:top-6 lg:mb-0 lg:border-b-0 lg:border-r lg:pb-0 lg:pr-6">
-          <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2 lg:block">
-            <div className="min-w-0">
-              <p className="break-words text-sm font-semibold text-foreground [overflow-wrap:anywhere]">{user?.email ?? '尚未登入'}</p>
-              <p className="mt-1 text-xs text-muted-foreground">目前身分：{roleLabel}</p>
-            </div>
-            <span className="shrink-0 rounded-full bg-primary/10 px-3 py-1.5 text-xs font-medium text-primary lg:mt-3 lg:inline-flex">
-              {isStaff ? '團隊模式' : '營運者'}
-            </span>
-          </div>
+        <aside className="mb-5 min-w-0 lg:sticky lg:top-6 lg:mb-0">
+          {account && (
+            <Link href={account.href} className="block rounded-card border border-atelier-line bg-atelier-paper p-4 hover:border-primary/40 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary">
+              <span className="flex items-center gap-2 text-sm font-semibold text-foreground">
+                <Cloud className="h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+                {account.label}
+                <ChevronRight className="ml-auto h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+              </span>
+              <span className="mt-2 block text-sm text-foreground [overflow-wrap:anywhere]">{user?.email ?? '尚未登入'}</span>
+              <span className="mt-3 flex flex-wrap items-center justify-between gap-2 text-xs font-medium text-muted-foreground">
+                <span>{roleLabel}</span>
+                {user && <span className={`rounded-full px-2 py-1 ${sync.tone}`}>{sync.label}</span>}
+              </span>
+            </Link>
+          )}
 
           <nav className="mt-7 hidden space-y-1 lg:block" aria-label="設定分類">
             {settingsIndexItems.map(item => (
@@ -98,23 +110,11 @@ export default function SettingsPage() {
         <div className="min-w-0">
           {isStaff && <StaffModeNotice compact className="mb-6" />}
 
-          <div className="space-y-6">
+          <div className="space-y-5">
             {!isStaff && <SubscriptionSimulationPanel />}
-            <SettingsSection id="settings-personalization" title="個人化">
-              <SettingsActionRow
-                label="外觀與主題"
-                description="選擇喜歡的配色，打造自己的出攤介面"
-                icon={Palette}
-                onClick={() => window.dispatchEvent(new Event(THEME_LAB_OPEN_EVENT))}
-              />
-            </SettingsSection>
-            <SettingsSection id="settings-subscription" title="訂閱方案">
-              <SettingsMenuRow href="/subscription" label="目前方案與功能" description="免費、輕量與高階版的功能範圍" icon={Users} />
-            </SettingsSection>
-
             {groups.map((group) => (
               <SettingsSection key={group.id} id={`settings-${group.id}`} title={group.label}>
-                {group.items.filter(item => isStaff || item.id !== 'team' || canAnalyze).map((item) => (
+                {group.items.filter(item => item.id !== 'account' && (isStaff || item.id !== 'team' || canAnalyze)).map((item) => (
                   <SettingsMenuRow
                     key={item.id}
                     href={item.href}
@@ -125,6 +125,17 @@ export default function SettingsPage() {
                 ))}
               </SettingsSection>
             ))}
+            <SettingsSection id="settings-personalization" title="個人化">
+              <SettingsActionRow
+                label="外觀與主題"
+                description="更換介面配色"
+                icon={Palette}
+                onClick={() => window.dispatchEvent(new Event(THEME_LAB_OPEN_EVENT))}
+              />
+            </SettingsSection>
+            <SettingsSection id="settings-subscription" title="訂閱方案">
+              <SettingsMenuRow href="/subscription" label="目前方案與功能" description="免費、輕量與高階版的功能範圍" icon={Users} />
+            </SettingsSection>
           </div>
         </div>
       </div>

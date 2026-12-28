@@ -21,9 +21,10 @@ const photoFlow = read('components/markets/SalesPhotoEvidenceFlowDialog.tsx');
 
 assert.match(workbench, /aria-label="收款與銷售"/);
 assert.doesNotMatch(workbench, /fixed inset-x-0 bottom-0/);
-assert.match(workbench, /grid grid-cols-2 gap-2/);
-assert.match(workbench, />快速收款</);
-assert.match(workbench, />商品銷售</);
+assert.match(workbench, /aria-haspopup="dialog"[\s\S]*記一筆/);
+assert.match(workbench, /setActiveTransactionMode\('preferred'\)/);
+assert.match(transaction, /role="tablist"[\s\S]*快速記帳[\s\S]*商品點單/);
+assert.equal((transaction.match(/role="tab"/g) ?? []).length, 2);
 assert.doesNotMatch(workbench, /InteractionButtons|待補照片|照片已齊|ImagePlus|CheckCircle2/);
 assert.match(workbench, /<Dialog[\s\S]*presentation="sheet"/);
 assert.match(workbench, /onTransactionCompleted=\{completeTransaction\}/);
@@ -58,10 +59,10 @@ assert.match(summary, /onClick\?: \(\) => void/);
 assert.match(summary, /<SummaryValue item=\{item\}/);
 
 assert.match(transaction, /presentation\?: TransactionPresentation/);
-assert.match(transaction, /onTransactionCompleted=\{completeTransaction\}/g);
-for (const source of [quickSale, productSale]) {
-  assert.match(source, /onTransactionCompleted\?\.\(\)/);
-}
+assert.match(transaction, /onComplete=\{\(\) => void submit\('quick'\)\}/);
+assert.match(transaction, /onComplete=\{\(\) => void submit\('products'\)\}/);
+assert.match(read('components/sales/useLiveSale.ts'), /onTransactionCompleted\?\.\(\)/);
+for (const source of [quickSale, productSale]) assert.match(source, /onComplete/);
 assert.match(quickSale, /<QuickAmountCheckout[\s\S]*presentation=\{presentation\}/);
 for (const source of [quickAmountCheckout, productSale]) {
   assert.match(source, /presentation === 'sheet'[\s\S]*sticky bottom-0/);

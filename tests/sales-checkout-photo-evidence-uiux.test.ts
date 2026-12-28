@@ -29,20 +29,23 @@ assert.match(receiptSource, /本場累計收入[\s\S]*查看回顧/);
 assert.match(workspaceSource, /role="tablist"/);
 assert.match(workspaceSource, /aria-controls=\{`transaction-panel-quick-/);
 assert.match(workspaceSource, /aria-controls=\{`transaction-panel-products-/);
-assert.match(workspaceSource, /const selectedMode = controlledMode \?\? mode/);
-assert.match(workspaceSource, /hidden=\{selectedMode !== 'quick'\}/);
-assert.match(workspaceSource, /hidden=\{selectedMode !== 'products'\}/);
-// A new sale defaults to cash; changing the method applies only to this sale.
-assert.match(workspaceSource, /useState<SalesPaymentMethod>\('cash'\)/);
+assert.match(workspaceSource, /const selectedMode = unresolved \?\? mode/);
+for (const mode of ['quick', 'products']) {
+  assert.ok(workspaceSource.includes("hidden={selectedMode !== '" + mode + "'}"));
+  assert.ok(workspaceSource.includes("sharedDraftStore.get(scope, '" + mode + "')"));
+  assert.ok(workspaceSource.includes("onComplete={() => void submit('" + mode + "')}"));
+}
 assert.doesNotMatch(workspaceSource, /markit:last-sales-payment-method/);
-assert.match(workspaceSource, /const completeTransaction = \(\) => \{\s*setPaymentMethod\('cash'\);/);
-assert.equal((workspaceSource.match(/onTransactionCompleted=\{completeTransaction\}/g) ?? []).length, 2);
+const live = read('components/sales/useLiveSale.ts');
+assert.match(live, /controller.submit/);
+assert.match(live, /sharedDraftStore.submit/);
+assert.match(live, /saveSaleMode\(scope, mode\)/);
 assert.match(workspaceSource, /<QuickInteractionButtons/);
 assert.match(workspaceSource, /<QuickTransactionGrid/);
 assert.match(workspaceSource, /本場需拍照/);
 assert.doesNotMatch(workspaceSource, /role="switch"|onTogglePhotoRequirement/);
 
-for (const source of [quickRevenueSource, productSaleSource, addRevenueSource]) {
+for (const source of [live, addRevenueSource]) {
   assert.match(source, /recordDealWithOptionalSalesPhotoEvidence/);
   assert.match(source, /onSalesPhotoEvidenceResult/);
 }
@@ -51,13 +54,12 @@ for (const source of [quickAmountCheckout, productSaleSource, addRevenueSource])
   assert.match(source, /<PaymentMethodSelector/);
 }
 for (const source of [quickRevenueSource, productSaleSource]) {
-  const failedSave = source.indexOf('本次輸入已保留。');
-  const stopRetry = source.indexOf('return;', failedSave);
-  const resetPayment = source.indexOf("setLocalPaymentMethod('cash')", failedSave);
-  const completeSale = source.indexOf('onTransactionCompleted?.();', failedSave);
-  assert.ok(failedSave > 0 && stopRetry > failedSave && resetPayment > stopRetry && completeSale > resetPayment,
-    'Failed submissions must return before resetting the payment method or completing the sale');
+  assert.match(source, /sharedDraftStore.update/);
+  assert.match(source, /onComplete/);
+  assert.doesNotMatch(source, /recordDeal|recordEvent/);
 }
+assert.ok(live.indexOf('await sharedDraftStore.submit') < live.indexOf('finish(mode, result.transaction)'));
+assert.match(live, /catch \(error\)[\s\S]*?本次輸入已保留。[\s\S]*?return;[\s\S]*?finish\(mode, result.transaction\)/);
 assert.match(quickAmountCheckout, /完成收款 NT\$/);
 assert.match(productSaleSource, /完成交易 NT\$/);
 assert.doesNotMatch(productSaleSource, /handlePayment\(['"]cash['"]\)|grid-cols-5/);

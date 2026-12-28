@@ -1,62 +1,27 @@
-/**
- * 分析頁載入骨架屏
- * - 純黑白灰階設計：不受主題色影響，視覺一致
- * - 流光效果：由左至右的光影流動
- * - 佈局 100% 同步真實頁面
- */
-
 export default function AnalyticsLoading() {
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header Skeleton - 純灰階 */}
-      <div className="japanese-gradient-header rounded-b-[2rem] px-6 pb-8 pt-12">
-        <div className="max-w-lg mx-auto">
-          <div className="flex items-center justify-between mb-2">
-            <div className="h-8 w-24 bg-white/30 rounded-lg skeleton-shimmer-header"></div>
-            <div className="h-8 w-24 bg-white/30 rounded-full skeleton-shimmer-header"></div>
-          </div>
-          <div className="h-4 w-48 bg-white/20 rounded skeleton-shimmer-header"></div>
+    <div className="min-h-screen bg-mist-canvas" aria-busy="true" role="status" aria-label="正在載入分析">
+      <div aria-hidden="true" className="border-b border-atelier-line bg-primary px-4 pb-5 pt-[calc(1rem+env(safe-area-inset-top))] sm:px-6">
+        <div className="mx-auto max-w-7xl space-y-2">
+          <div className="h-4 w-20 rounded bg-white/25" />
+          <div className="h-7 w-28 rounded bg-white/25" />
         </div>
       </div>
-
-      {/* Content Skeleton */}
-      <div className="max-w-lg mx-auto px-6 -mt-4 space-y-6">
-        {/* 日期篩選骨架 - 純灰階陰影 */}
-        <div className="bg-white rounded-[1.5rem] p-2 shadow-lg shadow-gray-200/50">
-          <div className="flex gap-1">
-            {[1, 2, 3, 4].map((i) => (
-              <div
-                key={i}
-                className="flex-1 h-10 bg-gray-100 rounded-xl skeleton-shimmer"
-              ></div>
-            ))}
-          </div>
+      <div aria-hidden="true" className="mx-auto max-w-7xl space-y-3 px-4 py-4 motion-safe:animate-pulse sm:px-6">
+        <div className="h-11 rounded-control bg-atelier-paper" />
+        <div className="flex justify-between gap-2">
+          <div className="h-11 w-1/3 rounded-control bg-muted" />
+          <div className="h-11 w-1/3 rounded-control bg-muted" />
         </div>
-
-        {/* 統計卡片骨架 - 純灰階陰影 */}
-        <div className="grid grid-cols-2 gap-4">
-          {[1, 2, 3, 4].map((i) => (
-            <div
-              key={i}
-              className="bg-white rounded-[1.5rem] p-4 shadow-lg shadow-gray-200/50"
-            >
-              <div className="h-8 w-20 bg-gray-200 rounded mb-2 skeleton-shimmer-dark"></div>
-              <div className="h-4 w-16 bg-gray-100 rounded skeleton-shimmer"></div>
+        <div className="grid grid-cols-2 gap-4 rounded-card border border-atelier-line bg-atelier-paper p-4 lg:grid-cols-4">
+          {[1, 2, 3, 4].map(index => (
+            <div key={index} className="space-y-2">
+              <div className="h-4 w-1/2 rounded bg-muted" />
+              <div className="h-6 w-3/4 rounded bg-muted" />
             </div>
           ))}
         </div>
-
-        {/* 圖表骨架 - 純灰階陰影 */}
-        <div className="bg-white rounded-[1.5rem] p-6 shadow-lg shadow-gray-200/50">
-          <div className="h-6 w-32 bg-gray-200 rounded mb-4 skeleton-shimmer-dark"></div>
-          <div className="h-48 bg-gray-50 rounded-xl skeleton-shimmer-light"></div>
-        </div>
-
-        {/* 圖表骨架 2 - 純灰階陰影 */}
-        <div className="bg-white rounded-[1.5rem] p-6 shadow-lg shadow-gray-200/50">
-          <div className="h-6 w-32 bg-gray-200 rounded mb-4 skeleton-shimmer-dark"></div>
-          <div className="h-48 bg-gray-50 rounded-xl skeleton-shimmer-light"></div>
-        </div>
+        <div className="h-48 rounded-card border border-atelier-line bg-atelier-paper" />
       </div>
     </div>
   );

@@ -27,6 +27,7 @@ import { AnalyticsSummaryHighlights } from '@/components/analytics/AnalyticsSumm
 import { AdvancedAnalysisGate } from '@/components/analytics/AdvancedAnalysisGate';
 import { BasicProductRankingCard } from '@/components/analytics/BasicProductRankingCard';
 import { DateRangeFilter } from '@/components/analytics/DateRangeFilter';
+import { consumeAnalyticsFilters, rememberAnalyticsFilters } from '@/components/analytics/report-return-state';
 import { MarketRecapCard } from '@/components/analytics/MarketRecapCard';
 import { MarketTrendCard } from '@/components/analytics/MarketTrendCard';
 import { RecentMarketRevenuePreview } from '@/components/analytics/RecentMarketRevenuePreview';
@@ -152,6 +153,14 @@ export default function AnalyticsPage() {
   }, []);
 
   const currentOwnerId = !isRoleLoading && !roleError && !isStaff ? user?.id : undefined;
+  useEffect(() => {
+    if (!currentOwnerId) return;
+    const saved = consumeAnalyticsFilters(currentOwnerId);
+    if (!saved) return;
+    setActiveTab(saved.tab);
+    setDateRange(saved.range);
+    setSelectedMarketId(saved.marketId);
+  }, [currentOwnerId]);
   const shouldLoadAnalyticsCapability = !isRoleLoading
     && !roleError
     && !isStaff;
@@ -238,7 +247,7 @@ export default function AnalyticsPage() {
   }, [dateRange, selectableMarkets, selectedMarketId]);
 
   useEffect(() => {
-    if (dateRange !== 'single') return;
+    if (dateRange !== 'single' || !selectableMarkets.length) return;
     if (selectedMarketId && selectableMarkets.some(market => market.id === selectedMarketId)) return;
     setSelectedMarketId(selectableMarkets[0]?.id ?? '');
   }, [dateRange, selectableMarkets, selectedMarketId]);
@@ -467,47 +476,54 @@ export default function AnalyticsPage() {
     || syncStatus === SyncStatus.OFFLINE;
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-mist-canvas text-mist-ink">
       <WorkspacePageHeader
         title="分析"
-        eyebrow="營運決策"
+        eyebrow="市集回顧"
         icon={BarChart3}
         widthMode="report"
         action={(
-          <div className="flex items-center gap-1">
-            {!isStaff && !isRoleLoading && !roleError && (
-              <Link href="/reports/settlement" className="inline-flex min-h-11 items-center gap-2 rounded-control bg-transparent px-3 text-sm font-medium text-white transition hover:bg-primary-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-white">
-                <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />查看完整報告
-              </Link>
-            )}
-            <IconButton
-              label="重新整理分析"
-              tooltip="重新整理"
-              tone="inverse"
-              disabled={isRecalculating}
-              icon={<RefreshCw className={`h-5 w-5 ${isRecalculating ? 'animate-spin' : ''}`} aria-hidden="true" />}
-              onClick={() => void handleRecalculate()}
-            />
-          </div>
+          <IconButton
+            label="重新整理分析"
+            tooltip="重新整理"
+            tone="inverse"
+            disabled={isRecalculating}
+            icon={<RefreshCw className={`h-5 w-5 ${isRecalculating ? 'animate-spin' : ''}`} aria-hidden="true" />}
+            onClick={() => void handleRecalculate()}
+          />
         )}
       />
 
-      <div className="mx-auto max-w-7xl px-4 pb-10 pt-6 sm:px-6">
-        <section className="space-y-3 lg:sticky lg:top-3 lg:z-20 lg:rounded-card lg:border lg:border-primary/10 lg:bg-background/95 lg:p-3 lg:shadow-sm lg:backdrop-blur" aria-label="分析範圍與內容">
-          {activeTab !== 'regions' && <DateRangeFilter
-            value={dateRange}
-            onChange={setDateRange}
-            markets={selectableMarkets}
-            selectedMarketId={selectedMarketId}
-            onMarketChange={setSelectedMarketId}
-          />}
-
+      <div className="mx-auto max-w-7xl px-4 pb-10 pt-3 sm:px-6">
+        <section className="space-y-3 lg:sticky lg:top-3 lg:z-20 lg:rounded-card lg:border lg:border-atelier-line lg:bg-atelier-paper lg:p-3" aria-label="分析範圍與內容">
           <Tabs
             items={ANALYTICS_TABS}
             value={activeTab}
             onChange={setActiveTab}
             ariaLabel="分析內容"
+            className="max-sm:[&>button]:px-2"
           />
+          <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-1">
+            {activeTab !== 'regions' && <DateRangeFilter
+              value={dateRange}
+              onChange={setDateRange}
+              markets={selectableMarkets}
+              selectedMarketId={selectedMarketId}
+              onMarketChange={setSelectedMarketId}
+            />}
+            {!isStaff && !isRoleLoading && !roleError && (
+              <Link
+                href="/reports/settlement"
+                onClick={event => {
+                  if (!currentOwnerId || event.defaultPrevented || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+                  rememberAnalyticsFilters(currentOwnerId, { tab: activeTab, range: dateRange, marketId: selectedMarketId });
+                }}
+                className="ml-auto inline-flex min-h-11 items-center gap-2 rounded-control px-2 text-sm font-medium text-primary hover:bg-primary/5 focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
+              >
+                <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />查看完整報告
+              </Link>
+            )}
+          </div>
         </section>
 
         {isPotentiallyStale && (
@@ -548,7 +564,7 @@ export default function AnalyticsPage() {
             />
           </div>
         ) : (
-          <div className="mt-5 space-y-5">
+          <div className="mt-3 space-y-4 lg:mt-5 lg:space-y-5">
             <MarketFeeReviewNotice markets={markets} />
             {finance.error && <div role="status" className="rounded-control border border-border bg-atelier-paper p-4 text-sm text-muted-foreground">
               <p>{finance.error}</p>

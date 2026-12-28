@@ -85,6 +85,11 @@ import {
 } from '@/lib/markets/market-workspace';
 import { deriveRoleCapabilities, hasCapability } from '@/lib/permissions/role-capabilities';
 import { useMarketOperatingSession } from '@/hooks/useMarketOperatingSession';
+import { resolveWorkspace, type WorkspaceTask } from '@/lib/markets/workspace-resolver';
+import { MarketSaleReceipt } from './MarketSaleReceipt';
+import { formatSalesPaymentMethod } from '@/lib/sales/payment-methods';
+import type { SalesTransactionSummary } from '@/lib/sales/sale-summary';
+import type { SalesPhotoEvidenceRuntimeResultHandler } from '@/lib/sales/photo-evidence-runtime-enqueue';
 import type { LocalPendingSalesPhotoEvidenceCreation } from '@/lib/sales/photo-evidence-pending-creation';
 import type { Market, Event, DealClosedPayload } from '@/types/db';
 
@@ -95,11 +100,15 @@ const EditMarketForm = dynamic(() =>
 interface StaffMarketDetailViewProps {
   market: Market;
   initialPhotoEvidenceView?: 'pending_list';
-  initialTransactionMode?: 'products';
+  initialTask?: WorkspaceTask | null;
+  reportDate?: string | null;
+  onInitialModeConsumed?: () => void;
   returnTo?: string | null;
 }
 
-export function StaffMarketDetailView({ market, initialPhotoEvidenceView, initialTransactionMode, returnTo }: StaffMarketDetailViewProps) {
+export function StaffMarketDetailView({
+  market, initialPhotoEvidenceView: requestedPhotoView, initialTask, reportDate, onInitialModeConsumed, returnTo,
+}: StaffMarketDetailViewProps) {
   const marketId = market.id!;
   const { user } = useAuth();
   const { userRole, isOwner, isLoading: isRoleLoading, roleRefreshState } = useRoleContext();
@@ -110,7 +119,7 @@ export function StaffMarketDetailView({ market, initialPhotoEvidenceView, initia
     staffRole: userRole.staffRole,
   });
   const canRecordInteraction =
-    !isRoleLoading && hasCapability(roleCapabilities, 'canRecordInteraction');
+    !isRoleLoading && hasCapability(roleCapabilities, 'canRecordInteraction') && roleRefreshState.isAuthorizationFresh;
   const canEditMarketBasic =
     !isRoleLoading && hasCapability(roleCapabilities, 'canEditMarketBasic');
   const canManageFieldNotes =
@@ -124,7 +133,7 @@ export function StaffMarketDetailView({ market, initialPhotoEvidenceView, initia
   const canDeleteOwnRecord =
     !isRoleLoading && hasCapability(roleCapabilities, 'canDeleteOwnSameDayRecord');
   const canRecordDeal =
-    !isRoleLoading && hasCapability(roleCapabilities, 'canRecordDeal');
+    !isRoleLoading && hasCapability(roleCapabilities, 'canRecordDeal') && roleRefreshState.isAuthorizationFresh;
   const isManagerRole = userRole.staffRole === 'manager';
   const deleteActorId = canDeleteOwnRecord && !isManagerRole ? user?.id : undefined;
   const [showEditMarketForm, setShowEditMarketForm] = useState(false);
@@ -132,6 +141,16 @@ export function StaffMarketDetailView({ market, initialPhotoEvidenceView, initia
   const operatingSession = useMarketOperatingSession(market);
   const isOperating = operatingSession.canRecordLiveActivity;
   const workspacePhase = operatingSession.workspacePhase;
+  const workspace = resolveWorkspace({
+    market, session: operatingSession, task: initialTask, viewDate: reportDate, returnTo, isStaff: true,
+    staffCanRecordDeal: canRecordDeal, staffCanReadSales: canReadSales, canOpenPhotos: canRecordDeal,
+  });
+  const initialTransactionMode = workspace.transactionMode;
+  const initialPhotoEvidenceView = canRecordDeal ? requestedPhotoView : undefined;
+  const transactionScope = {
+    userId: user?.id, brandId: market.relationship_owner_id ?? market.owner_id ?? userRole.ownerId ?? undefined,
+    sessionDate: workspace.sessionDate ?? undefined,
+  };
   const operatingStatus = {
     status: isOperating
       ? 'operating'
@@ -146,8 +165,15 @@ export function StaffMarketDetailView({ market, initialPhotoEvidenceView, initia
         : 'bg-soft-yellow text-secondary',
   } as const;
   const [workspaceView, setWorkspaceView] = useState<StaffMarketWorkspaceView>(() =>
-    getDefaultStaffMarketWorkspaceView(workspacePhase)
+    workspace.zone === 'records' || workspace.zone === 'tasks' || workspace.zone === 'live'
+      ? workspace.zone : getDefaultStaffMarketWorkspaceView(workspacePhase)
   );
+  useEffect(() => {
+    if (!initialTask || !workspace.taskAllowed) return;
+    if (workspace.zone === 'records' || workspace.zone === 'tasks' || workspace.zone === 'live') {
+      setWorkspaceView(workspace.zone);
+    }
+  }, [initialTask, reportDate, workspace.taskAllowed, workspace.zone]);
 
   const handleStartEarlyOperation = useCallback(async () => {
     if (
@@ -206,7 +232,12 @@ export function StaffMarketDetailView({ market, initialPhotoEvidenceView, initia
     canHandleItem: isLocalSalesPhotoEvidenceCaptureAllowed,
     initialView: initialPhotoEvidenceView,
   });
+  const [receipt, setReceipt] = useState<{ session: string | null; sale: SalesTransactionSummary } | null>(null);
   const handleSalesPhotoEvidenceResult = salesPhotoEvidenceFlow.handleSalesPhotoEvidenceResult;
+  const handleLiveSaleResult: SalesPhotoEvidenceRuntimeResultHandler = result => {
+    if (canReadSales && canRecordDeal) setReceipt({ session: workspace.sessionDate, sale: result.transaction });
+    return handleSalesPhotoEvidenceResult(result);
+  };
   const handleOpenPendingSalesPhotoEvidence = salesPhotoEvidenceFlow.openPendingList;
 
   // ✅ 載入成交事件（從 db.events 讀取，員工呼叫 OK）
@@ -271,15 +302,14 @@ export function StaffMarketDetailView({ market, initialPhotoEvidenceView, initia
   const stats = useMarketStatsFromProjection(market);
 
   return (
-    <div className="min-h-screen bg-atelier-canvas pb-20 text-atelier-ink">
-      <header className="japanese-gradient-header japanese-gradient-header-staff rounded-b-[2rem] px-4 pb-6 pt-[calc(1rem+env(safe-area-inset-top))] text-white">
+    <div className="min-h-screen bg-mist-canvas pb-20 text-atelier-ink">
+      <header className="japanese-gradient-header japanese-gradient-header-staff rounded-b-card px-4 pb-4 pt-[calc(.5rem+env(safe-area-inset-top))] text-white">
         <div className="mx-auto max-w-5xl">
           <div className="relative sm:flex sm:items-start sm:justify-between sm:gap-3">
             <div className="flex min-w-0 flex-1 flex-col items-start gap-3 sm:flex-row">
               <MarketReturnLink returnTo={returnTo} />
               <div className="min-w-0 flex-1">
-                <p className="text-xs font-semibold text-white">今天一起把現場顧好</p>
-                <h1 className="mt-1 break-words text-2xl font-semibold leading-tight text-white">{market.name}</h1>
+                <h1 className="break-words text-xl font-semibold leading-snug text-white sm:text-2xl">{market.name}</h1>
                 <div className="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-xs text-white">
                   {/* 日期 */}
                   <div className="flex items-start gap-1.5">
@@ -298,7 +328,6 @@ export function StaffMarketDetailView({ market, initialPhotoEvidenceView, initia
                     <span className="truncate">{market.location}</span>
                   </div>
                 </div>
-                <p className="mt-2 text-xs leading-5 text-white">交易、照片與待辦，都在熟悉的位置等你。</p>
               </div>
             </div>
             
@@ -325,6 +354,7 @@ export function StaffMarketDetailView({ market, initialPhotoEvidenceView, initia
           value={workspaceView}
           onChange={setWorkspaceView}
           ariaLabel="員工市集工作台"
+          panelId="staff-market-workspace-panel"
           items={[
             { id: 'live', label: '現場', icon: Store, badge: salesPhotoEvidenceFlow.pendingCount },
             { id: 'records', label: '紀錄', icon: Clock },
@@ -332,9 +362,12 @@ export function StaffMarketDetailView({ market, initialPhotoEvidenceView, initia
           ]}
         />
 
+        <div id="staff-market-workspace-panel" role="tabpanel" aria-labelledby={`staff-market-workspace-panel-tab-${workspaceView}`}>
+        {workspace.disabledReason && <p className="mb-3 rounded-control bg-mist-soft p-3 text-sm" role="status">{workspace.disabledReason}</p>}
         <MarketWorkspaceSummary
+          disclosure={isOperating && workspaceView === 'live' && canReadSales ? '本場小計' : undefined}
           phase={workspacePhase}
-          phaseLabel={operatingSession.label}
+          phaseLabel={isOperating && workspace.sessionDate ? `${operatingSession.label} · ${workspace.sessionDate.slice(5).replace('-', '/')} 營業日` : operatingSession.label}
           operatingTime={formatClockTimeRange(market.operatingStartTime, market.operatingEndTime) || null}
           compactOnMobile={workspacePhase === 'operating' && workspaceView === 'live'}
           items={!canReadSales
@@ -349,14 +382,14 @@ export function StaffMarketDetailView({ market, initialPhotoEvidenceView, initia
                 { label: '待補照片', value: salesPhotoEvidenceFlow.pendingCount },
               ]
             : [
-                { label: '收入', value: formatCurrency(stats?.totalRevenue ?? 0), emphasis: true },
+                { label: '整場收入', value: formatCurrency(stats?.totalRevenue ?? 0), emphasis: true },
                 { label: '成交', value: stats?.totalDeals ?? 0 },
                 {
                   label: '待補照片',
                   value: salesPhotoEvidenceFlow.pendingCount > 0
                     ? `${salesPhotoEvidenceFlow.pendingCount} 筆`
                     : '照片已齊',
-                  onClick: workspaceView === 'live' && salesPhotoEvidenceFlow.pendingCount > 0
+                  onClick: canRecordDeal && workspaceView === 'live' && salesPhotoEvidenceFlow.pendingCount > 0
                     ? handleOpenPendingSalesPhotoEvidence
                     : undefined,
                   actionLabel: `處理 ${salesPhotoEvidenceFlow.pendingCount} 筆待補照片`,
@@ -386,6 +419,15 @@ export function StaffMarketDetailView({ market, initialPhotoEvidenceView, initia
         {/* ✅ 營業中時的操作區 - 員工核心工作功能 */}
         {workspaceView === 'live' && isOperating && (
           <>
+            {canRecordDeal && canReadSales && receipt && receipt.session === workspace.sessionDate && (
+              <MarketSaleReceipt
+                dealEventId={receipt.sale.dealEventId}
+                amount={receipt.sale.totalAmount}
+                paymentLabel={formatSalesPaymentMethod(receipt.sale.paymentMethod)}
+                totalRevenue={stats?.totalRevenue ?? market.totalRevenue ?? 0}
+                onReview={() => setWorkspaceView('records')}
+              />
+            )}
             {canRecordInteraction && (
               <OperatingInteractionPanel
                 marketId={marketId}
@@ -399,12 +441,14 @@ export function StaffMarketDetailView({ market, initialPhotoEvidenceView, initia
               marketId={marketId}
               marketReturnTo={returnTo}
               initialMode={initialTransactionMode}
+              scope={transactionScope}
+              onInitialModeConsumed={onInitialModeConsumed}
               canRecordDeal={canRecordDeal}
               salesPhotoEvidenceRequired={salesPhotoEvidenceRequired}
               pendingPhotoCount={salesPhotoEvidenceFlow.pendingCount}
               onOpenPendingPhotos={handleOpenPendingSalesPhotoEvidence}
               salesPhotoEvidenceContext={addRevenueSalesPhotoEvidenceContext}
-              onSalesPhotoEvidenceResult={handleSalesPhotoEvidenceResult}
+              onSalesPhotoEvidenceResult={handleLiveSaleResult}
               hideProfit
             />
 
@@ -438,11 +482,13 @@ export function StaffMarketDetailView({ market, initialPhotoEvidenceView, initia
                 marketId={marketId}
                 marketReturnTo={returnTo}
                 initialMode={initialTransactionMode}
+                scope={transactionScope}
+                onInitialModeConsumed={onInitialModeConsumed}
                 salesPhotoEvidenceRequired={salesPhotoEvidenceRequired}
                 pendingPhotoCount={salesPhotoEvidenceFlow.pendingCount}
                 onOpenPendingPhotos={handleOpenPendingSalesPhotoEvidence}
                 salesPhotoEvidenceContext={addRevenueSalesPhotoEvidenceContext}
-                onSalesPhotoEvidenceResult={handleSalesPhotoEvidenceResult}
+                onSalesPhotoEvidenceResult={handleLiveSaleResult}
                 hideProfit
               />
               </div>
@@ -620,6 +666,7 @@ export function StaffMarketDetailView({ market, initialPhotoEvidenceView, initia
           market={market}
           dealRecordCountByDate={dealRecordCountByDate}
           hideProfit={true}
+          focusDate={workspace.viewDate ?? undefined}
           onAddRevenue={handleOpenAddRevenue}
           onDateClick={handleDateClick}
           canAddRevenue={canRecordDeal}
@@ -702,6 +749,7 @@ export function StaffMarketDetailView({ market, initialPhotoEvidenceView, initia
           </div>
         </section>
         )}
+        </div>
       </div>
 
       {/* 補登收入對話框（透過 DailyRevenueStats 觸發） */}

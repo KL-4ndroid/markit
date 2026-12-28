@@ -1,53 +1,27 @@
-/**
- * 商品頁載入骨架屏
- * - 純黑白灰階設計：不受主題色影響，視覺一致
- * - 流光效果：由左至右的光影流動
- * - 佈局 100% 同步真實頁面
- */
-
 export default function ProductsLoading() {
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header Skeleton - 純灰階 */}
-      <div className="japanese-gradient-header rounded-b-[2rem] px-6 pb-8 pt-12">
-        <div className="max-w-lg mx-auto">
-          <div className="flex items-center justify-between mb-2">
-            <div className="h-8 w-24 bg-white/30 rounded-lg skeleton-shimmer-header"></div>
-            <div className="w-12 h-12 bg-white/30 rounded-full skeleton-shimmer-header"></div>
-          </div>
-          <div className="h-4 w-32 bg-white/20 rounded skeleton-shimmer-header"></div>
+    <div className="min-h-screen bg-mist-canvas" aria-busy="true" role="status" aria-label="正在載入商品">
+      <div aria-hidden="true" className="border-b border-atelier-line bg-primary px-4 pb-5 pt-[calc(1rem+env(safe-area-inset-top))] sm:px-6">
+        <div className="mx-auto max-w-5xl space-y-2">
+          <div className="h-4 w-20 rounded bg-white/25" />
+          <div className="h-7 w-28 rounded bg-white/25" />
         </div>
       </div>
-
-      {/* Content Skeleton */}
-      <div className="max-w-lg mx-auto px-6 -mt-4">
-        {/* 搜尋框骨架 - 純灰階陰影 */}
-        <div className="bg-white rounded-[1.5rem] p-4 shadow-lg shadow-gray-200/50 mb-4">
-          <div className="h-10 bg-gray-100 rounded-xl skeleton-shimmer"></div>
+      <div aria-hidden="true" className="mx-auto max-w-5xl space-y-3 px-4 py-4 motion-safe:animate-pulse sm:px-6">
+        <div className="h-11 rounded-control bg-muted" />
+        <div className="h-11 rounded-control bg-atelier-paper" />
+        <div className="flex min-h-11 items-center justify-between">
+          <div className="h-5 w-20 rounded bg-muted" />
+          <div className="h-5 w-24 rounded bg-muted" />
         </div>
-
-        {/* Tabs 骨架 - 純灰階陰影 */}
-        <div className="bg-white rounded-[1.5rem] p-2 shadow-lg shadow-gray-200/50 mb-6">
-          <div className="flex gap-1">
-            {[1, 2, 3, 4].map((i) => (
-              <div
-                key={i}
-                className="flex-1 h-10 bg-gray-100 rounded-xl skeleton-shimmer"
-              ></div>
-            ))}
-          </div>
-        </div>
-
-        {/* 商品網格骨架 - 純灰階陰影 */}
-        <div className="grid grid-cols-2 gap-4 pb-6">
-          {[1, 2, 3, 4, 5, 6].map((i) => (
-            <div
-              key={i}
-              className="bg-white rounded-[1.5rem] p-4 shadow-lg shadow-gray-200/50"
-            >
-              <div className="h-24 bg-gray-100 rounded-xl mb-3 skeleton-shimmer"></div>
-              <div className="h-4 w-20 bg-gray-200 rounded mb-2 skeleton-shimmer-dark"></div>
-              <div className="h-5 w-16 bg-gray-100 rounded skeleton-shimmer"></div>
+        <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-1">
+          {[1, 2, 3, 4, 5, 6].map(index => (
+            <div key={index} className="flex items-center gap-3 rounded-card border border-atelier-line bg-atelier-paper p-3">
+              <div className="h-16 w-16 shrink-0 rounded-control bg-muted" />
+              <div className="min-w-0 flex-1 space-y-2">
+                <div className="h-4 w-2/3 rounded bg-muted" />
+                <div className="h-5 w-1/3 rounded bg-muted" />
+              </div>
             </div>
           ))}
         </div>

@@ -11,6 +11,10 @@ try {
   const state = {category:'accessory',query:'耳環',showInactive:true,scrollY:420} as const;
   writeProductListState(owner,state);
   assert.deepEqual(readProductListState(owner),state);
+  writeProductListState(owner,{...state,showInactive:false,needsRestock:true});
+  assert.deepEqual(readProductListState(owner),{...state,showInactive:false,needsRestock:true});
+  values.set(owner,JSON.stringify({...state,needsRestock:'true'}));
+  assert.deepEqual(readProductListState(owner),state);
   values.set('product-list:return-state:v2:a:b:staff',JSON.stringify(state));
   const viewer=productListStateKey('a','b',true,'viewer');
   const manager=productListStateKey('a','b',true,'manager');

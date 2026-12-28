@@ -2,6 +2,7 @@
 
 import {
   BookOpen,
+  ChevronRight,
   Cookie,
   Gem,
   Hand,
@@ -70,8 +71,8 @@ export function ProductCard({ product, onOpen, canEdit = false, coverPhotoVersio
   };
 
   return (
-    <article className="flex flex-col rounded-card border border-primary/10 bg-atelier-paper p-4 shadow-atelier transition-[transform,box-shadow] hover:-translate-y-0.5 hover:shadow-atelier-lift xl:grid xl:grid-cols-[minmax(15rem,1.5fr)_minmax(7rem,.65fr)_minmax(7rem,.7fr)_minmax(6rem,.55fr)_auto] xl:items-center xl:gap-4 xl:px-5 xl:py-3">
-      <div className="flex min-w-0 items-start gap-3">
+    <article className="relative flex min-w-0 scroll-mt-20 items-center rounded-card border border-atelier-line bg-atelier-paper py-3 pl-3 pr-1 focus-within:border-primary hover:border-primary/40 xl:grid xl:grid-cols-[minmax(15rem,1.5fr)_minmax(7rem,.65fr)_minmax(7rem,.7fr)_minmax(6rem,.55fr)_auto] xl:gap-4 xl:px-5">
+      <div className="flex min-w-0 flex-1 items-center gap-3">
         <div className={`flex aspect-square h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-control ${category.background}`}>
           {coverPhotoVersion ? (
           <ProductCoverPhotoImage
@@ -86,14 +87,14 @@ export function ProductCard({ product, onOpen, canEdit = false, coverPhotoVersio
         </div>
 
         <div className="min-w-0 flex-1">
-          <div className="flex items-start justify-between gap-2">
-            <span className="text-xs text-muted-foreground">{category.label}</span>
-            {showOperationalData && <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium xl:hidden ${STOCK_TONE_CLASSES[stockState.tone]}`}>
+          <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+            <span className="text-xs leading-5 text-muted-foreground">{category.label}</span>
+            {showOperationalData && <span className={`max-w-full rounded-full px-2 py-0.5 text-xs font-medium [overflow-wrap:anywhere] xl:hidden ${STOCK_TONE_CLASSES[stockState.tone]}`}>
               {stockState.label}
             </span>}
           </div>
-          <h2 className="mt-1 break-words text-base font-semibold text-foreground">{product.name}</h2>
-          {showOperationalData && <p className="mt-1 text-lg font-semibold tabular-nums text-primary xl:hidden">{formatCurrency(product.price)}</p>}
+          <h2 className="text-base font-semibold leading-6 text-foreground [overflow-wrap:anywhere]">{product.name}</h2>
+          {showOperationalData && <p className="text-base font-semibold tabular-nums text-primary [overflow-wrap:anywhere] xl:hidden">{formatCurrency(product.price)}</p>}
         </div>
       </div>
 
@@ -109,8 +110,9 @@ export function ProductCard({ product, onOpen, canEdit = false, coverPhotoVersio
         {showSoldCount ? `${product.totalSold ?? 0} 件` : <span aria-label="已售數量尚未確認">—</span>}
       </p>
 
-      <Button variant="secondary" className="mt-4 min-h-11 w-full whitespace-nowrap xl:mt-0 xl:w-auto" onClick={handleOpen} disabled={isOpening} aria-busy={isOpening}>
-        {isOpening ? '開啟中...' : canEdit ? '查看與編輯' : '查看商品'}
+      <Button variant="ghost" className="min-h-11 w-11 shrink-0 px-0 text-primary after:absolute after:inset-0 after:rounded-card active:translate-y-0 xl:w-auto xl:px-3 xl:after:hidden" onClick={handleOpen} disabled={isOpening} aria-busy={isOpening}>
+        <span className="sr-only xl:not-sr-only">{isOpening ? '開啟中...' : canEdit ? '查看與編輯' : '查看商品'}</span>
+        {isOpening ? <span className="text-lg xl:hidden" aria-hidden="true">…</span> : <ChevronRight className="h-5 w-5 xl:hidden" aria-hidden="true" />}
       </Button>
     </article>
   );

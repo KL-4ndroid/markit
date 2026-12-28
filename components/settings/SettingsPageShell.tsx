@@ -28,8 +28,8 @@ export function SettingsPageShell({
   maxWidthClass = 'max-w-3xl',
 }: SettingsPageShellProps) {
   return (
-    <div className="min-h-screen bg-background">
-      <header className={`${getGradientClass(isStaff)} rounded-b-[2rem] border-b border-white/15 px-5 pb-7 pt-[calc(1.5rem+env(safe-area-inset-top))] text-white shadow-atelier`}>
+    <div className="min-h-screen bg-mist-canvas text-mist-ink">
+      <header className={`${getGradientClass(isStaff)} border-b border-white/15 px-4 pb-4 pt-[calc(1rem+env(safe-area-inset-top))] text-white sm:px-6 sm:pb-6`}>
         <div className={`mx-auto flex ${maxWidthClass} items-start gap-3`}>
           {onBack ? (
             <button
@@ -56,12 +56,12 @@ export function SettingsPageShell({
               <Icon className="h-5 w-5 shrink-0" aria-hidden="true" />
               <h1 className="min-w-0 text-2xl font-semibold [overflow-wrap:anywhere]">{title}</h1>
             </div>
-            <p className="mt-1 max-w-2xl text-sm leading-6 text-white/80">{description}</p>
+            <p className="mt-1 max-w-2xl text-sm leading-6 text-white">{description}</p>
           </div>
         </div>
       </header>
 
-      <div className={`mx-auto ${maxWidthClass} px-4 pb-10 pt-6 sm:px-6`}>
+      <div className={`mx-auto ${maxWidthClass} px-4 pb-10 pt-4 sm:px-6 sm:pt-6`}>
         {children}
       </div>
     </div>

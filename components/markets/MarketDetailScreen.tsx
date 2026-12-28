@@ -79,6 +79,10 @@ import { applyFinancialReviews,financialReviewsEnabled } from '@/lib/markets/fin
 import { ContextHelp } from '@/components/ui/ContextHelp';
 import { MarketWorkspaceSummary } from '@/components/markets/MarketWorkspaceSummary';
 import { MarketSaleReceipt } from '@/components/markets/MarketSaleReceipt';
+import { resolveWorkspace } from '@/lib/markets/workspace-resolver';
+import { buildMarketDetailHref, sanitizeWorkspaceTask } from '@/lib/navigation/market-detail-route';
+import { sharedDraftStore } from '@/lib/sales/transaction-drafts';
+import { sharedSubmissionController } from '@/lib/sales/submission-controller';
 import { MarketLiveLayout } from '@/components/markets/MarketLiveLayout';
 import { MarketLiveSummaryActions } from '@/components/markets/MarketLiveSummaryActions';
 import { getMarketLiveStage, getMarketLiveBackfillDate } from '@/lib/markets/market-live-presentation';
@@ -149,11 +153,11 @@ export function MarketDetailScreen() {
   const router = useRouter();
   const { canRecord, canAnalyze, tier } = useSubscriptionExperience();
   const searchParams = useSearchParams();
-  const requestedTask = searchParams.get('task');
+  const requestedTask = sanitizeWorkspaceTask(searchParams.get('task'));
   const requestedReturnTo = searchParams.get('returnTo');
   const marketId = normalizeMarketRouteId(searchParams.get('id') ?? undefined) ?? ''; // UUID 字符串，不需要 parseInt
   const localMarket = useMarket(marketId); // 本地 Dexie 數據（老闆模式使用）
-  const { isStaff, userRole, canViewSensitiveData, isLoading: isRoleLoading } = useRoleContext(); // ✅ 員工權限檢查
+  const { isStaff, userRole, canViewSensitiveData, isLoading: isRoleLoading, roleRefreshState } = useRoleContext();
   const { user } = useAuth(); // ✅ 檢查是否已登入
   const [dbStatus, setDbStatus] = useState<DatabaseInitResult | null>(null);
   const [isMounted, setIsMounted] = useState(false);
@@ -654,10 +658,25 @@ export function MarketDetailScreen() {
   const [ownerWorkspaceView, setOwnerWorkspaceView] = useState<OwnerMarketWorkspaceView | null>(null);
   const [ownerOverviewDetail, setOwnerOverviewDetail] = useState<OwnerOverviewDetail>(requestedTask === 'costs' ? 'costs' : requestedTask === 'journal' && marketJournalsEnabled() ? 'journal' : 'performance');
   const [isUpdatingOperationSession, setIsUpdatingOperationSession] = useState(false);
+  const [discardForClose, setDiscardForClose] = useState<string | null>(null);
   const operatingSession = useMarketOperatingSession(market);
   const operatingPhase = operatingSession?.workspacePhase ?? 'not-started';
   const isOperatingPhaseReady = Boolean(market && operatingSession);
   const isOperating = Boolean(operatingSession?.canRecordLiveActivity);
+  const ownerCanWrite = !isStaff && !isRoleLoading && roleRefreshState.isAuthorizationFresh
+    && canRecord && Boolean(user?.id && market?.owner_id === user.id) && dbStatus?.ok !== false;
+  const workspace = market && operatingSession ? resolveWorkspace({
+    market, session: operatingSession, task: requestedTask, returnTo: requestedReturnTo,
+    viewDate: searchParams.get('reportDate'), canRecord: ownerCanWrite, canOpenPhotos: canAnalyze,
+  }) : null;
+  const transactionScope = useMemo(() => ({
+    marketId, userId: user?.id, brandId: market?.owner_id ?? undefined,
+    sessionDate: operatingSession?.sessionDate ?? undefined,
+  }), [marketId, user?.id, market?.owner_id, operatingSession?.sessionDate]);
+  const closeScope = JSON.stringify(transactionScope);
+  const consumeTransactionIntent = useCallback(() => {
+    router.replace(buildMarketDetailHref(marketId, { returnTo: requestedReturnTo }), { scroll: false });
+  }, [marketId, requestedReturnTo, router]);
   const marketWorkspacePhase = operatingPhase;
   const currentDate = new Date();
   const currentDateKey = `${currentDate.getFullYear()}-${String(currentDate.getMonth() + 1).padStart(2, '0')}-${String(currentDate.getDate()).padStart(2, '0')}`;
@@ -671,12 +690,20 @@ export function MarketDetailScreen() {
       ? '今天已收攤，下一個場次仍可繼續準備。'
       : null;
 
+  const ownerEntry = useRef<string | null>(null);
+  const entryZone = workspace?.zone;
+  const entryDate = workspace?.viewDate;
   useEffect(() => {
-    if (!isOperatingPhaseReady || ownerWorkspaceView !== null) return;
-    setOwnerWorkspaceView(requestedTask === 'products' ? 'live' : ['journal','performance','costs'].includes(requestedTask ?? '') ? 'overview' : requestedTask === 'registration'
-      ? 'manage'
-      : getDefaultOwnerMarketWorkspaceView(marketWorkspacePhase));
-  }, [isOperatingPhaseReady, marketWorkspacePhase, ownerWorkspaceView, requestedTask]);
+    if (isStaff || !isOperatingPhaseReady || !ownerCanWrite) return;
+    const key = JSON.stringify([marketId, user?.id, requestedTask, entryDate]);
+    if (ownerEntry.current === key) return;
+    ownerEntry.current = key;
+    if (entryZone === 'live' || entryZone === 'manage' || entryZone === 'overview') {
+      setOwnerWorkspaceView(entryZone);
+    }
+    setOwnerOverviewDetail(requestedTask === 'costs' ? 'costs'
+      : requestedTask === 'journal' && marketJournalsEnabled() ? 'journal' : 'performance');
+  }, [isStaff, marketId, user?.id, isOperatingPhaseReady, ownerCanWrite, requestedTask, entryZone, entryDate]);
 
   const visibleOverviewDetail = !canAnalyze && ownerOverviewDetail === 'photos' ? 'performance' : ownerOverviewDetail;
   const resolvedOwnerWorkspaceView = ownerWorkspaceView
@@ -705,23 +732,36 @@ export function MarketDetailScreen() {
     } finally {
       setIsUpdatingOperationSession(false);
     }
-  }, [dbStatus, isUpdatingOperationSession, market, marketId, operatingSession]);
+  }, [
+    dbStatus, isUpdatingOperationSession, market, marketId, operatingSession,
+    setIsUpdatingOperationSession, setOwnerWorkspaceView,
+  ]);
 
-  const handleCloseTodayOperation = useCallback(async () => {
+  const closeTodayOperation = useCallback(async (discard = false) => {
     if (
       !market ||
+      !ownerCanWrite ||
       !operatingSession?.canCloseToday ||
       !operatingSession.sessionDate ||
-      isUpdatingOperationSession ||
-      dbStatus?.ok === false
+      isUpdatingOperationSession
     ) return;
 
+    if (sharedSubmissionController.isLocked) {
+      toast.error('請先核對處理中的交易，再收攤。');
+      return;
+    }
+    if (!discard && sharedDraftStore.isDirty(transactionScope)) {
+      setDiscardForClose(closeScope);
+      return;
+    }
     setIsUpdatingOperationSession(true);
     try {
       await updateMarket(marketId, {
         operationPhase: 'closing',
         operationSessionDate: operatingSession.sessionDate,
       });
+      if (discard) sharedDraftStore.clear(transactionScope);
+      setDiscardForClose(null);
       setOwnerOverviewDetail('performance');
       setOwnerWorkspaceView('overview');
       toast.success('今日現場操作已關閉', {
@@ -733,7 +773,12 @@ export function MarketDetailScreen() {
     } finally {
       setIsUpdatingOperationSession(false);
     }
-  }, [dbStatus, isUpdatingOperationSession, market, marketId, operatingSession]);
+  }, [
+    isUpdatingOperationSession, market, marketId, operatingSession, ownerCanWrite, closeScope,
+    transactionScope, setDiscardForClose, setIsUpdatingOperationSession, setOwnerOverviewDetail,
+    setOwnerWorkspaceView,
+  ]);
+  const handleCloseTodayOperation = () => closeTodayOperation();
 
   // 處理報名狀態變更（帶二次確認）- 優化版本 + 防抖
   const handleStatusChangeRequest = useCallback(async (newStatus: MarketStatus) => {
@@ -827,7 +872,7 @@ export function MarketDetailScreen() {
     } finally {
       setIsUpdating(false);
     }
-  }, [market, marketId, dbStatus]);
+  }, [market, marketId, dbStatus, setIsUpdating, setShowCancelConfirm]);
 
   // 處理刪除市集（軟刪除）- 優化版本
   const handleDeleteMarket = useCallback(async () => {
@@ -857,7 +902,7 @@ export function MarketDetailScreen() {
     } finally {
       setIsUpdating(false);
     }
-  }, [market, marketId, router, dbStatus]);
+  }, [market, marketId, router, dbStatus, setIsUpdating, setShowDeleteConfirm]);
 
   // 處理打開編輯表單
   const handleOpenEditForm = () => {
@@ -961,7 +1006,11 @@ export function MarketDetailScreen() {
     } finally {
       setIsLoadingOwnerSalesPhotoEvidenceAlbum(false);
     }
-  }, [isStaff, isRoleLoading, marketId, ownerSalesPhotoEvidenceAlbumOwnerId]);
+  }, [
+    isStaff, isRoleLoading, marketId, ownerSalesPhotoEvidenceAlbumOwnerId,
+    setOwnerSalesPhotoEvidenceRows, setOwnerSalesPhotoEvidenceAlbumLoadError,
+    setIsLoadingOwnerSalesPhotoEvidenceAlbum,
+  ]);
 
   const handleDeleteOwnerSalesPhotoEvidence = useCallback(async (evidenceId: string): Promise<boolean> => {
     const result = await deleteSalesPhotoEvidenceAsOwner(evidenceId);
@@ -973,7 +1022,7 @@ export function MarketDetailScreen() {
     setOwnerSalesPhotoEvidenceRows(rows => rows.filter(row => row.id !== evidenceId));
     toast.success('成交照片已刪除');
     return true;
-  }, []);
+  }, [setOwnerSalesPhotoEvidenceRows]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1023,11 +1072,11 @@ export function MarketDetailScreen() {
   const [savedSale, setSavedSale] = useState<{ scope: string; transaction: SalesTransactionSummary } | null>(null);
   const [reviewSaleId, setReviewSaleId] = useState<string | null>(null);
   const receiptScope = user?.id && marketId && canRecord && !isStaff && !isRoleLoading
-    ? `${user.id}:${marketId}` : null;
+    ? closeScope : null;
   const latestSale = receiptScope && savedSale?.scope === receiptScope ? savedSale.transaction : null;
   const latestDeal = latestSale ? dealEvents.find(deal => deal.id === latestSale.dealEventId) : undefined;
   const saleReviewDate = latestSale && latestSale.dealEventId === reviewSaleId
-    ? latestDeal ? getDealEventDate(latestDeal) : getLocalDateString(new Date(latestSale.completedAt))
+    ? latestDeal ? getDealEventDate(latestDeal) : operatingSession?.sessionDate ?? getLocalDateString(new Date(latestSale.completedAt))
     : undefined;
   const handleLiveSaleResult: SalesPhotoEvidenceRuntimeResultHandler = result => {
     if (receiptScope) setSavedSale({ scope: receiptScope, transaction: result.transaction });
@@ -1235,15 +1284,25 @@ export function MarketDetailScreen() {
   if (isStaff) {
     return (
       <StaffMarketDetailView
+        key={`${user?.id}:${marketId}`}
         returnTo={requestedReturnTo}
         market={market}
-        initialPhotoEvidenceView={searchParams.get('task') === 'pending-photos' ? 'pending_list' : undefined}
-        initialTransactionMode={requestedTask === 'products' ? 'products' : undefined}
+        initialPhotoEvidenceView={requestedTask === 'pending-photos' ? 'pending_list' : undefined}
+        initialTask={requestedTask}
+        reportDate={entryDate}
+        onInitialModeConsumed={consumeTransactionIntent}
       />
     );
   }
 
   const liveStage = getMarketLiveStage(operatingSession?.phase, marketWorkspacePhase);
+  const reviewDate = saleReviewDate ?? entryDate ?? (operatingSession?.phase === 'closed' ? operatingSession.sessionDate : null);
+  const reviewDayRows = reviewDate && canReadFinance
+    ? (financialOverlay?.stats ?? rawFinancialStats)?.filter(row => row.marketId === marketId && row.date === reviewDate)
+    : undefined;
+  const reviewDay = reviewDayRows?.length === 1 ? reviewDayRows[0] : undefined;
+  const nextMarketDate = market.dates?.length
+    ? [...market.dates].sort().find(date => date > currentDateKey) : null;
   const summaryEstimatedProfit = ownerFinancialReading?.estimatedProfit ?? null;
   const liveBackfillDate = getMarketLiveBackfillDate(market, operatingSession?.sessionDate, currentDateKey);
   const pendingPhotoSummary = {
@@ -1261,9 +1320,22 @@ export function MarketDetailScreen() {
 
   // ✅ 老闆模式：使用完整功能視圖
   return (
-    <div className="min-h-screen bg-atelier-canvas pb-20 text-atelier-ink">
+    <div className="min-h-screen bg-mist-canvas pb-20 text-atelier-ink">
+      <AppDialog
+        open={discardForClose === closeScope && ownerCanWrite && isOperating}
+        onClose={() => setDiscardForClose(null)}
+        title="還有未送出的記帳草稿"
+        description="快速記帳或商品點單有未完成的內容。放棄後將清除這個營業日的兩份草稿，已成交的紀錄不受影響。"
+        dismissible={!isUpdatingOperationSession}
+        size="sm"
+      >
+        <div className="flex flex-wrap gap-3">
+          <button type="button" disabled={isUpdatingOperationSession} className="min-h-11 flex-1 rounded-control bg-primary px-3 text-sm font-semibold text-white" onClick={() => setDiscardForClose(null)}>返回處理</button>
+          <button type="button" disabled={isUpdatingOperationSession} className="min-h-11 rounded-control border border-mist-line px-3 text-sm text-status-danger-text" onClick={() => void closeTodayOperation(true)}>放棄草稿並收攤</button>
+        </div>
+      </AppDialog>
       {/* Header */}
-      <header className="japanese-gradient-header rounded-b-[2rem] px-4 pb-6 pt-[calc(1rem+env(safe-area-inset-top))] text-white">
+      <header className="japanese-gradient-header rounded-b-card px-4 pb-4 pt-[calc(.5rem+env(safe-area-inset-top))] text-white">
         <div className="mx-auto max-w-5xl">
           <div className="relative sm:flex sm:items-start sm:justify-between sm:gap-3">
             <div className="flex min-w-0 flex-1 flex-col items-start gap-3 sm:flex-row">
@@ -1333,9 +1405,29 @@ export function MarketDetailScreen() {
           aria-labelledby={`owner-market-workspace-panel-tab-${resolvedOwnerWorkspaceView}`}
         >
 
+        {workspace?.disabledReason && <p role="status" className="mb-3 rounded-control bg-mist-soft p-3 text-sm">{workspace.disabledReason}</p>}
+        {resolvedOwnerWorkspaceView === 'overview' && reviewDate && canReadFinance && (
+          <section aria-label="營業日回顧" className="mb-3 rounded-card border border-mist-line bg-mist-soft p-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-base font-semibold text-atelier-ink">{reviewDate.replaceAll('-', '/')} 回顧</h2>
+              {hasFutureMarketDate && !isOperating && (
+                <button type="button" onClick={() => setOwnerWorkspaceView('manage')} className="min-h-11 rounded-control bg-atelier-paper px-3 text-sm font-medium text-primary">
+                  {nextMarketDate ? `${nextMarketDate.slice(5).replace('-', '/')} 出攤準備` : '下一場準備'}
+                </button>
+              )}
+            </div>
+            <p className="mt-1 text-sm tabular-nums text-atelier-ink">
+              {finance.loading || rawFinancialStats === undefined ? '正在核對當日紀錄…'
+                : reviewDay && Number.isFinite(reviewDay.revenue) && Number.isFinite(reviewDay.dealCount)
+                  ? `當日收入 ${formatCurrency(reviewDay.revenue)} · 成交 ${reviewDay.dealCount} 筆`
+                  : reviewDayRows?.length ? '當日紀錄待確認' : '當日尚無收入紀錄'}
+            </p>
+          </section>
+        )}
         <MarketWorkspaceSummary
+          disclosure={resolvedOwnerWorkspaceView === 'live' && isOperating ? '本場小計與收攤' : undefined}
           phase={marketWorkspacePhase}
-          phaseLabel={operatingSession?.label}
+          phaseLabel={isOperating && operatingSession?.sessionDate ? `${operatingSession.label} · ${operatingSession.sessionDate.slice(5).replace('-', '/')} 營業日` : operatingSession?.label}
           operatingTime={formatClockTimeRange(market.operatingStartTime, market.operatingEndTime) || null}
           compactOnMobile
           description={resolvedOwnerWorkspaceView === 'live' && operatingSession?.phase !== 'operating'
@@ -1351,7 +1443,7 @@ export function MarketDetailScreen() {
               ]
             : resolvedOwnerWorkspaceView === 'overview'
               ? [
-                  { label: '總收入', value: formatCurrency(stats?.totalRevenue ?? market.totalRevenue ?? 0), emphasis: true },
+                  { label: '整場總收入', value: formatCurrency(stats?.totalRevenue ?? market.totalRevenue ?? 0), emphasis: true },
                   {
                     label: '估計淨利',
                     value: ownerFinancialReading?.status === 'loading' ? '讀取中' : summaryEstimatedProfit == null ? '待確認' : formatCurrency(summaryEstimatedProfit),
@@ -1367,11 +1459,11 @@ export function MarketDetailScreen() {
                     ...(canAnalyze ? [pendingPhotoSummary] : []),
                   ]}
         >
-          {resolvedOwnerWorkspaceView === 'live' && operatingSession && (
+          {(resolvedOwnerWorkspaceView === 'live' || (resolvedOwnerWorkspaceView === 'manage' && (isOperating || operatingSession?.canStartEarly))) && operatingSession && (
             <MarketLiveSummaryActions
               stage={liveStage}
               session={operatingSession}
-              canManage={!isRoleLoading}
+              canManage={ownerCanWrite}
               isUpdating={isUpdatingOperationSession}
               onStartEarly={handleStartEarlyOperation}
               onCloseToday={handleCloseTodayOperation}
@@ -1390,13 +1482,14 @@ export function MarketDetailScreen() {
           </ContextHelp>}
         </MarketWorkspaceSummary>
         {resolvedOwnerWorkspaceView === 'live' && latestSale && <MarketSaleReceipt
+          dealEventId={latestSale.dealEventId}
           amount={latestSale.totalAmount}
           paymentLabel={formatSalesPaymentMethod(latestSale.paymentMethod)}
           totalRevenue={stats?.totalRevenue ?? market.totalRevenue ?? 0}
           onReview={reviewLatestSale}
         />}
         {resolvedOwnerWorkspaceView === 'overview' && canRecord && !isStaff && !isRoleLoading && user?.id && (finance.enabled
-          ? <FinancialReviewPanel key={`${user.id}:${market.id}`} market={market} rawStats={rawFinancialStats ?? []} finance={finance} initialDate={searchParams.get('reportDate') ?? undefined} />
+          ? <FinancialReviewPanel key={`${user.id}:${market.id}:${entryDate ?? ''}`} market={market} rawStats={rawFinancialStats ?? []} finance={finance} initialDate={entryDate ?? undefined} />
           : <MarketFinancialRecordNotice market={market} ownerId={user.id} />)}
 
         {/* Registration is a current record, not proof of completed prior steps. */}
@@ -1445,12 +1538,14 @@ export function MarketDetailScreen() {
         {resolvedOwnerWorkspaceView === 'live' && (
           <MarketLiveLayout
             stage={liveStage}
-            activity={isOperating && (
+            activity={isOperating && ownerCanWrite && (
               <>
                 <OperatingMarketWorkbench
                   marketId={marketId}
                   marketReturnTo={requestedReturnTo}
-                  initialMode={requestedTask === 'products' ? 'products' : requestedTask === 'quick-checkout' ? 'quick' : undefined}
+                  scope={transactionScope}
+                  initialMode={workspace?.transactionMode}
+                  onInitialModeConsumed={consumeTransactionIntent}
                   canRecordDeal
                   salesPhotoEvidenceRequired={salesPhotoEvidenceRequired}
                   pendingPhotoCount={canAnalyze ? salesPhotoEvidenceFlow.pendingCount : 0}
@@ -1487,7 +1582,9 @@ export function MarketDetailScreen() {
                   <TransactionWorkspace
                     marketId={marketId}
                     marketReturnTo={requestedReturnTo}
-                    initialMode={requestedTask === 'products' ? 'products' : undefined}
+                    scope={transactionScope}
+                    initialMode={workspace?.transactionMode}
+                    onInitialModeConsumed={consumeTransactionIntent}
                     salesPhotoEvidenceRequired={salesPhotoEvidenceRequired}
                     pendingPhotoCount={canAnalyze ? salesPhotoEvidenceFlow.pendingCount : 0}
                     onOpenPendingPhotos={handleOpenPendingSalesPhotoEvidence}
@@ -1643,7 +1740,7 @@ export function MarketDetailScreen() {
             market={market}
             reviewedStats={financialOverlay?.stats}
             financialConfirmations={financialOverlay?.confirmations[market.id ?? '']?.days}
-            focusDate={saleReviewDate ?? searchParams.get('reportDate') ?? undefined}
+            focusDate={reviewDate ?? undefined}
             focusDateLabel={saleReviewDate ? '查看剛才成交的日期' : undefined}
             dealRecordCountByDate={activity.ready ? dealRecordCountByDate : undefined}
             onAddRevenue={handleOpenAddRevenue}

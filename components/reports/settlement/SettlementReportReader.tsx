@@ -25,12 +25,24 @@ export function ReportPeriodControls({ period, today, forceCustom=false, onApply
   const selected = (candidate: ReportPeriodSelection) => period.startDate === candidate.startDate && period.endDate === candidate.endDate;
   const [custom,setCustom] = useState(forceCustom);
   const [error,setError] = useState<string|null>(null);
-  return <div className="rounded-control border border-atelier-line bg-atelier-paper p-3">
-    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="報告期間快捷選擇">
-      {([['本月',current],['上月',previous]] as const).map(([label,next])=><button key={label} type="button" aria-pressed={selected(next) && !custom} className={`${linkClass} px-3 ${selected(next) && !custom ? 'bg-primary text-white' : 'bg-atelier-canvas'}`} onClick={()=>{setCustom(false);setError(null);onApply(next);}}>{label}</button>)}
-      <button type="button" aria-expanded={custom} aria-controls={custom ? 'report-custom-period' : undefined} className={`${linkClass} px-3 ${custom || (!selected(current) && !selected(previous)) ? 'bg-primary text-white' : 'bg-atelier-canvas'}`} onClick={()=>{setError(null);setCustom(value=>!value);}}>自訂</button>
+  const periodClass = (active: boolean) =>
+    `min-h-11 rounded-control px-2 text-sm font-medium focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${active ? 'bg-primary text-white' : 'text-foreground hover:bg-primary/5'}`;
+  return <div>
+    <div className="flex flex-wrap items-center gap-2 sm:gap-4">
+      <div className="grid min-w-0 grow grid-cols-3 gap-1 rounded-card border border-atelier-line bg-atelier-paper p-1 sm:max-w-sm" role="group" aria-label="報告期間快捷選擇">
+        {([['本月',current],['上月',previous]] as const).map(([label,next]) => (
+          <button key={label} type="button" aria-pressed={selected(next) && !custom}
+            className={periodClass(selected(next) && !custom)}
+            onClick={() => { setCustom(false); setError(null); onApply(next); }}>
+            {label}
+          </button>
+        ))}
+        <button type="button" aria-expanded={custom} aria-controls={custom ? 'report-custom-period' : undefined}
+          className={periodClass(custom || (!selected(current) && !selected(previous)))}
+          onClick={() => { setError(null); setCustom(value => !value); }}>自訂</button>
+      </div>
+      <p className="text-sm tabular-nums text-muted-foreground" role="status">{formatDisplayDateRange(period.startDate,period.endDate)}</p>
     </div>
-    <p className="mt-2 text-sm text-muted-foreground">{formatDisplayDateRange(period.startDate,period.endDate)}</p>
     {custom && <form id="report-custom-period" className="mt-3 grid min-w-0 gap-3 sm:grid-cols-[1fr_1fr_auto] sm:items-end" aria-label="自訂報告期間" onChange={()=>setError(null)} onSubmit={event=>{
       event.preventDefault();
       const form = event.currentTarget;
@@ -52,7 +64,7 @@ export function ReportPeriodControls({ period, today, forceCustom=false, onApply
 }
 
 export function ReportReaderHeader({children}: {children:ReactNode}) {
-  return <header id="report-top" className="rounded-b-[2rem] bg-atelier-sage-soft px-4 pb-5 pt-4 sm:px-6">
+  return <header id="report-top" className="border-b border-atelier-line bg-mist-canvas px-4 pb-4 pt-[calc(.5rem+env(safe-area-inset-top))] sm:px-6">
     <div className="mx-auto max-w-6xl"><Link href="/analytics" className={linkClass}><ArrowLeft className="h-4 w-4" aria-hidden="true" />返回分析</Link>
       <h1 className="mb-3 mt-2 flex items-center gap-2 text-2xl font-semibold"><FileText className="h-6 w-6 shrink-0 text-primary" aria-hidden="true" />完整結算報告</h1>{children}</div>
   </header>;
@@ -103,13 +115,16 @@ export function SettlementReportReader({report,productIds,exportActions,view,onV
       ? {label:report.productRows.find(row=>row.productId===state.focusProduct)!.productName,anchor:`product-${state.focusProduct}`} : null;
 
   return <article className="mx-auto max-w-6xl space-y-4 px-4 py-4 sm:px-6" aria-label="完整結算報告內容">
-    <p className="break-words text-sm font-medium">{report.brandName} · {report.period.label}<small className="mt-1 block font-normal text-muted-foreground">紀錄截至 {reading.asOfDate}</small></p>
+    <p className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1 text-sm font-medium [overflow-wrap:anywhere]">
+      <span>{report.brandName} · {report.period.label}</span>
+      <small className="text-xs font-normal tabular-nums text-muted-foreground">紀錄截至 {reading.asOfDate}</small>
+    </p>
     {focus && <><a href={`#${focus.anchor}`} className={`${linkClass} w-full border border-atelier-line bg-atelier-paper px-3 py-2 md:hidden`}>繼續查看：{focus.label}<ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" /></a><a href={`#table-${focus.anchor}`} className={`${linkClass} hidden w-full border border-atelier-line bg-atelier-paper px-3 py-2 md:inline-flex`}>繼續查看：{focus.label}<ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" /></a></>}
     <section id="overview" className={sectionClass} aria-labelledby="report-overview-title">
       <h2 id="report-overview-title" className="text-lg font-semibold">本期總覽</h2>
       <dl className="mt-3 grid min-w-0 grid-cols-2 gap-3">
-        <div className="min-w-0"><dt className="text-sm text-muted-foreground">已記錄收入</dt><dd className="mt-1 break-words text-3xl font-semibold tabular-nums">{reading.revenueUsable ? formatCurrency(report.money.totalRevenue) : '待核對'}</dd></div>
-        <div className="min-w-0"><dt className="text-sm text-muted-foreground">估計淨利</dt><dd className="mt-1 break-words text-xl font-semibold tabular-nums">{reading.estimatedProfit === null ? reading.recordedCount === 0 ? '—' : <a href={actionIssues.length ? "#quality" : "#costs"} className="text-primary underline underline-offset-4">待確認</a> : formatCurrency(reading.estimatedProfit)}</dd></div>
+        <div className="col-span-2 min-w-0 sm:col-span-1"><dt className="text-sm text-muted-foreground">已記錄收入</dt><dd className="mt-1 break-words text-3xl font-semibold tabular-nums text-primary">{reading.revenueUsable ? formatCurrency(report.money.totalRevenue) : '待核對'}</dd></div>
+        <div className="col-span-2 flex min-w-0 flex-wrap items-baseline justify-between gap-x-2 sm:col-span-1 sm:block"><dt className="text-sm text-muted-foreground">估計淨利</dt><dd className="mt-1 break-words text-xl font-semibold tabular-nums">{reading.estimatedProfit === null ? reading.recordedCount === 0 ? '—' : <a href={actionIssues.length ? "#quality" : "#costs"} className="inline-flex min-h-11 items-center text-primary underline underline-offset-4">待確認</a> : formatCurrency(reading.estimatedProfit)}</dd></div>
         <div className="col-span-2 flex flex-wrap gap-x-4 gap-y-1 border-t border-atelier-line pt-3 text-sm"><div><dt className="inline text-muted-foreground">有收入紀錄 </dt><dd className="inline font-medium">{reading.recordedCount} 場</dd></div><div><dt className="inline text-muted-foreground">成交 </dt><dd className="inline font-medium">{reading.revenueUsable ? `${number(report.activity.totalDeals)} 筆` : '待核對'}</dd></div></div>
       </dl>
       <p className="mt-2 text-xs leading-5 text-muted-foreground">{reading.highlights[0]}</p>
@@ -117,7 +132,13 @@ export function SettlementReportReader({report,productIds,exportActions,view,onV
       {actionIssues.length > 0 && <a href="#quality" className={`${linkClass} mt-2`}>查看 {actionIssues.length} 項待確認事項<ChevronRight className="h-4 w-4" aria-hidden="true" /></a>}
     </section>
 
-    <nav aria-label="報告章節" className="flex flex-wrap gap-x-4 gap-y-1 border-y border-atelier-line py-1">{chapter.map(([id,label])=><a key={id} href={`#${id}`} className={linkClass}>{label}</a>)}</nav>
+    <nav aria-label="報告章節" className="grid grid-cols-2 gap-2 sm:flex sm:flex-wrap">
+      {chapter.map(([id, label]) => (
+        <a key={id} href={`#${id}`} className={`${linkClass} min-w-0 justify-between border border-atelier-line bg-atelier-paper px-3 py-2 hover:border-primary sm:grow`}>
+          {label}<ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+        </a>
+      ))}
+    </nav>
 
     {reading.highlights.length > 1 && <section className={sectionClass} aria-label="本期值得注意"><h2 className="font-semibold">本期值得注意</h2><ul className="mt-3 space-y-3 text-sm leading-7 text-muted-foreground">{reading.highlights.slice(1,4).map(text=><li key={text}>{text}</li>)}</ul></section>}
 

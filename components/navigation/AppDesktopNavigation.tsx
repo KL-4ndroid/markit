@@ -2,6 +2,7 @@
 import { APP_BRAND } from '@/lib/app-brand';
 
 import Link from 'next/link';
+import { Store } from 'lucide-react';
 
 import { AppNavigationIcon } from '@/components/navigation/AppNavigationIcon';
 import type {
@@ -24,7 +25,7 @@ export function AppDesktopNavigation({ items, activeItemId }: AppDesktopNavigati
           className="flex min-h-11 items-center gap-3 rounded-control px-2 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30"
         >
           <span className="flex h-10 w-10 items-center justify-center rounded-control bg-primary text-lg font-semibold text-white shadow-atelier-key">
-            F
+            <Store aria-hidden="true" className="h-5 w-5" />
           </span>
           <span className="min-w-0">
             <span className="block text-lg font-semibold text-foreground">{APP_BRAND.name}</span>
@@ -44,7 +45,7 @@ export function AppDesktopNavigation({ items, activeItemId }: AppDesktopNavigati
               className={`group flex min-h-11 items-center gap-3 rounded-control px-3 py-2.5 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary/30 ${
                 active
                   ? 'bg-primary text-white shadow-atelier-key'
-                  : 'text-muted-foreground hover:bg-soft-pink hover:text-foreground'
+                  : 'text-muted-foreground hover:bg-mist-soft hover:text-foreground'
               }`}
             >
               <AppNavigationIcon itemId={item.id} />

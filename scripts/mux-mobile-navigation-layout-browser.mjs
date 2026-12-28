@@ -22,7 +22,10 @@ try{
  const cssFile=join(temp,'app.css');
  execFileSync(process.execPath,[join(root,'node_modules/tailwindcss/lib/cli.js'),'-c',join(root,'tailwind.config.ts'),'-i',join(root,'app/globals.css'),'-o',cssFile],{cwd:root,stdio:'inherit'});
  const css=readFileSync(cssFile,'utf8');
- const html='<!doctype html><html lang="zh-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/app.css"></head><body><div id="root"></div><script src="/app.js"></script></body></html>';
+ // Keep the independent CSS reference attached throughout the same viewport
+ // changes as the product. A newly inserted box can measure the transient
+ // scrollbar width instead of the frame used by existing fixed elements.
+ const html='<!doctype html><html lang="zh-TW"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="/app.css"></head><body><div id="fixed-reference" aria-hidden="true" style="position:fixed;inset:0;visibility:hidden;pointer-events:none;box-sizing:border-box;margin:0;padding:0;border:0"></div><div id="root"></div><script src="/app.js"></script></body></html>';
  const failures=[];let passed=0;
  for(const [engine,driver] of [['chromium',chromium],['webkit',webkit]]){
   const browser=await driver.launch({headless:true});
@@ -51,17 +54,19 @@ try{
       // Rev.043 proved that a classless native fixed box and the product dock
       // have identical dimensions on WebKit/320, despite clientWidth=320.
       // The scrollbar override did not establish causality; do not assume it.
-      // Measure a fresh independent native frame for every role measurement.
+      // Remeasure the independent native frame after every role change.
       const measure=async count=>{
        await nav.waitFor({state:'visible'});await page.waitForFunction(n=>document.querySelectorAll('.app-bottom-navigation-fit a').length===n,count);
+       // React mounts navigation before WebKit has committed the scrollable
+       // document. Measure the native fixed probe and dock after that paint.
+       await page.evaluate(async()=>{
+         await document.fonts.ready;
+         await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+       });
        const fixedFrame=await page.evaluate(()=>{
-        const probe=document.createElement('div');
-        probe.style.cssText='position:fixed;inset:0;visibility:hidden;pointer-events:none;box-sizing:border-box;margin:0;padding:0;border:0;';
-        document.body.appendChild(probe);
-        try{
+         const probe=document.getElementById('fixed-reference');
          const r=probe.getBoundingClientRect(),root=document.documentElement;
          return {left:r.left,right:r.right,width:r.width,bottom:r.bottom,viewportWidth:innerWidth,clientWidth:root.clientWidth,documentWidth:root.scrollWidth,scrollbarWidth:parseFloat(getComputedStyle(root,'::-webkit-scrollbar').width),scrollable:root.scrollHeight>root.clientHeight};
-        }finally{probe.remove();}
        });
        const native=fixedFrame;
        const viewportGap=native.viewportWidth-native.width;

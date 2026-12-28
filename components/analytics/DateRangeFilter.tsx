@@ -29,50 +29,57 @@ export function DateRangeFilter({
   onMarketChange,
 }: DateRangeFilterProps) {
   return (
-    <div className="rounded-card border border-primary/10 bg-white p-3">
-      <div className="mb-3 flex items-center gap-2 lg:mb-0">
-        <BarChart3 className="w-4 h-4 text-primary" />
-        <span className="whitespace-nowrap text-sm font-medium text-foreground">分析範圍</span>
+    <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2 sm:flex-1">
+      <label className="relative min-w-0 max-w-full sm:hidden">
+        <BarChart3 aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-primary" />
+        <span className="sr-only">分析範圍</span>
+        <select
+          value={value}
+          onChange={event => {
+            const range = options.find(option => option.value === event.target.value);
+            if (range) onChange(range.value);
+          }}
+          className="min-h-11 max-w-full rounded-control border border-atelier-line bg-atelier-paper pl-9 pr-2 text-base text-foreground focus-visible:ring-2 focus-visible:ring-primary"
+        >
+          {options.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
+        </select>
+      </label>
+      <div role="group" aria-label="分析範圍" className="hidden gap-1 sm:flex sm:flex-wrap">
+        {options.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            aria-pressed={value === option.value}
+            onClick={() => onChange(option.value)}
+            className={`min-h-[44px] rounded-lg px-3 text-sm font-medium transition-colors lg:flex-1 ${
+              value === option.value
+                ? 'bg-primary text-white'
+                : 'bg-atelier-paper text-muted-foreground hover:bg-primary/5'
+            }`}
+          >
+            {option.label}
+          </button>
+        ))}
       </div>
 
-      <div className="lg:mt-3 lg:flex lg:items-center lg:gap-3">
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-4 lg:flex lg:flex-1">
-          {options.map((option) => (
-            <button
-              key={option.value}
-              type="button"
-              aria-pressed={value === option.value}
-              onClick={() => onChange(option.value)}
-              className={`min-h-[44px] rounded-lg px-3 text-sm font-medium transition-colors lg:flex-1 ${
-                value === option.value
-                  ? 'bg-primary text-white'
-                  : 'bg-background text-muted-foreground hover:bg-soft-pink'
-              }`}
-            >
-              {option.label}
-            </button>
-          ))}
+      {value === 'single' && (
+        <div className="min-w-0 basis-full sm:max-w-xs sm:flex-1 sm:basis-48">
+          <label className="sr-only" htmlFor="analytics-market-filter">選擇市集</label>
+          <select
+            id="analytics-market-filter"
+            value={selectedMarketId ?? ''}
+            onChange={(event) => onMarketChange?.(event.target.value)}
+            className="min-h-11 w-full min-w-0 rounded-control border border-atelier-line bg-atelier-paper px-3 text-base md:text-sm text-foreground focus-visible:ring-2 focus-visible:ring-primary"
+          >
+            <option value="">請選擇市集</option>
+            {markets.map((market) => (
+              <option key={market.id} value={market.id}>
+                {market.startDate} - {market.name}
+              </option>
+            ))}
+          </select>
         </div>
-
-        {value === 'single' && (
-          <div className="mt-3 lg:mt-0 lg:w-72">
-            <label className="sr-only" htmlFor="analytics-market-filter">選擇市集</label>
-            <select
-              id="analytics-market-filter"
-              value={selectedMarketId ?? ''}
-              onChange={(event) => onMarketChange?.(event.target.value)}
-              className="min-h-[44px] w-full rounded-lg border border-primary/15 bg-white px-3 text-base md:text-sm text-foreground focus:border-primary focus:ring-2 focus:ring-primary/20"
-            >
-              <option value="">請選擇市集</option>
-              {markets.map((market) => (
-                <option key={market.id} value={market.id}>
-                  {market.startDate} - {market.name}
-                </option>
-              ))}
-            </select>
-          </div>
-        )}
-      </div>
+      )}
     </div>
   );
 }

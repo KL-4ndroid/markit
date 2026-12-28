@@ -301,41 +301,36 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
 
   const categoryStyle = getCategoryStyle(product.category);
   const CategoryIcon = categoryStyle.icon;
-  const profitMargin = canShowSensitiveProductData && product.cost && product.cost > 0 
+  const profitMargin = canShowSensitiveProductData && product.cost && product.cost > 0 && product.price > 0
     ? Math.round(((product.price - product.cost) / product.price) * 100)
     : null;
-  const stockLabel = product.unlimitedStock ? '不限' : String(product.stock ?? 0);
+  const stockLabel = product.unlimitedStock ? '不限' : product.stock == null ? '未提供' : String(product.stock);
 
   return (
-    <div className="min-h-screen bg-background">
-      {/* Header */}
-      <div className="japanese-gradient-header rounded-b-[2rem] px-6 pb-8 pt-12">
-        <div className="max-w-lg mx-auto">
-          {marketReturn && <Link href={marketReturn.href} className="inline-flex min-h-11 items-center rounded-control bg-transparent px-3 text-sm text-white">{marketReturn.label}</Link>}
-          <button
-            onClick={() => router.push(productListHref)}
-            aria-label={productBackLabel}
-            className="mb-3 flex min-h-11 items-center gap-2 rounded-control px-2 text-white transition-colors hover:bg-primary-hover hover:text-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-white"
-          >
-            <ArrowLeft className="w-5 h-5" />
-            <span>{reportReturn ? productBackLabel : '返回'}</span>
-          </button>
-          <div className="flex items-start justify-between gap-3">
-            <h1 className="min-w-0 flex-1 break-words text-2xl font-medium text-white">
-              {product.name}
-            </h1>
-            <span className="shrink-0 rounded-full bg-transparent px-3 py-1 text-xs text-white backdrop-blur-sm">
-              {categoryStyle.text}
-            </span>
-          </div>
+    <div className="min-h-screen bg-mist-canvas text-mist-ink">
+      <header className="border-b border-atelier-line bg-atelier-paper px-4 pb-4 pt-[calc(.5rem+env(safe-area-inset-top))]">
+        <div className="mx-auto max-w-lg">
+          <nav aria-label="返回來源" className="mb-2 flex flex-wrap items-center justify-between gap-x-2">
+            <button
+              type="button"
+              onClick={() => router.push(productListHref)}
+              aria-label={productBackLabel}
+              className="flex min-h-11 items-center gap-2 rounded-control px-2 text-sm font-medium text-primary hover:bg-primary/5 focus-visible:ring-2 focus-visible:ring-primary"
+            >
+              <ArrowLeft className="h-5 w-5 shrink-0" aria-hidden="true" />
+              <span>{productBackLabel}</span>
+            </button>
+            {marketReturn && <Link href={marketReturn.href} className="inline-flex min-h-11 items-center rounded-control bg-primary/10 px-3 text-sm font-medium text-primary focus-visible:ring-2 focus-visible:ring-primary">{marketReturn.label}</Link>}
+          </nav>
+          <h1 className="text-2xl font-semibold [overflow-wrap:anywhere]">{product.name}</h1>
         </div>
-      </div>
+      </header>
 
       {/* Content */}
-      <div className="mx-auto -mt-4 max-w-lg space-y-4 px-4 pb-8 sm:px-6">
-        <section className="rounded-card border border-primary/10 bg-atelier-paper p-4 shadow-atelier" aria-labelledby="product-summary-heading">
+      <div className="mx-auto mt-4 max-w-lg space-y-4 px-4 pb-8 sm:px-6">
+        <section className="rounded-card border border-atelier-line bg-atelier-paper p-4 [overflow-wrap:anywhere]" aria-labelledby="product-summary-heading">
           <h2 id="product-summary-heading" className="sr-only">商品摘要</h2>
-          <div className="flex items-start gap-4">
+          <div className="flex flex-wrap items-start gap-4">
             <div className={`flex aspect-square h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-card ${categoryStyle.bg}`}>
               <ProductCoverPhotoImage
                 key={`${product.id}-${coverPhotoRevision}`}
@@ -346,7 +341,7 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
               />
             </div>
 
-            <div className="min-w-0 flex-1">
+            <div className="min-w-0 flex-1 basis-28">
               <div className="flex flex-wrap gap-2 text-xs font-medium">
                 <span className={product.isActive
                   ? 'rounded-full bg-status-good-bg px-2.5 py-1 text-status-good-text'
@@ -364,24 +359,7 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
             </div>
           </div>
 
-          <dl className={`mt-4 grid gap-2 ${canShowSensitiveProductData ? 'grid-cols-2 sm:grid-cols-4' : 'grid-cols-2'}`}>
-            {canShowSensitiveProductData && (
-              <>
-                <div className="rounded-control bg-soft-yellow/70 p-3">
-                  <dt className="text-xs text-muted-foreground">成本</dt>
-                  <dd className="mt-1 font-semibold tabular-nums text-foreground">
-                    {product.cost ? formatCurrency(product.cost) : '-'}
-                  </dd>
-                </div>
-                <div className="rounded-control bg-soft-green/70 p-3">
-                  <dt className="text-xs text-muted-foreground">利潤率</dt>
-                  <dd className="mt-1 flex items-center gap-1 font-semibold tabular-nums text-foreground">
-                    {profitMargin === null ? '-' : `${profitMargin}%`}
-                    {profitMargin !== null && profitMargin > 50 && <TrendingUp className="h-4 w-4 text-primary" aria-hidden="true" />}
-                  </dd>
-                </div>
-              </>
-            )}
+          <dl className="mt-4 grid grid-cols-2 gap-2">
             <div className="rounded-control bg-background p-3">
               <dt className="text-xs text-muted-foreground">庫存</dt>
               <dd className="mt-1 font-semibold tabular-nums text-foreground">{canShowOperationalData ? stockLabel : '未提供'}</dd>
@@ -393,6 +371,25 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
               </dd>
             </div>
           </dl>
+
+          {canShowSensitiveProductData && (
+            <details className="mt-3 border-t border-atelier-line">
+              <summary className="min-h-11 cursor-pointer py-3 text-sm font-medium text-primary focus-visible:ring-2 focus-visible:ring-primary">成本與利潤率</summary>
+              <dl className="grid grid-cols-2 gap-2">
+                <div className="rounded-control bg-mist-canvas p-3">
+                  <dt className="text-xs text-muted-foreground">成本</dt>
+                  <dd className="mt-1 font-semibold tabular-nums text-foreground">{product.cost == null ? '—' : formatCurrency(product.cost)}</dd>
+                </div>
+                <div className="rounded-control bg-mist-canvas p-3">
+                  <dt className="text-xs text-muted-foreground">利潤率</dt>
+                  <dd className="mt-1 flex flex-wrap items-center gap-1 font-semibold tabular-nums text-foreground">
+                    {profitMargin === null ? '—' : `${profitMargin}%`}
+                    {profitMargin !== null && profitMargin > 50 && <TrendingUp className="h-4 w-4 text-primary" aria-hidden="true" />}
+                  </dd>
+                </div>
+              </dl>
+            </details>
+          )}
 
           {canEditProductActions && (
             <button
@@ -407,7 +404,7 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
 
         {/* 商品描述 */}
         {product.description && (
-          <div className="bg-white rounded-[1.5rem] p-6 shadow-lg shadow-primary/10">
+          <div className="rounded-card border border-atelier-line bg-atelier-paper p-4 [overflow-wrap:anywhere]">
             <h2 className="text-lg font-medium text-foreground mb-3">商品描述</h2>
             <p className="text-muted-foreground text-sm leading-relaxed">
               {product.description}

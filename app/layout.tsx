@@ -2,6 +2,7 @@ import { APP_BRAND } from '@/lib/app-brand';
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
 import { AppChrome } from "@/components/AppChrome";
+import { SaleSessionBoundary } from "@/components/navigation/SaleSessionBoundary";
 import { AuthProvider } from "@/lib/supabase/auth-context";
 import { RoleProvider } from "@/lib/role-context";
 import { SyncProvider } from "@/lib/sync-context";
@@ -58,6 +59,7 @@ export default function RootLayout({
           <NativeLinkNavigation />
           <AuthProvider>
             <RoleProvider>
+              <SaleSessionBoundary />
               <SyncProvider>
                 <AppChrome>{children}</AppChrome>
               </SyncProvider>

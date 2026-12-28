@@ -43,9 +43,9 @@ export function MarketWorkspaceNavigation<T extends string>({
   };
 
   return (
-    <nav className="sticky top-0 z-30 -mx-1 bg-atelier-canvas px-1 py-3" aria-label={ariaLabel}>
+    <nav className="sticky top-0 z-30 -mx-1 bg-mist-canvas px-1 py-2.5" aria-label={ariaLabel}>
       <div
-        className="grid grid-cols-3 gap-1 rounded-card bg-atelier-paper p-1 shadow-atelier"
+        className="grid grid-cols-3 gap-1 rounded-card border border-mist-line bg-atelier-paper p-1 shadow-atelier"
         role="tablist"
         aria-label={ariaLabel}
       >
@@ -67,11 +67,11 @@ export function MarketWorkspaceNavigation<T extends string>({
               onKeyDown={(event) => handleKeyDown(event, index)}
               className={`relative flex min-h-11 min-w-0 items-center justify-center gap-1.5 rounded-control px-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary focus-visible:ring-offset-2 ${
                 isActive
-                  ? 'bg-primary text-white shadow-sm'
+                  ? 'bg-mist-primary text-white shadow-sm'
                   : 'text-atelier-muted hover:bg-muted/50 hover:text-atelier-ink'
               }`}
             >
-              <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+              <Icon className={item.badge ? 'hidden h-4 w-4 shrink-0 sm:block' : 'h-4 w-4 shrink-0'} aria-hidden="true" />
               <span className="shrink-0 whitespace-nowrap">{item.label}</span>
               {typeof item.badge === 'number' && item.badge > 0 && (
                 <span

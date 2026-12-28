@@ -15,7 +15,7 @@ export default function SubscriptionPage() {
   const showInternalTestTools = isInternalTestSurfaceAvailable();
 
   return (
-    <div className="min-h-screen bg-atelier-canvas">
+    <div className="min-h-screen bg-mist-canvas text-mist-ink">
       <header className="japanese-warm-header px-5 pb-8 pt-[calc(1.25rem+env(safe-area-inset-top))] text-white">
         <div className="mx-auto max-w-5xl">
           <SubscriptionBackButton />

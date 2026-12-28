@@ -93,7 +93,7 @@ export default function FixedSchedulesPage() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-mist-canvas text-mist-ink">
       <WorkspacePageHeader
         title="固定安排"
         eyebrow="營運管理"
