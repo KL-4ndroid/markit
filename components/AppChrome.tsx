@@ -2,6 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { SaleEntitlementBoundary } from '@/components/navigation/SaleSessionBoundary';
+import { PendingSaleNotice } from '@/components/sales/PendingSaleNotice';
 import { SubscriptionExperienceProvider } from '@/components/subscription/SubscriptionExperienceProvider';
 import { SubscriptionSurfaceGate } from '@/components/subscription/SubscriptionSurfaceGate';
 import { usePathname } from 'next/navigation';
@@ -95,7 +96,7 @@ export function AppChrome({ children }: { children: React.ReactNode }) {
             <div className="app-chrome-layout lg:grid lg:min-h-dvh lg:grid-cols-[15rem_minmax(0,1fr)] xl:grid-cols-[16rem_minmax(0,1fr)]">
               <BottomNavigation />
               <main id="app-workspace" tabIndex={-1} className="app-chrome-content min-w-0 lg:pb-0">
-                <InitialOwnerSyncGate showStatus><SubscriptionSurfaceGate>{children}</SubscriptionSurfaceGate></InitialOwnerSyncGate>
+                <InitialOwnerSyncGate showStatus><SubscriptionSurfaceGate><PendingSaleNotice />{children}</SubscriptionSurfaceGate></InitialOwnerSyncGate>
               </main>
             </div>
             <GlobalOverlayHost />

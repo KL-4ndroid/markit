@@ -539,3 +539,7 @@ tests/mist-v3-phase2b-submission.test.ts
 tests/mist-v3-phase3a-core-ui.test.ts
 tests/mist-v3-phase3b-full-ui.test.ts
 tests/mist-v3-live-writer.test.ts
+tests/mist-v3-recovery.test.ts
+tests/mist-v3-sync-safety.test.ts
+tests/mist-v3-offline-backfill.test.ts
+tests/mist-v3-staff-receipt.test.ts

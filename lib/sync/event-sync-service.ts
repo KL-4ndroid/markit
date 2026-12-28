@@ -41,6 +41,7 @@ export async function bindEventActor(eventId: string, actorId: string): Promise<
     throw new Error(`Event not found: ${eventId}`);
   }
 
+  if (existing.actor_id !== 'local' && existing.actor_id !== actorId) throw new Error('event-actor-changed');
   await db.events.update(eventId, { actor_id: actorId });
 }
 

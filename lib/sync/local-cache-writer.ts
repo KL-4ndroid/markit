@@ -1,7 +1,6 @@
 import { db } from '@/lib/db';
-import { getEventMarketId } from '@/lib/events/event-read-model';
 import { marketAccessRowToLocal, normalizeEventPayloadForLocal, productAccessRowToLocal } from '@/lib/data-mappers';
-import { hasSemanticDuplicateDealClosedEvent } from '@/lib/sync/semantic-event-dedupe';
+import { sameCloudDeal } from '@/lib/sync/deal-identity';
 import { markEventSynced } from '@/lib/sync/event-sync-service';
 import { preflightStaffEventImport } from '@/lib/sync/staff-event-preflight';
 import { sanitizeStaffProjectionsAfterReplay } from '@/lib/sync/staff-projection-sanitizer';
@@ -140,6 +139,14 @@ export async function syncEventsToIndexedDB(events: any[], infoLevel: InfoLevel)
       const existing = await db.events.get(event.id);
 
       if (existing) {
+        // A partial staff projection cannot acknowledge a pending local write.
+        if (existing.type === 'deal_closed' || event.type === 'deal_closed') {
+          if (existing.sync_status !== 'synced' && sameCloudDeal(existing, event)) {
+            await markEventSynced(event.id);
+          }
+          skippedCount++;
+          continue;
+        }
         if (
           (event.type === 'deal_deleted' || event.type === 'interaction_deleted') &&
           event.payload?.eventId &&
@@ -150,11 +157,13 @@ export async function syncEventsToIndexedDB(events: any[], infoLevel: InfoLevel)
             payload: { ...existing.payload, eventId: event.payload.eventId },
             sync_status: 'synced' as const,
           };
-          await db.events.put(updated);
-
           const { eventHandlers } = await import('@/lib/db/events');
           const handler = eventHandlers[event.type as keyof typeof eventHandlers];
-          if (handler) {
+          await db.transaction('rw', [db.events, db.markets, db.products, db.dailyStats], async () => {
+            const current = await db.events.get(event.id);
+            if (!current || current.payload?.eventId) return;
+            await db.events.put(updated);
+            if (!handler) throw new Error('missing-deletion-handler');
             const processedPayload = normalizeEventPayloadForLocal(updated.payload);
             await handler({
               id: updated.id,
@@ -165,7 +174,7 @@ export async function syncEventsToIndexedDB(events: any[], infoLevel: InfoLevel)
               market_id: updated.market_id,
             } as Event, db, infoLevel < 3 ? { productSnapshot: true } : undefined);
             await sanitizeStaffProjectionsAfterReplay(updated, infoLevel);
-          }
+          });
           processedCount++;
         } else {
           if (existing.sync_status !== 'synced') {
@@ -176,17 +185,7 @@ export async function syncEventsToIndexedDB(events: any[], infoLevel: InfoLevel)
         continue;
       }
 
-      // A staff view contains canonical event IDs. Equal amounts on the same
-      // date are legitimate separate sales; the ID check above handles retries.
-      if (infoLevel === 3 && await hasSemanticDuplicateDealClosedEvent(db, event)) {
-        skippedCount++;
-        console.warn('[useSync] Skipping semantic duplicate deal_closed event during staff sync', {
-          eventId: event.id,
-          marketId: getEventMarketId(event),
-        });
-        continue;
-      }
-
+      // Different IDs can be two legitimate sales of the same product at the same price.
       const localEvent = createCanonicalSyncedEvent(event);
 
       if (infoLevel < 3) {
@@ -207,12 +206,11 @@ export async function syncEventsToIndexedDB(events: any[], infoLevel: InfoLevel)
         }
       }
 
-      await db.events.add(localEvent);
-
       const { eventHandlers } = await import('@/lib/db/events');
       const handler = eventHandlers[event.type as keyof typeof eventHandlers];
-
-      if (handler) {
+      const project = async () => {
+        await db.events.add(localEvent);
+        if (!handler) return;
         const processedPayload = normalizeEventPayloadForLocal(localEvent.payload);
         await handler({
           id: localEvent.id,
@@ -224,7 +222,13 @@ export async function syncEventsToIndexedDB(events: any[], infoLevel: InfoLevel)
         } as Event, db, infoLevel < 3 ? { productSnapshot: true } : undefined);
 
         await sanitizeStaffProjectionsAfterReplay(localEvent, infoLevel);
-      }
+      };
+      // Never leave a synced ID behind when its projection failed. It would
+      // cause the next pull to skip the event even after dependencies arrive.
+      if (['deal_closed', 'deal_deleted', 'interaction_deleted', 'market_updated'].includes(event.type)) {
+        if (!handler) throw new Error('missing-projection-handler');
+        await db.transaction('rw', [db.events, db.markets, db.products, db.dailyStats], project);
+      } else await project();
 
       processedCount++;
     } catch (error: any) {

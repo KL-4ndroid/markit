@@ -133,7 +133,8 @@ export function StaffMarketDetailView({
   const canDeleteOwnRecord =
     !isRoleLoading && hasCapability(roleCapabilities, 'canDeleteOwnSameDayRecord');
   const canRecordDeal =
-    !isRoleLoading && hasCapability(roleCapabilities, 'canRecordDeal') && roleRefreshState.isAuthorizationFresh;
+    !isRoleLoading && hasCapability(roleCapabilities, 'canRecordDeal') && roleRefreshState.isAuthorizationFresh &&
+    !!userRole.ownerId && userRole.ownerId === (market.relationship_owner_id ?? market.owner_id);
   const isManagerRole = userRole.staffRole === 'manager';
   const deleteActorId = canDeleteOwnRecord && !isManagerRole ? user?.id : undefined;
   const [showEditMarketForm, setShowEditMarketForm] = useState(false);
@@ -439,6 +440,7 @@ export function StaffMarketDetailView({
 
             <OperatingMarketWorkbench
               marketId={marketId}
+              marketName={market.name}
               marketReturnTo={returnTo}
               initialMode={initialTransactionMode}
               scope={transactionScope}
@@ -754,6 +756,10 @@ export function StaffMarketDetailView({
 
       {/* 補登收入對話框（透過 DailyRevenueStats 觸發） */}
       <AddRevenueDialog
+        key={JSON.stringify([user?.id, transactionScope.brandId, marketId, selectedDate])}
+        actorId={user?.id}
+        brandId={transactionScope.brandId}
+        canRecordDeal={canRecordDeal}
         isOpen={showAddRevenueDialog}
         onClose={handleCloseAddRevenue}
         marketId={marketId}

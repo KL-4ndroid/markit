@@ -81,7 +81,8 @@ import { MarketWorkspaceSummary } from '@/components/markets/MarketWorkspaceSumm
 import { MarketSaleReceipt } from '@/components/markets/MarketSaleReceipt';
 import { resolveWorkspace } from '@/lib/markets/workspace-resolver';
 import { buildMarketDetailHref, sanitizeWorkspaceTask } from '@/lib/navigation/market-detail-route';
-import { sharedDraftStore } from '@/lib/sales/transaction-drafts';
+import { isLiveScope, saleWorkspace, sharedDraftStore } from '@/lib/sales/transaction-drafts';
+import { pendingSnapshot } from '@/lib/platform/pending-sale';
 import { sharedSubmissionController } from '@/lib/sales/submission-controller';
 import { MarketLiveLayout } from '@/components/markets/MarketLiveLayout';
 import { MarketLiveSummaryActions } from '@/components/markets/MarketLiveSummaryActions';
@@ -746,7 +747,8 @@ export function MarketDetailScreen() {
       isUpdatingOperationSession
     ) return;
 
-    if (sharedSubmissionController.isLocked) {
+    if (!isLiveScope(transactionScope) || sharedSubmissionController.isLockedFor(saleWorkspace(transactionScope)) ||
+        pendingSnapshot(transactionScope) !== null) {
       toast.error('請先核對處理中的交易，再收攤。');
       return;
     }
@@ -1542,6 +1544,7 @@ export function MarketDetailScreen() {
               <>
                 <OperatingMarketWorkbench
                   marketId={marketId}
+                  marketName={market.name}
                   marketReturnTo={requestedReturnTo}
                   scope={transactionScope}
                   initialMode={workspace?.transactionMode}
@@ -2152,6 +2155,10 @@ export function MarketDetailScreen() {
 
       {/* 補登收入對話框 */}
       <AddRevenueDialog
+        key={JSON.stringify([user?.id, transactionScope.brandId, marketId, selectedDate])}
+        actorId={user?.id}
+        brandId={transactionScope.brandId}
+        canRecordDeal={ownerCanWrite}
         isOpen={canRecord && showAddRevenueDialog}
         onClose={handleCloseAddRevenue}
         marketId={marketId}

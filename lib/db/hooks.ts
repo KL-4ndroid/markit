@@ -384,7 +384,7 @@ export async function recordInteraction(
 export async function recordDeal(
   data: DealClosedPayload | { marketId: string } & Omit<DealClosedPayload, 'market_id'>,
   dealDate?: string,
-  live?: import('@/lib/sales/live-sale-guard').LiveSaleGuard
+  guard?: import('@/lib/sales/live-sale-guard').SaleWriteGuard
 ): Promise<string> {
   const { isBackfill, isManualEntry } = resolveDealModeFlags(data, dealDate);
   const marketId = 'marketId' in data ? data.marketId : data.market_id;
@@ -445,7 +445,7 @@ export async function recordDeal(
   };
   
   // 庫存檢查通過，記錄成交事件
-  if (live) return recordEvent('deal_closed', payload, live.eventId, live);
+  if (guard) return recordEvent('deal_closed', payload, guard.eventId, guard);
   return await recordEvent('deal_closed', payload);
 }
 

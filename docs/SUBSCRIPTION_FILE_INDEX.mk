@@ -732,3 +732,5 @@ Supabase `onAuthStateChange`、`subscription.unsubscribe()` 與網路監聽的�
 2026-12-18 DBR-A-019：Rev.019/E51–E53，上一批三組 CI PASS；既有角色／訂閱權限去重原則不變，未證明等價不合併授權請求；[本機統計核對](../lib/sync/local-projection-repair.ts) 單次事件投影，[回歸](../tests/local-projection-repair.test.ts) 18 項隔離 mock PASS，新 CI 待驗，正式 NO-GO、備份暫置。
 
 2026-12-18 DBR-A-020：Rev.020/E54–E56，Rev.019 三組 CI PASS；[本機統計](../lib/sync/local-projection-repair.ts) 兩類 tombstone 合併單次索引讀取，匿名 [登入診斷](../lib/sync/login-console-trace.ts) 增加固定來源標籤；隔離 mock/trace PASS，新 CI 待驗，不改權限、資料庫或正式部署；備份仍暫置。
+
+2026-12-28　員工簡易補登的[原單核對路由](../app/api/sales/backfill-receipt/route.ts)與[伺服器驗證](../lib/sync/staff-backfill.server.ts)沿用現有 sales 讀取與寫入授權，僅核對本人已送達的補登。[同步呼叫](../lib/sync/staff-backfill-client.ts)與[回歸測試](../tests/mist-v3-staff-receipt.test.ts)不修改訂閱方案、價格、權益或開關。

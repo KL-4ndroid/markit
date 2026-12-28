@@ -28,6 +28,7 @@ export class RoleFreshnessError extends Error {
 
 export interface CachedRoleSnapshot {
   userId: string;
+  ownerId?: string;
   isStaff: boolean;
   staffRole: StaffRole | null;
   timestamp: number;
@@ -37,6 +38,7 @@ type CachedRoleEnvelope = {
   userId?: unknown;
   role?: {
     isStaff?: unknown;
+    ownerId?: unknown;
     staffRole?: unknown;
   };
   timestamp?: unknown;
@@ -179,6 +181,7 @@ export function parseCachedRoleSnapshot(raw: string | null): CachedRoleSnapshot 
 
     return {
       userId: parsed.userId,
+      ...(typeof parsed.role.ownerId === 'string' ? { ownerId: parsed.role.ownerId } : {}),
       isStaff: parsed.role.isStaff,
       staffRole,
       timestamp: parsed.timestamp,
@@ -190,6 +193,7 @@ export function parseCachedRoleSnapshot(raw: string | null): CachedRoleSnapshot 
 
 export function assertFreshStaffCapability(args: {
   userId: string;
+  liveBrandId?: string;
   eventType: EventType;
   payload?: unknown;
   now?: number;
@@ -215,6 +219,13 @@ export function assertFreshStaffCapability(args: {
   if (!effectiveRequiredCapability && !isStaffOwnerOnlyEvent) return;
 
   const snapshot = parseCachedRoleSnapshot(rawCache);
+  if (args.liveBrandId !== undefined) {
+    const staff = args.liveBrandId !== userId;
+    if ((staff && (!snapshot?.isStaff || snapshot.ownerId !== args.liveBrandId)) ||
+        (snapshot && (snapshot.userId !== userId || snapshot.isStaff !== staff))) {
+      throw new RoleFreshnessError('staff_role_cache_invalid', 'Live sale identity or brand changed.');
+    }
+  }
   if (!snapshot) {
     return;
   }
