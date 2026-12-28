@@ -1,5 +1,7 @@
 import { db } from '@/lib/db';
 import { sameCloudDeal } from './deal-identity';
+import { isManualBackfill } from './staff-backfill-receipt';
+import { confirmStaffBackfill } from './staff-backfill-client';
 import type { Event } from '@/types/db';
 import { supabase } from '@/lib/supabase/client';
 import { normalizeEventForCloud, pickMarketId } from '@/lib/data-mappers';
@@ -15,7 +17,40 @@ async function confirmExistingDeal(event: Event) {
   if (event.type !== 'deal_closed') return;
   const { data, error } = await supabase.from('events')
     .select('id, type, market_id, actor_id, timestamp, payload').eq('id', event.id).maybeSingle();
-  if (error || !sameCloudDeal(event, data)) throw new Error('sale-sync-unverified');
+  if (!error && sameCloudDeal(event, data)) return;
+  // Staff may see only a cost-masked view. Never override a visible mismatch
+  // or an explicit read error.
+  const marketId = event.market_id ?? pickMarketId(event.payload);
+  if (!error && !data && marketId && isManualBackfill(event.payload)) {
+    const market = await db.markets.get(marketId);
+    const brand = market?.relationship_owner_id ?? market?.owner_id;
+    if (brand && await confirmStaffBackfill(event, brand)) return;
+  }
+  throw new Error('sale-sync-unverified');
+}
+
+async function acknowledgeExisting(event: Event) {
+  await confirmExistingDeal(event);
+  if (event.type !== 'deal_closed') return markEventSynced(event.id!);
+  await db.transaction('rw', db.events, async () => {
+    const current = await db.events.get(event.id!);
+    if (!current || !sameCloudDeal(current, { ...normalizeEventForCloud(event) })) {
+      throw new Error('sale-sync-changed');
+    }
+    await markEventSynced(event.id!);
+  });
+}
+
+// A late network failure must not undo another tab's successful receipt or
+// write to a replacement row after a session change.
+async function retainPending(event: Event) {
+  if (event.type !== 'deal_closed') return markEventLocalOnly(event.id!);
+  await db.transaction('rw', db.events, async () => {
+    const current = await db.events.get(event.id!);
+    if (current?.sync_status === 'pending' && sameCloudDeal(current, { ...normalizeEventForCloud(event) })) {
+      await markEventLocalOnly(event.id!);
+    }
+  });
 }
 
 /** Push local pending events to Supabase with idempotency and actor safety checks. */
@@ -109,9 +144,8 @@ export async function pushEvents(
         }
 
         if (existing) {
-          await confirmExistingDeal(event);
+          await acknowledgeExisting(event);
           console.log(`✅ 事件已存在，跳過: ${event.type} (${event.id?.substring(0, 8)}...)`);
-          await markEventSynced(event.id!);
           skippedCount++;
           continue;
         }
@@ -130,9 +164,8 @@ export async function pushEvents(
 
         if (insertError) {
           if (insertError.code === '23505') {
-            await confirmExistingDeal(event);
+            await acknowledgeExisting(event);
             console.log(`✅ 事件已存在（並發上傳），標記為已同步: ${event.id?.substring(0, 8)}...`);
-            await markEventSynced(event.id!);
             skippedCount++;
             continue;
           }
@@ -151,7 +184,7 @@ export async function pushEvents(
               continue;
             } else {
               console.error('❌ 找不到對應的 market_created 事件，標記為 local_only');
-              await markEventLocalOnly(event.id!);
+              await retainPending(event);
               failedCount++;
               continue;
             }
@@ -184,20 +217,20 @@ export async function pushEvents(
             }
 
             console.error(`❌ RLS 政策阻止：${event.type}`, insertError.message);
-            await markEventLocalOnly(event.id!);
+            await retainPending(event);
             failedCount++;
             continue;
           }
 
           if (insertError.code === 'PGRST301' || insertError.code === '42501' || insertError.message?.includes('policy')) {
             console.error(`❌ RLS 政策阻止：${event.type}`, insertError.message);
-            await markEventLocalOnly(event.id!);
+            await retainPending(event);
             failedCount++;
             continue;
           }
 
           console.error(`❌ 未知錯誤：${insertError.code} - ${insertError.message}`);
-          await markEventLocalOnly(event.id!);
+          await retainPending(event);
           failedCount++;
           continue;
         }
@@ -212,7 +245,7 @@ export async function pushEvents(
       } catch (error: any) {
         console.error(`❌ 上傳事件異常: ${event.id}`, error);
 
-        await markEventLocalOnly(event.id!);
+        await retainPending(event);
         failedCount++;
         continue;
       }

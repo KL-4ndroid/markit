@@ -201,11 +201,16 @@ runTest('pushEvents is idempotent and downgrades unpushable writes to local-only
   const body = findFunctionBody(syncSources, 'pushEvents');
 
   assert.match(body, /\.from\(['"]events['"]\)[\s\S]*\.select\(['"]id,\s*sync_status['"]\)[\s\S]*\.eq\(['"]id['"],\s*event\.id\)[\s\S]*\.maybeSingle\(\)/);
-  assert.match(body, /if\s*\(existing\)\s*\{[\s\S]*await markEventSynced\(event\.id!\)/);
-  assert.match(body, /insertError\.code\s*===\s*['"]23505['"][\s\S]*await markEventSynced\(event\.id!\)/);
-  assert.match(body, /insertError\.code\s*===\s*['"]23503['"][\s\S]*events_market_id_fkey[\s\S]*await markEventLocalOnly\(event\.id!\)/);
+  const ack = findFunctionBody(syncSources, 'acknowledgeExisting');
+  const keep = findFunctionBody(syncSources, 'retainPending');
+  assert.match(body, /if\s*\(existing\)\s*\{\s*await acknowledgeExisting\(event\)/);
+  assert.match(body, /insertError\.code\s*===\s*['"]23505['"]\)\s*\{\s*await acknowledgeExisting\(event\)/);
+  assert.match(ack, /await confirmExistingDeal\(event\)[\s\S]*db\.transaction[\s\S]*sameCloudDeal[\s\S]*await markEventSynced\(event\.id!\)/);
+  assert.match(keep, /event\.type !== 'deal_closed'\) return markEventLocalOnly\(event\.id!\)/);
+  assert.match(keep, /db\.transaction[\s\S]*sync_status === 'pending' && sameCloudDeal[\s\S]*await markEventLocalOnly\(event\.id!\)/);
+  assert.match(body, /insertError\.code\s*===\s*['"]23503['"][\s\S]*events_market_id_fkey[\s\S]*await retainPending\(event\)/);
   assert.match(body, /insertError\.code\s*===\s*['"]42501['"][\s\S]*event\.type\s*===\s*['"]market_created['"][\s\S]*ensureMarketMember\(userId,\s*cloudEvent\.market_id\)/);
-  assert.match(body, /insertError\.code\s*===\s*['"]PGRST301['"][\s\S]*insertError\.code\s*===\s*['"]42501['"][\s\S]*policy[\s\S]*await markEventLocalOnly\(event\.id!\)/);
+  assert.match(body, /insertError\.code\s*===\s*['"]PGRST301['"][\s\S]*insertError\.code\s*===\s*['"]42501['"][\s\S]*policy[\s\S]*await retainPending\(event\)/);
 });
 
 runTest('pushEvents market member helper preserves owner membership insert contract', () => {

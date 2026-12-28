@@ -66,6 +66,7 @@ for (const testFile of testFiles) {
     'tests/subscription-simulation.test.ts',
     'tests/subscription-write-access.test.ts',
     'tests/native-reconciliation-foundation.test.ts',
+    'tests/mist-v3-staff-receipt.test.ts',
   ].includes(testFile)
     ? {
         ...process.env,

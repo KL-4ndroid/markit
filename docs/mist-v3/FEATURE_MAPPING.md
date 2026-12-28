@@ -222,3 +222,5 @@
 上述對應沿用原 65 項清單。
 
 補登路徑補充（2026-12-28）。主理人與員工的市集詳情共用 `AddRevenueDialog`。簡易、完整與照片流程經 `recordDealWithOptionalSalesPhotoEvidence` 進入 `recordEvent`，驗證原身分後寫入，再由 `pushEvents` 以原 ID 同步。回歸證據見 `mist-v3-offline-backfill.test.ts` 和 `mux-mobile-backfill-browser.mjs`。
+
+S11、S17、S18　員工簡易補登送達但回覆中斷時，`sync-push-service` 先核對可見原單。本人原單受員工檢視限制時，`staff-backfill-client` 呼叫 `POST /api/sales/backfill-receipt` 核對。只改原事件的同步狀態，不重播交易投影。現場與商品交易仍走既有完整比對。
