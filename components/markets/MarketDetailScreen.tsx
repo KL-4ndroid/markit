@@ -732,7 +732,10 @@ export function MarketDetailScreen() {
     } finally {
       setIsUpdatingOperationSession(false);
     }
-  }, [dbStatus, isUpdatingOperationSession, market, marketId, operatingSession]);
+  }, [
+    dbStatus, isUpdatingOperationSession, market, marketId, operatingSession,
+    setIsUpdatingOperationSession, setOwnerWorkspaceView,
+  ]);
 
   const closeTodayOperation = useCallback(async (discard = false) => {
     if (
@@ -770,7 +773,11 @@ export function MarketDetailScreen() {
     } finally {
       setIsUpdatingOperationSession(false);
     }
-  }, [isUpdatingOperationSession, market, marketId, operatingSession, ownerCanWrite, closeScope, transactionScope]);
+  }, [
+    isUpdatingOperationSession, market, marketId, operatingSession, ownerCanWrite, closeScope,
+    transactionScope, setDiscardForClose, setIsUpdatingOperationSession, setOwnerOverviewDetail,
+    setOwnerWorkspaceView,
+  ]);
   const handleCloseTodayOperation = () => closeTodayOperation();
 
   // 處理報名狀態變更（帶二次確認）- 優化版本 + 防抖
@@ -865,7 +872,7 @@ export function MarketDetailScreen() {
     } finally {
       setIsUpdating(false);
     }
-  }, [market, marketId, dbStatus]);
+  }, [market, marketId, dbStatus, setIsUpdating, setShowCancelConfirm]);
 
   // 處理刪除市集（軟刪除）- 優化版本
   const handleDeleteMarket = useCallback(async () => {
@@ -895,7 +902,7 @@ export function MarketDetailScreen() {
     } finally {
       setIsUpdating(false);
     }
-  }, [market, marketId, router, dbStatus]);
+  }, [market, marketId, router, dbStatus, setIsUpdating, setShowDeleteConfirm]);
 
   // 處理打開編輯表單
   const handleOpenEditForm = () => {
@@ -999,7 +1006,11 @@ export function MarketDetailScreen() {
     } finally {
       setIsLoadingOwnerSalesPhotoEvidenceAlbum(false);
     }
-  }, [isStaff, isRoleLoading, marketId, ownerSalesPhotoEvidenceAlbumOwnerId]);
+  }, [
+    isStaff, isRoleLoading, marketId, ownerSalesPhotoEvidenceAlbumOwnerId,
+    setOwnerSalesPhotoEvidenceRows, setOwnerSalesPhotoEvidenceAlbumLoadError,
+    setIsLoadingOwnerSalesPhotoEvidenceAlbum,
+  ]);
 
   const handleDeleteOwnerSalesPhotoEvidence = useCallback(async (evidenceId: string): Promise<boolean> => {
     const result = await deleteSalesPhotoEvidenceAsOwner(evidenceId);
@@ -1011,7 +1022,7 @@ export function MarketDetailScreen() {
     setOwnerSalesPhotoEvidenceRows(rows => rows.filter(row => row.id !== evidenceId));
     toast.success('成交照片已刪除');
     return true;
-  }, []);
+  }, [setOwnerSalesPhotoEvidenceRows]);
 
   useEffect(() => {
     let cancelled = false;
