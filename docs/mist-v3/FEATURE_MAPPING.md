@@ -1,5 +1,14 @@
 # MARKIT V3｜功能、入口與資料流對照
 
+## 2026-12-29　表單與權限接續
+
+| 編號 | 入口與行為 | 程式位置 |
+|---|---|---|
+| G01、G14 | 同一個已授權的主理人切回前景。角色與方案確認分段進行，方案未回覆時暫停付費操作。 | `hooks/useAccountCapabilities.ts`、`components/subscription/SubscriptionSurfaceGate.tsx` |
+| G04、S07 | 商品清單新增與詳情編輯。確認中保留同一份輸入。新增表單可重開草稿，編輯既有商品僅保護當次畫面。 | `app/products/page.tsx`、`components/products/{AddProductForm,EditProductForm,ProductDetailScreen}.tsx` |
+| M06、M09 | 市集 → 新增營業。固定營業可暫存據點、地區、地址、星期、日期、時間與共用預設。單次沿用原機制。 | `components/recurring-operations/FixedScheduleForm.tsx`、`hooks/useCreationDraft.ts`、`lib/creation-drafts.ts` |
+| M18、S11 | 市集補登維持同一帳號和場次，重查期間保留當次編輯且暫停送出。 | `components/markets/MarketDetailScreen.tsx` |
+
 ## 2026-12-29　同帳號返回前景
 
 | 路徑 | 處理方式 | 保護條件 |

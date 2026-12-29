@@ -8,6 +8,9 @@ import { ProductFormFields } from '@/components/products/ProductFormFields';
 import { AppDialog } from '@/components/ui/AppDialog';
 import { Button } from '@/components/ui/Button';
 import { DraftSubmit } from '@/components/auth/DraftSubmit';
+import { CreationDraftClose } from '@/components/ui/CreationDraftClose';
+import { useCreationDraft } from '@/hooks/useCreationDraft';
+import { isProductDraft } from '@/lib/creation-drafts';
 import { useRoleContext } from '@/lib/role-context';
 import { useSubscriptionExperience } from '@/components/subscription/SubscriptionExperienceProvider';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
@@ -24,6 +27,7 @@ import {
 } from '@/lib/products/product-form';
 
 interface AddProductFormProps {
+  ownerId: string;
   isOpen: boolean;
   onClose: () => void;
   onSuccess?: () => void;
@@ -32,13 +36,14 @@ interface AddProductFormProps {
 const FORM_ID = 'add-product-form';
 const FIELD_PREFIX = 'add-product';
 
-export function AddProductForm({ isOpen, onClose, onSuccess }: AddProductFormProps) {
+export function AddProductForm({ ownerId, isOpen, onClose, onSuccess }: AddProductFormProps) {
   const { roleRefreshState } = useRoleContext();
-  const { canRecord } = useSubscriptionExperience();
-  const canSubmit = roleRefreshState.isAuthorizationFresh && roleRefreshState.permissions.isOwner && canRecord;
+  const { canRecord, isLoading: isPlanLoading } = useSubscriptionExperience();
+  const canSubmit = roleRefreshState.isAuthorizationFresh && roleRefreshState.permissions.isOwner && canRecord && !isPlanLoading;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showZeroStockConfirm, setShowZeroStockConfirm] = useState(false);
-  const [formData, setFormData] = useState<ProductFormValues>(createEmptyProductFormValues);
+  const draft = useCreationDraft('add-product', ownerId, createEmptyProductFormValues, isProductDraft);
+  const { values: formData, setValues: setFormData } = draft;
   const [errors, setErrors] = useState<ProductFormErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [coverPhoto, setCoverPhoto] = useState<PreparedProductCoverPhoto | null>(null);
@@ -72,10 +77,15 @@ export function AddProductForm({ isOpen, onClose, onSuccess }: AddProductFormPro
 
     try {
       const { productId } = await createProductWithResult(toProductCreatedPayload(formData));
+      draft.complete();
       if (coverPhoto) {
-        const outcome = await uploadOrQueueProductCoverPhoto(productId, coverPhoto);
-        if (outcome === 'queued') {
-          toast.info('商品已新增；照片已保留，待連線恢復後可再次上傳。');
+        try {
+          const outcome = await uploadOrQueueProductCoverPhoto(productId, coverPhoto);
+          if (outcome === 'queued') {
+            toast.info('商品已新增，照片已保留，待連線恢復後可再次上傳。');
+          }
+        } catch {
+          toast.error('商品已新增。封面照片未能儲存，請到商品編輯頁重新選取。');
         }
       }
       setFormData(createEmptyProductFormValues());
@@ -113,6 +123,10 @@ export function AddProductForm({ isOpen, onClose, onSuccess }: AddProductFormPro
 
   const handleClose = () => {
     if (isSubmitting) return;
+    if (draft.dirty || coverPhoto) {
+      draft.setConfirmClose(true);
+      return;
+    }
     setErrors({});
     setSubmitError(null);
     onClose();
@@ -132,11 +146,13 @@ export function AddProductForm({ isOpen, onClose, onSuccess }: AddProductFormPro
             <Button variant="secondary" onClick={handleClose} disabled={isSubmitting} data-dialog-dismiss="">
               取消
             </Button>
-            <DraftSubmit form={FORM_ID} busy={isSubmitting} enabled={canSubmit} label="建立商品" />
+            <DraftSubmit form={FORM_ID} busy={isSubmitting} enabled={canSubmit} label={isPlanLoading ? '確認權限中…' : '建立商品'} />
           </>
         )}
       >
         <form id={FORM_ID} onSubmit={handleSubmit} noValidate data-local-draft="">
+          {draft.failed ? <p role="alert">草稿暫時無法儲存，請先留在此頁。</p>
+            : draft.restored && <p role="status">已恢復商品草稿。如有封面照片，請重新選取。</p>}
           <ProductFormFields
             idPrefix={FIELD_PREFIX}
             values={formData}
@@ -148,7 +164,7 @@ export function AddProductForm({ isOpen, onClose, onSuccess }: AddProductFormPro
               productName={formData.name}
               value={coverPhoto}
               onChange={setCoverPhoto}
-              disabled={isSubmitting}
+              disabled={isSubmitting || !canSubmit}
           />
           {submitError && (
             <p className="mt-5 rounded-control border border-status-danger-border bg-status-danger-bg p-3 text-sm text-status-danger-text" role="alert">
@@ -157,6 +173,8 @@ export function AddProductForm({ isOpen, onClose, onSuccess }: AddProductFormPro
           )}
         </form>
       </AppDialog>
+
+      <CreationDraftClose draft={draft} onClose={onClose} hasPhoto={!!coverPhoto} />
 
       <ConfirmDialog
         fitVisibleViewport

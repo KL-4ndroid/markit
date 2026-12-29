@@ -11,7 +11,9 @@ import { WeekdaySelector } from './WeekdaySelector';
 import { FullScreenForm } from '@/components/ui/FullScreenForm';
 import { TimePicker } from '@/components/ui/TimePicker';
 import { MarketRegionField } from '@/components/markets/MarketRegionField';
-import type { MarketRegionCode } from '@/lib/markets/market-region';
+import { CreationDraftClose } from '@/components/ui/CreationDraftClose';
+import { useCreationDraft } from '@/hooks/useCreationDraft';
+import { emptyWeeklyDraft, isWeeklyDraft } from '@/lib/creation-drafts';
 import {
   createOperationSchedule,
   createVenue,
@@ -37,25 +39,25 @@ const numberFields = [
   ['tableclothRental', '桌巾租金'], ['commissionRate', '營業額抽成（%）'],
 ] as const;
 
-export function FixedScheduleForm({ open, onClose, onSuccess }: FixedScheduleFormProps) {
+export function FixedScheduleForm(props: FixedScheduleFormProps) {
+  const { user } = useAuth();
+  const { isOwner, roleRefreshState } = useRoleContext();
+  if (!roleRefreshState.shouldMountProtectedChildren || !isOwner) return null;
+  if (!props.open || !user?.id) return null;
+  return <WeeklyEditor key={user.id} {...props} ownerId={user.id} />;
+}
+
+function WeeklyEditor({ open, onClose, onSuccess, ownerId }: FixedScheduleFormProps & { ownerId: string }) {
   const { user } = useAuth();
   const { isOwner, roleRefreshState } = useRoleContext();
   const canSubmit = Boolean(user?.id && roleRefreshState.isAuthorizationFresh && roleRefreshState.permissions.isOwner);
   const timezone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Taipei', []);
   const today = useMemo(() => toDateKeyInTimeZone(new Date(), timezone), [timezone]);
-  const [venueName, setVenueName] = useState('');
-  const [address, setAddress] = useState('');
-  const [regionCode, setRegionCode] = useState<MarketRegionCode | null>(null);
-  const [weekdays, setWeekdays] = useState<number[]>([]);
-  const [startTime, setStartTime] = useState('10:00');
-  const [endTime, setEndTime] = useState('18:00');
-  const [startDate, setStartDate] = useState(today);
-  const [endDate, setEndDate] = useState('');
-  const [defaults, setDefaults] = useState<Record<string, number | boolean | string>>({
-    registrationFee: 0, boothCost: 0, deposit: 0, tableRental: 0, chairRental: 0,
-    umbrellaRental: 0, tableclothRental: 0, commissionRate: 0,
-    tableFree: false, chairFree: false, umbrellaFree: false, tableclothFree: false, notes: '',
-  });
+  const draft = useCreationDraft('weekly-schedule', ownerId, () => emptyWeeklyDraft(today), isWeeklyDraft);
+  const { venueName, address, regionCode, weekdays, startTime, endTime, startDate, endDate, defaults } = draft.values;
+  const update = (patch: Partial<typeof draft.values>) => draft.setValues(current => ({ ...current, ...patch }));
+  const updateDefaults = (patch: Partial<typeof defaults>) =>
+    draft.setValues(current => ({ ...current, defaults: { ...current.defaults, ...patch } }));
   const [errors, setErrors] = useState<FieldErrors>({});
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -65,15 +67,10 @@ export function FixedScheduleForm({ open, onClose, onSuccess }: FixedScheduleFor
     if (Object.keys(errors).length > 0) focusFirstInvalidField(formRef.current);
   }, [errors]);
 
-  const reset = () => {
-    setRegionCode(null);
-    setVenueName(''); setAddress(''); setWeekdays([]); setStartTime('10:00'); setEndTime('18:00');
-    setStartDate(today); setEndDate(''); setErrors({}); setSubmitError(null);
-    setDefaults({
-      registrationFee: 0, boothCost: 0, deposit: 0, tableRental: 0, chairRental: 0,
-      umbrellaRental: 0, tableclothRental: 0, commissionRate: 0,
-      tableFree: false, chairFree: false, umbrellaFree: false, tableclothFree: false, notes: '',
-    });
+  const handleClose = () => {
+    if (isSubmitting) return;
+    if (draft.dirty) draft.setConfirmClose(true);
+    else onClose();
   };
 
   const validate = (): FieldErrors => {
@@ -121,12 +118,12 @@ export function FixedScheduleForm({ open, onClose, onSuccess }: FixedScheduleFor
         defaults,
         status: 'active',
       });
+      draft.complete();
       try {
         await ensureScheduledMarkets({ ownerId: user.id, isOwner: true });
       } catch (materializationError) {
         console.error('固定安排已建立，但場次尚待自動補齊：', materializationError);
       }
-      reset();
       onClose();
       onSuccess?.();
     } catch (error) {
@@ -137,25 +134,25 @@ export function FixedScheduleForm({ open, onClose, onSuccess }: FixedScheduleFor
     }
   };
 
-  if (!roleRefreshState.shouldMountProtectedChildren || !isOwner) return null;
-
-  return (
+  return <>
     <FullScreenForm
       fitVisibleViewport
       open={open}
       desktopWidth="focused"
-      onClose={onClose}
+      onClose={handleClose}
       eyebrow="固定營業"
       title="設定每週固定安排"
       dismissible={!isSubmitting}
       footer={(
         <>
-          <Button variant="secondary" onClick={onClose} disabled={isSubmitting} data-dialog-dismiss="">取消</Button>
+          <Button variant="secondary" onClick={handleClose} disabled={isSubmitting} data-dialog-dismiss="">取消</Button>
           <DraftSubmit form="fixed-schedule-form" busy={isSubmitting} enabled={canSubmit} label="建立固定安排" />
         </>
       )}
     >
       <form ref={formRef} id="fixed-schedule-form" onSubmit={submit} noValidate data-local-draft="">
+        {draft.failed ? <p role="alert">草稿暫時無法儲存，請先留在此頁。</p>
+          : draft.restored && <p role="status">已恢復固定營業草稿，請確認起始日期與時間。</p>}
         <section className="japanese-surface-card space-y-5 p-5 sm:p-6" aria-labelledby="fixed-required-heading">
           <div className="flex items-start gap-3">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-soft-pink text-primary">
@@ -168,12 +165,12 @@ export function FixedScheduleForm({ open, onClose, onSuccess }: FixedScheduleFor
 
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField id="fixed-venue-name" label="營業據點名稱" required error={errors.venueName}>
-              {props => <input {...props} className={inputClass} value={venueName} onChange={event => setVenueName(event.target.value)} disabled={isSubmitting} />}
+              {props => <input {...props} className={inputClass} value={venueName} onChange={event => update({ venueName: event.target.value })} disabled={isSubmitting} />}
             </FormField>
-            <MarketRegionField id="fixed-regionCode" value={regionCode} onChange={setRegionCode} disabled={isSubmitting} />
+            <MarketRegionField id="fixed-regionCode" value={regionCode} onChange={regionCode => update({ regionCode })} disabled={isSubmitting} />
             <div className="sm:col-span-2">
               <FormField id="fixed-address" label="地點（選填）" hint="地標或地址皆可。">
-                {props => <input {...props} className={inputClass} value={address} onChange={event => setAddress(event.target.value)} disabled={isSubmitting} />}
+                {props => <input {...props} className={inputClass} value={address} onChange={event => update({ address: event.target.value })} disabled={isSubmitting} />}
               </FormField>
             </div>
           </div>
@@ -181,22 +178,22 @@ export function FixedScheduleForm({ open, onClose, onSuccess }: FixedScheduleFor
           <FormField id="fixed-weekdays" label="每週星期" required error={errors.weekdays}>
             {props => (
               <WeekdaySelector fieldProps={props} label="每週營業日" weekdays={weekdays} disabled={isSubmitting}
-                onToggle={day => setWeekdays(current => current.includes(day) ? current.filter(value => value !== day) : [...current, day])} />
+                onToggle={day => update({ weekdays: weekdays.includes(day) ? weekdays.filter(value => value !== day) : [...weekdays, day] })} />
             )}
           </FormField>
 
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField id="fixed-start-time" label="開始時間" required error={errors.startTime}>
-              {props => <TimePicker {...props} value={startTime} onChange={setStartTime} className={inputClass} disabled={isSubmitting} />}
+              {props => <TimePicker {...props} value={startTime} onChange={startTime => update({ startTime })} className={inputClass} disabled={isSubmitting} />}
             </FormField>
             <FormField id="fixed-end-time" label="結束時間" required error={errors.endTime} hint={endTime <= startTime ? '將視為隔日結束。' : undefined}>
-              {props => <TimePicker {...props} value={endTime} onChange={setEndTime} className={inputClass} disabled={isSubmitting} />}
+              {props => <TimePicker {...props} value={endTime} onChange={endTime => update({ endTime })} className={inputClass} disabled={isSubmitting} />}
             </FormField>
             <FormField id="fixed-start-date" label="起始日期" required error={errors.startDate}>
-              {props => <DatePicker {...props} minDate={today} value={startDate} onChange={setStartDate} className={inputClass} disabled={isSubmitting} />}
+              {props => <DatePicker {...props} minDate={today} value={startDate} onChange={startDate => update({ startDate })} className={inputClass} disabled={isSubmitting} />}
             </FormField>
             <FormField id="fixed-end-date" label="結束日期" error={errors.endDate} hint="選填；留空表示持續進行。">
-              {props => <DatePicker {...props} minDate={startDate} value={endDate} onChange={setEndDate} className={inputClass} disabled={isSubmitting} />}
+              {props => <DatePicker {...props} minDate={startDate} value={endDate} onChange={endDate => update({ endDate })} className={inputClass} disabled={isSubmitting} />}
             </FormField>
           </div>
         </section>
@@ -206,20 +203,20 @@ export function FixedScheduleForm({ open, onClose, onSuccess }: FixedScheduleFor
             <div className="grid gap-4 sm:grid-cols-2">
               {numberFields.map(([field, label]) => (
                 <FormField key={field} id={`fixed-${field}`} label={label}>
-                  {props => <input {...props} type="number" inputMode="decimal" min="0" step={field === 'commissionRate' ? '0.1' : '1'} value={Number(defaults[field] || 0)} onChange={event => setDefaults(current => ({ ...current, [field]: Number(event.target.value) }))} className={inputClass} disabled={isSubmitting} />}
+                  {props => <input {...props} type="number" inputMode="decimal" min="0" step={field === 'commissionRate' ? '0.1' : '1'} value={Number(defaults[field] || 0)} onChange={event => updateDefaults({ [field]: Number(event.target.value) })} className={inputClass} disabled={isSubmitting} />}
                 </FormField>
               ))}
             </div>
             <div className="mt-5 grid gap-3 sm:grid-cols-2">
               {([['tableFree', '免費提供桌子'], ['chairFree', '免費提供椅子'], ['umbrellaFree', '免費提供傘具'], ['tableclothFree', '免費提供桌巾']] as const).map(([field, label]) => (
                 <label key={field} className="flex min-h-11 items-center gap-3 rounded-xl border border-primary/10 bg-white/45 px-3 text-sm text-foreground">
-                  <input type="checkbox" checked={Boolean(defaults[field])} onChange={event => setDefaults(current => ({ ...current, [field]: event.target.checked }))} disabled={isSubmitting} className="h-4 w-4 accent-primary" />
+                  <input type="checkbox" checked={Boolean(defaults[field])} onChange={event => updateDefaults({ [field]: event.target.checked })} disabled={isSubmitting} className="h-4 w-4 accent-primary" />
                   {label}
                 </label>
               ))}
             </div>
             <FormField id="fixed-notes" label="備註模板">
-              {props => <textarea {...props} rows={3} value={String(defaults.notes || '')} onChange={event => setDefaults(current => ({ ...current, notes: event.target.value }))} className={`${inputClass} mt-5 py-3`} disabled={isSubmitting} placeholder="每次營業都需要記得的事項" />}
+              {props => <textarea {...props} rows={3} value={String(defaults.notes || '')} onChange={event => updateDefaults({ notes: event.target.value })} className={`${inputClass} mt-5 py-3`} disabled={isSubmitting} placeholder="每次營業都需要記得的事項" />}
             </FormField>
           </FormSectionDisclosure>
         </div>
@@ -227,5 +224,6 @@ export function FixedScheduleForm({ open, onClose, onSuccess }: FixedScheduleFor
         {submitError && <p className="mt-5 rounded-control border border-status-danger-border bg-status-danger-bg p-3 text-sm text-status-danger-text" role="alert">{submitError}</p>}
       </form>
     </FullScreenForm>
-  );
+    <CreationDraftClose draft={draft} onClose={onClose} />
+  </>;
 }

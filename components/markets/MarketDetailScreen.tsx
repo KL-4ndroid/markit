@@ -152,7 +152,7 @@ type SalesPhotoEvidenceMarket = Market & {
 
 export function MarketDetailScreen() {
   const router = useRouter();
-  const { canRecord, canAnalyze, tier } = useSubscriptionExperience();
+  const { canRecord, canAnalyze, tier, isLoading: isPlanLoading } = useSubscriptionExperience();
   const searchParams = useSearchParams();
   const requestedTask = sanitizeWorkspaceTask(searchParams.get('task'));
   const requestedReturnTo = searchParams.get('returnTo');
@@ -320,7 +320,7 @@ export function MarketDetailScreen() {
   const [backfillScope, setBackfillScope] = useState<{ actor: string; market: string } | null>(null);
   const showAddRevenueDialog = Boolean(user?.id && backfillScope?.actor === user.id
     && backfillScope.market === marketId && !isStaff && roleRefreshState.shouldMountProtectedChildren
-    && (canRecord || !roleRefreshState.isAuthorizationFresh));
+    && (canRecord || isPlanLoading || !roleRefreshState.isAuthorizationFresh));
   useEffect(() => {
     if (backfillScope && !showAddRevenueDialog) setBackfillScope(null);
   }, [backfillScope, showAddRevenueDialog]);
@@ -671,7 +671,7 @@ export function MarketDetailScreen() {
   const isOperatingPhaseReady = Boolean(market && operatingSession);
   const isOperating = Boolean(operatingSession?.canRecordLiveActivity);
   const ownerCanWrite = !isStaff && !isRoleLoading && roleRefreshState.isAuthorizationFresh
-    && canRecord && Boolean(user?.id && market?.owner_id === user.id) && dbStatus?.ok !== false;
+    && canRecord && !isPlanLoading && Boolean(user?.id && market?.owner_id === user.id) && dbStatus?.ok !== false;
   const workspace = market && operatingSession ? resolveWorkspace({
     market, session: operatingSession, task: requestedTask, returnTo: requestedReturnTo,
     viewDate: searchParams.get('reportDate'), canRecord: ownerCanWrite, canOpenPhotos: canAnalyze,

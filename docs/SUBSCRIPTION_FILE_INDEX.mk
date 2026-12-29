@@ -1,5 +1,7 @@
 # 訂閱方案變更導航與完整檔案索引
 
+2026-12-29 表單背景確認補記。沿用原權益模型及時效判定。[查詢狀態](../hooks/useAccountCapabilities.ts) 區分前一次可呈現結果與本次查詢完成，[商品頁入口](../components/subscription/SubscriptionSurfaceGate.tsx) 僅保留同一主理人的已開啟頁面。新增商品、商品編輯及主理人現場操作於重新確認期間暫停提交。[隔離回歸情境](../scripts/mux-mobile-background-resume-browser.mjs) 涵蓋憑證更新與方案降級。方案內容、定價、資料存取及後端授權契約均未更動。
+
 2026-11-23 B06：[候選與 Mac／iPhone 驗收表](IOS_WINDOWS_B06_CANDIDATE_2026_11_23.md)、[命令與公開設定](IOS_MAC_HANDOFF_2026_10_20.md)、[固定版本證據](evidence/ios-windows-b06-candidate-2026-11-23.json)。以 e525fd7 為程式候選，乾淨 Node 24 安裝與集中檢查；Next 16.4.6／Sharp 0.35.5 等安全更新不改價格、權益、正式 writer 或購買開關。
 
 [公開設定驗證與型別](../scripts/lib/ios-bootstrap-config.cjs)由[生成](../scripts/prepare-ios-project.mjs)及[unsigned preflight](../scripts/build-ios-unsigned.mjs)共用；[原生資源設定](../scripts/configure-ios-media.mjs)在 cap sync 後對齊 Xcode／CapApp-SPM 最低 iOS 16.4，保留更高版本。[CLI 範本／私有購買 plugin 發現測試](../tests/ios-minimum-packaging.test.ts)驗證來源接線，未編譯 Swift、未生成 ios/。B05 runtime 仍預設關閉，E01 維持 12/1 後，E02／H01 外部條件不變。

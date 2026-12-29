@@ -30,7 +30,7 @@ export function useAccountCapabilities(input: {
   const enabled = input.enabled ?? true;
   const traceSource = input.traceSource ?? 'capability.unspecified';
   const [result, setResult] = useState<AccountCapabilityClientResult | null>(null);
-  const [isLoading, setIsLoading] = useState(false);
+  const [settled, setSettled] = useState<{ network: string; revision: number } | null>(null);
   const [network, setNetwork] = useState<'online' | 'offline'>(() => (
     getNetworkPort().getCurrentStatus().connected ? 'online' : 'offline'
   ));
@@ -53,11 +53,11 @@ export function useAccountCapabilities(input: {
       // Do not publish or fetch capabilities during a role check. Afterward
       // the token, owner and capability expiry are still checked independently.
       if (!input.pauseForRoleCheck || resultTokenRef.current !== input.accessToken) setResult(null);
-      setIsLoading(false);
+      setSettled(null);
       return;
     }
 
-    setIsLoading(true);
+    setSettled(null);
     const capabilityTiming = startSyncPhase('subscription.capabilities', traceSource);
     void readAccountCapabilities({
       accessToken: input.accessToken ?? '',
@@ -73,7 +73,7 @@ export function useAccountCapabilities(input: {
           capabilities: previous.capabilities, nowMs: Date.now(), network,
         }) === 'fresh' ? previous : nextResult;
       });
-      setIsLoading(false);
+      setSettled({ network, revision });
     });
   }, [enabled, input.accessToken, input.pauseForRoleCheck, network, revision, traceSource]);
 
@@ -102,8 +102,12 @@ export function useAccountCapabilities(input: {
   useEffect(() => subscribeSubscriptionExperienceChanged(() => {
     requestIdRef.current++;
     setResult(null);
-    setIsLoading(true);
+    setSettled(null);
     setRevision(value => value + 1);
   }), []);
-  return { result: enabled && resultTokenRef.current === (input.accessToken ?? '') ? result : null, isLoading, network, refresh };
+  // Block submissions on the first render after resuming, before the fetch effect
+  // runs. A still-fresh result can keep presentation stable during that request.
+  const currentToken = resultTokenRef.current === (input.accessToken ?? '');
+  const isLoading = enabled && (!currentToken || settled?.network !== network || settled.revision !== revision);
+  return { result: enabled && currentToken ? result : null, isLoading, network, refresh };
 }

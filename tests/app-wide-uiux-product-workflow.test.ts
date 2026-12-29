@@ -35,8 +35,12 @@ assert.match(detail, /fallback=\{<CategoryIcon/);
 
 assert.doesNotMatch(detail, /\bupdateProduct\b|\bdeleteProduct\b/);
 assert.match(editForm, /aria-labelledby="product-management-heading"/);
-assert.match(editForm, /open=\{showStatusConfirm\}/);
-assert.match(editForm, /open=\{showDeleteConfirm\}/);
+// Pending authorization must block both the dialog and its write callback.
+assert.match(detail, /canSubmit=\{!paused && roleRefreshState\.isAuthorizationFresh\}/);
+assert.match(editForm, /open=\{showStatusConfirm && canSubmit\}/);
+assert.match(editForm, /open=\{showDeleteConfirm && canSubmit\}/);
+assert.match(editForm, /const handleToggleActive = async \(\) => \{\s*if \(!canSubmit \|\| isSubmitting\) return;/);
+assert.match(editForm, /const handleDelete = async \(\) => \{\s*if \(!canSubmit \|\| isSubmitting \|\| isManagerMode\) return;/);
 assert.match(editForm, /!isManagerMode\s*&&\s*\(/);
 assert.match(editForm, /onDeleted\?\.\(\)/);
 
