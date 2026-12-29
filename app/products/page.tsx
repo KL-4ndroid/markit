@@ -47,6 +47,7 @@ import {
   type ProductListCategory,
 } from '@/lib/products/product-list-view-model';
 import { useRoleContext } from '@/lib/role-context';
+import { useSubscriptionExperience } from '@/components/subscription/SubscriptionExperienceProvider';
 import { useAuth } from '@/lib/supabase/auth-context';
 import { productListStateKey, readProductListState, writeProductListState, type ProductListReturnState } from '@/lib/products/product-list-return-state';
 import type { Product, ProductCategory } from '@/types/db';
@@ -147,7 +148,9 @@ function ScopedProductsPage({ stateKey }: { stateKey: string }) {
   const router = useRouter();
   const { userRole, roleRefreshState } = useRoleContext();
   const { user } = useAuth();
-  const isRoleReady = roleRefreshState.stage === 'ready';
+  const { canRecord, isLoading: isPlanLoading } = useSubscriptionExperience();
+  const isRoleReady = roleRefreshState.stage === 'ready'
+    && (userRole.isStaff || (canRecord && !isPlanLoading));
   const isStaffMode = isRoleReady ? userRole.isStaff : true;
   const effectiveOwnerId = isRoleReady ? (isStaffMode ? userRole.ownerId : user?.id) : undefined;
   const scopedOwnerId = effectiveOwnerId ?? ROLE_NOT_READY_OWNER_ID;
@@ -394,14 +397,17 @@ function ScopedProductsPage({ stateKey }: { stateKey: string }) {
     return () => { active = false; };
   }, [canLoadScopedData, dbStatus, isRoleReady, isStaffMode, productManagementHref, router, shortcutAction]);
 
-  const pauseList = !userRole.isStaff && roleRefreshState.refreshReason === 'app_resumed'
-    && roleRefreshState.isRefreshing && dbStatus?.ok === true;
+  const pauseList = !userRole.isStaff && dbStatus?.ok === true
+    && ((roleRefreshState.refreshReason === 'app_resumed' && roleRefreshState.isRefreshing)
+      || (isPlanLoading && canRecord));
   const withForms = (content: React.ReactNode) => (
     <>
-      <ResumeList paused={pauseList}>{content}</ResumeList>
+      <div className="contents" ref={node => { node?.toggleAttribute('inert', pauseList); }}>
+        <ResumeList paused={pauseList}>{content}</ResumeList>
+      </div>
       <NavigationVisibilityLease active={isFormOpen} />
-      {isFormOpen && (
-        <AddProductForm isOpen onClose={handleCloseForm} onSuccess={handleAddSuccess} />
+      {isFormOpen && user?.id && !userRole.isStaff && (
+        <AddProductForm key={user.id} ownerId={user.id} isOpen onClose={handleCloseForm} onSuccess={handleAddSuccess} />
       )}
     </>
   );

@@ -41,9 +41,9 @@ export function TodayMarketCard({
   item, isStaff, onOpen, onStart, onQuickCheckout, isStarting = false,
   roleReady = true, staffCanRecordDeal = false, staffCanRecordInteraction = false, canReview,
 }: TodayMarketCardProps) {
-  const { canRecord } = useSubscriptionExperience();
+  const { canRecord, isLoading: isPlanLoading } = useSubscriptionExperience();
   const timeLabel = marketTimeLabel(item.market);
-  const live = roleReady && item.phase === 'operating';
+  const live = roleReady && (isStaff || !isPlanLoading) && item.phase === 'operating';
   const allowCheckout = live && (isStaff ? staffCanRecordDeal : canRecord);
   const allowInteraction = live && (isStaff ? staffCanRecordInteraction : canRecord);
   const openLabel = isStaff && item.phase === 'operating' && !allowCheckout

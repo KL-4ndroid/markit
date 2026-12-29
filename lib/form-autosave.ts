@@ -55,7 +55,8 @@ export function loadFormData(formId: string): FormAutoSaveData | null {
     
     // 檢查是否過期
     const now = Date.now();
-    if (now - data.timestamp > AUTOSAVE_EXPIRY) {
+    if (data?.formId !== formId || !Number.isFinite(data.timestamp) || data.timestamp > now
+      || now - data.timestamp > AUTOSAVE_EXPIRY) {
       clearFormData(formId);
       return null;
     }

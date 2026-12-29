@@ -11,20 +11,22 @@ import { resolveSubscriptionSurface } from '@/lib/subscription/surface-access';
 
 export function SubscriptionSurfaceGate({ children }: { children: ReactNode }) {
   const pathname = usePathname() ?? '';
-  const { isStaff, tier } = useSubscriptionExperience();
+  const { isStaff, tier, isLoading } = useSubscriptionExperience();
   const { user } = useAuth();
   const { roleRefreshState } = useRoleContext();
   const surface = resolveSubscriptionSurface(pathname, tier, isStaff);
   // Preserve an already open, scoped product editor only. Never use a
   // remembered tier to authorize a new route, a query or a write.
   const productOwner = useRef<string | null>(null);
-  const ownerId = pathname === '/products' && !isStaff ? user?.id : undefined;
+  const productScope = (pathname === '/products' || pathname === '/products/detail') && !isStaff && user?.id
+    ? user.id + ':' + pathname : null;
+  const checking = !roleRefreshState.isAuthorizationFresh || (isLoading && tier !== 'free');
   useEffect(() => {
-    if (!ownerId || !roleRefreshState.shouldMountProtectedChildren) productOwner.current = null;
-    else if (roleRefreshState.isAuthorizationFresh) productOwner.current = surface === 'content' ? ownerId : null;
-  }, [ownerId, roleRefreshState.shouldMountProtectedChildren, roleRefreshState.isAuthorizationFresh, surface]);
-  if (ownerId && ownerId === productOwner.current && roleRefreshState.shouldMountProtectedChildren
-    && !roleRefreshState.isAuthorizationFresh) return <>{children}</>;
+    if (!productScope || !roleRefreshState.shouldMountProtectedChildren || productOwner.current !== productScope) productOwner.current = null;
+    if (roleRefreshState.shouldMountProtectedChildren && !checking) productOwner.current = surface === 'content' ? productScope : null;
+  }, [productScope, roleRefreshState.shouldMountProtectedChildren, checking, surface]);
+  if (productScope && productScope === productOwner.current && roleRefreshState.shouldMountProtectedChildren
+    && checking) return <>{children}</>;
   if (surface === 'light_notice') return <SubscriptionFeatureNotice />;
   if (surface === 'basic_summary') return <BasicBusinessSummary />;
   if (surface === 'advanced_notice') return <SubscriptionFeatureNotice advanced />;

@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useSubscriptionExperience } from '@/components/subscription/SubscriptionExperienceProvider';
 import dynamic from 'next/dynamic';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
@@ -45,6 +46,23 @@ interface ProductDetailScreenProps {
 }
 
 export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
+  const { user } = useAuth();
+  const { userRole, roleRefreshState } = useRoleContext();
+  const { canRecord, isLoading } = useSubscriptionExperience();
+  const scope = JSON.stringify([user?.id, userRole.ownerId, userRole.staffRole, userRole.isStaff, productId]);
+  const opened = useRef<string | null>(null);
+  const ready = roleRefreshState.isAuthorizationFresh && (userRole.isStaff || (canRecord && !isLoading));
+  useEffect(() => {
+    if (ready) opened.current = scope;
+    else if (scope !== opened.current || !roleRefreshState.shouldMountProtectedChildren) opened.current = null;
+  }, [scope, ready, roleRefreshState.shouldMountProtectedChildren]);
+  if (!ready && (userRole.isStaff || !roleRefreshState.shouldMountProtectedChildren || opened.current !== scope)) {
+    return <DetailPageSkeleton stats={2} sections={2} />;
+  }
+  return <ScopedProductDetail key={scope} productId={productId} paused={!ready} />;
+}
+
+function ScopedProductDetail({ productId, paused }: ProductDetailScreenProps & { paused: boolean }) {
   const router = useRouter();
   const params = useSearchParams();
   const reportReturn = resolveReportEntityReturn(params);
@@ -52,13 +70,14 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
   const productListHref = reportReturn?.href ?? buildProductManagementHref(origin);
   const productBackLabel = reportReturn?.label ?? '返回商品列表';
   const marketReturn = resolveProductMarketReturn(origin);
-  const liveProduct = useProduct(productId);
+  const liveProduct = useProduct(paused ? undefined : productId);
   const [directLocalProduct, setDirectLocalProduct] = useState<Product | undefined>(undefined);
   const [localProductLookupComplete, setLocalProductLookupComplete] = useState(false);
-  const candidateProduct = liveProduct ?? directLocalProduct;
+  const [editTarget, setEditTarget] = useState<Product>();
+  const candidateProduct = paused ? editTarget : liveProduct ?? directLocalProduct;
   const { user } = useAuth();
   const [dbStatus, setDbStatus] = useState<DatabaseInitResult | null>(null);
-  const [showEditForm, setShowEditForm] = useState(false);
+  const showEditForm = !!editTarget;
   const [coverPhotoRevision, setCoverPhotoRevision] = useState(0);
   const {
     isStaff,
@@ -181,22 +200,22 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
   // 處理打開編輯表單
   const handleOpenEditForm = () => {
     if (dbStatus?.ok === false || !canEditProductActions) return;
-    setShowEditForm(true);
+    if (!paused && product) setEditTarget(product);
   };
 
   // 處理關閉編輯表單
   const handleCloseEditForm = () => {
-    setShowEditForm(false);
+    setEditTarget(undefined);
   };
 
   const handleProductDeleted = () => {
     toast.success('商品已刪除');
-    setShowEditForm(false);
+    setEditTarget(undefined);
     router.replace(productListHref);
   };
 
   // 載入中（初始化中）
-  if (isRoleLoading || dbStatus === null || !localProductLookupComplete) {
+  if (isRoleLoading || dbStatus === null || !localProductLookupComplete || (paused && !editTarget)) {
     return <DetailPageSkeleton stats={2} sections={2} />;
   }
 
@@ -308,6 +327,7 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
 
   return (
     <div className="min-h-screen bg-mist-canvas text-mist-ink">
+      {!paused && <>
       <header className="border-b border-atelier-line bg-atelier-paper px-4 pb-4 pt-[calc(.5rem+env(safe-area-inset-top))]">
         <div className="mx-auto max-w-lg">
           <nav aria-label="返回來源" className="mb-2 flex flex-wrap items-center justify-between gap-x-2">
@@ -414,10 +434,12 @@ export function ProductDetailScreen({ productId }: ProductDetailScreenProps) {
 
       </div>
 
-      {/* 編輯商品表單 */}
+      </>}
+      {/* Keep only the current editor mounted during the same owner's plan check. */}
       <NavigationVisibilityLease active={Boolean(product && showEditForm && canEditProductActions)} />
       {product && showEditForm && canEditProductActions && (
         <EditProductForm
+          canSubmit={!paused && roleRefreshState.isAuthorizationFresh}
           product={product}
           isOpen={showEditForm}
           onClose={handleCloseEditForm}

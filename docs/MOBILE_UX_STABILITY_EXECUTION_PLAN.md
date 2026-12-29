@@ -1,5 +1,7 @@
 # Féria｜MUX 全站手機操作穩定性執行計畫
 
+2026-12-29 補記｜以已合併的 `f3e25da` 為基準，表單接續與方案確認整合修復位於本機 `codex/mist-v3-draft-continuity`。背景驗證腳本現含兩個瀏覽器各 17 個情境。保留 WebKit 初次時序失敗及修正後的驗證紀錄。未推送或發布，實機 PWA、付費環境與雙機聯合驗收待辦詳見 [開發日誌](mist-v3/DEVELOPMENT_LOG.md) 與 [驗收清單](mist-v3/ACCEPTANCE_CHECKLIST.md)。
+
 2026-12-29 補記｜主線 `889dff0` 的同帳號回前景修復在本機分支 `codex/mist-v3-background-resume`。隔離版 Chromium、WebKit 共 14 個情境通過。尚未發布，實機及正式帳號情境待驗。見 [開發日誌](mist-v3/DEVELOPMENT_LOG.md) 和 [驗收清單](mist-v3/ACCEPTANCE_CHECKLIST.md)。
 
 - 建立日期：2026-12-06（Asia/Taipei）

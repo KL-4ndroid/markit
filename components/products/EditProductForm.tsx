@@ -24,6 +24,7 @@ import type { Product } from '@/types/db';
 import { RoleFreshnessError } from '@/lib/permissions/role-freshness';
 
 interface EditProductFormProps {
+  canSubmit: boolean;
   product: Product;
   isOpen: boolean;
   onClose: () => void;
@@ -38,6 +39,7 @@ const FORM_ID = 'edit-product-form';
 const FIELD_PREFIX = 'edit-product';
 
 export function EditProductForm({
+  canSubmit,
   product,
   isOpen,
   onClose,
@@ -98,6 +100,7 @@ export function EditProductForm({
   };
 
   const updateValidatedProduct = async () => {
+    if (!canSubmit || isSubmitting) return;
     setIsSubmitting(true);
     setSubmitError(null);
 
@@ -146,6 +149,7 @@ export function EditProductForm({
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
+    if (!canSubmit || isSubmitting) return;
     const nextErrors = validateProductForm(formData, { requireIdentity: !isManagerMode });
     setErrors(nextErrors);
 
@@ -163,6 +167,7 @@ export function EditProductForm({
   };
 
   const handleToggleActive = async () => {
+    if (!canSubmit || isSubmitting) return;
     setIsSubmitting(true);
     setSubmitError(null);
     try {
@@ -180,6 +185,7 @@ export function EditProductForm({
   };
 
   const handleDelete = async () => {
+    if (!canSubmit || isSubmitting || isManagerMode) return;
     try {
       await deleteProduct(product.id!);
       setShowDeleteConfirm(false);
@@ -209,16 +215,16 @@ export function EditProductForm({
         dismissible={!isSubmitting}
         footer={(
           <>
-            <Button variant="secondary" onClick={handleClose} disabled={isSubmitting}>
+            <Button variant="secondary" onClick={handleClose} disabled={isSubmitting} data-dialog-dismiss="">
               取消
             </Button>
-            <Button type="submit" form={FORM_ID} isLoading={isSubmitting}>
-              儲存變更
+            <Button type="submit" form={FORM_ID} isLoading={isSubmitting} disabled={!canSubmit}>
+              {canSubmit ? '儲存變更' : '確認權限中…'}
             </Button>
           </>
         )}
       >
-        <form id={FORM_ID} onSubmit={handleSubmit} noValidate>
+        <form id={FORM_ID} onSubmit={handleSubmit} noValidate data-local-draft="">
           <ProductFormFields
             idPrefix={FIELD_PREFIX}
             values={formData}
@@ -232,7 +238,7 @@ export function EditProductForm({
               productName={formData.name || product.name}
               value={coverPhoto}
               onChange={setCoverPhoto}
-              disabled={isSubmitting}
+              disabled={isSubmitting || !canSubmit}
               onDeleted={onSuccess}
           />
 
@@ -244,7 +250,7 @@ export function EditProductForm({
               variant="secondary"
               className="w-full"
               onClick={() => formData.isActive ? setShowStatusConfirm(true) : void handleToggleActive()}
-              disabled={isSubmitting}
+              disabled={isSubmitting || !canSubmit}
               leadingIcon={formData.isActive
                 ? <Ban className="h-4 w-4" aria-hidden="true" />
                 : <CheckCircle2 className="h-4 w-4" aria-hidden="true" />}
@@ -257,7 +263,7 @@ export function EditProductForm({
                 variant="ghost"
                 className="w-full text-danger hover:bg-status-danger-bg"
                 onClick={() => setShowDeleteConfirm(true)}
-                disabled={isSubmitting}
+                disabled={isSubmitting || !canSubmit}
                 leadingIcon={<Trash2 className="h-4 w-4" aria-hidden="true" />}
               >
                 刪除商品
@@ -280,7 +286,7 @@ export function EditProductForm({
 
       <ConfirmDialog
         fitVisibleViewport
-        open={showZeroStockConfirm}
+        open={showZeroStockConfirm && canSubmit}
         onClose={() => setShowZeroStockConfirm(false)}
         onConfirm={updateValidatedProduct}
         title="儲存為零庫存？"
@@ -290,7 +296,7 @@ export function EditProductForm({
 
       <ConfirmDialog
         fitVisibleViewport
-        open={showStatusConfirm}
+        open={showStatusConfirm && canSubmit}
         onClose={() => setShowStatusConfirm(false)}
         onConfirm={handleToggleActive}
         title="停用這項商品？"
@@ -300,7 +306,7 @@ export function EditProductForm({
 
       <ConfirmDialog
         fitVisibleViewport
-        open={showDeleteConfirm}
+        open={showDeleteConfirm && canSubmit}
         onClose={() => setShowDeleteConfirm(false)}
         onConfirm={handleDelete}
         title="確認刪除商品？"

@@ -38,6 +38,7 @@ const stubs = new Map([
     const session = id => ({user:{id},session:{access_token:'fixture-'+id},isConfigured:true});
     let current=session('owner');
     const listeners=new Set();
+    window.renew=()=>{current={...current,session:{access_token:'fixture-owner_2'}};listeners.forEach(fn=>fn())};
     window.switchAccount=id=>{current=session(id);listeners.forEach(fn=>fn())};
     export function useAuth(){return useSyncExternalStore(fn=>{listeners.add(fn);return ()=>listeners.delete(fn)},()=>current)}`],
   ['@/lib/supabase/client', `
@@ -54,9 +55,10 @@ const stubs = new Map([
   ['@/lib/subscription/account-capability-client', `
     import { resolveModelAccountCapabilities } from '@/lib/subscription/subscription-capabilities';
     export async function readAccountCapabilities({accessToken}){
+      if(window.delayPlan)await new Promise(resolve=>{window.settlePlan=resolve});
       const now=Date.now();
       return {ok:true,capabilities:resolveModelAccountCapabilities({
-        ownerId:accessToken.slice(8),planCode:'team',planSource:'admin',billingStatus:'none',
+        ownerId:accessToken.slice(8).split('_')[0],planCode:window.plan||'team',planSource:'admin',billingStatus:'none',
         entitlementStatus:'active',capabilityEvaluatedAt:new Date(now).toISOString(),
         capabilityRefreshAfter:new Date(now+300000).toISOString(),entitlementEndsAt:new Date(now+3600000).toISOString()
       })};
@@ -64,10 +66,16 @@ const stubs = new Map([
   ['@/lib/db', `export const db={events:{where:()=>({anyOf:()=>({count:async()=>0})})}};
     export async function initializeDatabaseSafely(){window.dbOpens++;return {ok:true}}`],
   ['@/lib/db/hooks', `const empty=[];
+    const sample={id:'item',owner_id:'owner',name:'原商品',category:'handmade',price:880,cost:10,
+      stock:3,unlimitedStock:false,isActive:true,createdAt:1,updatedAt:1};
+    export function useProduct(id){return id==='item'?sample:undefined}
+    export const updateProduct=()=>window.writes++,deleteProduct=()=>window.writes++;
     export function useProducts(){return empty}
     export function useMarketsQuery(){return {markets:empty,isLoading:false,error:null}}
     export function useProductsQuery(){return {products:empty,isLoading:false,error:null}}
-    export const createMarket=()=>window.writes++,createProductWithResult=()=>window.writes++`],
+    export const createMarket=()=>window.writes++,createProductWithResult=async data=>{
+      window.writes++;window.productPayload=data;return {productId:'product-1',eventId:'event-1'};
+    }`],
   ['@/lib/recurring-operations', `export const createVenue=()=>window.writes++,createOperationSchedule=()=>window.writes++,
     ensureScheduledMarkets=()=>{},toDateKeyInTimeZone=()=>'2026-12-29'`],
   ['@/lib/sync/sync-push-service','export async function pushEvents(){window.pushes++}'],
@@ -78,6 +86,8 @@ const stubs = new Map([
   ['@/components/subscription/SubscriptionFeatureNotice','export function SubscriptionFeatureNotice(){return "PLAN"}'],
   ['@/components/markets/MarketDetailLoadingShell','export function MarketDetailLoadingShell(){return null}'],
   ['@/components/products/ProductCard','export function ProductCard(){return null}'],
+  ['@/lib/products/detail-service','export async function getProductDetail(){return undefined}'],
+  ['@/components/products/ProductCoverPhotoImage','export function ProductCoverPhotoImage(){return null}'],
   ['@/components/products/ProductCoverPhotoField','export function ProductCoverPhotoField(){return null}'],
   ['@/lib/products/product-cover-photo-pending','export async function uploadOrQueueProductCoverPhoto(){window.writes++}'],
   ['@/lib/products/product-cover-photo-client','export async function fetchProductCoverPhotoMetadata(){return {state:"ready",photos:{}}}'],
@@ -93,13 +103,14 @@ import {RoleProvider, useRoleContext} from '@/lib/role-context';
 import {SyncProvider, useSyncContext} from '@/lib/sync-context';
 import {RoleGuard} from '@/components/auth/RoleGuard';
 import {RoleStatusBanner} from '@/components/auth/RoleStatusBanner';
-import {SubscriptionExperienceProvider} from '@/components/subscription/SubscriptionExperienceProvider';
+import {SubscriptionExperienceProvider,useSubscriptionExperience} from '@/components/subscription/SubscriptionExperienceProvider';
 import {SubscriptionSurfaceGate} from '@/components/subscription/SubscriptionSurfaceGate';
 import {InitialOwnerSyncGate} from '@/components/sync/InitialOwnerSyncGate';
 import {InitialSyncDialog} from '@/components/sync/InitialSyncDialog';
 import {AddRevenueDialog} from '@/components/markets/AddRevenueDialog';
 import MarketsPage from '@/app/markets/page';
 import ProductsPage from '@/app/products/page';
+import {ProductDetailScreen} from '@/components/products/ProductDetailScreen';
 
 window.pulls=window.pushes=window.writes=window.dbOpens=0;
 window.resume=()=>{
@@ -117,17 +128,25 @@ function Probe(){
   window.level=sync.infoLevel;
   return null;
 }
+function PlanProbe(){
+  const {isLoading,tier}=useSubscriptionExperience();
+  window.planReady=!isLoading&&tier==='advanced';
+  return null;
+}
 function Backfill(){
   const {roleRefreshState}=useRoleContext();
+  const {canRecord,isLoading}=useSubscriptionExperience();
   return <AddRevenueDialog isOpen actorId="owner" brandId="owner" marketId="sample" selectedDate="2026-12-29"
-    onClose={()=>{}} canRecordDeal={roleRefreshState.isAuthorizationFresh && roleRefreshState.permissions.isOwner}/>;
+    onClose={()=>{}} canRecordDeal={roleRefreshState.isAuthorizationFresh && roleRefreshState.permissions.isOwner && canRecord && !isLoading}/>;
 }
 createRoot(document.getElementById('root')).render(
   <RoleProvider><SyncProvider><Probe/><RoleStatusBanner/><RoleGuard>
     <SubscriptionExperienceProvider>
+      <PlanProbe/>
       {createPortal(<button id="protected-action" onClick={()=>window.writes++}>external action</button>,document.body)}
       <InitialOwnerSyncGate showStatus><SubscriptionSurfaceGate>
-        {location.pathname==='/products'?<ProductsPage/>:location.pathname==='/backfill'?<Backfill/>:<MarketsPage/>}
+        {location.pathname==='/products/detail'?<ProductDetailScreen productId="item"/>:
+          location.pathname==='/products'?<ProductsPage/>:location.pathname==='/backfill'?<Backfill/>:<MarketsPage/>}
       </SubscriptionSurfaceGate></InitialOwnerSyncGate>
       <InitialSyncDialog/>
     </SubscriptionExperienceProvider>
@@ -151,6 +170,16 @@ const scenarios=[
   ['failed','markets','add-market-name','error'],
   ['reassigned','markets','add-market-name','staff'],
   ['switch','markets','add-market-name','switch'],
+  ['renew','products','add-product-name','owner'],
+  ['stale','products','add-product-name','owner'],
+  ['downgrade','products','add-product-name','owner'],
+  ['product-switch','products','add-product-name','switch'],
+  ['weekly-switch','markets','fixed-venue-name','switch'],
+  ['reload-weekly','markets','fixed-venue-name','reload'],
+  ['reload-product','products','add-product-name','reload'],
+  ['storage-failure','products','add-product-name','reload'],
+  ['edit-renew','products/detail','edit-product-name','owner'],
+  ['edit-downgrade','products/detail','edit-product-name','owner'],
 ];
 for(const [engine,driver] of [['chromium',chromium],['webkit',webkit]]){
   const browser=await driver.launch({headless:true});
@@ -166,16 +195,55 @@ for(const [engine,driver] of [['chromium',chromium],['webkit',webkit]]){
       try {
         await page.route('**/*',r=>r.request().url()===url?r.fulfill({contentType:'text/html',
           body:'<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>.japanese-form-scroll{height:190px;overflow:auto}</style><div id="root"></div>'}):r.abort());
+        const backfill=scenario==='backfill';
+        const weekly=id==='fixed-venue-name';
+        const editing=path==='products/detail';
+        const openForm=async()=>{
+          if(editing)return page.getByRole('button',{name:'編輯與管理',exact:true}).click();
+          if(!backfill)await page.getByRole('button',{name:path==='products'?'新增商品':'新增營業',exact:true}).first().click();
+          if(path==='markets')await page.getByRole('button',{name:weekly?/每週固定/:/單次營業/}).click();
+        };
         await page.goto(url);
         await page.addScriptTag({content:bundle.outputFiles[0].text});
-        const backfill=scenario==='backfill';
-        if(!backfill)await page.getByRole('button',{name:path==='products'?'新增商品':'新增營業',exact:true}).first().click();
-        if(path==='markets')await page.getByRole('button',{name:scenario==='weekly'?/每週固定/:/單次營業/}).click();
+        await openForm();
         const field=page.locator('#'+id);
         const first=backfill?'510':'週末市集', edited=backfill?'517':'週末市集 · 編輯中';
         await field.fill(first);
         const submit=backfill?page.getByRole('button',{name:'確認補登'}):page.locator('button[type=submit][form]').first();
+        await page.waitForFunction(()=>window.planReady);
         assert.ok(await submit.isEnabled());
+        if(outcome==='reload'){
+          const other=page.locator(weekly?'#fixed-address':'#add-product-price');
+          const cancel=page.getByRole('button',{name:'取消',exact:true}).last();
+          const action=name=>page.getByRole('button',{name,exact:true});
+          await other.fill(weekly?'週末公園':'880');
+          if(weekly)await page.locator('#fixed-schedule-form button[aria-pressed]').first().click();
+          if(scenario==='storage-failure'){
+            await page.evaluate(()=>{Storage.prototype.setItem=()=>{throw Error('storage unavailable')}});
+            await cancel.click();await action('保留草稿').click();
+            await page.getByText(/暫時無法儲存草稿/).waitFor();
+            await action('繼續編輯').click();assert.equal(await field.inputValue(),first);
+            assert.equal(await page.evaluate(()=>window.writes),0);
+          }else{
+            await page.evaluate(()=>{Object.defineProperty(document,'visibilityState',{value:'hidden',configurable:true});
+              document.dispatchEvent(new Event('visibilitychange'))});
+            await page.reload();await page.addScriptTag({content:bundle.outputFiles[0].text});await openForm();
+            assert.equal(await field.inputValue(),first);
+            assert.equal(await other.inputValue(),weekly?'週末公園':'880');
+            if(weekly)assert.equal(await page.locator('#fixed-schedule-form button[aria-pressed=true]').count(),1);
+            await field.fill(edited);await cancel.click();await action('保留草稿').click();
+            await field.waitFor({state:'detached'});await openForm();assert.equal(await field.inputValue(),edited);
+            await cancel.click();await action('捨棄草稿').click();await field.waitFor({state:'detached'});
+            await openForm();assert.equal(await field.inputValue(),'');
+            assert.equal(await page.evaluate(()=>window.writes),0);
+            await field.fill('新草稿');await other.fill(weekly?'第二公園':'880');
+            if(weekly)await page.locator('#fixed-schedule-form button[aria-pressed]').first().click();
+            await submit.click();await field.waitFor({state:'detached'});
+            assert.equal(await page.evaluate(()=>window.writes),weekly?2:1);
+            await openForm();assert.equal(await field.inputValue(),'');
+          }
+          assert.deepEqual(errors,[]);console.log('PASS',engine,scenario);continue;
+        }
         const before=await field.evaluate(input=>{
           window.previousInput=input;
           const scroll=input.closest('.japanese-form-scroll');
@@ -204,9 +272,34 @@ for(const [engine,driver] of [['chromium',chromium],['webkit',webkit]]){
           await field.waitFor({state:'detached'});
           await page.waitForFunction(()=>window.phase==='ready'&&window.syncReady);
           await page.evaluate(()=>window.late('owner'));
-          await page.getByRole('button',{name:'新增營業',exact:true}).first().click();
-          await page.getByRole('button',{name:/單次營業/}).click();
+          await openForm();
           assert.equal(await field.inputValue(),'');
+        }else if(editing||['renew','stale','downgrade'].includes(scenario)){
+          const price=page.locator(editing?'#edit-product-price':'#add-product-price');
+          await price.fill('880');
+          await page.evaluate(s=>{
+            window.delayPlan=true;
+            if(s==='renew')window.renew();
+            if(s==='stale'){const now=Date.now;Date.now=()=>now()+310000}
+            if(s==='downgrade')window.plan='free';
+            window.answer('owner');
+          },scenario.replace('edit-',''));
+          await page.waitForFunction(()=>window.phase==='ready'&&window.settlePlan);
+          assert.ok(await submit.isDisabled());
+          await field.evaluate(input=>input.form.requestSubmit());
+          assert.equal(await page.evaluate(()=>window.writes),0);
+          assert.equal(await field.evaluate(input=>input===window.previousInput),true);
+          await page.evaluate(()=>window.settlePlan());
+          if(scenario.endsWith('downgrade')){
+            await field.waitFor({state:'detached'});
+            assert.equal(await page.getByRole('button',{name:editing?'編輯與管理':'新增商品',exact:true}).count(),0);
+          }else{
+            await page.waitForFunction(()=>window.planReady);
+            assert.ok(await submit.isEnabled());
+            assert.ok(await field.evaluate(input=>input===window.previousInput));
+            assert.equal(await field.inputValue(),edited);
+            assert.equal(await price.inputValue(),'880');
+          }
         } else {
           await page.evaluate(result=>window.answer(result),outcome);
           if(outcome==='error'){
@@ -222,7 +315,7 @@ for(const [engine,driver] of [['chromium',chromium],['webkit',webkit]]){
             await field.waitFor({state:'detached'});
             assert.equal(await page.getByRole('button',{name:'新增營業',exact:true}).count(),0);
           }else{
-            await page.waitForFunction(()=>window.phase==='ready'&&window.syncReady);
+            await page.waitForFunction(()=>window.phase==='ready'&&window.syncReady&&window.planReady);
             assert.ok(await submit.isEnabled());
             assert.deepEqual(await field.evaluate(input=>[input===window.previousInput,input.value,
               window.dbOpens,window.pulls,window.pushes]),[true,edited,...before.slice(1)]);
