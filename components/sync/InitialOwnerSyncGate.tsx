@@ -12,7 +12,8 @@ export function InitialOwnerSyncGate({ children, showStatus = false }: { childre
   const state = useSyncContext();
   // Do not mount data routes or automatic materialization on a cold owner
   // session until the existing full sync completion contract has succeeded.
-  if (!user || !isConfigured || !isOwner || state.hasCompletedCurrentIdentitySync) return <>{children}</>;
+  if (!user || !isConfigured || !isOwner || state.hasCompletedCurrentIdentitySync
+    || (showStatus && state.retainingOwnerView)) return <>{children}</>;
   if (!showStatus) return null;
   // Background is a skeleton only. Loading copy/progress belongs to the
   // InitialSyncDialog overlay; repeating it here showed two identical

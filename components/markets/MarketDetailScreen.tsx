@@ -317,7 +317,13 @@ export function MarketDetailScreen() {
   const [isLoadingOwnerSalesPhotoEvidenceAlbum, setIsLoadingOwnerSalesPhotoEvidenceAlbum] = useState(false);
   const [ownerSalesPhotoEvidenceAlbumLoadError, setOwnerSalesPhotoEvidenceAlbumLoadError] = useState<string | null>(null);
   const [ownerSalesPhotoEvidenceDeleteCapability, setOwnerSalesPhotoEvidenceDeleteCapability] = useState<SalesPhotoEvidenceOwnerDeleteCapability | null>(null);
-  const [showAddRevenueDialog, setShowAddRevenueDialog] = useState(false);
+  const [backfillScope, setBackfillScope] = useState<{ actor: string; market: string } | null>(null);
+  const showAddRevenueDialog = Boolean(user?.id && backfillScope?.actor === user.id
+    && backfillScope.market === marketId && !isStaff && roleRefreshState.shouldMountProtectedChildren
+    && (canRecord || !roleRefreshState.isAuthorizationFresh));
+  useEffect(() => {
+    if (backfillScope && !showAddRevenueDialog) setBackfillScope(null);
+  }, [backfillScope, showAddRevenueDialog]);
   const [selectedDate, setSelectedDate] = useState<string>('');
   const [selectedDeal, setSelectedDeal] = useState<Event<DealClosedPayload> | null>(null);
   const [showDealDetailModal, setShowDealDetailModal] = useState(false);
@@ -1093,14 +1099,14 @@ export function MarketDetailScreen() {
   const handleOpenPendingSalesPhotoEvidence = salesPhotoEvidenceFlow.openPendingList;
 
   const handleOpenAddRevenue = (date: string) => {
-    if (dbStatus?.ok === false) return;
+    if (!ownerCanWrite || !user?.id) return;
     setSelectedDate(date);
-    setShowAddRevenueDialog(true);
+    setBackfillScope({ actor: user.id, market: marketId });
   };
 
   // 處理關閉補登收入對話框
   const handleCloseAddRevenue = () => {
-    setShowAddRevenueDialog(false);
+    setBackfillScope(null);
     setSelectedDate('');
   };
 
@@ -2159,7 +2165,7 @@ export function MarketDetailScreen() {
         actorId={user?.id}
         brandId={transactionScope.brandId}
         canRecordDeal={ownerCanWrite}
-        isOpen={canRecord && showAddRevenueDialog}
+        isOpen={showAddRevenueDialog}
         onClose={handleCloseAddRevenue}
         marketId={marketId}
         selectedDate={selectedDate}

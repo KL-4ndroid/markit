@@ -291,6 +291,7 @@ export function AddRevenueDialog({
                 </p>
               </div>
               <button
+                data-dialog-dismiss=""
                 onClick={onClose}
                 disabled={isSubmitting}
                 className="flex h-11 w-11 shrink-0 items-center justify-center text-white/80 hover:text-white transition-colors"
@@ -332,7 +333,7 @@ export function AddRevenueDialog({
           </div>
 
           {/* Content */}
-          <div className="sales-workbench-body min-h-0 min-w-0 flex-1 overflow-y-auto p-4 sm:p-6">
+          <div className="sales-workbench-body min-h-0 min-w-0 flex-1 overflow-y-auto p-4 sm:p-6" data-local-draft="">
             {/* 簡化模式 */}
             {mode === 'simple' && (
               <div className="space-y-4">

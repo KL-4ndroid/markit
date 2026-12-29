@@ -33,6 +33,7 @@ import { getNetworkPort } from '@/lib/platform/network-capability';
 import { getLifecyclePort } from '@/lib/platform/lifecycle-capability';
 import {
   acquireSyncLock,
+  canRetainOwnerView,
   getActiveSyncIdentity,
   getGlobalSyncState,
   getSyncLockGeneration,
@@ -40,8 +41,7 @@ import {
   claimSyncIntervals,
   markInitialSyncExecuted,
   releaseSyncLock,
-  resetSyncRuntimeState,
-  setActiveSyncIdentity,
+  reconcileSyncIdentity,
   subscribeGlobalSyncState,
   SyncStatus,
   type SyncState,
@@ -56,6 +56,7 @@ import {
 import type { InfoLevel } from '@/lib/data-sanitization';
 
 interface UseSyncOptions {
+  checkingOwner?: boolean;
   enabled?: boolean;       // 是否啟用同步
   interval?: number;       // 同步間隔（毫秒）
   throttle?: number;       // 節流延遲（毫秒）
@@ -86,6 +87,8 @@ export function useSync(options: UseSyncOptions = {}) {
   const syncIdentity = enabled && isConfigured && user
     ? `${user.id}:${effectiveStaffMode ? 'staff' : 'owner'}`
     : null;
+  const checkingOwner = !enabled && options.checkingOwner && isConfigured && user
+    ? `${user.id}:owner` : null;
   
   // ✅ 使用全局狀態，並訂閱更新
   const [state, setState] = useState<SyncState>(getGlobalSyncState());
@@ -110,14 +113,12 @@ export function useSync(options: UseSyncOptions = {}) {
   }, []);
 
   useEffect(() => {
-    if (getActiveSyncIdentity() === syncIdentity) {
-      return;
-    }
-
-    setActiveSyncIdentity(syncIdentity);
-    forceSyncExecutedRef.current = false;
-    resetSyncRuntimeState();
-  }, [syncIdentity]);
+    const transition = reconcileSyncIdentity(syncIdentity, checkingOwner);
+    if (transition === 'reset') forceSyncExecutedRef.current = false;
+    // The old foreground timer was cancelled on suspension. Resume through
+    // the ordinary throttle, never by rerunning the initial login sequence.
+    if (transition === 'resumed') throttledSyncFnRef.current?.();
+  }, [syncIdentity, checkingOwner]);
 
   // Local writes must update the indicator even when offline or sync is paused.
   // This subscription only reads IndexedDB; it never schedules uploads/retries.
@@ -490,9 +491,10 @@ export function useSync(options: UseSyncOptions = {}) {
   return useMemo(() => ({
     ...state,
     hasCompletedCurrentIdentitySync: Boolean(syncIdentity && getActiveSyncIdentity() === syncIdentity && state === getGlobalSyncState() && state.lastSyncAt !== null),
+    retainingOwnerView: canRetainOwnerView(checkingOwner ?? syncIdentity),
     sync: triggerSync,
     isOnline,
-  }), [isOnline, state, triggerSync, syncIdentity]);
+  }), [isOnline, state, triggerSync, syncIdentity, checkingOwner]);
 }
 
 /**

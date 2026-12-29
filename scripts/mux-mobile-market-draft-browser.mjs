@@ -29,6 +29,7 @@ const source = [
 ].join('\n');
 
 const stubs = new Map([
+  ['@/lib/role-context', 'export function useRoleContext(){return {roleRefreshState:{isAuthorizationFresh:true,permissions:{isOwner:true}}}}'],
   ['@/lib/db/hooks', 'export async function createMarket(){throw new Error("Unexpected fixture write");}'],
   ['@/lib/supabase/auth-context', 'export function useAuth(){return {user:{id:"fixture-owner"}};}'],
   ['@/lib/sales/photo-evidence-settings', 'export async function loadDefaultSalesPhotoEvidenceRequired(){return false;}'],

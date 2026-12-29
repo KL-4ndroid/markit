@@ -21,6 +21,7 @@ import {
 } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Component, createRef, Suspense, useDeferredValue, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ResumeList } from '@/components/auth/ResumeList';
 import { useListRefreshScroll } from '@/hooks/useListRefreshScroll';
 import { toast } from 'sonner';
 
@@ -180,13 +181,11 @@ function ScopedProductsPage({ stateKey }: { stateKey: string }) {
   const deferredSearchQuery = useDeferredValue(searchQuery);
 
   useEffect(() => {
-    if (!isRoleReady || !effectiveOwnerId) {
-      setDbStatus(null);
-      return;
-    }
-
+    // The page key already isolates actor, owner and role. Do not reopen
+    // an initialized database for a transient authorization check.
+    if (!isRoleReady || !effectiveOwnerId) return;
+    if (dbStatus !== null) return;
     let active = true;
-    setDbStatus(null);
     initializeDatabaseSafely({
       profile: isStaffMode ? 'staff_scoped' : 'owner_full',
       identity: user?.id
@@ -204,7 +203,7 @@ function ScopedProductsPage({ stateKey }: { stateKey: string }) {
         });
       });
     return () => { active = false; };
-  }, [effectiveOwnerId, isRoleReady, isStaffMode, user?.id]);
+  }, [effectiveOwnerId, dbStatus, isRoleReady, isStaffMode, user?.id]);
 
   useEffect(() => () => {
     if (!canPersistRef.current || openingFromListRef.current || pendingScrollRef.current !== null) return;
@@ -395,10 +394,22 @@ function ScopedProductsPage({ stateKey }: { stateKey: string }) {
     return () => { active = false; };
   }, [canLoadScopedData, dbStatus, isRoleReady, isStaffMode, productManagementHref, router, shortcutAction]);
 
-  if (!canLoadScopedData || dbStatus === null) return <ProductsLoading />;
+  const pauseList = !userRole.isStaff && roleRefreshState.refreshReason === 'app_resumed'
+    && roleRefreshState.isRefreshing && dbStatus?.ok === true;
+  const withForms = (content: React.ReactNode) => (
+    <>
+      <ResumeList paused={pauseList}>{content}</ResumeList>
+      <NavigationVisibilityLease active={isFormOpen} />
+      {isFormOpen && (
+        <AddProductForm isOpen onClose={handleCloseForm} onSuccess={handleAddSuccess} />
+      )}
+    </>
+  );
+
+  if (!canLoadScopedData || dbStatus === null) return withForms(<ProductsLoading />);
 
   if (dbStatus.ok === false) {
-    return (
+    return withForms(
       <div className="mx-auto flex min-h-screen max-w-xl items-center px-4 py-10">
         <StateView
           icon={<AlertCircle className="h-5 w-5" aria-hidden="true" />}
@@ -416,8 +427,8 @@ function ScopedProductsPage({ stateKey }: { stateKey: string }) {
     );
   }
 
-  if (productsLoading) return <ProductsLoading />;
-  if (productsError) return (
+  if (productsLoading) return withForms(<ProductsLoading />);
+  if (productsError) return withForms(
     <div className="mx-auto flex min-h-screen max-w-xl items-center px-4 py-10">
       <StateView icon={<AlertCircle className="h-5 w-5" aria-hidden="true" />}
         title={productsError} description="請重新整理後再試一次，原有清單操作紀錄會保留。"
@@ -425,7 +436,7 @@ function ScopedProductsPage({ stateKey }: { stateKey: string }) {
     </div>
   );
 
-  return (
+  return withForms(
     <div className="min-h-screen bg-mist-canvas text-mist-ink">
       {marketReturn && <Link href={marketReturn.href} className="mx-4 mt-4 inline-flex min-h-11 items-center rounded-xl border border-primary/20 bg-white px-4 text-sm font-medium text-primary">← {marketReturn.label}</Link>}
       <WorkspacePageHeader
@@ -566,11 +577,6 @@ function ScopedProductsPage({ stateKey }: { stateKey: string }) {
           />
         )}
       </div>
-
-      <NavigationVisibilityLease active={isFormOpen} />
-      {isFormOpen && (
-        <AddProductForm isOpen onClose={handleCloseForm} onSuccess={handleAddSuccess} />
-      )}
     </div>
   );
 }

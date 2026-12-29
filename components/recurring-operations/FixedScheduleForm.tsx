@@ -19,6 +19,7 @@ import {
   toDateKeyInTimeZone,
 } from '@/lib/recurring-operations';
 import { useRoleContext } from '@/lib/role-context';
+import { DraftSubmit } from '@/components/auth/DraftSubmit';
 import { useAuth } from '@/lib/supabase/auth-context';
 
 interface FixedScheduleFormProps {
@@ -39,6 +40,7 @@ const numberFields = [
 export function FixedScheduleForm({ open, onClose, onSuccess }: FixedScheduleFormProps) {
   const { user } = useAuth();
   const { isOwner, roleRefreshState } = useRoleContext();
+  const canSubmit = Boolean(user?.id && roleRefreshState.isAuthorizationFresh && roleRefreshState.permissions.isOwner);
   const timezone = useMemo(() => Intl.DateTimeFormat().resolvedOptions().timeZone || 'Asia/Taipei', []);
   const today = useMemo(() => toDateKeyInTimeZone(new Date(), timezone), [timezone]);
   const [venueName, setVenueName] = useState('');
@@ -87,6 +89,7 @@ export function FixedScheduleForm({ open, onClose, onSuccess }: FixedScheduleFor
 
   const submit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (!canSubmit || isSubmitting) return;
     const nextErrors = validate();
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
@@ -134,7 +137,7 @@ export function FixedScheduleForm({ open, onClose, onSuccess }: FixedScheduleFor
     }
   };
 
-  if (roleRefreshState.stage !== 'ready' || !isOwner) return null;
+  if (!roleRefreshState.shouldMountProtectedChildren || !isOwner) return null;
 
   return (
     <FullScreenForm
@@ -147,12 +150,12 @@ export function FixedScheduleForm({ open, onClose, onSuccess }: FixedScheduleFor
       dismissible={!isSubmitting}
       footer={(
         <>
-          <Button variant="secondary" onClick={onClose} disabled={isSubmitting}>取消</Button>
-          <Button type="submit" form="fixed-schedule-form" isLoading={isSubmitting}>建立固定安排</Button>
+          <Button variant="secondary" onClick={onClose} disabled={isSubmitting} data-dialog-dismiss="">取消</Button>
+          <DraftSubmit form="fixed-schedule-form" busy={isSubmitting} enabled={canSubmit} label="建立固定安排" />
         </>
       )}
     >
-      <form ref={formRef} id="fixed-schedule-form" onSubmit={submit} noValidate>
+      <form ref={formRef} id="fixed-schedule-form" onSubmit={submit} noValidate data-local-draft="">
         <section className="japanese-surface-card space-y-5 p-5 sm:p-6" aria-labelledby="fixed-required-heading">
           <div className="flex items-start gap-3">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-soft-pink text-primary">

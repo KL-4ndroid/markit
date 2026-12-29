@@ -441,7 +441,7 @@ export function MarketTextImportPanel({
   );
 
   return (
-    <section className="market-import-workspace min-w-0" aria-labelledby="market-text-import-heading" data-mobile-stage={showMobileReview ? "review" : "source"}>
+    <section className="market-import-workspace min-w-0" aria-labelledby="market-text-import-heading" data-mobile-stage={showMobileReview ? "review" : "source"} data-local-draft="">
       <div ref={scrollRef} className="market-import-scroll min-w-0 space-y-4">
       <div className="market-import-intro flex items-start gap-3">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-atelier-paper text-primary shadow-sm">
