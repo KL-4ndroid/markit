@@ -24,7 +24,7 @@ function setHasCompletedInitialSync(key: string, value: boolean): void {
 export function InitialSyncDialog({ isSuppressed = false, onVisibilityChange }: CoordinatedOverlayProps) {
   const { user, isConfigured } = useAuth();
   const { userRole, roleRefreshState } = useRoleContext();
-  const { status, downloadProgress, uploadProgress, pendingCount, isOnline, error, failureDetails, sync } = useSyncContext();
+  const { status, downloadProgress, uploadProgress, pendingCount, isOnline, error, failureDetails, sync, retainingOwnerView } = useSyncContext();
   const isRoleReady = roleRefreshState.stage === 'ready';
   const roleMode = resolveRoleMode(userRole);
   const initialSyncKey = user ? `${INITIAL_SYNC_KEY}:${user.id}:${roleMode}` : INITIAL_SYNC_KEY;
@@ -35,7 +35,7 @@ export function InitialSyncDialog({ isSuppressed = false, onVisibilityChange }: 
   const isTakingLonger = slowSyncKey === initialSyncKey;
   const input = { status, pendingCount, isOnline, isTakingLonger, downloadProgress, uploadProgress };
   const view = getInitialSyncPresentation(input);
-  const showDialog = isEligible && isOpen && !view.succeeded;
+  const showDialog = isEligible && isOpen && !view.succeeded && !retainingOwnerView;
   const isWaiting = showDialog && isOnline && (status === SyncStatus.SYNCING || status === SyncStatus.IDLE);
 
   useEffect(() => {

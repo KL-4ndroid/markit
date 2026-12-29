@@ -24,6 +24,7 @@ export type AccountCapabilityQuery = {
 export function useAccountCapabilities(input: {
   accessToken?: string | null;
   enabled?: boolean;
+  pauseForRoleCheck?: boolean;
   traceSource?: Extract<TraceCause, `capability.${string}`>;
 }): AccountCapabilityQuery {
   const enabled = input.enabled ?? true;
@@ -49,7 +50,9 @@ export function useAccountCapabilities(input: {
     const requestId = ++requestIdRef.current;
 
     if (!enabled) {
-      setResult(null);
+      // Do not publish or fetch capabilities during a role check. Afterward
+      // the token, owner and capability expiry are still checked independently.
+      if (!input.pauseForRoleCheck || resultTokenRef.current !== input.accessToken) setResult(null);
       setIsLoading(false);
       return;
     }
@@ -72,7 +75,7 @@ export function useAccountCapabilities(input: {
       });
       setIsLoading(false);
     });
-  }, [enabled, input.accessToken, network, revision, traceSource]);
+  }, [enabled, input.accessToken, input.pauseForRoleCheck, network, revision, traceSource]);
 
   const refresh = useCallback(() => {
     requestIdRef.current++;

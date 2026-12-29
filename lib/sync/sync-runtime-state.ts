@@ -26,6 +26,9 @@ let syncIntervalOwner: symbol | null = null;
 let isSyncLocked = false;
 let syncLockGeneration = 0;
 let activeSyncIdentity: string | null = null;
+// A suspended owner has no active sync authority. This only remembers which
+// already-loaded view may survive a same-account role check.
+let suspendedOwner: string | null = null;
 
 let globalSyncState: SyncState = {
   status: SyncStatus.IDLE,
@@ -55,6 +58,7 @@ export function updateGlobalState(updater: (prev: SyncState) => SyncState): void
 }
 
 export function resetSyncRuntimeState(): void {
+  suspendedOwner = null;
   hasExecutedInitialSync = false;
   syncIntervalOwner = null;
   isSyncLocked = false;
@@ -81,6 +85,40 @@ export function getActiveSyncIdentity(): string | null {
 
 export function setActiveSyncIdentity(syncIdentity: string | null): void {
   activeSyncIdentity = syncIdentity;
+}
+
+export function canRetainOwnerView(identity: string | null): boolean {
+  return !!identity && identity.endsWith(':owner') && globalSyncState.lastSyncAt !== null
+    && (identity === suspendedOwner || identity === activeSyncIdentity);
+}
+
+/** Invalidate outstanding work even if the same actor returns before it finishes. */
+export function reconcileSyncIdentity(next: string | null, checkingOwner: string | null) {
+  if (!next && checkingOwner && canRetainOwnerView(checkingOwner)) {
+    if (suspendedOwner === checkingOwner) return 'unchanged';
+    suspendedOwner = checkingOwner;
+    activeSyncIdentity = null;
+    syncIntervalOwner = null;
+    isSyncLocked = false;
+    syncLockGeneration++;
+    updateGlobalState(previous => ({
+      ...previous,
+      status: previous.status === SyncStatus.SYNCING ? SyncStatus.IDLE : previous.status,
+      uploadProgress: undefined,
+      downloadProgress: undefined,
+    }));
+    return 'suspended';
+  }
+  if (next && next === suspendedOwner) {
+    suspendedOwner = null;
+    activeSyncIdentity = next;
+    updateGlobalState(previous => ({ ...previous }));
+    return 'resumed';
+  }
+  if (!suspendedOwner && next === activeSyncIdentity) return 'unchanged';
+  activeSyncIdentity = next;
+  resetSyncRuntimeState();
+  return 'reset';
 }
 
 export function acquireSyncLock(): boolean {

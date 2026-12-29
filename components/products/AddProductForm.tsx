@@ -7,6 +7,9 @@ import { ProductCoverPhotoField } from '@/components/products/ProductCoverPhotoF
 import { ProductFormFields } from '@/components/products/ProductFormFields';
 import { AppDialog } from '@/components/ui/AppDialog';
 import { Button } from '@/components/ui/Button';
+import { DraftSubmit } from '@/components/auth/DraftSubmit';
+import { useRoleContext } from '@/lib/role-context';
+import { useSubscriptionExperience } from '@/components/subscription/SubscriptionExperienceProvider';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { createProductWithResult } from '@/lib/db/hooks';
 import type { PreparedProductCoverPhoto } from '@/lib/products/product-cover-photo-model';
@@ -30,6 +33,9 @@ const FORM_ID = 'add-product-form';
 const FIELD_PREFIX = 'add-product';
 
 export function AddProductForm({ isOpen, onClose, onSuccess }: AddProductFormProps) {
+  const { roleRefreshState } = useRoleContext();
+  const { canRecord } = useSubscriptionExperience();
+  const canSubmit = roleRefreshState.isAuthorizationFresh && roleRefreshState.permissions.isOwner && canRecord;
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [showZeroStockConfirm, setShowZeroStockConfirm] = useState(false);
   const [formData, setFormData] = useState<ProductFormValues>(createEmptyProductFormValues);
@@ -60,6 +66,7 @@ export function AddProductForm({ isOpen, onClose, onSuccess }: AddProductFormPro
   };
 
   const createValidatedProduct = async () => {
+    if (!canSubmit || isSubmitting) return;
     setIsSubmitting(true);
     setSubmitError(null);
 
@@ -87,6 +94,7 @@ export function AddProductForm({ isOpen, onClose, onSuccess }: AddProductFormPro
 
   const handleSubmit = (event: React.FormEvent) => {
     event.preventDefault();
+    if (!canSubmit || isSubmitting) return;
     const nextErrors = validateProductForm(formData);
     setErrors(nextErrors);
 
@@ -121,16 +129,14 @@ export function AddProductForm({ isOpen, onClose, onSuccess }: AddProductFormPro
         dismissible={!isSubmitting}
         footer={(
           <>
-            <Button variant="secondary" onClick={handleClose} disabled={isSubmitting}>
+            <Button variant="secondary" onClick={handleClose} disabled={isSubmitting} data-dialog-dismiss="">
               取消
             </Button>
-            <Button type="submit" form={FORM_ID} isLoading={isSubmitting}>
-              建立商品
-            </Button>
+            <DraftSubmit form={FORM_ID} busy={isSubmitting} enabled={canSubmit} label="建立商品" />
           </>
         )}
       >
-        <form id={FORM_ID} onSubmit={handleSubmit} noValidate>
+        <form id={FORM_ID} onSubmit={handleSubmit} noValidate data-local-draft="">
           <ProductFormFields
             idPrefix={FIELD_PREFIX}
             values={formData}
@@ -154,7 +160,7 @@ export function AddProductForm({ isOpen, onClose, onSuccess }: AddProductFormPro
 
       <ConfirmDialog
         fitVisibleViewport
-        open={showZeroStockConfirm}
+        open={showZeroStockConfirm && canSubmit}
         onClose={() => setShowZeroStockConfirm(false)}
         onConfirm={createValidatedProduct}
         title="以零庫存建立商品？"

@@ -65,6 +65,7 @@ export function FullScreenForm({
               </div>
               {dismissible && (
                 <IconButton
+                  data-dialog-dismiss=""
                   label="關閉"
                   icon={<X className="h-5 w-5" aria-hidden="true" />}
                   onClick={onClose}

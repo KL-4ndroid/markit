@@ -16,6 +16,7 @@ import type { SyncFailureDetails } from '@/lib/sync/sync-runtime-state';
 interface SyncContextType {
   failureDetails?: SyncFailureDetails;
   hasCompletedCurrentIdentitySync?: boolean;
+  retainingOwnerView?: boolean;
   status: SyncStatus;
   lastSyncAt: number | null;
   pendingCount: number;
@@ -32,7 +33,7 @@ const SyncContext = createContext<SyncContextType | null>(null);
 
 export function SyncProvider({ children }: { children: ReactNode }) {
   const { user, isConfigured } = useAuth();
-  const { roleRefreshState } = useRoleContext();
+  const { roleRefreshState, isOwner } = useRoleContext();
 
   // ✅ C2.28：fail-closed infoLevel
   // - 角色載入中 → 0（最嚴格，不可寫入敏感欄位）
@@ -49,6 +50,7 @@ export function SyncProvider({ children }: { children: ReactNode }) {
   // isRoleLoading 期間 useSync 仍 disabled（由 enabled 控制）
   const syncState = useSync({
     enabled: !!user && isConfigured && isSyncRoleReady,
+    checkingOwner: isOwner && roleRefreshState.shouldMountProtectedChildren && !isSyncRoleReady,
     roleInfoLevel: safeInfoLevel,
   });
 

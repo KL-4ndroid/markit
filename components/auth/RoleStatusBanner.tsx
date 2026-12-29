@@ -38,14 +38,14 @@ export function RoleStatusBanner() {
   }, [detail]);
 
   useEffect(() => {
-    if (!roleRefreshState.isRefreshing) {
+    if (!roleRefreshState.isRefreshing || roleRefreshState.refreshReason === 'app_resumed') {
       setShowRefreshNotice(false);
       return;
     }
 
     const timeout = window.setTimeout(() => setShowRefreshNotice(true), 400);
     return () => window.clearTimeout(timeout);
-  }, [roleRefreshState.isRefreshing]);
+  }, [roleRefreshState.isRefreshing, roleRefreshState.refreshReason]);
 
   const activeDetail =
     roleRefreshState.stage === 'background_refresh_failed'

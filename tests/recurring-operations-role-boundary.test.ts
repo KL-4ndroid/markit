@@ -12,7 +12,12 @@ assert.match(marketPage, /action=!isStaffMode|action=\{!isStaffMode/);
 assert.match(schedulesPage, /const canManage = roleRefreshState\.stage === 'ready' && isOwner/);
 assert.match(schedulesPage, /if \(!canManage\)/);
 assert.match(schedulesPage, /此頁僅限老闆使用/);
-assert.match(fixedForm, /if \(roleRefreshState\.stage !== 'ready' \|\| !isOwner\) return null/);
+// Only an existing owner's local editor can survive a role recheck. A
+// retained dialog must never replace the fresh-role guard at the writer.
+assert.match(fixedForm, /if \(!roleRefreshState\.shouldMountProtectedChildren \|\| !isOwner\) return null/);
+assert.match(fixedForm, /canSubmit = Boolean\(user\?\.id && roleRefreshState\.isAuthorizationFresh && roleRefreshState\.permissions\.isOwner\)/);
+assert.match(fixedForm, /if \(!canSubmit \|\| isSubmitting\) return;[\s\S]*?if \(roleRefreshState\.stage !== 'ready' \|\| !isOwner \|\| !user\?\.id\) \{[^}]*return;[\s\S]*?await createVenue\(/);
+assert.match(fixedForm, /<DraftSubmit [^>]*enabled=\{canSubmit\}/);
 assert.match(fixedForm, /權限狀態已變更/);
 
 // The legacy single-market form remains independent and keeps its existing core validation.

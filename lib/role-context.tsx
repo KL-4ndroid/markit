@@ -5,6 +5,7 @@ import { useUserRole, type UserRole } from '@/hooks/useUserRole';
 import { useAuth } from '@/lib/supabase/auth-context';
 import { deriveRoleRefreshState, type RoleRefreshState } from '@/lib/permissions/role-refresh-state';
 import { getLifecyclePort } from '@/lib/platform/lifecycle-capability';
+import { getNetworkPort } from '@/lib/platform/network-capability';
 
 const FOREGROUND_ROLE_REVALIDATION_THROTTLE_MS = 5_000;
 
@@ -66,13 +67,20 @@ export function RoleProvider({ children }: { children: ReactNode }) {
     if (lifecycleState !== 'active' || !userId) return;
 
     const now = Date.now();
-    if (now - lastForegroundRevalidationAtRef.current < FOREGROUND_ROLE_REVALIDATION_THROTTLE_MS) {
+    if (!roleRefreshState.needsRetry && now - lastForegroundRevalidationAtRef.current < FOREGROUND_ROLE_REVALIDATION_THROTTLE_MS) {
       return;
     }
 
     lastForegroundRevalidationAtRef.current = now;
     revalidateRole('app_resumed');
-  }), [revalidateRole, userId]);
+  }), [revalidateRole, userId, roleRefreshState.needsRetry]);
+
+  useEffect(() => {
+    if (!userId || !roleRefreshState.needsRetry) return;
+    return getNetworkPort().subscribe(status => {
+      if (status.connected && getLifecyclePort().getCurrentState() === 'active') revalidateRole('app_resumed');
+    });
+  }, [revalidateRole, userId, roleRefreshState.needsRetry]);
 
   const contextValue = useMemo<RoleContextValue>(() => ({
     ...roleState,

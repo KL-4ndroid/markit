@@ -1,5 +1,7 @@
 # Féria｜MUX 全站手機操作穩定性執行計畫
 
+2026-12-29 補記｜主線 `889dff0` 的同帳號回前景修復在本機分支 `codex/mist-v3-background-resume`。隔離版 Chromium、WebKit 共 14 個情境通過。尚未發布，實機及正式帳號情境待驗。見 [開發日誌](mist-v3/DEVELOPMENT_LOG.md) 和 [驗收清單](mist-v3/ACCEPTANCE_CHECKLIST.md)。
+
 - 建立日期：2026-12-06（Asia/Taipei）
 - Repository：`KL-4ndroid/markit`
 - 起始穩定 main：`99cd28eddcbebb134a87cb9fe66c86d326d53340`（文字解析 V2.4.1）

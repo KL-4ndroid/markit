@@ -41,6 +41,8 @@ import { loadDefaultSalesPhotoEvidenceRequired } from '@/lib/sales/photo-evidenc
 import { MarketPaymentDeadlineFields } from './MarketPaymentDeadlineFields';
 import type { MarketPaymentDeadline } from '@/lib/markets/market-payment-deadline';
 import { useAuth } from '@/lib/supabase/auth-context';
+import { useRoleContext } from '@/lib/role-context';
+import { DraftSubmit } from '@/components/auth/DraftSubmit';
 import type { MarketCreatedPayload } from '@/types/db';
 
 interface AddMarketFormProps {
@@ -144,6 +146,8 @@ function addMinutes(value: string, minutesToAdd: number): string {
 export function AddMarketForm({ isOpen, onClose, onSuccess }: AddMarketFormProps) {
   const { canRecord, isLoading: isPlanLoading } = useSubscriptionExperience();
   const { user } = useAuth();
+  const { roleRefreshState } = useRoleContext();
+  const canSubmit = Boolean(user?.id && roleRefreshState.isAuthorizationFresh && roleRefreshState.permissions.isOwner);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [noEarlyEntry, setNoEarlyEntry] = useState(DEFAULT_NO_EARLY_ENTRY);
   const [tableFree, setTableFree] = useState(DEFAULT_TABLE_FREE);
@@ -347,6 +351,7 @@ export function AddMarketForm({ isOpen, onClose, onSuccess }: AddMarketFormProps
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
+    if (!canSubmit || isSubmitting) return;
     const nextErrors = validateMarketCoreForm(formData);
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) {
@@ -419,16 +424,14 @@ export function AddMarketForm({ isOpen, onClose, onSuccess }: AddMarketFormProps
         dismissible={!isSubmitting}
         footer={(
           <>
-            <Button variant="secondary" onClick={handleRequestClose} disabled={isSubmitting}>
+            <Button variant="secondary" onClick={handleRequestClose} disabled={isSubmitting} data-dialog-dismiss="">
               取消
             </Button>
-            <Button type="submit" form={FORM_ID} isLoading={isSubmitting}>
-              建立市集
-            </Button>
+            <DraftSubmit form={FORM_ID} busy={isSubmitting} enabled={canSubmit} label="建立市集" />
           </>
         )}
       >
-        <form id={FORM_ID} onSubmit={handleSubmit} noValidate>
+        <form id={FORM_ID} onSubmit={handleSubmit} noValidate data-local-draft="">
           {importReview?<section className="mb-4 space-y-2 rounded-2xl border border-primary/15 bg-atelier-paper p-4" aria-label="本次帶入結果">
             <p className="font-semibold text-foreground" role="status">已帶入 {importReview.selectedCount} 個欄位</p>
             {importReview.feePending.length>0?<><p className="text-sm leading-6 text-muted-foreground">以下費用或設備仍需確認，請在「費用與抽成條件」或「設備」內填寫或確認原本的內容。確認後可逐項標記完成。</p>
@@ -579,13 +582,13 @@ export function AddMarketForm({ isOpen, onClose, onSuccess }: AddMarketFormProps
         layer="critical"
         footer={(
           <>
-            <Button variant="ghost" onClick={() => setShowDraftCloseConfirm(false)}>
+            <Button variant="ghost" onClick={() => setShowDraftCloseConfirm(false)} data-local-draft="">
               繼續編輯
             </Button>
-            <Button variant="secondary" onClick={handleKeepDraftAndClose}>
+            <Button variant="secondary" onClick={handleKeepDraftAndClose} data-local-draft="">
               保留草稿
             </Button>
-            <Button variant="danger" onClick={handleDiscardDraftAndClose}>
+            <Button variant="danger" onClick={handleDiscardDraftAndClose} data-local-draft="">
               捨棄草稿
             </Button>
           </>

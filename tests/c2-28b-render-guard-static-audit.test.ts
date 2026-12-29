@@ -78,7 +78,8 @@ runTest('BottomNavigation uses fail-closed role-aware navigation without disable
 
 runTest('SyncProvider uses shared role refresh state and pauses sync until ready', () => {
   assert.match(syncContextSource, /import \{ useRoleContext \}/);
-  assert.match(syncContextSource, /const \{ roleRefreshState \} = useRoleContext\(\)/);
+  assert.match(syncContextSource, /const \{ roleRefreshState, isOwner \} = useRoleContext\(\)/);
+  assert.match(syncContextSource, /checkingOwner: isOwner && roleRefreshState\.shouldMountProtectedChildren && !isSyncRoleReady/);
   assert.match(syncContextSource, /const safeInfoLevel = roleRefreshState\.syncInfoLevel/);
   assert.match(syncContextSource, /const isSyncRoleReady = roleRefreshState\.stage === ['"]ready['"]/);
   assert.match(syncContextSource, /enabled:\s*!!user && isConfigured && isSyncRoleReady/);

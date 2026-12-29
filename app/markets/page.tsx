@@ -4,6 +4,7 @@ import dynamic from 'next/dynamic';
 import { AlertCircle, ArrowLeft, CalendarDays, Plus, Store } from 'lucide-react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useMemo, useRef, useState } from 'react';
+import { ResumeList } from '@/components/auth/ResumeList';
 import { useListRefreshScroll } from '@/hooks/useListRefreshScroll';
 import { flushSync } from 'react-dom';
 import { toast } from 'sonner';
@@ -141,13 +142,11 @@ function ScopedMarketsPage({ stateKey }: { stateKey: string }) {
   const shortcutHandledRef = useRef(false);
 
   useEffect(() => {
-    if (!isRoleReady || !currentOwnerId) {
-      setDbStatus(null);
-      return;
-    }
-
+    // The page key already isolates actor, owner and role. Do not reopen
+    // an initialized database for a transient authorization check.
+    if (!isRoleReady || !currentOwnerId) return;
+    if (dbStatus !== null) return;
     let active = true;
-    setDbStatus(null);
     initializeDatabaseSafely({
       profile: isStaffMode ? 'staff_scoped' : 'owner_full',
       identity: user?.id
@@ -165,7 +164,7 @@ function ScopedMarketsPage({ stateKey }: { stateKey: string }) {
         });
       });
     return () => { active = false; };
-  }, [currentOwnerId, isRoleReady, isStaffMode, user?.id]);
+  }, [currentOwnerId, dbStatus, isRoleReady, isStaffMode, user?.id]);
 
   useEffect(() => {
     const refresh = () => setNow(new Date());
@@ -377,12 +376,43 @@ function ScopedMarketsPage({ stateKey }: { stateKey: string }) {
     return () => { active = false; };
   }, [canLoadScopedData, dbStatus, isRoleReady, isStaffMode, router, shortcutAction]);
 
-  if (!canLoadScopedData || dbStatus === null) return <MarketsLoading />;
+  const pauseList = !userRole.isStaff && roleRefreshState.refreshReason === 'app_resumed'
+    && roleRefreshState.isRefreshing && dbStatus?.ok === true;
+  const withForms = (content: React.ReactNode) => (
+    <>
+      <ResumeList paused={pauseList}>{content}</ResumeList>
+      <NavigationVisibilityLease active={isFormOpen || isAddChoiceOpen || isFixedFormOpen} />
+      {isFormOpen && (
+        <AddMarketForm
+          isOpen
+          onClose={handleCloseForm}
+          onSuccess={handleAddSuccess}
+        />
+      )}
+      <AddOperationDialog
+        open={isAddChoiceOpen}
+        onClose={handleCloseAddChoice}
+        onSingle={handleSelectSingle}
+        onWeekly={handleSelectWeekly}
+        onManage={() => {
+          setIsAddChoiceOpen(false);
+          router.push('/markets/schedules');
+        }}
+      />
+      <FixedScheduleForm
+        open={isFixedFormOpen}
+        onClose={handleCloseFixedForm}
+        onSuccess={handleFixedSuccess}
+      />
+    </>
+  );
 
-  if (openingMarketSnapshot) return <MarketDetailLoadingShell snapshot={openingMarketSnapshot} />;
+  if (!canLoadScopedData || dbStatus === null) return withForms(<MarketsLoading />);
+
+  if (openingMarketSnapshot) return withForms(<MarketDetailLoadingShell snapshot={openingMarketSnapshot} />);
 
   if (dbStatus.ok === false) {
-    return (
+    return withForms(
       <div className="mx-auto flex min-h-screen max-w-xl items-center px-4 py-10">
         <StateView
           icon={<AlertCircle className="h-5 w-5" aria-hidden="true" />}
@@ -400,8 +430,8 @@ function ScopedMarketsPage({ stateKey }: { stateKey: string }) {
     );
   }
 
-  if (marketsLoading) return <MarketsLoading />;
-  if (marketsError) return (
+  if (marketsLoading) return withForms(<MarketsLoading />);
+  if (marketsError) return withForms(
     <div className="mx-auto flex min-h-screen max-w-xl items-center px-4 py-10">
       <StateView icon={<AlertCircle className="h-5 w-5" aria-hidden="true" />}
         title={marketsError} description="請重新整理後再試一次，原有清單操作紀錄會保留。"
@@ -409,7 +439,7 @@ function ScopedMarketsPage({ stateKey }: { stateKey: string }) {
     </div>
   );
 
-  return (
+  return withForms(
     <div className="min-h-screen bg-mist-canvas">
       <WorkspacePageHeader
         title="市集"
@@ -545,30 +575,6 @@ function ScopedMarketsPage({ stateKey }: { stateKey: string }) {
           </button>
         )}
       </div>
-
-      <NavigationVisibilityLease active={isFormOpen || isAddChoiceOpen || isFixedFormOpen} />
-      {isFormOpen && (
-        <AddMarketForm
-          isOpen
-          onClose={handleCloseForm}
-          onSuccess={handleAddSuccess}
-        />
-      )}
-      <AddOperationDialog
-        open={isAddChoiceOpen}
-        onClose={handleCloseAddChoice}
-        onSingle={handleSelectSingle}
-        onWeekly={handleSelectWeekly}
-        onManage={() => {
-          setIsAddChoiceOpen(false);
-          router.push('/markets/schedules');
-        }}
-      />
-      <FixedScheduleForm
-        open={isFixedFormOpen}
-        onClose={handleCloseFixedForm}
-        onSuccess={handleFixedSuccess}
-      />
     </div>
   );
 }

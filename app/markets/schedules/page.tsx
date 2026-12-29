@@ -34,6 +34,12 @@ function scheduleRuleLabel(schedule: OperationSchedule): string {
 }
 
 export default function FixedSchedulesPage() {
+  const { user } = useAuth();
+  const { isOwner } = useRoleContext();
+  return <ScopedSchedules key={isOwner ? user?.id : 'restricted'} />;
+}
+
+function ScopedSchedules() {
   const router = useRouter();
   const { user } = useAuth();
   const { isOwner, roleRefreshState } = useRoleContext();
@@ -76,8 +82,14 @@ export default function FixedSchedulesPage() {
     }
   };
 
+  const withForm = (content: React.ReactNode) => (
+    <>
+      {content}
+      {formOpen && <FixedScheduleForm open onClose={() => setFormOpen(false)} onSuccess={() => toast.success('固定安排已建立')} />}
+    </>
+  );
   if (roleRefreshState.stage !== 'ready') {
-    return <StateView className="mx-auto mt-16 max-w-xl" title="正在確認權限" description="完成後會顯示固定營業安排。" />;
+    return withForm(<StateView className="mx-auto mt-16 max-w-xl" title="正在確認權限" description="完成後會顯示固定營業安排。" />);
   }
 
   if (!canManage) {
@@ -92,7 +104,7 @@ export default function FixedSchedulesPage() {
     );
   }
 
-  return (
+  return withForm(
     <div className="min-h-screen bg-mist-canvas text-mist-ink">
       <WorkspacePageHeader
         title="固定安排"
@@ -167,7 +179,6 @@ export default function FixedSchedulesPage() {
         {archivedSchedules.length > 0 && <p className="mt-6 text-sm text-muted-foreground">已封存 {archivedSchedules.length} 個固定安排</p>}
       </div>
 
-      <FixedScheduleForm open={formOpen} onClose={() => setFormOpen(false)} onSuccess={() => toast.success('固定安排已建立')} />
       {regionVenueId && <VenueRegionEditDialog key={`${user!.id}:${regionVenueId}`} ownerId={user!.id} venueId={regionVenueId} onClose={()=>setRegionVenueId(null)}/>}
       <AppDialog
         open={archiveTarget !== null}
