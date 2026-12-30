@@ -6,7 +6,9 @@ import QuickLook
 public class FeriaFilePreviewPlugin: CAPPlugin, CAPBridgedPlugin, QLPreviewControllerDataSource, QLPreviewControllerDelegate {
     public let identifier = "FeriaFilePreviewPlugin"
     public let jsName = "FeriaFilePreview"
-    public let pluginMethods = [CAPPluginMethod(name: "preview", returnType: CAPPluginReturnPromise)]
+    public let pluginMethods: [CAPPluginMethod] = [
+        CAPPluginMethod(name: "preview", returnType: CAPPluginReturnPromise)
+    ]
     private var pendingCall: CAPPluginCall?
     private var previewURL: URL?
     private var controller: QLPreviewController?
