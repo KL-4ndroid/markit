@@ -64,13 +64,23 @@ jobs:
           npm ci --no-audit --no-fund
           node --import tsx scripts/ios-simulator/build.mjs
 
-      - name: Compile the full simulator app without release signing
+      - name: Resolve iOS package dependencies
+        timeout-minutes: 7
         run: |
           set -euo pipefail
-          xcodebuild -quiet -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+          xcodebuild -resolvePackageDependencies -project ios/App/App.xcodeproj -scheme App \
+            -derivedDataPath "$RUNNER_TEMP/FullApp" -scmProvider system
+
+      - name: Compile the full simulator app without release signing
+        timeout-minutes: 10
+        run: |
+          set -euo pipefail
+          xcodebuild -jobs 3 -project ios/App/App.xcodeproj -scheme App -configuration Debug \
+            -skipPackageUpdates -scmProvider system \
             -sdk iphonesimulator -destination "platform=iOS Simulator,id=$SIMULATOR_UDID" \
             -derivedDataPath "$RUNNER_TEMP/FullApp" ONLY_ACTIVE_ARCH=YES \
-            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build 2>&1 | \
+            awk '/^(Resolve|Compute|Prepare|Create|Build |SwiftDriver |Ld |Link |CompileAssetCatalog|\*\*)|error:|failed|timed out/ { print substr($0,1,280); fflush() }'
           test -d "$RUNNER_TEMP/FullApp/Build/Products/Debug-iphonesimulator/App.app"
           echo "Compiled the full Debug simulator app on $GITHUB_SHA." >> "$GITHUB_STEP_SUMMARY"
 
