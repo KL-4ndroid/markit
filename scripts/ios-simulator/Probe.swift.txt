@@ -1,0 +1,39 @@
+    // Injected into the generated simulator copy only, before the first navigation.
+    override func capacitorDidLoad() {
+        super.capacitorDidLoad()
+        guard Bundle.main.bundleIdentifier == "dev.fixture.markit",
+              let view = webView,
+              let bytes = Data(base64Encoded: "__FIXTURE_SOURCE__"),
+              let script = String(data: bytes, encoding: .utf8) else {
+            fatalError("Invalid simulator fixture")
+        }
+        view.configuration.userContentController.addUserScript(WKUserScript(
+            source: script, injectionTime: .atDocumentStart, forMainFrameOnly: true
+        ))
+        observeScreen(0, stable: 0)
+    }
+
+    private func observeScreen(_ step: Int, stable: Int) {
+        guard step < 5 else { return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in
+            guard let self = self, let view = self.webView else { return }
+            let directory = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+            if FileManager.default.fileExists(atPath: directory.appendingPathComponent("ack-\(step)").path) {
+                self.observeScreen(step + 1, stable: 0)
+                return
+            }
+            view.evaluateJavaScript("window.__markitStep ? window.__markitStep(\(step)) : 'starting'") { result, error in
+                let status = result as? String ?? (error == nil ? "waiting" : "evaluation")
+                let ticks = status == "ready" ? stable + 1 : 0
+                let required = step == 1 ? 10 : 4
+                let report = ticks > 0 && ticks < required ? "settling" : status
+                do {
+                    try "\(step):\(report)".write(to: directory.appendingPathComponent("screen-state"),
+                                                  atomically: true, encoding: .utf8)
+                } catch {
+                    fatalError("Simulator state unavailable")
+                }
+                self.observeScreen(step, stable: ticks)
+            }
+        }
+    }

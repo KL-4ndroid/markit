@@ -9,6 +9,7 @@ import { SettingsPageShell } from '@/components/settings/SettingsPageShell';
 import { useRoleContext } from '@/lib/role-context';
 import { APP_METADATA } from '@/lib/app-metadata';
 import { TEST_TOOLS_ENABLED } from '@/lib/app/build-profile';
+import { getAppPlatform } from '@/lib/platform';
 
 const PWAInstallButton = dynamic(
   () => import('@/components/PWAInstallButton').then((module) => module.PWAInstallButton),
@@ -17,6 +18,7 @@ const PWAInstallButton = dynamic(
 
 export default function AppSettingsPage() {
   const { isOwner, isStaff } = useRoleContext();
+  const isWeb = getAppPlatform().kind === 'web';
 
   const versionContent = (
     <>
@@ -34,13 +36,13 @@ export default function AppSettingsPage() {
   return (
     <SettingsPageShell
       title="App 與版本"
-      description="管理主畫面安裝，並查看目前使用的版本與產品資訊。"
+      description={isWeb ? '管理主畫面安裝，並查看目前使用的版本與產品資訊。' : '查看目前使用的版本與產品資訊。'}
       icon={Smartphone}
       isStaff={isStaff}
       backHref="/settings"
     >
       <div className="space-y-6">
-        <PWAInstallButton />
+        {isWeb && <PWAInstallButton />}
 
         {TEST_TOOLS_ENABLED && isOwner ? (
           <section className="overflow-hidden rounded-card border border-primary/10 bg-white" aria-labelledby="market-text-import-lab-link-title">

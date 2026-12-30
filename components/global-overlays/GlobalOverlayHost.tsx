@@ -2,6 +2,7 @@
 
 import dynamic from 'next/dynamic';
 import { useCallback, useState } from 'react';
+import { getAppPlatform } from '@/lib/platform';
 
 import { InitialSyncDialog } from '@/components/sync/InitialSyncDialog';
 import { type CoordinatedOverlayProps } from './overlay-types';
@@ -76,14 +77,18 @@ export function GlobalOverlayHost() {
         isSuppressed={isSuppressed('initialSync')}
         onVisibilityChange={reportInitialSync}
       />
-      <PWAUpdatePrompt
-        isSuppressed={isSuppressed('pwaUpdate')}
-        onVisibilityChange={reportPwaUpdate}
-      />
-      <PWAInstallPrompt
-        isSuppressed={isSuppressed('pwaInstall')}
-        onVisibilityChange={reportPwaInstall}
-      />
+      {getAppPlatform().kind === 'web' && (
+        <>
+          <PWAUpdatePrompt
+            isSuppressed={isSuppressed('pwaUpdate')}
+            onVisibilityChange={reportPwaUpdate}
+          />
+          <PWAInstallPrompt
+            isSuppressed={isSuppressed('pwaInstall')}
+            onVisibilityChange={reportPwaInstall}
+          />
+        </>
+      )}
     </>
   );
 }
