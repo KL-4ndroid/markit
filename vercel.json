@@ -7,6 +7,7 @@
   ],
   "git": {
     "deploymentEnabled": {
+      "codex/ios-native-probe": false,
       "codex/admin-entry-release": false,
       "codex/admin-final-mvp": false,
       "codex/admin-v0-1-integration": false,
