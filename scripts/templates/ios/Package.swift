@@ -17,6 +17,7 @@ let package = Package(
             name: "MarkitNativeProbe",
             dependencies: [
                 .product(name: "Capacitor", package: "capacitor-swift-pm"),
+                .product(name: "Cordova", package: "capacitor-swift-pm"),
                 .product(name: "FeriaCapacitorAuthStorage", package: "feria-auth-storage"),
                 .product(name: "FeriaCapacitorFilePreview", package: "feria-file-preview"),
                 .product(name: "StallightPurchases", package: "stallight-purchases")

@@ -11,7 +11,10 @@ let package = Package(
     targets: [
         .target(
             name: "FeriaAuthStoragePlugin",
-            dependencies: [.product(name: "Capacitor", package: "capacitor-swift-pm")],
+            dependencies: [
+                .product(name: "Capacitor", package: "capacitor-swift-pm"),
+                .product(name: "Cordova", package: "capacitor-swift-pm")
+            ],
             path: "ios/Sources/FeriaAuthStoragePlugin",
             linkerSettings: [.linkedFramework("Security")]
         )
